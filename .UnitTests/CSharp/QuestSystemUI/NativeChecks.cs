@@ -157,6 +157,62 @@ internal static class NativeChecks
             Check(bar.Children.SequenceEqual(originals) && originals[0].Rect.Width == natural && bar.RectTransform.MaxSize == max &&
                 added.OnClicked == null && runtime.GetField("sidebar", flags)!.GetValue(null) == null, "release restores original five and sidebar bounds");
         }
+        // Verify QuestTab preserves vanilla sidebar button width and switching tabs keeps the outgoing button alive for frame N.
+        {
+            (TabMenu tabs, GUILayoutGroup bar, GUIFrame holder, GUIFrame bank) MakeTabMenu()
+            {
+                var infoFrame = new GUIFrame(new RectTransform(Vector2.One, null), style: null);
+                var contentFrame = new GUIFrame(new RectTransform(new Vector2(0.45f, 0.667f), infoFrame.RectTransform, Anchor.Center), style: null);
+                var horizontal = new GUILayoutGroup(new RectTransform(new Vector2(0.958f, 0.943f), contentFrame.RectTransform, Anchor.Center), isHorizontal: true)
+                    { Stretch = true, RelativeSpacing = 0.01f };
+                var buttonArea = new GUILayoutGroup(new RectTransform(new Vector2(0.07f, 1f), horizontal.RectTransform)) { AbsoluteSpacing = 5 };
+                var list = new List<GUIButton>();
+                for (int i = 0; i < 5; i++)
+                {
+                    list.Add(new GUIButton(new RectTransform(Vector2.One, buttonArea.RectTransform, scaleBasis: ScaleBasis.BothWidth), style: null));
+                }
+                var inner = new GUILayoutGroup(new RectTransform(new Vector2(0.92f, 1f), horizontal.RectTransform)) { Stretch = true, RelativeSpacing = 0.01f };
+                var holderFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.91f), inner.RectTransform), style: null);
+                var balanceFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.08f), inner.RectTransform), style: null);
+                horizontal.Recalculate();
+                buttonArea.Recalculate();
+                inner.Recalculate();
+                var tabMenu = (TabMenu)RuntimeHelpers.GetUninitializedObject(typeof(TabMenu));
+                typeof(TabMenu).GetField("contentFrame", flags)!.SetValue(tabMenu, contentFrame);
+                typeof(TabMenu).GetField("infoFrameHolder", flags)!.SetValue(tabMenu, holderFrame);
+                typeof(TabMenu).GetField("tabButtons", flags)!.SetValue(tabMenu, list);
+                return (tabMenu, buttonArea, holderFrame, balanceFrame);
+            }
+            var stubIcon = (UISprite)RuntimeHelpers.GetUninitializedObject(typeof(UISprite));
+            runtime.GetField("tabIcon", flags)!.SetValue(null, stubIcon);
+            var questTabValue = runtime.GetField("QuestTab", flags)!.GetValue(null)!;
+            var (crewMenu, crewBar, crewHolder, _) = MakeTabMenu();
+            Call("AddTab", crewMenu, TabMenu.InfoFrameTab.Crew);
+            crewBar.Recalculate();
+            int vanillaBtnW = crewBar.Children.OfType<GUIButton>().First().Rect.Width;
+            int vanillaGap = crewHolder.Rect.Left - crewBar.Rect.Right;
+            var outgoingBtn = crewBar.Children.OfType<GUIButton>().Last();
+            var (questMenu, questBar, questHolder, questBank) = MakeTabMenu();
+            Call("AddTab", questMenu, questTabValue);
+            questBar.Recalculate();
+            var questBtns = questBar.Children.OfType<GUIButton>().ToArray();
+            Check(questBtns.Length == 6 && questBtns.All(b => b.Rect.Width == vanillaBtnW && b.Rect.Height == vanillaBtnW),
+                "QuestTab preserves exact vanilla sidebar button size");
+            Check(!questBank.Visible && questHolder.Rect.Right == questHolder.Parent.Rect.Right &&
+                questHolder.Rect.Left >= questBar.Rect.Right && questHolder.Rect.Left - questBar.Rect.Right <= vanillaGap,
+                "QuestTab hides bank bar and keeps sidebar-to-list gap no wider than vanilla");
+            Check(outgoingBtn.Parent == crewBar && outgoingBtn.Frame.sprites != null && outgoingBtn.OnClicked == null,
+                "tab switch keeps outgoing button intact for frame draw without firing clicks");
+            // Verify QuestStyle.Label parses Barotrauma rich color markup into RichTextData without raw tags.
+            var richHost = new GUIFrame(new RectTransform(new Point(320, 40)), style: null);
+            var labelMethod = Module("QuestStyle").GetMethod("Label", flags)!;
+            var richLabel = (GUITextBlock)labelMethod.Invoke(null, [richHost, Activator.CreateInstance(Module("Box"), flags, null, [0, 0, 320, 40], null)!,
+                "‖color:gui.blue‖钨刚‖end‖ ×4", Color.White, null, Alignment.CenterLeft, false])!;
+            Check(richLabel.Text.RichTextData?.Length > 0 && richLabel.Text.SanitizedString.Value == "钨刚 ×4",
+                "QuestStyle.Label renders Barotrauma rich color markup cleanly");
+            Call("ReleaseTab", true);
+            runtime.GetField("tabIcon", flags)!.SetValue(null, null);
+        }
         StubPortraits();
         foreach (var dimensions in new[] { new Point(680, 400), new Point(1152, 680), new Point(1680, 960) })
         {

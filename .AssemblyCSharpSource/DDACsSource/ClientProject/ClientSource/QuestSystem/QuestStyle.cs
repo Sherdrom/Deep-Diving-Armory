@@ -14,7 +14,8 @@ internal static class QuestStyle
         QuestStatus.Ready => Green, QuestStatus.Active => Cyan, QuestStatus.Available => Amber, _ => Dim
     };
     internal static Color Faction(Publisher npc) => npc.Color.Length > 0 ? XMLExtensions.ParseColor(npc.Color) : Cyan;
-    internal static int Measure(string text, GUIFont? font = null) => (int)Math.Ceiling((font ?? GUIStyle.SmallFont).MeasureString(text).X);
+    internal static int Measure(string text, GUIFont? font = null) => (int)Math.Ceiling((font ?? GUIStyle.SmallFont).MeasureString(QuestRichText.Plain(text)).X);
+    internal static RichString Rich(string value) => value.IndexOf('‖') >= 0 ? RichString.Rich(value) : (LocalizedString)value;
     internal static RectTransform At(GUIComponent parent, Box b) => new(new Point(Math.Max(1, b.Width), Math.Max(1, b.Height)),
         parent.RectTransform, isFixedSize: true) { AbsoluteOffset = new Point(b.X, b.Y) };
     internal static GUIFrame Surface(GUIComponent parent, Box box, Color fill, Color edge = default, bool inner = false)
@@ -30,7 +31,7 @@ internal static class QuestStyle
     }
     internal static GUITextBlock Label(GUIComponent parent, Box box, string value, Color color, GUIFont? font = null,
         Alignment align = Alignment.CenterLeft, bool wrap = false) =>
-        new(At(parent, box), value, textColor: color, font: font ?? GUIStyle.SmallFont, textAlignment: align, wrap: wrap, style: null)
+        new(At(parent, box), Rich(value), textColor: color, font: font ?? GUIStyle.SmallFont, textAlignment: align, wrap: wrap, style: null)
         { CanBeFocused = false, Padding = Vector4.Zero, AutoScaleHorizontal = !wrap,
             Color = Color.Transparent, SelectedColor = Color.Transparent, HoverColor = Color.Transparent, PressedColor = Color.Transparent };
 

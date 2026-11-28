@@ -174,4 +174,17 @@ foreach (var size in new[] { (960, 540), (1280, 720), (1920, 1080), (2560, 1440)
             layouts++;
         }
 Console.WriteLine($"PASS {layouts} resolution/scale/mode layouts");
+Check(QuestRichText.Plain("‖color:gui.blue‖钨刚‖end‖ ×4") == "钨刚 ×4", "plain strips rich tags");
+Check(QuestRichText.CleanDescription("‖color:gui.red‖（无光海原，渊洋）‖end‖\n精炼钨与刚素棒的结合体") == "精炼钨与刚素棒的结合体",
+    "clean removes color-wrapped Chinese parenthetical tip line");
+Check(QuestRichText.CleanDescription("严苛的CQB训练\n （‖color:gui.red‖ 室内作战时‖end‖：+20%移速）") == "严苛的CQB训练",
+    "clean removes parenthetical tip with inner color tag");
+Check(QuestRichText.CleanDescription("‖color:gui.yellow‖高度提纯黄金，价值连城！‖end‖") == "‖color:gui.yellow‖高度提纯黄金，价值连城！‖end‖",
+    "clean preserves rich-colored lore without parentheses");
+Check(QuestRichText.CleanDescription("Plate lore.\n‖color:gui.red‖(Blunt Trauma (Non-Penetrating): 0.1)‖end‖\n(-50% Speed)") == "Plate lore.",
+    "clean removes nested English parenthetical tips");
+Check(QuestRichText.CleanDescription("‖color:gui.red‖（仅提示）‖end‖") == "", "clean drops all-tip description completely");
+Check(QuestRichText.Truncate("‖color:gui.yellow‖高度提纯黄金，价值连城！‖end‖", 4, true) == "‖color:gui.yellow‖高度提纯...‖end‖",
+    "rich truncate preserves and closes color tag");
+Console.WriteLine("PASS rich text parsing, truncation and item description parenthetical cleaning");
 if (args.Length > 0) { NativeChecks.Run(args); }

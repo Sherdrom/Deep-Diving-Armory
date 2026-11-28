@@ -142,7 +142,7 @@ internal sealed partial class QuestPanel
             if (delivery)
             {
                 var prefab = ItemPrefab.FindByIdentifier(o.Target.ToIdentifier()) as ItemPrefab;
-                string itemName = prefab?.Name.Value ?? o.Target, itemDesc = prefab?.Description.Value ?? "";
+                string itemName = prefab?.Name.Value ?? o.Target, itemDesc = QuestRichText.CleanDescription(prefab?.Description.Value ?? "");
                 int stock = QuestRuntime.State.Stock.GetValueOrDefault(o.Target);
                 string caption = handIn ? Text.Ui(complete ? "handedin" : "handin") : "";
                 string stockText = handIn && !complete ? Text.Ui("stock").Replace("[count]", stock.ToString()) : "";
@@ -174,7 +174,7 @@ internal sealed partial class QuestPanel
                 var itemSlot = Surface(row, new(p, itemY + (itemH - slot) / 2, slot, slot), Deep, Color.Lerp(Edge, color, .55f));
                 itemSlot.UserData = "itemslot";
                 itemSlot.CanBeFocused = true;
-                itemSlot.ToolTip = itemDesc.Length > 0 ? itemName + "\n" + itemDesc : itemName;
+                itemSlot.ToolTip = Rich(itemDesc.Length > 0 ? itemName + "\n" + itemDesc : itemName);
                 DrawItemIcon(itemSlot, prefab);
                 if (handIn)
                 {
@@ -265,7 +265,7 @@ internal sealed partial class QuestPanel
         foreach (var item in q.Rewards.Items)
         {
             var prefab = ItemPrefab.FindByIdentifier(item.Id.ToIdentifier()) as ItemPrefab;
-            string name = prefab?.Name.Value ?? item.Id, desc = prefab?.Description.Value ?? "";
+            string name = prefab?.Name.Value ?? item.Id, desc = QuestRichText.CleanDescription(prefab?.Description.Value ?? "");
             string title = name + " ×" + item.Count;
             cards.Add(new("rewarditem", title, "", desc, "", Amber, Tile, prefab, desc.Length > 0 ? title + "\n" + desc : title));
         }
@@ -303,7 +303,7 @@ internal sealed partial class QuestPanel
                 var frame = Surface(block, cell, card.Fill, Edge);
                 frame.UserData = card.Kind;
                 frame.CanBeFocused = true;
-                frame.ToolTip = card.ToolTip;
+                frame.ToolTip = Rich(card.ToolTip);
                 Surface(frame, new(0, 0, mark, cardH), card.Accent);
                 var box = Surface(frame, new(mark + p, (cardH - iconBox) / 2, iconBox, iconBox), Deep, Color.Lerp(Edge, card.Accent, .55f));
                 box.UserData = "itemslot";

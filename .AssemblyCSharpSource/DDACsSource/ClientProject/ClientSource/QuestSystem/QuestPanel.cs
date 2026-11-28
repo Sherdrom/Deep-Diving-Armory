@@ -122,8 +122,16 @@ internal sealed partial class QuestPanel : GUIFrame
     private static QuestStatus Status(Quest q) => QuestRuntime.State.Status(QuestRuntime.Rules, q);
     private static string StatusText(QuestStatus s) => Text.Ui(s.ToString().ToLowerInvariant());
     private static string Title(string id) => (QuestRuntime.Tracked == id ? "★ " : "") + Text.Title(id);
-    private static string Fit(string value, GUIFont font, int width) =>
-        Measure(value, font) <= width ? value : ToolBox.LimitString(value, font, width).Value;
+    private static string Fit(string value, GUIFont font, int width)
+    {
+        string plain = QuestRichText.Plain(value);
+        if (Measure(plain, font) <= width) { return value; }
+        string limited = ToolBox.LimitString(plain, font, width).Value;
+        if (value.IndexOf('‖') < 0) { return limited; }
+        bool ellipsis = limited.EndsWith("...", StringComparison.Ordinal);
+        int keep = Math.Max(0, limited.Length - (ellipsis ? 3 : 0));
+        return QuestRichText.Truncate(value, keep, ellipsis);
+    }
 
     private void RefreshList()
     {

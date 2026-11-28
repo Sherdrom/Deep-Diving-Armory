@@ -136,30 +136,62 @@ public static partial class QuestRuntime
 
     internal static void AddTab(TabMenu tabs, TabMenu.InfoFrameTab selected)
     {
-        ReleaseTab();
+        var bar = tabs.tabButtons.FirstOrDefault()?.Parent as GUILayoutGroup;
+        // Keep the outgoing tab button intact for the current frame's draw when CreateInfoFrame replaces the sidebar.
+        ReleaseTab(detach: bar != null && ReferenceEquals(sidebar, bar));
         menu = tabs;
         if (selected == QuestTab)
         {
+            int vanillaWidth = bar == null ? 0 : Math.Min(bar.Rect.Width,
+                QuestLayout.SidebarLimit(bar.Rect.Height, bar.CountChildren + 1, bar.AbsoluteSpacing));
+            var horizontal = bar?.Parent as GUILayoutGroup;
+            var innerHost = tabs.infoFrameHolder.Parent as GUILayoutGroup;
+            int vanillaGap = bar != null && innerHost != null ? Math.Max(0, innerHost.Rect.Left - bar.Rect.Right) : 0;
+            int vanillaMarginX = horizontal == null ? 0 : Math.Max(0, horizontal.Rect.Left - tabs.contentFrame.Rect.Left);
+            int vanillaMarginY = horizontal == null ? 0 : Math.Max(0, horizontal.Rect.Top - tabs.contentFrame.Rect.Top);
             tabs.contentFrame.RectTransform.Resize(new Vector2(.85f, .79f));
-            if (tabs.infoFrameHolder.Parent is GUILayoutGroup inner)
+            if (bar != null && vanillaWidth > 0 && horizontal != null)
             {
-                foreach (var sibling in inner.Children.Where(c => c != tabs.infoFrameHolder))
+                int cw = Math.Max(1, tabs.contentFrame.Rect.Width), ch = Math.Max(1, tabs.contentFrame.Rect.Height);
+                horizontal.RectTransform.RelativeSize = new Vector2(
+                    Math.Clamp((cw - 2 * vanillaMarginX) / (float)cw, 0.5f, 1f),
+                    Math.Clamp((ch - 2 * vanillaMarginY) / (float)ch, 0.5f, 1f));
+                // Keep outer margins and sidebar-to-list gap consistent with vanilla tabs despite the wider frame.
+                horizontal.RelativeSpacing = 0f;
+                horizontal.AbsoluteSpacing = Math.Max(2, vanillaGap / 2);
+                int width = Math.Max(1, horizontal.Rect.Width);
+                bar.RectTransform.RelativeSize = new Vector2((float)vanillaWidth / width, bar.RectTransform.RelativeSize.Y);
+                bar.RectTransform.MinSize = new Point(vanillaWidth, bar.RectTransform.MinSize.Y);
+                bar.RectTransform.MaxSize = new Point(vanillaWidth, bar.RectTransform.MaxSize.Y);
+                if (innerHost != null)
+                {
+                    innerHost.RectTransform.RelativeSize = new Vector2(
+                        Math.Max(0.1f, (width - vanillaWidth - horizontal.AbsoluteSpacing) / (float)width),
+                        innerHost.RectTransform.RelativeSize.Y);
+                }
+                horizontal.Recalculate();
+            }
+            if (innerHost != null)
+            {
+                foreach (var sibling in innerHost.Children.Where(c => c != tabs.infoFrameHolder))
                 {
                     sibling.Visible = false;
                     sibling.IgnoreLayoutGroups = true;
                 }
-                tabs.infoFrameHolder.RectTransform.Resize(inner.Rect.Size);
-                inner.Recalculate();
+                tabs.infoFrameHolder.RectTransform.RelativeSize = Vector2.One;
+                tabs.infoFrameHolder.RectTransform.Resize(innerHost.Rect.Size);
+                innerHost.Recalculate();
             }
             else
             {
                 tabs.infoFrameHolder.RectTransform.Resize(new Point(tabs.infoFrameHolder.Parent.Rect.Width, tabs.infoFrameHolder.Rect.Height));
             }
         }
-        if (tabs.tabButtons.FirstOrDefault()?.Parent is not GUILayoutGroup bar) { return; }
+        if (bar == null) { return; }
         tabIcon ??= new UISprite(new ContentXElement(Plugin.Package, new XElement("Sprite",
             new XAttribute("texture", "%ModDir%/Quests/quest-tab.png"),
-            new XAttribute("sourcerect", "0,0,65,65"), new XAttribute("maintainaspectratio", true), new XAttribute("tile", false))));
+            new XAttribute("sourcerect", "0,0,65,65"), new XAttribute("origin", "0.5,0.5"),
+            new XAttribute("maintainaspectratio", true), new XAttribute("tile", false))));
         AttachSidebar(bar, selected == QuestTab, () => tabs.SelectInfoFrameTab(QuestTab), tabIcon);
         tabs.tabButtons.Add(tabButton!);
     }
@@ -182,6 +214,7 @@ public static partial class QuestRuntime
             textColor: QuestStyle.Deep, font: GUIStyle.SmallFont, textAlignment: Alignment.Center)
             { Padding = Vector4.Zero, AutoScaleHorizontal = true, AutoScaleVertical = true, CanBeFocused = false };
         tabButton.OnAddedToGUIUpdateList += RefreshSidebar;
+        bar.Recalculate();
         RefreshSidebar(tabButton);
     }
 
@@ -210,18 +243,23 @@ public static partial class QuestRuntime
         if (GameMain.IsMultiplayer) { Request(QuestAction.Sync, "", 0, false); }
     }
 
-    internal static void ReleaseTab()
+    internal static void ReleaseTab(bool detach = true)
     {
         tabPanel?.Close();
         tabPanel = null;
-        if (tabButton != null) { menu?.tabButtons.Remove(tabButton); }
         if (tabButton != null)
         {
             tabButton.OnAddedToGUIUpdateList -= RefreshSidebar;
-            tabButton.Frame.sprites = null;
+            tabButton.OnClicked = null;
+            if (detach)
+            {
+                menu?.tabButtons.Remove(tabButton);
+                tabButton.Frame.sprites = null;
+                Detach(ref tabButton);
+            }
+            else { tabButton = null; }
         }
-        Detach(ref tabButton);
-        if (sidebar != null)
+        if (detach && sidebar != null)
         {
             sidebar.RectTransform.MaxSize = originalSidebarMax;
             sidebar.Recalculate();

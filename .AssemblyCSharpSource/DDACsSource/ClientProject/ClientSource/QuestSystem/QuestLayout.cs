@@ -53,3 +53,135 @@ internal sealed class QuestLayout
         return (new(0, 0, width - count - gap, height), new(width - count, 0, count, height));
     }
 }
+
+internal static class QuestRichText
+{
+    private static bool IsEndTag(ReadOnlySpan<char> tag) =>
+        tag.Equals("end", StringComparison.OrdinalIgnoreCase) || tag.Equals("color:end", StringComparison.OrdinalIgnoreCase);
+
+    internal static string Plain(string text)
+    {
+        if (string.IsNullOrEmpty(text) || text.IndexOf('‖') < 0) { return text; }
+        var sb = new System.Text.StringBuilder(text.Length);
+        for (int i = 0; i < text.Length;)
+        {
+            if (text[i] == '‖')
+            {
+                int end = text.IndexOf('‖', i + 1);
+                if (end >= 0) { i = end + 1; continue; }
+            }
+            sb.Append(text[i++]);
+        }
+        return sb.ToString();
+    }
+
+    internal static string CleanDescription(string text)
+    {
+        if (string.IsNullOrEmpty(text)) { return ""; }
+        var sb = new System.Text.StringBuilder(text.Length);
+        for (int i = 0; i < text.Length;)
+        {
+            char ch = text[i];
+            if (ch is '(' or '（')
+            {
+                int depth = 1, j = i + 1;
+                while (j < text.Length && depth > 0)
+                {
+                    if (text[j] == '‖')
+                    {
+                        int tagEnd = text.IndexOf('‖', j + 1);
+                        if (tagEnd >= 0) { j = tagEnd + 1; continue; }
+                    }
+                    if (text[j] is '(' or '（') { depth++; }
+                    else if (text[j] is ')' or '）') { depth--; }
+                    j++;
+                }
+                if (depth == 0) { i = j; continue; }
+            }
+            sb.Append(ch);
+            i++;
+        }
+        string stripped = StripEmptyTags(sb.ToString());
+        var lines = stripped.Replace("\r\n", "\n").Split('\n');
+        var kept = new List<string>(lines.Length);
+        foreach (string raw in lines)
+        {
+            string line = raw.Trim();
+            if (Plain(line).Trim().Length > 0) { kept.Add(line); }
+        }
+        return string.Join("\n", kept);
+    }
+
+    private static string StripEmptyTags(string text)
+    {
+        if (text.IndexOf('‖') < 0) { return text; }
+        while (true)
+        {
+            var sb = new System.Text.StringBuilder(text.Length);
+            bool changed = false;
+            for (int i = 0; i < text.Length;)
+            {
+                if (text[i] == '‖')
+                {
+                    int openEnd = text.IndexOf('‖', i + 1);
+                    if (openEnd > i + 1 && !IsEndTag(text.AsSpan(i + 1, openEnd - i - 1)))
+                    {
+                        int scan = openEnd + 1;
+                        while (scan < text.Length && char.IsWhiteSpace(text[scan])) { scan++; }
+                        if (scan < text.Length && text[scan] == '‖')
+                        {
+                            int closeEnd = text.IndexOf('‖', scan + 1);
+                            if (closeEnd > scan + 1 && IsEndTag(text.AsSpan(scan + 1, closeEnd - scan - 1)))
+                            {
+                                i = closeEnd + 1;
+                                changed = true;
+                                continue;
+                            }
+                        }
+                    }
+                }
+                sb.Append(text[i++]);
+            }
+            if (!changed) { return sb.ToString(); }
+            text = sb.ToString();
+        }
+    }
+
+    internal static string Truncate(string text, int keepVisible, bool ellipsis)
+    {
+        if (text.IndexOf('‖') < 0)
+        {
+            string cut = text.Length <= keepVisible ? text : text[..Math.Max(0, keepVisible)];
+            return ellipsis ? cut + "..." : cut;
+        }
+        var sb = new System.Text.StringBuilder(text.Length + 8);
+        int visible = 0, openTags = 0;
+        for (int i = 0; i < text.Length;)
+        {
+            if (text[i] == '‖')
+            {
+                int end = text.IndexOf('‖', i + 1);
+                if (end > i)
+                {
+                    if (IsEndTag(text.AsSpan(i + 1, end - i - 1)))
+                    {
+                        if (openTags > 0) { openTags--; sb.Append(text, i, end - i + 1); }
+                    }
+                    else if (visible < keepVisible)
+                    {
+                        openTags++;
+                        sb.Append(text, i, end - i + 1);
+                    }
+                    i = end + 1;
+                    continue;
+                }
+            }
+            if (visible >= keepVisible) { break; }
+            sb.Append(text[i++]);
+            visible++;
+        }
+        if (ellipsis) { sb.Append("..."); }
+        for (int t = 0; t < openTags; t++) { sb.Append("‖end‖"); }
+        return sb.ToString();
+    }
+}
