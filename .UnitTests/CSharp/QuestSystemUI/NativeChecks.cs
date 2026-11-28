@@ -335,6 +335,11 @@ internal static class NativeChecks
                     Select("sp_break_embargo");
                     var reputationCards = body.Content.FindChild("rewards").Children.OfType<GUIFrame>()
                         .Where(c => Equals(c.UserData, "rewardstat")).ToArray();
+                    var allBreakCards = body.Content.FindChild("rewards").Children.OfType<GUIFrame>()
+                        .Where(c => c.UserData is "rewardstat" or "rewarditem" or "rewardunlock").ToArray();
+                    Check(allBreakCards.Length == 5 && allBreakCards[^1].Rect.Width == allBreakCards[0].Rect.Width &&
+                        allBreakCards[^1].Rect.Left == allBreakCards[0].Rect.Left,
+                        "odd last reward card keeps uniform two-column width instead of stretching");
                     Check(reputationCards.Length >= 4 && reputationCards[2].Rect.Height == reputationCards[3].Rect.Height &&
                         reputationCards[2].Rect.Top == reputationCards[3].Rect.Top, "two faction rewards share one row");
                     foreach (var (index, amount, faction, tone) in new[] { (2, "+4", "木星分离派", "Green"), (3, "-2", "木卫二联盟", "Red") })

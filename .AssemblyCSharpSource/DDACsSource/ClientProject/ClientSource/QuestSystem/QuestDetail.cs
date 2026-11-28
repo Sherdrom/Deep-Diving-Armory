@@ -142,7 +142,8 @@ internal sealed partial class QuestPanel
             if (delivery)
             {
                 var prefab = ItemPrefab.FindByIdentifier(o.Target.ToIdentifier()) as ItemPrefab;
-                string itemName = prefab?.Name.Value ?? o.Target, itemDesc = QuestRichText.CleanDescription(prefab?.Description.Value ?? "");
+                string itemName = prefab?.Name.Value ?? o.Target, rawDesc = prefab?.Description.Value ?? "";
+                string itemDesc = QuestRichText.CleanDescription(rawDesc);
                 int stock = QuestRuntime.State.Stock.GetValueOrDefault(o.Target);
                 string caption = handIn ? Text.Ui(complete ? "handedin" : "handin") : "";
                 string stockText = handIn && !complete ? Text.Ui("stock").Replace("[count]", stock.ToString()) : "";
@@ -174,7 +175,7 @@ internal sealed partial class QuestPanel
                 var itemSlot = Surface(row, new(p, itemY + (itemH - slot) / 2, slot, slot), Deep, Color.Lerp(Edge, color, .55f));
                 itemSlot.UserData = "itemslot";
                 itemSlot.CanBeFocused = true;
-                itemSlot.ToolTip = Rich(itemDesc.Length > 0 ? itemName + "\n" + itemDesc : itemName);
+                itemSlot.ToolTip = Rich(rawDesc.Length > 0 ? itemName + "\n" + rawDesc : itemName);
                 DrawItemIcon(itemSlot, prefab);
                 if (handIn)
                 {
@@ -265,9 +266,10 @@ internal sealed partial class QuestPanel
         foreach (var item in q.Rewards.Items)
         {
             var prefab = ItemPrefab.FindByIdentifier(item.Id.ToIdentifier()) as ItemPrefab;
-            string name = prefab?.Name.Value ?? item.Id, desc = QuestRichText.CleanDescription(prefab?.Description.Value ?? "");
+            string name = prefab?.Name.Value ?? item.Id, rawDesc = prefab?.Description.Value ?? "";
+            string desc = QuestRichText.CleanDescription(rawDesc);
             string title = name + " ×" + item.Count;
-            cards.Add(new("rewarditem", title, "", desc, "", Amber, Tile, prefab, desc.Length > 0 ? title + "\n" + desc : title));
+            cards.Add(new("rewarditem", title, "", desc, "", Amber, Tile, prefab, rawDesc.Length > 0 ? title + "\n" + rawDesc : title));
         }
         if (q.Rewards.Trust > 0)
         {
@@ -291,15 +293,13 @@ internal sealed partial class QuestPanel
         int line = Math.Max(12, layout.Row * 2 / 3);
         int textPad = Math.Max(3, p / 2);
         int cardH = Math.Max(iconBox + 2 * p, textPad * 2 + line * 2);
-        for (int i = 0; i < cards.Count;)
+        for (int i = 0; i < cards.Count; i += 2)
         {
-            bool spanTwo = i + 1 == cards.Count;
-            int rowCount = spanTwo ? 1 : 2;
             var rowBox = new Box(p, y, width, cardH);
-            for (int col = 0; col < rowCount; col++)
+            for (int col = 0; col < 2 && i + col < cards.Count; col++)
             {
                 var card = cards[i + col];
-                var cell = rowBox.Cell(col, rowCount, p);
+                var cell = rowBox.Cell(col, 2, p);
                 var frame = Surface(block, cell, card.Fill, Edge);
                 frame.UserData = card.Kind;
                 frame.CanBeFocused = true;
@@ -331,7 +331,6 @@ internal sealed partial class QuestPanel
                     Label(frame, new(metaX, subY, metaW, Math.Max(1, cardH - subY - textPad)), Fit(card.Subtitle, GUIStyle.SmallFont, metaW), Sub);
                 }
             }
-            i += rowCount;
             y += cardH + p;
         }
         Finish(block, y);
