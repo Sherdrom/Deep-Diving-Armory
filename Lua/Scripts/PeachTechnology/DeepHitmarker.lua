@@ -151,7 +151,7 @@ local function GetTurretCrosshairPosition(instance)
     end
 
     local itemPos = screen.Cam.WorldToScreen(instance.item.WorldPosition)
-    local rotation = instance.Rotation
+    local rotation = instance.BarrelRotation
     -- 屏幕系 Y 向下，与原版一致使用 (cos, sin)，勿沿用世界系旋转的 -sin
     local turretDir = Vector2(math.cos(rotation), math.sin(rotation))
     local mouseDist = Vector2.Distance(itemPos, PlayerInput.MousePosition)
