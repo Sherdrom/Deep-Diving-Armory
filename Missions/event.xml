@@ -759,8 +759,8 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_koishi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_alice" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
+      <!--<SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_alice" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="1" />-->
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_luoweier" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_xiaohua" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
