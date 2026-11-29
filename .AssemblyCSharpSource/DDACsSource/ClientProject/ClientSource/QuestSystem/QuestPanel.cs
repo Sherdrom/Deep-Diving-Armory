@@ -82,7 +82,7 @@ internal sealed partial class QuestPanel : GUIFrame
             Surface(this, layout.Left, Panel, Edge, inner: true);
             Surface(this, layout.Right, Panel, Edge, inner: true);
             publisherRow = Surface(this, layout.Publisher, Panel);
-            filters = Enumerable.Range(0, 4).Select(i => Button(this, layout.Filters.Cell(i, 4, layout.Padding), "",
+            filters = Enumerable.Range(0, 3).Select(i => Button(this, layout.Filters.Cell(i, 3, layout.Padding), "",
                 () => { filter = i; listDirty = true; })).ToArray();
             list = Scroll(this, layout.List);
             var foot = Surface(this, layout.Summary, Tile, Edge);
@@ -140,22 +140,24 @@ internal sealed partial class QuestPanel : GUIFrame
         Publishers(entries.Where(e => e.Status == QuestStatus.Ready).Select(e => e.Quest.Npc).ToHashSet());
         string? owner = publisher?.Id ?? npcFilter;
         var scoped = entries.Where(e => owner == null || e.Quest.Npc == owner).ToArray();
-        QuestStatus[] byFilter = [QuestStatus.Ready, QuestStatus.Active, QuestStatus.Available];
-        int[] counts = [scoped.Length, .. byFilter.Select(s => scoped.Count(e => e.Status == s))];
-        string[] keys = ["all", "ready", "active", "available"];
+        bool InAll(QuestStatus status) => status is QuestStatus.Active or QuestStatus.Ready ||
+            (publisher != null && status == QuestStatus.Available);
+        QuestStatus[] byFilter = [QuestStatus.Ready, QuestStatus.Completed];
+        int[] counts = [scoped.Count(e => InAll(e.Status)), .. byFilter.Select(s => scoped.Count(e => e.Status == s))];
+        string[] keys = ["all", "ready", "archived"];
         for (int i = 0; i < filters.Length; i++)
         {
             var b = filters[i];
             b.Text = Text.Ui(keys[i]) + " " + counts[i];
             Paint(b, filter == i, i == 0 ? Focus : Tone(byFilter[i - 1]));
         }
-        var visible = scoped.Where(e => filter == 0 || e.Status == byFilter[filter - 1]).ToArray();
+        var visible = scoped.Where(e => filter == 0 ? InAll(e.Status) : e.Status == byFilter[filter - 1]).ToArray();
         if (!visible.Any(e => e.Quest.Id == selected)) { selected = visible.FirstOrDefault().Quest?.Id; body.BarScroll = 0; }
         FillScroll(list, () =>
         {
             foreach (var (quest, status) in visible) { AddCard(quest, status); }
         });
-        summary.Text = Text.Ui("accepted") + "  " + (counts[1] + counts[2]);
+        summary.Text = Text.Ui("accepted") + "  " + (scoped.Count(e => e.Status == QuestStatus.Active) + counts[1]);
         readySummary.Text = Text.Ui("ready") + "  " + counts[1];
         readySummary.TextColor = counts[1] > 0 ? Green : Dim;
     }
@@ -233,6 +235,18 @@ internal sealed partial class QuestPanel : GUIFrame
 
     internal void RevealTracked()
     {
+        if (QuestRuntime.Tracked is { } tracked && QuestRuntime.Rules.Quests.TryGetValue(tracked, out var quest))
+        {
+            int target = Status(quest) == QuestStatus.Ready ? 1 : 0;
+            if (filter != target || npcFilter != null || selected != tracked)
+            {
+                filter = target;
+                npcFilter = null;
+                selected = tracked;
+                listDirty = true;
+                Refresh();
+            }
+        }
         if (list.ScrollBarVisible && list.Content.FindChild(QuestRuntime.Tracked) is { } card)
         {
             list.RecalculateChildren();

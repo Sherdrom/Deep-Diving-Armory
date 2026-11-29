@@ -7,6 +7,7 @@
   <dda.quest.ui.ready>Ready</dda.quest.ui.ready>
   <dda.quest.ui.active>Active</dda.quest.ui.active>
   <dda.quest.ui.available>Available</dda.quest.ui.available>
+  <dda.quest.ui.archived>Archived</dda.quest.ui.archived>
   <dda.quest.ui.locked>Locked</dda.quest.ui.locked>
   <dda.quest.ui.completed>Completed</dda.quest.ui.completed>
   <dda.quest.ui.publishers>All publishers</dda.quest.ui.publishers>

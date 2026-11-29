@@ -5,8 +5,9 @@
   <dda.quest.ui.close>关闭</dda.quest.ui.close>
   <dda.quest.ui.all>全部</dda.quest.ui.all>
   <dda.quest.ui.ready>可交</dda.quest.ui.ready>
-  <dda.quest.ui.active>进行</dda.quest.ui.active>
+  <dda.quest.ui.active>进行中</dda.quest.ui.active>
   <dda.quest.ui.available>可接</dda.quest.ui.available>
+  <dda.quest.ui.archived>已归档</dda.quest.ui.archived>
   <dda.quest.ui.locked>未解锁</dda.quest.ui.locked>
   <dda.quest.ui.completed>已完成</dda.quest.ui.completed>
   <dda.quest.ui.publishers>全部发布者</dda.quest.ui.publishers>

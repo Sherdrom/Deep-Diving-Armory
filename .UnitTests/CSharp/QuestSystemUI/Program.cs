@@ -161,8 +161,8 @@ foreach (var size in new[] { (960, 540), (1280, 720), (1920, 1080), (2560, 1440)
             Check(side > 0 && 6 * side + 5 * gap <= height, "six square sidebar buttons fit");
             Check(l.Left.Y == l.Right.Y && l.Left.Bottom == l.Right.Bottom && l.Left.Right < l.Right.X, "panel bounds");
             Check(l.Summary.Bottom == l.Actions.Bottom && l.List.Bottom < l.Summary.Y && l.List.Height > 0, "footer alignment");
-            var cells = Enumerable.Range(0, 4).Select(i => l.Filters.Cell(i, 4, l.Padding)).ToArray();
-            Check(cells[0].X == l.List.X && cells[^1].Right == l.List.Right && cells.Max(c => c.Width) - cells.Min(c => c.Width) <= 1, "equal filters");
+            var cells = Enumerable.Range(0, 3).Select(i => l.Filters.Cell(i, 3, l.Padding)).ToArray();
+            Check(cells[0].X == l.List.X && cells[^1].Right == l.List.Right && cells.Max(c => c.Width) - cells.Min(c => c.Width) <= 1, "three equal filters");
             Check(l.Header.X == l.Body.X && l.Header.Right == l.Actions.Right && l.Body.Height > 0, "detail edges");
             var (a, m) = QuestLayout.Sender(l.Header.Width, l.Header.Height, l.Gap);
             Check(a.Width == a.Height && a.Right < m.X && m.Right == l.Header.Width, "avatar separation");

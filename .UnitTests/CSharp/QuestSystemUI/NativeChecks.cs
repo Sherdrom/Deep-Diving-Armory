@@ -217,11 +217,17 @@ internal static class NativeChecks
             runtime.GetField("tabIcon", flags)!.SetValue(null, null);
         }
         StubPortraits();
+        var journal = new DeepDivingArmory.Quests.QuestState();
+        journal.Active["co_pirate_patrol"] = new();
+        journal.Active["typhoon_powder_stock"] = new();
+        journal.Active["gunsmith_scrap_plates"] = new() { ["steel"] = 3, ["plastic"] = 2 };
+        journal.Completed.Add("dda_route_slip");
         foreach (var dimensions in new[] { new Point(680, 400), new Point(1152, 680), new Point(1680, 960) })
         {
             var host = new GUIFrame(new RectTransform(dimensions), style: null);
             foreach (string? npc in new string?[] { null, "benzene", "peachhat" })
             {
+                runtime.GetProperty("State", flags)!.SetValue(null, Module("QuestState").GetMethod("Read", flags)!.Invoke(null, [journal.Write(true)]));
                 var panelType = Module("QuestPanel");
                 var panel = Activator.CreateInstance(panelType, flags, null, [host, npc == null ? null : npcs[npc], (ushort)0, true], null)!;
                 var list = (GUIListBox)Field(panel, "list")!;
@@ -291,7 +297,8 @@ internal static class NativeChecks
                     Check(thumbs.Length >= 3 && thumbs[1].ToolTip.SanitizedString.Value.Contains("桃帽"), "all and named publishers");
                     thumbs[1].OnClicked(thumbs[1], null);
                     panelType.GetMethod("Refresh", flags)!.Invoke(panel, null);
-                    Check(list.Content.CountChildren == 8 && filters[0].Text.Value.Contains("8"), "publisher scopes cards and counters");
+                    Check(list.Content.CountChildren == 1 && Equals(list.Content.Children.Single().UserData, "typhoon_powder_stock") &&
+                        filters[0].Text.Value == "全部 1", "journal publisher filter still excludes unaccepted offers");
                     var all = publishers.Children.OfType<GUIButton>().First();
                     all.OnClicked(all, null);
                     panelType.GetMethod("Refresh", flags)!.Invoke(panel, null);
@@ -302,7 +309,25 @@ internal static class NativeChecks
                     r.GetAllChildren<GUITextBlock>().Count(label => label.Text.SanitizedString.Value.Length > 0) >= 4), "structured task cards and tooltips");
                 Check(rows.Count(r => r.Selected) == 1 && Equals(rows.Single(r => r.Selected).UserData, Field(panel, "selected")) &&
                     filters[0].Text.Value.Contains(rows.Length.ToString()), "filter count and selected card");
-                Check(rows.Length == (npc == null ? 48 : npc == "benzene" ? 9 : 8), "mode-scoped list");
+                string[] expectedAll = npc switch
+                {
+                    "benzene" => ["gunsmith_plastic_test", "gunsmith_scrap_plates"],
+                    "peachhat" => ["typhoon_dock_run", "typhoon_powder_stock"],
+                    _ => ["co_pirate_patrol", "typhoon_powder_stock", "gunsmith_scrap_plates"]
+                };
+                Check(filters[0].Selected && rows.Select(r => (string)r.UserData).ToHashSet().SetEquals(expectedAll), "default All scope");
+                string[][] categories = [expectedAll, npc == "peachhat" ? [] : ["gunsmith_scrap_plates"], npc == null ? ["dda_route_slip"] : []];
+                string[] captions = ["全部", "可交", "已归档"];
+                Check(filters.Length == captions.Length, "three categories");
+                foreach (int i in new[] { 1, 2, 0 })
+                {
+                    filters[i].OnClicked(filters[i], filters[i].UserData);
+                    panelType.GetMethod("Refresh", flags)!.Invoke(panel, null);
+                    Check(filters[i].Text.Value == captions[i] + " " + categories[i].Length &&
+                        list.Content.Children.Select(c => (string)c.UserData).ToHashSet().SetEquals(categories[i]),
+                        "category rows and count " + captions[i]);
+                }
+                rows = list.Content.Children.OfType<GUIButton>().ToArray();
                 rows[^1].OnClicked(rows[^1], rows[^1].UserData);
                 panelType.GetMethod("Refresh", flags)!.Invoke(panel, null);
                 Check(ReferenceEquals(list, Field(panel, "list")) && Equals(Field(panel, "selected"), rows[^1].UserData), "selection keeps controls");
@@ -313,7 +338,7 @@ internal static class NativeChecks
                 {
                     void Refresh() => panelType.GetMethod("Refresh", flags)!.Invoke(panel, null);
                     var active = new DeepDivingArmory.Quests.QuestState();
-                    foreach (string id in new[] { "gunsmith_plastic_test", "co_pirate_bounty", "dda_tide_gauge" }) { active.Active[id] = new(); }
+                    foreach (string id in new[] { "gunsmith_plastic_test", "co_pirate_bounty", "dda_tide_gauge", "sp_break_embargo" }) { active.Active[id] = new(); }
                     void UpdateState(int revision)
                     {
                         var snapshot = Module("QuestState").GetMethod("Read", flags)!.Invoke(null, [active.Write(true)]);
