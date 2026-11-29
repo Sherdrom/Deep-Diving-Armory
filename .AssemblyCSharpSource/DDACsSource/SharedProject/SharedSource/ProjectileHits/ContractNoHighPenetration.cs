@@ -51,7 +51,7 @@ internal static class ContractNoHighPenetration
             if (item.ParentInventory is not ItemInventory { Container: VirtualizedMagazine magazine } ||
                 !ItemPrefab.Prefabs.TryGet(magazine.TopIdentifier, out prefab)) { return true; }
         }
-        if (prefab.ContentPackage?.Name != "Deep-Diving-Armory") { return true; }
+        if (prefab.ContentPackage?.Name is not ("Deep-Diving-Armory" or SupporterPack.Name)) { return true; }
 
         if (hits is { Count: > 0 })
         {

@@ -19,7 +19,7 @@ internal static partial class NoProjectileConsume
     }
 
     private static bool Scoped(Item weapon) =>
-        weapon.ContentPackage == Plugin.Package && weapon.Prefab.Identifier != excluded;
+        SupporterPack.Owns(weapon.ContentPackage, Plugin.Package) && weapon.Prefab.Identifier != excluded;
 
     private static bool Live(Item? item) => item is { Removed: false, IsInRemoveQueue: false };
 

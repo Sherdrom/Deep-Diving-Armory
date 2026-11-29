@@ -36,7 +36,7 @@ internal static class Plugin
     {
         // VCE reuses the projectile in its magazine. RemoveContained would clear that ownership.
         if (projectile.Container is { } magazine && magazine != weapon &&
-            weapon.ContentPackage == ownerPackage && projectile.GetComponent<VirtualizedProjectile>() != null) { return; }
+            DeepDivingArmory.SupporterPack.Owns(weapon.ContentPackage, ownerPackage) && projectile.GetComponent<VirtualizedProjectile>() != null) { return; }
         weapon.RemoveContained(projectile);
     }
 

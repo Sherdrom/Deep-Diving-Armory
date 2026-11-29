@@ -100,6 +100,9 @@ internal static class NoProjectileConsumeTests
         weapon.Item.Prefab.ContentPackage = new("foreign");
         Capture(round);
         Check(NP.AllowDrop(item), "foreign package");
+        weapon.Item.Prefab.ContentPackage = new("Deep-Diving-Armory-Supporter-Pack");
+        Capture(round);
+        Check(!NP.AllowDrop(item), "supporter pack weapon");
         weapon.Item.Prefab.ContentPackage = DeepDivingArmory.Plugin.Package;
         item.ParentInventory = new ItemInventory(1) { Owner = weapon.Item };
         Capture(round);

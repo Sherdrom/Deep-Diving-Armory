@@ -11,5 +11,6 @@
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/ServerProject/ServerSource/DeepAmmoLoader/*.cs" />
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/ProjectileHits/*.cs" Exclude="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/ProjectileHits/ProjectilePatches.cs" />
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/NoProjectileConsume/NoProjectileConsume.cs" />
+    <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/SupporterPack.cs" />
   </ItemGroup>
 </Project>
