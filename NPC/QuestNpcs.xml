@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<npcsets>
+  <npcset identifier="dda_quest_npcs">
+    <!-- “台风大百货” 桃帽 -->
+    <npc identifier="dda_npc_peachhat" job="watchman" tags="dda_quest_npc,dda_npc_peachhat" healthmultiplier="5" behavior="StayInHull">
+      <ItemSet commonness="1">
+        <Item identifier="idcard" equip="true" />
+        <Item identifier="headset" equip="true" />
+        <Item identifier="baseballcap" equip="true" />
+        <Item identifier="crewchiefclothes" equip="true" />
+        <Item identifier="divingmask">
+          <Item identifier="oxygentank" />
+        </Item>
+      </ItemSet>
+    </npc>
+
+    <!-- “枪匠” 氧化苯 -->
+    <npc identifier="dda_npc_benzene" job="mechanic" tags="dda_quest_npc,dda_npc_benzene" healthmultiplier="5" behavior="StayInHull">
+      <ItemSet commonness="1">
+        <Item identifier="idcard" equip="true" />
+        <Item identifier="headset" equip="true" />
+        <Item identifier="commonerclothes5" equip="true" />
+        <Item identifier="toolbelt" equip="true">
+          <Item identifier="wrench" />
+          <Item identifier="screwdriver" />
+        </Item>
+        <Item identifier="divingmask">
+          <Item identifier="oxygentank" />
+        </Item>
+      </ItemSet>
+    </npc>
+
+    <!-- 艾琳·斯特林上校（木卫二联盟） -->
+    <npc identifier="dda_npc_sterling" job="captain" tags="dda_quest_npc,dda_npc_sterling" healthmultiplier="5" behavior="StayInHull">
+      <Character speciesname="human" gender="female">
+        <Job identifier="captain" />
+      </Character>
+      <ItemSet commonness="1">
+        <Item identifier="idcard" equip="true" />
+        <Item identifier="headset" equip="true" />
+        <Item identifier="captainscap1" equip="true" />
+        <Item identifier="captainsuniform1" equip="true" />
+        <Item identifier="divingmask">
+          <Item identifier="oxygentank" />
+        </Item>
+      </ItemSet>
+    </npc>
+
+    <!-- 政委 娜塔莉亚（木星分离派） -->
+    <npc identifier="dda_npc_natalia" job="captain" tags="dda_quest_npc,dda_npc_natalia" healthmultiplier="5" behavior="StayInHull">
+      <Character speciesname="human" gender="female">
+        <Job identifier="captain" />
+      </Character>
+      <ItemSet commonness="1">
+        <Item identifier="idcard" equip="true" />
+        <Item identifier="headset" equip="true" />
+        <Item identifier="piratecaptainhat" equip="true" />
+        <Item identifier="separatistcommoner3" equip="true" />
+        <Item identifier="divingmask">
+          <Item identifier="oxygentank" />
+        </Item>
+      </ItemSet>
+    </npc>
+
+    <!-- 马库斯·哈兰德博士（联盟防护研究所） -->
+    <npc identifier="dda_npc_harland" job="medicaldoctor" tags="dda_quest_npc,dda_npc_harland" healthmultiplier="5" behavior="StayInHull">
+      <Character speciesname="human" gender="male">
+        <Job identifier="medicaldoctor" />
+      </Character>
+      <ItemSet commonness="1">
+        <Item identifier="idcard" equip="true" />
+        <Item identifier="headset" equip="true" />
+        <Item identifier="medicalofficerclothes" equip="true" />
+        <Item identifier="divingmask">
+          <Item identifier="oxygentank" />
+        </Item>
+      </ItemSet>
+    </npc>
+
+    <!-- D.D.A. 轮值对接员（深潜武装） -->
+    <npc identifier="dda_npc_liaison" job="securityofficer" tags="dda_quest_npc,dda_npc_liaison" healthmultiplier="5" behavior="StayInHull">
+      <ItemSet commonness="1">
+        <Item identifier="idcard" equip="true" />
+        <Item identifier="headset" equip="true" />
+        <Item identifier="green_combat_suit" equip="true" />
+        <Item identifier="deep_half_face_towel" equip="true" />
+        <Item identifier="divingmask">
+          <Item identifier="oxygentank" />
+        </Item>
+      </ItemSet>
+    </npc>
+  </npcset>
+</npcsets>

@@ -10,7 +10,8 @@ public static partial class QuestRuntime
     private static readonly Dictionary<string, Sprite?> portraits = [];
     private static QuestPanel? tabPanel, dialoguePanel;
     private static GUIMessageBox? dialog;
-    private static GUIButton? tabButton, conversationButton, campaignButton;
+    private static GUIButton? tabButton;
+    private static (GUIMessageBox Box, ushort ActionId, Character Speaker, int[] OpenOptions)? conversation;
     private static TabMenu? menu;
     private static GUILayoutGroup? sidebar;
     private static Point originalSidebarMax;
@@ -85,8 +86,7 @@ public static partial class QuestRuntime
         if (dialog != null && (dialog.Closed || !GUIMessageBox.MessageBoxes.Contains(dialog) ||
             (dialogueSpeaker != 0 && (Entity.FindEntityByID(dialogueSpeaker) is not Character npc ||
                 npc.IsDead || !InReach(Character.Controlled, npc))))) { CloseDialogue(); }
-        if (conversationButton != null && !ConversationAction.IsDialogOpen) { Detach(ref conversationButton); }
-        if (campaignButton != null && GameMain.GameSession?.Campaign?.ShowCampaignUI != true) { Detach(ref campaignButton); }
+        if (conversation is { } c && (c.Box.Closed || !GUIMessageBox.MessageBoxes.Contains(c.Box))) { conversation = null; }
         if (Screen.Selected == GameMain.GameScreen && GameMain.GameSession != null && !DebugConsole.IsOpen &&
             GUI.KeyboardDispatcher?.Subscriber is not GUITextBox && !GUI.PauseMenuOpen &&
             PluginSettings.GetKey("QuestMenu", Keys.J).IsHit())
@@ -281,32 +281,33 @@ public static partial class QuestRuntime
         button = null;
     }
 
-    internal static void AddConversation(GUIListBox parent, Character speaker)
+    private static ushort? ConversationId(GUIMessageBox box) => box.UserData switch
     {
-        Detach(ref conversationButton);
-        if (Match(speaker) is not { } npc || parent.Content.Children.LastOrDefault() is not GUILayoutGroup message ||
-            message.GetChild<GUILayoutGroup>() is not { } options) { return; }
-        // Leave the native option array intact so its network response indices stay valid.
-        conversationButton = Entry(new RectTransform(new Point(options.Rect.Width, GUI.IntScale(32)), options.RectTransform,
-            isFixedSize: true), npc, speaker.ID);
-        int height = options.Children.Sum(c => c.Rect.Height + options.AbsoluteSpacing) + GUI.IntScale(16);
-        options.RectTransform.MinSize = new Point(0, height);
-        message.RectTransform.MinSize = options.RectTransform.MinSize;
-        options.Recalculate();
-        message.Recalculate();
+        Pair<string, ushort> { First: "ConversationAction" } data => data.Second,
+        "ConversationAction" => ConversationAction.lastActiveAction?.Identifier,
+        _ => null
+    };
+
+    internal static void TrackConversation(Character speaker, IEnumerable<string> options, int[] closingOptions,
+        ConversationAction? actionInstance, ushort? actionId)
+    {
+        if (ConversationAction.lastMessageBox is not { Closed: false } box ||
+            (actionId ?? actionInstance?.Identifier) is not ushort id || ConversationId(box) != id) { return; }
+        if (conversation is { } previous && previous.Box == box && previous.ActionId == id) { return; }
+        conversation = null;
+        if (Match(speaker) == null) { return; }
+        var keys = options.ToArray();
+        var indices = closingOptions.Where(i => i >= 0 && i < keys.Length && keys[i] == "dda.quest.dialog.open_contracts").ToArray();
+        if (indices.Length > 0) { conversation = (box, id, speaker, indices); }
     }
 
-    internal static void AddCampaign(CampaignUI ui, CampaignMode.InteractionType tab, Character? speaker)
+    internal static void OnOptionClosed(GUIMessageBox box, object option)
     {
-        Detach(ref campaignButton);
-        if (Match(speaker) is not { } npc || ui.GetTabContainer(tab) is not { } parent) { return; }
-        campaignButton = Entry(new RectTransform(new Point(GUI.IntScale(150), GUI.IntScale(34)), parent.RectTransform, Anchor.BottomCenter)
-        { AbsoluteOffset = new Point(0, GUI.IntScale(6)) }, npc, speaker!.ID);
+        if (conversation is not { } c || c.Box != box) { return; }
+        conversation = null;
+        if (ConversationId(box) == c.ActionId && option is int index && c.OpenOptions.Contains(index) && Match(c.Speaker) is { } npc)
+        { OpenDialogue(npc, c.Speaker.ID, false); }
     }
-
-    private static GUIButton Entry(RectTransform rect, Publisher npc, ushort entity) =>
-        new(rect, QuestPanel.Text.Ui("tab"), style: "GUIButtonSmall")
-        { OnClicked = (_, _) => { OpenDialogue(npc, entity, false); return true; } };
 
     static partial void ClearSide()
     {
@@ -322,8 +323,7 @@ public static partial class QuestRuntime
             }
             else { TabMenu.SelectedTab = TabMenu.InfoFrameTab.Crew; }
         }
-        Detach(ref conversationButton);
-        Detach(ref campaignButton);
+        conversation = null;
         foreach (var sprite in portraits.Values) { sprite?.Remove(); }
         portraits.Clear();
         tabIcon?.Sprite.Remove();
@@ -352,8 +352,12 @@ internal static class QuestEntrances
     private static void Selected(TabMenu __instance, TabMenu.InfoFrameTab selectedTab) => QuestRuntime.ShowTab(__instance, selectedTab);
     [HarmonyPrefix, HarmonyPatch(typeof(TabMenu), nameof(TabMenu.OnClose))]
     private static void Closed() => QuestRuntime.ReleaseTab();
-    [HarmonyPostfix, HarmonyPatch(typeof(ConversationAction), nameof(ConversationAction.CreateConversation))]
-    private static void Conversation(GUIListBox parentBox, Character speaker) => QuestRuntime.AddConversation(parentBox, speaker);
-    [HarmonyPostfix, HarmonyPatch(typeof(CampaignUI), nameof(CampaignUI.SelectTab))]
-    private static void Interaction(CampaignUI __instance, CampaignMode.InteractionType tab, Character npc) => QuestRuntime.AddCampaign(__instance, tab, npc);
+    [HarmonyPostfix, HarmonyPatch(typeof(ConversationAction), nameof(ConversationAction.CreateDialog),
+        [typeof(LocalizedString), typeof(Character), typeof(IEnumerable<string>), typeof(int[]), typeof(string),
+         typeof(ConversationAction), typeof(ushort?), typeof(bool), typeof(ConversationAction.DialogTypes), typeof(bool), typeof(bool)])]
+    private static void Conversation(Character speaker, IEnumerable<string> options, int[] closingOptions, ConversationAction? actionInstance, ushort? actionId)
+        => QuestRuntime.TrackConversation(speaker, options, closingOptions, actionInstance, actionId);
+    // Vanilla binds this overload to closing options after selecting locally or sending the network response.
+    [HarmonyPostfix, HarmonyPatch(typeof(GUIMessageBox), nameof(GUIMessageBox.Close), [typeof(GUIButton), typeof(object)])]
+    private static void OptionClosed(GUIMessageBox __instance, object obj) => QuestRuntime.OnOptionClosed(__instance, obj);
 }

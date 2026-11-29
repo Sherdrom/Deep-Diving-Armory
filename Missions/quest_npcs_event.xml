@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Randomevents>
+  <EventPrefabs>
+    <!-- 桃帽：台风移动城市专属任务 NPC（无限循环对话） -->
+    <ScriptedEvent identifier="dda_quest_event_peachhat">
+      <SpawnAction npcsetidentifier="dda_quest_npcs" npcidentifier="dda_npc_peachhat" targettag="dda_npc_peachhat" spawnlocation="Outpost" spawnpointtype="Path" />
+      <GodModeAction targettag="dda_npc_peachhat" enabled="true" />
+      <TagAction criteria="player" tag="player" />
+      <Label name="loop" />
+      <NPCWaitAction npctag="dda_npc_peachhat" wait="false" />
+      <ClearTagAction tag="triggerer_player" />
+      <TriggerAction target1tag="dda_npc_peachhat" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
+      <NPCWaitAction npctag="dda_npc_peachhat" wait="true" />
+      <ConversationAction speakertag="dda_npc_peachhat" targettag="triggerer_player" text="dda.quest.dialog.peachhat.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+        <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+        <Option text="dda.quest.dialog.peachhat.ask">
+          <ConversationAction speakertag="dda_npc_peachhat" targettag="triggerer_player" text="dda.quest.dialog.peachhat.info" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+            <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+            <Option text="dda.quest.dialog.leave" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+          </ConversationAction>
+        </Option>
+        <Option text="dda.quest.dialog.leave" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+      </ConversationAction>
+      <GoTo name="loop" />
+    </ScriptedEvent>
+
+    <!-- 氧化苯：中立军械工坊专属任务 NPC（无限循环对话） -->
+    <ScriptedEvent identifier="dda_quest_event_benzene">
+      <SpawnAction npcsetidentifier="dda_quest_npcs" npcidentifier="dda_npc_benzene" targettag="dda_npc_benzene" spawnlocation="Outpost" spawnpointtype="Path" />
+      <GodModeAction targettag="dda_npc_benzene" enabled="true" />
+      <TagAction criteria="player" tag="player" />
+      <Label name="loop" />
+      <NPCWaitAction npctag="dda_npc_benzene" wait="false" />
+      <ClearTagAction tag="triggerer_player" />
+      <TriggerAction target1tag="dda_npc_benzene" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
+      <NPCWaitAction npctag="dda_npc_benzene" wait="true" />
+      <ConversationAction speakertag="dda_npc_benzene" targettag="triggerer_player" text="dda.quest.dialog.benzene.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+        <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+        <Option text="dda.quest.dialog.benzene.ask">
+          <ConversationAction speakertag="dda_npc_benzene" targettag="triggerer_player" text="dda.quest.dialog.benzene.info" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+            <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+            <Option text="dda.quest.dialog.leave" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+          </ConversationAction>
+        </Option>
+        <Option text="dda.quest.dialog.leave" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+      </ConversationAction>
+      <GoTo name="loop" />
+    </ScriptedEvent>
+
+    <!-- 艾琳·斯特林上校：联盟战区专属任务 NPC（无限循环对话） -->
+    <ScriptedEvent identifier="dda_quest_event_sterling">
+      <SpawnAction npcsetidentifier="dda_quest_npcs" npcidentifier="dda_npc_sterling" targettag="dda_npc_sterling" spawnlocation="Outpost" spawnpointtype="Path" />
+      <GodModeAction targettag="dda_npc_sterling" enabled="true" />
+      <TagAction criteria="player" tag="player" />
+      <Label name="loop" />
+      <NPCWaitAction npctag="dda_npc_sterling" wait="false" />
+      <ClearTagAction tag="triggerer_player" />
+      <TriggerAction target1tag="dda_npc_sterling" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
+      <NPCWaitAction npctag="dda_npc_sterling" wait="true" />
+      <ConversationAction speakertag="dda_npc_sterling" targettag="triggerer_player" text="dda.quest.dialog.sterling.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+        <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+        <Option text="dda.quest.dialog.sterling.ask">
+          <ConversationAction speakertag="dda_npc_sterling" targettag="triggerer_player" text="dda.quest.dialog.sterling.info" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+            <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+            <Option text="dda.quest.dialog.leave" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+          </ConversationAction>
+        </Option>
+        <Option text="dda.quest.dialog.leave" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+      </ConversationAction>
+      <GoTo name="loop" />
+    </ScriptedEvent>
+
+    <!-- 政委 娜塔莉亚：分离前线专属任务 NPC（无限循环对话） -->
+    <ScriptedEvent identifier="dda_quest_event_natalia">
+      <SpawnAction npcsetidentifier="dda_quest_npcs" npcidentifier="dda_npc_natalia" targettag="dda_npc_natalia" spawnlocation="Outpost" spawnpointtype="Path" />
+      <GodModeAction targettag="dda_npc_natalia" enabled="true" />
+      <TagAction criteria="player" tag="player" />
+      <Label name="loop" />
+      <NPCWaitAction npctag="dda_npc_natalia" wait="false" />
+      <ClearTagAction tag="triggerer_player" />
+      <TriggerAction target1tag="dda_npc_natalia" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
+      <NPCWaitAction npctag="dda_npc_natalia" wait="true" />
+      <ConversationAction speakertag="dda_npc_natalia" targettag="triggerer_player" text="dda.quest.dialog.natalia.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+        <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+        <Option text="dda.quest.dialog.natalia.ask">
+          <ConversationAction speakertag="dda_npc_natalia" targettag="triggerer_player" text="dda.quest.dialog.natalia.info" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+            <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+            <Option text="dda.quest.dialog.leave" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+          </ConversationAction>
+        </Option>
+        <Option text="dda.quest.dialog.leave" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+      </ConversationAction>
+      <GoTo name="loop" />
+    </ScriptedEvent>
+
+    <!-- 马库斯·哈兰德博士：联盟防护研究所专属任务 NPC（无限循环对话） -->
+    <ScriptedEvent identifier="dda_quest_event_harland">
+      <SpawnAction npcsetidentifier="dda_quest_npcs" npcidentifier="dda_npc_harland" targettag="dda_npc_harland" spawnlocation="Outpost" spawnpointtype="Path" />
+      <GodModeAction targettag="dda_npc_harland" enabled="true" />
+      <TagAction criteria="player" tag="player" />
+      <Label name="loop" />
+      <NPCWaitAction npctag="dda_npc_harland" wait="false" />
+      <ClearTagAction tag="triggerer_player" />
+      <TriggerAction target1tag="dda_npc_harland" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
+      <NPCWaitAction npctag="dda_npc_harland" wait="true" />
+      <ConversationAction speakertag="dda_npc_harland" targettag="triggerer_player" text="dda.quest.dialog.harland.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+        <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+        <Option text="dda.quest.dialog.harland.ask">
+          <ConversationAction speakertag="dda_npc_harland" targettag="triggerer_player" text="dda.quest.dialog.harland.info" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+            <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+            <Option text="dda.quest.dialog.leave" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+          </ConversationAction>
+        </Option>
+        <Option text="dda.quest.dialog.leave" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+      </ConversationAction>
+      <GoTo name="loop" />
+    </ScriptedEvent>
+
+    <!-- D.D.A. 轮值对接员：深潜武装专属任务 NPC（无限循环对话） -->
+    <ScriptedEvent identifier="dda_quest_event_liaison">
+      <SpawnAction npcsetidentifier="dda_quest_npcs" npcidentifier="dda_npc_liaison" targettag="dda_npc_liaison" spawnlocation="Outpost" spawnpointtype="Path" />
+      <GodModeAction targettag="dda_npc_liaison" enabled="true" />
+      <TagAction criteria="player" tag="player" />
+      <Label name="loop" />
+      <NPCWaitAction npctag="dda_npc_liaison" wait="false" />
+      <ClearTagAction tag="triggerer_player" />
+      <TriggerAction target1tag="dda_npc_liaison" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
+      <NPCWaitAction npctag="dda_npc_liaison" wait="true" />
+      <ConversationAction speakertag="dda_npc_liaison" targettag="triggerer_player" text="dda.quest.dialog.liaison.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+        <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+        <Option text="dda.quest.dialog.liaison.ask">
+          <ConversationAction speakertag="dda_npc_liaison" targettag="triggerer_player" text="dda.quest.dialog.liaison.info" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
+            <Option text="dda.quest.dialog.open_contracts" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+            <Option text="dda.quest.dialog.leave" endconversation="true">
+              <GoTo name="loop" />
+            </Option>
+          </ConversationAction>
+        </Option>
+        <Option text="dda.quest.dialog.leave" endconversation="true">
+          <GoTo name="loop" />
+        </Option>
+      </ConversationAction>
+      <GoTo name="loop" />
+    </ScriptedEvent>
+  </EventPrefabs>
+
+  <!-- 桃帽：必刷于台风级移动城市 -->
+  <EventSet identifier="dda_quest_set_peachhat" leveltype="outpost" locationtype="deep_mobile_city_typhoon" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true" triggereventcooldown="false">
+    <ScriptedEvent identifier="dda_quest_event_peachhat" commonness="100" probability="1" />
+  </EventSet>
+
+  <!-- 氧化苯：刷于台风城、殖民地城市、军事与普通前哨 -->
+  <EventSet identifier="dda_quest_set_benzene" leveltype="outpost" locationtype="deep_mobile_city_typhoon,city,military,outpost,colony,settlement,base" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true" triggereventcooldown="false">
+    <ScriptedEvent identifier="dda_quest_event_benzene" commonness="100" probability="1" />
+  </EventSet>
+
+  <!-- 斯特林上校：刷于联盟控制的各类型友好前哨 -->
+  <EventSet identifier="dda_quest_set_sterling" leveltype="outpost" faction="coalition" locationtype="outpost,city,military,mine,research,deep_mobile_city_typhoon,colony,settlement,base" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true" triggereventcooldown="false">
+    <ScriptedEvent identifier="dda_quest_event_sterling" commonness="100" probability="1" />
+  </EventSet>
+
+  <!-- 政委娜塔莉亚：刷于分离派控制的各类型友好前哨 -->
+  <EventSet identifier="dda_quest_set_natalia" leveltype="outpost" faction="separatists" locationtype="outpost,city,military,mine,research,deep_mobile_city_typhoon,colony,settlement,base" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true" triggereventcooldown="false">
+    <ScriptedEvent identifier="dda_quest_event_natalia" commonness="100" probability="1" />
+  </EventSet>
+
+  <!-- 哈兰德博士：刷于科研站、殖民地城市及台风城 -->
+  <EventSet identifier="dda_quest_set_harland" leveltype="outpost" locationtype="research,city,deep_mobile_city_typhoon,study,lab,clinic,hospital" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true" triggereventcooldown="false">
+    <ScriptedEvent identifier="dda_quest_event_harland" commonness="100" probability="1" />
+  </EventSet>
+
+  <!-- D.D.A. 轮值对接员：刷于各类友好前哨 -->
+  <EventSet identifier="dda_quest_set_liaison" leveltype="outpost" locationtype="deep_mobile_city_typhoon,outpost,city,mine,military,research,colony,settlement,base" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true" triggereventcooldown="false">
+    <ScriptedEvent identifier="dda_quest_event_liaison" commonness="100" probability="1" />
+  </EventSet>
+</Randomevents>

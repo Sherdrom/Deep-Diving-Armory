@@ -235,6 +235,7 @@
   <Missions file="%ModDir%/Missions/Missions.xml" />
   <NPCSets file="%ModDir%/NPC/missionnpc.xml" />
   <NPCSets file="%ModDir%/NPC/DeepNpc.xml" />
+  <NPCSets file="%ModDir%/NPC/QuestNpcs.xml" />
   <NPCSets file="%ModDir%/NPC/Pirate/Pirate.xml" />
   <NPCSets file="%ModDir%/NPC/Pirate/PirateElite.xml" />
   <NPCSets file="%ModDir%/NPC/Separatists/SeparatistsModerate.xml" />
@@ -319,6 +320,7 @@
   <RandomEvents file="%ModDir%/Missions/event.xml" />
   <RandomEvents file="%ModDir%/Missions/deep_contract_event.xml" />
   <RandomEvents file="%ModDir%/Missions/deep_supply_event.xml" />
+  <RandomEvents file="%ModDir%/Missions/quest_npcs_event.xml" />
   <Jobs file="%ModDir%/NPC/Jobs.xml" />
   <Jobs file="%ModDir%/NPC/deep_jobs.xml" />
   <Particles file="%ModDir%/particle/particle.xml" />

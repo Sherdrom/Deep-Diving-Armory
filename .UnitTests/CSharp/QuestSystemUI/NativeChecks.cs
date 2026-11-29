@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Xml.Linq;
 using Barotrauma;
+using HarmonyLib;
 using Microsoft.Xna.Framework;
 
 [assembly: IgnoresAccessChecksTo("Barotrauma")]
@@ -83,6 +84,7 @@ internal static class NativeChecks
         var cfg = GameSettings.CurrentConfig;
         cfg.Language = TextManager.DefaultLanguage;
         cfg.Graphics.HUDScale = 1;
+        cfg.KeyMap.Bindings = GameSettings.Config.KeyMapping.DefaultsQwerty;
         typeof(GameSettings).GetField("currentConfig", flags)!.SetValue(null, cfg);
         foreach (var file in files) { file.LoadFile(); }
         Check(TextManager.Get("dda.quest.gunsmith_plastic_test.title").Value == "Watertight Polymer", "native TextManager English");
@@ -118,6 +120,7 @@ internal static class NativeChecks
         }
         StubPortraits();
         var npcs = (IDictionary)Field(rules, "Npcs")!;
+        VerifyConversation(plugin, mod, npcs["benzene"]!);
         foreach (var dims in new[] { new Point(72, 470), new Point(145, 395), new Point(100, 650) })
         {
             var parent = new GUIFrame(new RectTransform(dims), style: null);
@@ -428,5 +431,133 @@ internal static class NativeChecks
         var remainingRules = runtime.GetProperty("Rules", flags)!.GetValue(null)!;
         Check(((IDictionary)Field(remainingRules, "Quests")!).Count == 0 && runtime.GetField("Tracked", flags)!.GetValue(null) == null, "dispose rules and tracking");
         Console.WriteLine("PASS native sidebar, sections, cards, reward inspection, scrollbar show/hide/reflow, material-only controls, resize and cleanup");
+    }
+
+    private static void VerifyConversation(Assembly plugin, string mod, object publisher)
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        const string open = "dda.quest.dialog.open_contracts", leave = "dda.quest.dialog.leave";
+        var runtime = plugin.GetType("DeepDivingArmory.Quests.QuestRuntime", true)!;
+        var panel = runtime.GetField("dialoguePanel", flags)!;
+        static void Check(bool ok, string message) { if (!ok) { throw new Exception(message); } }
+        var manifest = XDocument.Load(Path.Combine(mod, "filelist.xml"));
+        manifest.Root!.Elements().Where(e => (string?)e.Attribute("file") is not
+            ("%ModDir%/Missions/quest_npcs_event.xml" or "%ModDir%/NPC/QuestNpcs.xml")).Remove();
+        var package = new RegularPackage(manifest, Path.Combine(mod, "filelist.xml"));
+        foreach (var file in package.Files) { file.LoadFile(); }
+        var events = new List<ScriptedEvent>();
+        foreach (var human in NPCSet.Sets["dda_quest_npcs"].Humans)
+        {
+            string id = human.Identifier.Value["dda_npc_".Length..];
+            var set = EventSet.Prefabs["dda_quest_set_" + id];
+            var prefab = set.EventPrefabs.Single().EventPrefabs.Single();
+            var ev = new ScriptedEvent(prefab, 1);
+            var spawn = ev.Actions.OfType<SpawnAction>().Single();
+            Check(set.SelectAlways && set.Additive && set.IsCampaignSet && !set.ChooseRandom &&
+                spawn.NPCIdentifier == human.Identifier && spawn.NPCSetIdentifier == human.NpcSetIdentifier, "registered event for " + id);
+            var root = ev.Actions.OfType<ConversationAction>().Single();
+            var nested = root.Options.SelectMany(o => o.Actions).OfType<ConversationAction>().Single();
+            int loop = ev.Actions.FindIndex(a => a is Label label && label.Name == "loop");
+            var trigger = ev.Actions.OfType<TriggerAction>().Single();
+            foreach (var page in new[] { root, nested })
+            {
+                foreach (string? key in new string?[] { open, leave, null })
+                {
+                    ev.CurrentActionIndex = ev.Actions.IndexOf(root);
+                    if (page == nested) { root.selectedOption = root.Options.FindIndex(o => o.Actions.Contains(nested)); }
+                    if (key == null) { page.Update(1); } // The interacting player has left.
+                    else
+                    {
+                        page.selectedOption = page.Options.FindIndex(o => o.Text == key);
+                        Check(page.selectedOption >= 0 && page.GetEndingOptions().Contains(page.selectedOption), "closing index for " + id);
+                    }
+                    trigger.isFinished = true;
+                    ev.Update(1);
+                    Check(ev.CurrentActionIndex == loop && !page.interrupt && page.selectedOption == -1, "return to loop for " + id);
+                    for (int i = 0; i < ev.Actions.Count && ev.Actions[ev.CurrentActionIndex] != trigger; i++) { ev.Update(1); }
+                    ev.Update(1);
+                    Check(ev.Actions[ev.CurrentActionIndex] == trigger && trigger.isRunning && !trigger.isFinished,
+                        "wait for a fresh interaction for " + id);
+                }
+            }
+            events.Add(ev);
+        }
+        Check(events.Count == 6, "six parsed NPCs and events");
+
+        foreach (string style in new[] { "GUIMessageBox", "UIToggleButton", "GUIButton", "GUITextBlock", "DialogBox", "GUIFrame", "ListBoxElement", "OuterGlow", "InnerFrame" })
+        { GUIStyle.ComponentStyles.Add(new GUIComponentStyle(new ContentXElement(null, new XElement(style)), null), false); }
+        var speaker = (Character)RuntimeHelpers.GetUninitializedObject(typeof(Character));
+        typeof(Entity).GetField(nameof(Entity.ID))!.SetValue(speaker, (ushort)42);
+        typeof(Character).GetField("Params", flags)!.SetValue(speaker, RuntimeHelpers.GetUninitializedObject(typeof(CharacterParams)));
+        speaker.HumanPrefab = NPCSet.Get("dda_quest_npcs".ToIdentifier(), "dda_npc_benzene".ToIdentifier());
+        var actionInstance = events.Single(e => e.Prefab.Identifier == "dda_quest_event_benzene").Actions.OfType<ConversationAction>().Single();
+        var harmony = new Harmony("dda.tests.native-quest-options");
+        harmony.CreateClassProcessor(plugin.GetType("DeepDivingArmory.Quests.QuestEntrances", true)!).Patch();
+        try
+        {
+            GUIButton[] Options(params string[] keys)
+            {
+                var list = (GUIListBox)ConversationAction.lastMessageBox.FindChild("conversationlist", true);
+                var buttons = list.Content.Children.Last().GetAllChildren<GUIButton>().ToArray();
+                Check(buttons.Length == keys.Length && buttons.Select(b => b.Text.Value).SequenceEqual(keys.Select(k => TextManager.Get(k).Value)),
+                    "exact native option count and order");
+                return buttons;
+            }
+            void Click(GUIButton button) => button.OnClicked(button, button.UserData);
+            void CheckPanel()
+            {
+                object actual = panel.GetValue(null) ?? throw new Exception("native option did not open the quest panel");
+                Check(actual.GetType().GetField("publisher", flags)!.GetValue(actual) == publisher &&
+                    Equals(actual.GetType().GetField("speaker", flags)!.GetValue(actual), speaker.ID) &&
+                    Equals(actual.GetType().GetField("preview", flags)!.GetValue(actual), false), "publisher, speaker and live mode");
+                runtime.GetMethod("CloseDialogue", flags)!.Invoke(null, null);
+            }
+            var keys = actionInstance.Options.Select(o => o.Text).ToArray();
+            actionInstance.ShowDialog(speaker, null);
+            Click(Options(keys)[0]);
+            Check(actionInstance.selectedOption == 0 && actionInstance.dialogBox.Closed, "native singleplayer selection and close");
+            CheckPanel();
+
+            actionInstance.ShowDialog(speaker, null);
+            Click(Options(keys)[1]);
+            var detail = actionInstance.Options[1].Actions.OfType<ConversationAction>().Single();
+            detail.ShowDialog(speaker, null);
+            Click(Options(open, leave)[0]);
+            Check(detail.dialogBox == actionInstance.dialogBox && detail.selectedOption == 0, "appended native follow-up page");
+            CheckPanel();
+
+            const ushort networkId = 1201;
+            void NetworkDialog(ushort id) => ConversationAction.CreateDialog("Quest", speaker, new[] { leave, open }, [0, 1], "", id, false, ConversationAction.DialogTypes.Regular);
+            NetworkDialog(networkId);
+            Click(Options(leave, open)[0]);
+            Check(ConversationAction.lastMessageBox.Closed && panel.GetValue(null) == null, "leave closes without contracts");
+            NetworkDialog(networkId);
+            Click(Options(leave, open)[1]);
+            CheckPanel();
+            NetworkDialog(networkId);
+            ConversationAction.SelectOption(networkId, 1, true);
+            Check(panel.GetValue(null) == null, "another client's broadcast leaves the panel closed");
+            ConversationAction.lastMessageBox.Close();
+            runtime.GetMethod("UpdateSide", flags)!.Invoke(null, null);
+            Check(runtime.GetField("conversation", flags)!.GetValue(null) == null, "closed window releases the speaker");
+            speaker.HumanPrefab = null;
+            NetworkDialog(networkId + 1);
+            Click(Options(leave, open)[1]);
+            Check(panel.GetValue(null) == null, "ordinary speaker does not open contracts");
+            speaker.HumanPrefab = NPCSet.Get("dda_quest_npcs".ToIdentifier(), "dda_npc_benzene".ToIdentifier());
+            NetworkDialog(networkId + 2);
+            runtime.GetMethod("ClearSide", flags)!.Invoke(null, null);
+            Click(Options(leave, open)[1]);
+            Check(panel.GetValue(null) == null, "round cleanup invalidates the old option");
+        }
+        finally
+        {
+            harmony.UnpatchSelf();
+            GUIMessageBox.CloseAll();
+            ConversationAction.lastMessageBox = null;
+            ConversationAction.lastActiveAction = null;
+            foreach (var file in package.Files) { file.UnloadFile(); }
+        }
+        Console.WriteLine("PASS six native NPC/event definitions, closing and interruption labels, local and network dialog options, remote selection and ordinary NPC");
     }
 }
