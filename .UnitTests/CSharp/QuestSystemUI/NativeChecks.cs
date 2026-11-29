@@ -471,6 +471,10 @@ internal static class NativeChecks
         var package = new RegularPackage(manifest, Path.Combine(mod, "filelist.xml"));
         foreach (var file in package.Files) { file.LoadFile(); }
         var events = new List<ScriptedEvent>();
+        var speaker = (Character)RuntimeHelpers.GetUninitializedObject(typeof(Character));
+        speaker.CharacterHealth = (CharacterHealth)RuntimeHelpers.GetUninitializedObject(typeof(CharacterHealth));
+        typeof(CharacterHealth).GetField(nameof(CharacterHealth.Character))!.SetValue(speaker.CharacterHealth, speaker);
+        speaker.CharacterHealth.vitality = 100;
         foreach (var human in NPCSet.Sets["dda_quest_npcs"].Humans)
         {
             string id = human.Identifier.Value["dda_npc_".Length..];
@@ -478,14 +482,18 @@ internal static class NativeChecks
             var prefab = set.EventPrefabs.Single().EventPrefabs.Single();
             var ev = new ScriptedEvent(prefab, 1);
             var spawn = ev.Actions.OfType<SpawnAction>().Single();
-            var wait = ev.Actions.OfType<NPCWaitAction>().Single();
+            var holdPosition = ev.Actions.OfType<NPCFollowAction>().Single();
             Check(set.SelectAlways && set.Additive && set.IsCampaignSet && !set.ChooseRandom &&
-                spawn.NPCIdentifier == human.Identifier && spawn.NPCSetIdentifier == human.NpcSetIdentifier &&
-                wait.Wait && !wait.AbandonOnReset, "registered event for " + id);
+                spawn.NPCIdentifier == human.Identifier && spawn.NPCSetIdentifier == human.NpcSetIdentifier, "registered event for " + id);
+            Check(holdPosition.Follow && !holdPosition.AbandonOnReset && holdPosition.NPCTag == spawn.TargetTag &&
+                holdPosition.TargetTag == spawn.TargetTag && !spawn.TargetTag.IsEmpty, "hold the spawned NPC in place for " + id);
+            ev.AddTarget(spawn.TargetTag, speaker);
             var root = ev.Actions.OfType<ConversationAction>().Single();
             var nested = root.Options.SelectMany(o => o.Actions).OfType<ConversationAction>().Single();
             int loop = ev.Actions.FindIndex(a => a is Label label && label.Name == "loop");
             var trigger = ev.Actions.OfType<TriggerAction>().Single();
+            Check(loop >= 0 && ev.Actions.IndexOf(holdPosition) > loop && ev.Actions.IndexOf(holdPosition) < ev.Actions.IndexOf(trigger),
+                "resume holding position before the next interaction for " + id);
             foreach (var page in new[] { root, nested })
             {
                 foreach (string? key in new string?[] { open, leave, null })
@@ -513,7 +521,6 @@ internal static class NativeChecks
 
         foreach (string style in new[] { "GUIMessageBox", "UIToggleButton", "GUIButton", "GUITextBlock", "DialogBox", "GUIFrame", "ListBoxElement", "OuterGlow", "InnerFrame" })
         { GUIStyle.ComponentStyles.Add(new GUIComponentStyle(new ContentXElement(null, new XElement(style)), null), false); }
-        var speaker = (Character)RuntimeHelpers.GetUninitializedObject(typeof(Character));
         typeof(Entity).GetField(nameof(Entity.ID))!.SetValue(speaker, (ushort)42);
         typeof(Character).GetField("Params", flags)!.SetValue(speaker, RuntimeHelpers.GetUninitializedObject(typeof(CharacterParams)));
         speaker.HumanPrefab = NPCSet.Get("dda_quest_npcs".ToIdentifier(), "dda_npc_benzene".ToIdentifier());

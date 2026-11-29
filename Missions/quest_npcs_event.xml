@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Randomevents>
   <EventPrefabs>
+    <!-- 以 NPC 自身为跟随目标会让原版 AI 原地待命；NPCWaitAction 的目标是整个房间。 -->
     <!-- 桃帽：台风移动城市专属任务 NPC（无限循环对话） -->
     <ScriptedEvent identifier="dda_quest_event_peachhat">
       <SpawnAction npcsetidentifier="dda_quest_npcs" npcidentifier="dda_npc_peachhat" targettag="dda_npc_peachhat" spawnlocation="Outpost" spawnpointtype="Path" />
       <GodModeAction targettag="dda_npc_peachhat" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_peachhat" wait="true" abandononreset="false" />
+      <NPCFollowAction npctag="dda_npc_peachhat" targettag="dda_npc_peachhat" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_peachhat" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
       <ConversationAction speakertag="dda_npc_peachhat" targettag="triggerer_player" text="dda.quest.dialog.peachhat.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
@@ -37,7 +38,7 @@
       <GodModeAction targettag="dda_npc_benzene" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_benzene" wait="true" abandononreset="false" />
+      <NPCFollowAction npctag="dda_npc_benzene" targettag="dda_npc_benzene" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_benzene" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
       <ConversationAction speakertag="dda_npc_benzene" targettag="triggerer_player" text="dda.quest.dialog.benzene.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
@@ -67,7 +68,7 @@
       <GodModeAction targettag="dda_npc_sterling" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_sterling" wait="true" abandononreset="false" />
+      <NPCFollowAction npctag="dda_npc_sterling" targettag="dda_npc_sterling" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_sterling" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
       <ConversationAction speakertag="dda_npc_sterling" targettag="triggerer_player" text="dda.quest.dialog.sterling.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
@@ -97,7 +98,7 @@
       <GodModeAction targettag="dda_npc_natalia" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_natalia" wait="true" abandononreset="false" />
+      <NPCFollowAction npctag="dda_npc_natalia" targettag="dda_npc_natalia" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_natalia" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
       <ConversationAction speakertag="dda_npc_natalia" targettag="triggerer_player" text="dda.quest.dialog.natalia.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
@@ -127,7 +128,7 @@
       <GodModeAction targettag="dda_npc_harland" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_harland" wait="true" abandononreset="false" />
+      <NPCFollowAction npctag="dda_npc_harland" targettag="dda_npc_harland" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_harland" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
       <ConversationAction speakertag="dda_npc_harland" targettag="triggerer_player" text="dda.quest.dialog.harland.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
@@ -157,7 +158,7 @@
       <GodModeAction targettag="dda_npc_liaison" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_liaison" wait="true" abandononreset="false" />
+      <NPCFollowAction npctag="dda_npc_liaison" targettag="dda_npc_liaison" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_liaison" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
       <ConversationAction speakertag="dda_npc_liaison" targettag="triggerer_player" text="dda.quest.dialog.liaison.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
