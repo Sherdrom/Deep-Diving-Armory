@@ -76,6 +76,7 @@
     </Projectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
+  <!-- deep_xm25_abhe_mag / deep_xm25round_abhe 注释停用
   <Item identifier="deep_xm25_abhe_mag" category="Weapon" subcategory="deep_gl_ammo" maxstacksize="8" maxstacksizecharacterinventory="2" health="8" scale="0.32" cargocontaineridentifier="metalcrate" tags="smallitem,deep_xm25_mag" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10" amount="1">
       <RequiredSkill identifier="weapons" level="120" />
@@ -134,4 +135,5 @@
     </Projectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
+  -->
 </Items>

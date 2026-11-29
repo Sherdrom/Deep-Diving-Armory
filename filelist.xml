@@ -194,7 +194,6 @@
   <Item file="%ModDir%/weapon/grenadelauncher/gl_steel/m79.xml" />
   <Item file="%ModDir%/weapon/grenadelauncher/gl_tit/gl40.xml" />
   <Item file="%ModDir%/weapon/grenadelauncher/gl_phy/m32.xml" />
-  <Item file="%ModDir%/weapon/grenadelauncher/gl_tun/xm25.xml" />
   <Item file="%ModDir%/weapon/grenadelauncher/gl_ammo.xml" />
   <Item file="%ModDir%/weapon/launchers/launchers_steel/rpg22.xml" />
   <Item file="%ModDir%/weapon/launchers/launchers_steel/m72a6.xml" />
