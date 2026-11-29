@@ -7,10 +7,9 @@
       <GodModeAction targettag="dda_npc_peachhat" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_peachhat" wait="false" />
+      <NPCWaitAction npctag="dda_npc_peachhat" wait="true" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_peachhat" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <NPCWaitAction npctag="dda_npc_peachhat" wait="true" />
       <ConversationAction speakertag="dda_npc_peachhat" targettag="triggerer_player" text="dda.quest.dialog.peachhat.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
         <Option text="dda.quest.dialog.open_contracts" endconversation="true">
           <GoTo name="loop" />
@@ -38,10 +37,9 @@
       <GodModeAction targettag="dda_npc_benzene" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_benzene" wait="false" />
+      <NPCWaitAction npctag="dda_npc_benzene" wait="true" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_benzene" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <NPCWaitAction npctag="dda_npc_benzene" wait="true" />
       <ConversationAction speakertag="dda_npc_benzene" targettag="triggerer_player" text="dda.quest.dialog.benzene.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
         <Option text="dda.quest.dialog.open_contracts" endconversation="true">
           <GoTo name="loop" />
@@ -69,10 +67,9 @@
       <GodModeAction targettag="dda_npc_sterling" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_sterling" wait="false" />
+      <NPCWaitAction npctag="dda_npc_sterling" wait="true" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_sterling" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <NPCWaitAction npctag="dda_npc_sterling" wait="true" />
       <ConversationAction speakertag="dda_npc_sterling" targettag="triggerer_player" text="dda.quest.dialog.sterling.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
         <Option text="dda.quest.dialog.open_contracts" endconversation="true">
           <GoTo name="loop" />
@@ -100,10 +97,9 @@
       <GodModeAction targettag="dda_npc_natalia" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_natalia" wait="false" />
+      <NPCWaitAction npctag="dda_npc_natalia" wait="true" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_natalia" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <NPCWaitAction npctag="dda_npc_natalia" wait="true" />
       <ConversationAction speakertag="dda_npc_natalia" targettag="triggerer_player" text="dda.quest.dialog.natalia.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
         <Option text="dda.quest.dialog.open_contracts" endconversation="true">
           <GoTo name="loop" />
@@ -131,10 +127,9 @@
       <GodModeAction targettag="dda_npc_harland" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_harland" wait="false" />
+      <NPCWaitAction npctag="dda_npc_harland" wait="true" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_harland" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <NPCWaitAction npctag="dda_npc_harland" wait="true" />
       <ConversationAction speakertag="dda_npc_harland" targettag="triggerer_player" text="dda.quest.dialog.harland.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
         <Option text="dda.quest.dialog.open_contracts" endconversation="true">
           <GoTo name="loop" />
@@ -162,10 +157,9 @@
       <GodModeAction targettag="dda_npc_liaison" enabled="true" />
       <TagAction criteria="player" tag="player" />
       <Label name="loop" />
-      <NPCWaitAction npctag="dda_npc_liaison" wait="false" />
+      <NPCWaitAction npctag="dda_npc_liaison" wait="true" abandononreset="false" />
       <ClearTagAction tag="triggerer_player" />
       <TriggerAction target1tag="dda_npc_liaison" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <NPCWaitAction npctag="dda_npc_liaison" wait="true" />
       <ConversationAction speakertag="dda_npc_liaison" targettag="triggerer_player" text="dda.quest.dialog.liaison.greet" interruptedgotolabel="loop" waitforinteraction="false" onlyinterruptindialogue="false">
         <Option text="dda.quest.dialog.open_contracts" endconversation="true">
           <GoTo name="loop" />

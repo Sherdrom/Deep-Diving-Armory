@@ -453,8 +453,10 @@ internal static class NativeChecks
             var prefab = set.EventPrefabs.Single().EventPrefabs.Single();
             var ev = new ScriptedEvent(prefab, 1);
             var spawn = ev.Actions.OfType<SpawnAction>().Single();
+            var wait = ev.Actions.OfType<NPCWaitAction>().Single();
             Check(set.SelectAlways && set.Additive && set.IsCampaignSet && !set.ChooseRandom &&
-                spawn.NPCIdentifier == human.Identifier && spawn.NPCSetIdentifier == human.NpcSetIdentifier, "registered event for " + id);
+                spawn.NPCIdentifier == human.Identifier && spawn.NPCSetIdentifier == human.NpcSetIdentifier &&
+                wait.Wait && !wait.AbandonOnReset, "registered event for " + id);
             var root = ev.Actions.OfType<ConversationAction>().Single();
             var nested = root.Options.SelectMany(o => o.Actions).OfType<ConversationAction>().Single();
             int loop = ev.Actions.FindIndex(a => a is Label label && label.Name == "loop");
@@ -504,19 +506,29 @@ internal static class NativeChecks
                 return buttons;
             }
             void Click(GUIButton button) => button.OnClicked(button, button.UserData);
-            void CheckPanel()
+            void CheckPanel(bool closeWithEscape = false)
             {
                 object actual = panel.GetValue(null) ?? throw new Exception("native option did not open the quest panel");
+                var box = (GUIMessageBox?)runtime.GetField("dialog", flags)!.GetValue(null) ?? throw new Exception("dialogue message box missing");
+                Check(!box.DrawOnTop && GUIMessageBox.MessageBoxes.Contains(box), "dialogue box renders beneath pause menu");
                 Check(actual.GetType().GetField("publisher", flags)!.GetValue(actual) == publisher &&
                     Equals(actual.GetType().GetField("speaker", flags)!.GetValue(actual), speaker.ID) &&
                     Equals(actual.GetType().GetField("preview", flags)!.GetValue(actual), false), "publisher, speaker and live mode");
-                runtime.GetMethod("CloseDialogue", flags)!.Invoke(null, null);
+                if (closeWithEscape)
+                {
+                    var handleEscape = runtime.GetMethod("HandleEscape", flags)!;
+                    Check((bool)handleEscape.Invoke(null, null)!, "escape closes open NPC quest dialogue");
+                    Check(panel.GetValue(null) == null && runtime.GetField("dialog", flags)!.GetValue(null) == null &&
+                        !GUIMessageBox.MessageBoxes.Contains(box), "escape cleans up NPC quest dialogue");
+                    Check(!(bool)handleEscape.Invoke(null, null)!, "escape falls through once NPC quest dialogue is closed");
+                }
+                else { runtime.GetMethod("CloseDialogue", flags)!.Invoke(null, null); }
             }
             var keys = actionInstance.Options.Select(o => o.Text).ToArray();
             actionInstance.ShowDialog(speaker, null);
             Click(Options(keys)[0]);
             Check(actionInstance.selectedOption == 0 && actionInstance.dialogBox.Closed, "native singleplayer selection and close");
-            CheckPanel();
+            CheckPanel(closeWithEscape: true);
 
             actionInstance.ShowDialog(speaker, null);
             Click(Options(keys)[1]);

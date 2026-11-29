@@ -25,6 +25,7 @@ public static partial class QuestRuntime
 
     static partial void RegisterSide(ISimpleHookService hooks)
     {
+        hooks.RegisterHook<PluginHandleEscapeKeyDelegate>(HandleEscape);
         Plugin.Network.RegisterHandler<NetworkHeader, QuestSnapshot>(NetworkHeader.QuestState, Receive);
         console = PluginServiceProvider.GetService<IDebugConsole>();
         console.RegisterCommand("dda_quest_ui", "dda_quest_ui", CommandFlags.DoNotRelayToServer, _ => OpenGlobal());
@@ -106,11 +107,18 @@ public static partial class QuestRuntime
         else { OpenDialogue(null, 0, false); }
     }
 
+    private static bool HandleEscape()
+    {
+        if (dialog == null || DebugConsole.IsOpen || GUI.PauseMenuOpen || GUI.SettingsMenuOpen) { return false; }
+        CloseDialogue();
+        return true;
+    }
+
     private static void OpenDialogue(Publisher? npc, ushort entity, bool preview)
     {
         CloseDialogue();
         var windowSize = new Vector2(.84f, .80f);
-        dialog = new GUIMessageBox("", "", Array.Empty<LocalizedString>(), relativeSize: windowSize) { DrawOnTop = true };
+        dialog = new GUIMessageBox("", "", Array.Empty<LocalizedString>(), relativeSize: windowSize);
         dialog.InnerFrame.ClearChildren();
         dialog.InnerFrame.RectTransform.Resize(windowSize);
         var area = new GUIFrame(new RectTransform(new Vector2(1f, .915f), dialog.InnerFrame.RectTransform, Anchor.BottomCenter), style: null);
