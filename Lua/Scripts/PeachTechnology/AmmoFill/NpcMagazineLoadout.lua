@@ -29,12 +29,18 @@
 --     招募发生在延迟窗口内时, 处理时的队伍检查同样拦截.
 --   Job路径(Job.GiveJobItems): 玩家初始角色/新招募船员/中途加入的玩家.
 --     巡回切换时船员物品栏由存档恢复, 不重发Job物品, 不会过巡回自动补满.
+--   盲盒路径(SpawnBlindBox 异步生成): 盲盒武器与虚拟弹匣经 EntitySpawner 异步生成,
+--     常晚于上述两条路径的处理窗口, SpawnBlindBox 经 RequeueCharacter 接口
+--     在物品实际就位后重新入队, 按已记录身份二次填充, 已填满弹匣自动跳过.
 --
 -- 依赖:
 --   VCE (Vanilla Components Expanded) 的 VirtualizedMagazine 组件,
 --   组件不存在或弹药未配置时自动跳过, 不产生副作用.
 
 local MOD_NAME = "NpcMagazineLoadout"
+-- 跨脚本接口(全局表): 供 SpawnBlindBox 等异步生成物品的脚本通知重新填充弹匣,
+-- 本脚本仅服务端加载, 客户端该全局表不存在, 调用方需判空.
+NpcMagazineLoadout = NpcMagazineLoadout or {}
 -- 虚拟弹匣标签: NewMag.xml 全部弹匣均带此标签, 工厂件(MF)不带
 local MAG_TAG = "deep_virtualmagazine"
 
@@ -306,8 +312,29 @@ local function ProcessCharacter(character)
     end
     LogDebug(identity .. " done, filled=" .. filled .. " skipped=" .. skipped)
 
-    identityByCharacter[character] = nil
-    preferenceByCharacter[character] = nil
+    -- 身份与偏好保留至角色移除/巡回结束(stop钩子统一清理):
+    -- SpawnBlindBox 等异步生成路径经 RequeueCharacter 二次入队时需复用
+end
+
+-- 供 SpawnBlindBox 等异步生成物品的脚本调用:
+-- 盲盒武器与虚拟弹匣经 EntitySpawner 异步生成, 常晚于 InitializeItem/GiveJobItems
+-- 触发的处理窗口(ProcessDelay), 物品实际就位后由生成回调调用本接口重新入队;
+-- ProcessDelay 后按已记录身份再做一次填充, 已填满弹匣(remaining<=0)自动跳过,
+-- 重复入队由队列查重拦截, 幂等无副作用.
+function NpcMagazineLoadout.RequeueCharacter(character)
+    if character == nil or character.Removed then return end
+    if identityByCharacter[character] == nil then return end
+
+    for _, entry in ipairs(pendingCharacters) do
+        if entry.character == character then return end
+    end
+
+    pendingCharacters[#pendingCharacters + 1] = {
+        character = character,
+        dueTime = Timer.GetTime() + Config.ProcessDelay,
+    }
+    LogDebug("requeued character " .. tostring(character.Name)
+        .. " (" .. tostring(identityByCharacter[character]) .. ")")
 end
 
 -- 引擎按ItemSet发放物品的静态方法, 每件物品调用一次:

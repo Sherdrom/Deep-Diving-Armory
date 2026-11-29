@@ -588,6 +588,19 @@ local function LogError(msg)
     print("[" .. MOD_NAME .. "][ERROR] " .. tostring(msg))
 end
 
+-- 通知 NpcMagazineLoadout 重新填充虚拟弹匣(服务端):
+-- 盲盒物品经 AddItemToSpawnQueue 异步生成, 通常晚于 NpcMagazineLoadout 基于
+-- HumanPrefab.InitializeItem 的填充窗口(ProcessDelay 0.5s), 本体及 contains 配置
+-- 生成的虚拟弹匣(如 deep_57x28_virtual_50_p90)会错过填充; 该调用让其在弹匣
+-- 就位后按已记录的 NPC 身份再做一次填充。NpcMagazineLoadout 仅服务端加载,
+-- 客户端或未配置身份的角色下该全局表/记录不存在, 此处判空自动跳过。
+local function NotifyMagazineLoadout(character)
+    if character == nil or character.Removed then return end
+    if NpcMagazineLoadout ~= nil and NpcMagazineLoadout.RequeueCharacter ~= nil then
+        NpcMagazineLoadout.RequeueCharacter(character)
+    end
+end
+
 -- ==================== Entity Resolution ====================
 
 -- Resolve the target Character from the entity passed to the LuaHook.
@@ -753,46 +766,73 @@ local EQUIP_SLOT_TYPES = {
     InvSlotType.Bag,
 }
 
+-- DeepSlotExpanded 自定义槽位兼容:
+-- InvSlotType 为 int32 Flags 枚举, 框架以 16384(2^14)~2^30 高段 bit 声明自定义槽
+-- (本模组 DeepSlotExpandedSlots.xml: 弹挂2^24/目镜2^25/头套2^26)。
+-- 框架的 Item 构造 postfix 已把命中物品的来源槽位(如胸挂的 Headset)改写为自定义 bit,
+-- 因此这类物品在上方原版槽位必然 TryPutItem 失败; 此处在原版槽位全部失败后
+-- 逐个尝试框架合法 bit 区间, FindLimbSlot 对未声明的 bit 返回 -1 自然跳过,
+-- 不耦合具体槽位声明, 后续 XML 新增槽位无需改动本脚本。
+local CUSTOM_SLOT_BITS = {}
+for power = 14, 30 do
+    CUSTOM_SLOT_BITS[#CUSTOM_SLOT_BITS + 1] = 2 ^ power
+end
+
+-- 尝试将物品装入单个槽位类型(原版 InvSlotType 或自定义 bit 数值均可)。
+-- 返回 true 表示成功装备。
+local function TryEquipIntoSlotType(character, inventory, item, forceEquip, slotType)
+    local slotIndex = inventory.FindLimbSlot(slotType)
+    if slotIndex < 0 then return false end
+
+    if forceEquip then
+        local existingItem = inventory.GetItemInLimbSlot(slotType)
+        if existingItem ~= nil then
+            existingItem.Unequip(character)
+            inventory.RemoveItem(existingItem)
+
+            if inventory.TryPutItem(item, slotIndex, false, false, character, true, false, true) then
+                item.UnequipAutomatically = false
+                Entity.Spawner.AddItemToRemoveQueue(existingItem)
+                Log("Replaced: " .. tostring(existingItem.Prefab.Identifier.Value)
+                    .. " with " .. tostring(item.Prefab.Identifier.Value)
+                    .. " in slot " .. tostring(slotType))
+                return true
+            end
+
+            -- New item does not fit this slot, restore old item
+            inventory.ForceToSlot(existingItem, slotIndex)
+            existingItem.Equip(character)
+        else
+            if inventory.TryPutItem(item, slotIndex, false, false, character, true, false, true) then
+                item.UnequipAutomatically = false
+                Log("Equipped: " .. tostring(item.Prefab.Identifier.Value)
+                    .. " to slot " .. tostring(slotType))
+                return true
+            end
+        end
+    else
+        if inventory.TryPutItem(item, slotIndex, false, false, character, true, false, true) then
+            item.UnequipAutomatically = false
+            Log("Equipped: " .. tostring(item.Prefab.Identifier.Value)
+                .. " to slot " .. tostring(slotType))
+            return true
+        end
+    end
+    return false
+end
+
 -- Try to equip an item to one of its allowed equipment slots.
 -- Returns true if successfully equipped.
 local function TryEquipToSlot(character, inventory, item, forceEquip)
+    -- 原版槽位优先, 全部失败后逐个尝试 DeepSlotExpanded 自定义槽 bit
     for _, slotType in ipairs(EQUIP_SLOT_TYPES) do
-        local slotIndex = inventory.FindLimbSlot(slotType)
-        if slotIndex >= 0 then
-            if forceEquip then
-                local existingItem = inventory.GetItemInLimbSlot(slotType)
-                if existingItem ~= nil then
-                    existingItem.Unequip(character)
-                    inventory.RemoveItem(existingItem)
-
-                    if inventory.TryPutItem(item, slotIndex, false, false, character, true, false, true) then
-                        item.UnequipAutomatically = false
-                        Entity.Spawner.AddItemToRemoveQueue(existingItem)
-                        Log("Replaced: " .. tostring(existingItem.Prefab.Identifier.Value)
-                            .. " with " .. tostring(item.Prefab.Identifier.Value)
-                            .. " in slot " .. tostring(slotType))
-                        return true
-                    end
-
-                    -- New item does not fit this slot, restore old item
-                    inventory.ForceToSlot(existingItem, slotIndex)
-                    existingItem.Equip(character)
-                else
-                    if inventory.TryPutItem(item, slotIndex, false, false, character, true, false, true) then
-                        item.UnequipAutomatically = false
-                        Log("Equipped: " .. tostring(item.Prefab.Identifier.Value)
-                            .. " to slot " .. tostring(slotType))
-                        return true
-                    end
-                end
-            else
-                if inventory.TryPutItem(item, slotIndex, false, false, character, true, false, true) then
-                    item.UnequipAutomatically = false
-                    Log("Equipped: " .. tostring(item.Prefab.Identifier.Value)
-                        .. " to slot " .. tostring(slotType))
-                    return true
-                end
-            end
+        if TryEquipIntoSlotType(character, inventory, item, forceEquip, slotType) then
+            return true
+        end
+    end
+    for _, bit in ipairs(CUSTOM_SLOT_BITS) do
+        if TryEquipIntoSlotType(character, inventory, item, forceEquip, bit) then
+            return true
         end
     end
     return false
@@ -813,7 +853,12 @@ end
 
 -- Spawn contained items inside a spawned item's OwnInventory.
 -- Used by the "contains" config: e.g. spawn a magazine inside a just-spawned smg.
-local function SpawnContainedItems(spawnedItem, containsConfig)
+-- character: 用于在子物品真正生成后通知 NpcMagazineLoadout 填充虚拟弹匣。
+-- 注意: EntitySpawnerBudget 对生成队列按每帧0.25ms预算节流, 子物品(如枪内弹匣)
+-- 从入队到实际生成可能间隔数秒, 因此必须在 innerItem 回调(实际生成时刻)通知;
+-- 若在入队时通知, 重处理窗口(ProcessDelay 0.5s)会早于弹匣生成而错过填充,
+-- 表现为备用弹匣(先入队先生成)已填充、枪内弹匣(后生成)保持空弹。
+local function SpawnContainedItems(spawnedItem, containsConfig, character)
     if spawnedItem == nil then return end
     if containsConfig == nil or #containsConfig == 0 then return end
 
@@ -842,6 +887,7 @@ local function SpawnContainedItems(spawnedItem, containsConfig)
                         if innerItem ~= nil then
                             Log("Spawned contained: " .. tostring(subName)
                                 .. " into " .. tostring(spawnedItem.Prefab.Identifier.Value))
+                            NotifyMagazineLoadout(character)
                         end
                     end,
                     true, false, InvSlotType.None)
@@ -902,6 +948,7 @@ local function SpawnItemForCharacter(character, itemCfg, hookCfg)
                     function(spawnedItem)
                         if spawnedItem ~= nil then
                             Log("Spawned (fallback): " .. tostring(itemName))
+                            NotifyMagazineLoadout(character)
                         end
                     end,
                     true, false, InvSlotType.None)
@@ -921,6 +968,7 @@ local function SpawnItemForCharacter(character, itemCfg, hookCfg)
                     if spawnedItem ~= nil then
                         Log("Spawned: " .. tostring(itemName)
                             .. " into " .. tostring(itemCfg.containIn))
+                        NotifyMagazineLoadout(character)
                     end
                 end,
                 true, false, InvSlotType.None)
@@ -946,7 +994,8 @@ local function SpawnItemForCharacter(character, itemCfg, hookCfg)
                         end
                     end
 
-                    SpawnContainedItems(spawnedItem, itemCfg.contains)
+                    SpawnContainedItems(spawnedItem, itemCfg.contains, character)
+                    NotifyMagazineLoadout(character)
                 end)
         else
             -- Inventory path: spawn directly into inventory.
@@ -955,7 +1004,8 @@ local function SpawnItemForCharacter(character, itemCfg, hookCfg)
                 function(spawnedItem)
                     if spawnedItem ~= nil then
                         Log("Spawned: " .. tostring(itemName) .. " (inventory)")
-                        SpawnContainedItems(spawnedItem, itemCfg.contains)
+                        SpawnContainedItems(spawnedItem, itemCfg.contains, character)
+                        NotifyMagazineLoadout(character)
                     end
                 end,
                 true, false, InvSlotType.None)
