@@ -206,6 +206,18 @@ internal static class NativeChecks
                 "QuestTab hides bank bar and keeps sidebar-to-list gap no wider than vanilla");
             Check(outgoingBtn.Parent == crewBar && outgoingBtn.Frame.sprites != null && outgoingBtn.OnClicked == null,
                 "tab switch keeps outgoing button intact for frame draw without firing clicks");
+            var closingButton = questBtns[^1];
+            var closingRect = closingButton.Frame.Rect;
+            plugin.GetType("DeepDivingArmory.Quests.QuestEntrances", true)!.GetMethod("Closed", flags)!.Invoke(null, null);
+            Check(closingButton.Parent == questBar && closingButton.Frame.Rect == closingRect &&
+                closingButton.Frame.sprites[GUIComponent.ComponentState.None].Single() == stubIcon &&
+                closingButton.OnClicked == null && runtime.GetField("tabButton", flags)!.GetValue(null) == null,
+                "TAB closes with its last drawable button intact and its click handler released");
+            var (reopenedMenu, reopenedBar, _, _) = MakeTabMenu();
+            Call("AddTab", reopenedMenu, TabMenu.InfoFrameTab.Crew);
+            Check(reopenedMenu.tabButtons.Count == 6 && reopenedMenu.tabButtons[^1].Parent == reopenedBar &&
+                reopenedMenu.tabButtons[^1].Frame.sprites[GUIComponent.ComponentState.None].Single() == stubIcon,
+                "reopened TAB has exactly one new quest button with its icon");
             // Verify QuestStyle.Label parses Barotrauma rich color markup into RichTextData without raw tags.
             var richHost = new GUIFrame(new RectTransform(new Point(320, 40)), style: null);
             var labelMethod = Module("QuestStyle").GetMethod("Label", flags)!;

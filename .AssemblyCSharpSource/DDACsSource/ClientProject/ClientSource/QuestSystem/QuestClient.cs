@@ -358,8 +358,9 @@ internal static class QuestEntrances
     private static void Added(TabMenu __instance, TabMenu.InfoFrameTab selectedTab) => QuestRuntime.AddTab(__instance, selectedTab);
     [HarmonyPostfix, HarmonyPatch(typeof(TabMenu), nameof(TabMenu.SelectInfoFrameTab))]
     private static void Selected(TabMenu __instance, TabMenu.InfoFrameTab selectedTab) => QuestRuntime.ShowTab(__instance, selectedTab);
+    // The sidebar is already queued for this frame; let its icon disappear with the native buttons.
     [HarmonyPrefix, HarmonyPatch(typeof(TabMenu), nameof(TabMenu.OnClose))]
-    private static void Closed() => QuestRuntime.ReleaseTab();
+    private static void Closed() => QuestRuntime.ReleaseTab(detach: false);
     [HarmonyPostfix, HarmonyPatch(typeof(ConversationAction), nameof(ConversationAction.CreateDialog),
         [typeof(LocalizedString), typeof(Character), typeof(IEnumerable<string>), typeof(int[]), typeof(string),
          typeof(ConversationAction), typeof(ushort?), typeof(bool), typeof(ConversationAction.DialogTypes), typeof(bool), typeof(bool)])]
