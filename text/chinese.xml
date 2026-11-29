@@ -547,9 +547,11 @@
 <entitydescription.deep_556x45_expansion>沉重的弹鼓，携带不便，会导致枪身过重影响射击
 内有60发5.56x45mm子弹，适用于绝大多数5.56x45突击步枪
 （-15武器操作，-15%移速）</entitydescription.deep_556x45_expansion>
+<entityname.steel_barrel>钢制枪管</entityname.steel_barrel>
+<entityname.steel_part>钢制枪械零件</entityname.steel_part>
 <entitydescription.steel_barrel>用于制造基本武器的钢制枪管</entitydescription.steel_barrel>
 <entitydescription.steel_part>一箱装满了钢制枪械零件的箱子，包括弹簧，扳机，照门等</entitydescription.steel_part>
-<entitydescription.holographic_sight>提供1倍镜的全息瞄具（-30%散布，+20%移动速度，+15%伤害，+15武器操作））</entitydescription.holographic_sight>
+<entitydescription.holographic_sight>提供1倍镜的全息瞄具（-30%散布，+20%移动速度，+15%伤害，+15武器操作）</entitydescription.holographic_sight>
 <entitydescription.2x_sight>提供2倍放大的瞄具，可让射手更容易击中要害（-40%散布，+10武器操作，+10%伤害，+15%移速）
 ‖color:gui.red‖（需安装Lua：右键瞄准时，提供较少距离加成）‖end‖</entitydescription.2x_sight>
 <entitydescription.2.5x_sight>2.5倍镜可极大提高枪械精度，让射手更精确的命中要害（-60%散布，+20武器操作，+5%伤害，+10%移速）
