@@ -348,11 +348,10 @@ internal static class ManualMagazineLoadingTests
             fullPeers.All(p => p.LoadedCount == 2) && loading.CapacityProgress == .5f, "one round changes only the isolated magazine");
         Tick();
         check(!loading.IsActive && Position() == 3 && inventory.GetItemsAt(3).Count() == 5 &&
-            user.HasEquippedItem(target.Item, InvSlotType.LeftHand) && inventory.GetItemAt(isolated) == null &&
-            target.LoadedCount == 0 && packA.Condition == 1 && inventory.NetworkEvents == 2,
-            "empty magazine joins x4 empties, keeps the hand slot and publishes both slot moves");
+            !user.HasEquippedItem(target.Item, InvSlotType.LeftHand | InvSlotType.RightHand) && inventory.GetItemAt(isolated) == null &&
+            target.LoadedCount == 0 && packA.Condition == 1,
+            "empty magazine joins x4 empties and the native move clears its hand and temporary hotbar slot");
 
-        inventory.ForceRemoveFromSlot(target.Item, 0);
         inventory.Capacity = 7;
         Start(3, packA);
         check(!loading.IsActive && Position() == 3 && packA.Condition == 1 && target.Item.DroppedBy == null,
@@ -460,5 +459,18 @@ internal static class ManualMagazineLoadingTests
         Cancel();
         check(!loading.IsActive && target.Item.ParentInventory == container.Inventory &&
             container.Inventory.GetItemsAt(0).Count() == 2, "zero-round cancellation prefers the original bag over other matching empties");
+
+        inventory.AllItems.Clear();
+        var heldPeer = Magazine(2);
+        inventory.ForceToSlot(heldPeer.Item, 0);
+        target = Magazine(3, "a");
+        loading = target.Item.GetComponent<ManualMagazineLoading>()!;
+        inventory.ForceToSlot(target.Item, 1);
+        Pack(4, "a").Condition = 0;
+        Start(3, target.Item);
+        Tick();
+        check(!loading.IsActive && target.LoadedCount == 0 && inventory.GetItemsAt(2).Single() == heldPeer.Item &&
+            inventory.GetItemsAt(3).Single() == target.Item && user.HasEquippedItem(target.Item, InvSlotType.RightHand) &&
+            user.HasEquippedItem(heldPeer.Item, InvSlotType.LeftHand), "two matching magazines held in separate hands stay independent");
     }
 }

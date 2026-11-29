@@ -12,6 +12,7 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
     private XElement? invalidStock;
     private uint revision;
     private float scanTimer;
+    private bool withdrawalChanged;
 
     [Serialize(0, IsPropertySaveable.No)]
     public int InputContainerIndex { get; set; }
@@ -104,6 +105,21 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
         return packages;
     }
 
+    private int WithdrawalSize(string id, ItemPrefab package)
+    {
+        int available = WithdrawalAmount(id);
+        if (package.Health != 1 || !package.Tags.Contains("deep_shotgun_ammo".ToIdentifier()))
+        { return Math.Min(available, (int)package.Health); }
+        if (outputContainer?.Inventory is not { } inventory) { return 0; }
+        int room = 0, stackSize = 0;
+        for (int i = 0; i < inventory.Capacity; i++)
+        {
+            room += inventory.HowManyCanBePut(package, i, condition: 1);
+            stackSize = Math.Max(stackSize, inventory.HowManyCanBePut(package, i, condition: 1, ignoreItemsInSlot: true));
+        }
+        return Math.Min(available, Math.Min(stackSize, room));
+    }
+
     private string WithdrawalProblem(string id, ItemPrefab? package)
     {
         if (!Ready || Item.Removed || Item.IsInRemoveQueue) { return "unavailable"; }
@@ -125,48 +141,60 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
         var inventory = outputContainer!.Inventory;
         if (spawner.IsInSpawnQueue(info => info is EntitySpawner.ItemSpawnInfo pending && pending.Inventory == inventory))
         { return false; }
-        int requested = Math.Min(WithdrawalAmount(id), (int)package!.Health);
-        // Charge only after the queued item reaches the output, using the then-current supplies.
-        spawner.AddItemToSpawnQueue(package, inventory, condition: requested, quality: 0, spawnIfInventoryFull: false,
-            onSpawned: spawned =>
-            {
-                uint before = revision;
-                if (RefreshSupplies()) { Changed(); }
-                int amount = Math.Min(requested, WithdrawalAmount(id));
-                var demand = new Dictionary<string, int> { [id] = amount };
-                var quote = UseSupplyStorage ? QuoteSupply(demand) : new SupplyQuote(demand, [], Stock.CanTake(demand));
-                bool delivered = false;
-                try
-                {
-                    if (Ready && !Item.Removed && !Item.IsInRemoveQueue && !spawned.Removed && !spawned.IsInRemoveQueue &&
-                        spawned.ParentInventory == inventory && outputContainer?.Inventory == inventory &&
-                        spawned.GetComponent<VirtualizedAmmoStorage>()?.AmmoIdentifier == id.ToIdentifier() &&
-                        !spawned.ContainedItems.Any() && amount > 0)
-                    {
-                        spawned.Condition = amount;
-                        delivered = (double)spawned.Condition == amount && TryPrepareSupplyDebit(quote, out var debits) &&
-                            TryCommitSupplyDebit(quote, debits);
-                    }
-                }
-                catch (Exception e)
-                {
-                    Barotrauma.DebugConsole.NewMessage($"DeepAmmoLoader package delivery failed: {e.Message}");
-                }
-                if (delivered) { RefreshSupplies(); Changed(); }
-                else
-                {
-                    try { spawned.Condition = 0; }
-                    finally { spawner.AddItemToRemoveQueue(spawned); }
-                }
-                if (revision != before) { PublishState(); }
-            });
+        int rounds = WithdrawalSize(id, package!);
+        if (rounds == 0) { return false; }
+        int perPackage = Math.Min(rounds, (int)package!.Health);
+        for (int i = 0; i < rounds; i += perPackage)
+        {
+            spawner.AddItemToSpawnQueue(package, inventory, condition: perPackage, quality: 0, spawnIfInventoryFull: false,
+                onSpawned: Deliver);
+        }
         return true;
+
+        // Charge only after the queued item reaches the output, using the then-current supplies.
+        void Deliver(Item spawned)
+        {
+            uint before = revision;
+            if (RefreshSupplies()) { Changed(); }
+            int amount = Math.Min(perPackage, WithdrawalAmount(id));
+            var demand = new Dictionary<string, int> { [id] = amount };
+            var quote = UseSupplyStorage ? QuoteSupply(demand) : new SupplyQuote(demand, [], Stock.CanTake(demand));
+            bool delivered = false;
+            try
+            {
+                if (Ready && !Item.Removed && !Item.IsInRemoveQueue && !spawned.Removed && !spawned.IsInRemoveQueue &&
+                    spawned.ParentInventory == inventory && outputContainer?.Inventory == inventory &&
+                    spawned.GetComponent<VirtualizedAmmoStorage>()?.AmmoIdentifier == id.ToIdentifier() &&
+                    !spawned.ContainedItems.Any() && amount > 0)
+                {
+                    spawned.Condition = amount;
+                    delivered = (double)spawned.Condition == amount && TryPrepareSupplyDebit(quote, out var debits) &&
+                        TryCommitSupplyDebit(quote, debits);
+                }
+            }
+            catch (Exception e)
+            {
+                Barotrauma.DebugConsole.NewMessage($"DeepAmmoLoader package delivery failed: {e.Message}");
+            }
+            if (delivered) { RefreshSupplies(); Changed(); }
+            else
+            {
+                try { spawned.Condition = 0; }
+                finally { spawner.AddItemToRemoveQueue(spawned); }
+            }
+            if (revision != before)
+            {
+                if (rounds == perPackage) { PublishState(); }
+                else { withdrawalChanged = true; }
+            }
+        }
     }
 
     public override void Update(float deltaTime, Camera cam)
     {
         UpdateTargetSelection();
         if (!IsAuthority) { return; }
+        if (withdrawalChanged) { withdrawalChanged = false; PublishState(); }
 #if CLIENT
         if (Screen.Selected == GameMain.SubEditorScreen) { return; }
 #endif
@@ -220,7 +248,8 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
             source.GetItemsAt(slot).Any(other => other != item) || InWeapon(item) ||
             (source is CharacterInventory worn && worn.SlotTypes[slot] != InvSlotType.Any))) { return; }
 
-        bool Matches(Item other) => SameMagazineContents(magazine, other);
+        bool Matches(Item other) => SameMagazineContents(magazine, other) &&
+            !user.HasEquippedItem(other, InvSlotType.LeftHand | InvSlotType.RightHand);
         if (!TryPlaceCarriedItem(item, user, stack: true, Matches) && needsSplit &&
             !TryPlaceCarriedItem(item, user, stack: false)) { item.Drop(user); }
     }
@@ -259,7 +288,7 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
         var targets = new List<VirtualizedMagazine>();
         if (user?.Inventory == null || selected == null || GetOwnedMagazine(selected.Item, user) != selected || InWeapon(selected.Item))
         { return targets; }
-        if (selected.LoadedCount < selected.MaxSize) { targets.Add(selected); }
+        targets.Add(selected);
         void Collect(Inventory inventory)
         {
             foreach (var item in inventory.AllItems)
@@ -267,7 +296,7 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
                 if (item.Removed || item.IsInRemoveQueue || item.GetComponent<RangedWeapon>() != null) { continue; }
                 if (item.GetComponent<VirtualizedMagazine>() is { } magazine)
                 {
-                    if (item != selected.Item && item.Prefab == selected.Item.Prefab && magazine.LoadedCount == 0)
+                    if (item != selected.Item && item.Prefab == selected.Item.Prefab)
                     { targets.Add(magazine); }
                     continue;
                 }
@@ -278,23 +307,37 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
         return targets;
     }
 
-    private sealed record BatchResult(int Loaded, int Total, bool Shortage);
+    private static bool CanBatchLoad(VirtualizedMagazine magazine, VirtualizedMagazine? selected) =>
+        magazine == selected ? magazine.LoadedCount < magazine.MaxSize : magazine.LoadedCount == 0;
 
-    private BatchResult LoadBatch(Character? user, VirtualizedMagazine? selected, IReadOnlyList<AmmoRun> plan)
+    private sealed record BatchResult([property: System.Text.Json.Serialization.JsonPropertyName("Loaded")] int Processed,
+        int Total, bool Shortage, bool Unloading);
+
+    private BatchResult ProcessBatch(Character? user, VirtualizedMagazine? selected, IReadOnlyList<AmmoRun> plan, bool unloading)
     {
-        if (!IsAuthority || !Ready || !AmmoPlan.IsValid(plan, AmmoPlan.MaxRounds)) { return new(0, 0, false); }
-        // Snapshot the instances before loading moves them to new slots or drops them.
+        if (!IsAuthority || !Ready || (unloading ? plan.Count != 0 : !AmmoPlan.IsValid(plan, AmmoPlan.MaxRounds)))
+        { return new(0, 0, false, unloading); }
+        // Restacking can move magazines while the batch is running.
         var targets = BatchTargets(user, selected);
-        int loaded = 0;
+        targets.RemoveAll(m => unloading ? m.LoadedCount == 0 : !CanBatchLoad(m, selected));
+        int processed = 0;
         bool shortage = false;
         foreach (var magazine in targets)
         {
-            if (GetOwnedMagazine(magazine.Item, user) != magazine || InWeapon(magazine.Item) ||
-                (magazine != selected && magazine.LoadedCount != 0)) { continue; }
-            if (!TryLoadValidated(plan, magazine, out shortage)) { break; }
-            loaded++;
+            if (GetOwnedMagazine(magazine.Item, user) != magazine || InWeapon(magazine.Item)) { continue; }
+            if (unloading)
+            {
+                if (!TryUnload(magazine, restack: false)) { continue; }
+            }
+            else if (!CanBatchLoad(magazine, selected) || !TryLoadValidated(plan, magazine, out shortage)) { break; }
+            processed++;
         }
-        return new(loaded, targets.Count, shortage);
+        if (unloading)
+        {
+            // A whole stack can empty in place even when every inventory slot is occupied.
+            foreach (var magazine in targets.Where(m => m.LoadedCount == 0)) { RestackChangedMagazine(magazine); }
+        }
+        return new(processed, targets.Count, shortage, unloading);
     }
 
     private bool TryLoad(IReadOnlyList<AmmoRun> plan, VirtualizedMagazine? magazine) =>
@@ -352,7 +395,7 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
         return true;
     }
 
-    private bool TryUnload(VirtualizedMagazine? magazine)
+    private bool TryUnload(VirtualizedMagazine? magazine, bool restack = true)
     {
         if (!IsAuthority || !Ready || magazine == null || magazine.LoadedCount == 0) { return false; }
         if (RefreshSupplies()) { Changed(); }
@@ -372,7 +415,7 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
             return false;
         }
         Stock.TryAdd(stored);
-        RestackChangedMagazine(magazine);
+        if (restack) { RestackChangedMagazine(magazine); }
         RefreshSupplies();
         Changed();
         return true;
@@ -414,6 +457,6 @@ public sealed partial class DeepAmmoLoader : ItemComponent, IServerSerializable,
         }
     }
 
-    private enum Command : byte { Refresh, Load, Unload, Withdraw, LoadBatch }
+    private enum Command : byte { Refresh, Load, Unload, Withdraw, LoadBatch, UnloadBatch }
     private sealed record Request(Command Command, uint Revision, ushort Target, AmmoRun[] Plan) : IEventData;
 }

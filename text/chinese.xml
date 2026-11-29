@@ -4326,7 +4326,7 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
 <dda.ammoloader.intakehint>弹药箱供装填或取包；投入弹药包优先回填对应弹药箱，缺箱或满箱的剩余弹药回到库存。</dda.ammoloader.intakehint>
 <dda.ammoloader.unload>卸弹回收</dda.ammoloader.unload>
 <dda.ammoloader.unloadhint>优先退回对应弹药箱，缺箱或箱满的剩余弹药回到机器库存。</dda.ammoloader.unloadhint>
-<dda.ammoloader.withdrawmodehint>勾选后点击可用弹种取出一包。先用现存弹药，不足部分从弹药箱扣除；取消勾选后点击弹种添加至编排。</dda.ammoloader.withdrawmodehint>
+<dda.ammoloader.withdrawmodehint>勾选后点击弹种取出一包，散装霰弹每次最多取一组。优先使用现存弹药，不足部分从弹药箱扣除。取消勾选后点击弹种添加至编排。</dda.ammoloader.withdrawmodehint>
 <dda.ammoloader.needstock>需求 / 可用</dda.ammoloader.needstock>
 <dda.ammoloader.addhint>点击下方可用弹药添加至编排</dda.ammoloader.addhint>
 <dda.ammoloader.emptystock>放入弹药箱，或投入弹药包</dda.ammoloader.emptystock>
@@ -4858,7 +4858,7 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
   <dda.ammoloader.stock>机器弹药库存</dda.ammoloader.stock>
   <dda.ammoloader.output>弹药包取货</dda.ammoloader.output>
   <dda.ammoloader.outputhint>打包后的弹药包出现在这里，可拖走或放回投料口</dda.ammoloader.outputhint>
-  <dda.ammoloader.withdraw>点击取出一包</dda.ammoloader.withdraw>
+  <dda.ammoloader.withdraw>点击取出弹药</dda.ammoloader.withdraw>
   <dda.ammoloader.nooutput>未配置独立取货槽</dda.ammoloader.nooutput>
   <dda.ammoloader.nopackage>此弹种没有可用的弹药包</dda.ammoloader.nopackage>
   <dda.ammoloader.outputfull>取货槽已满或无法放入此弹药包</dda.ammoloader.outputfull>
@@ -4872,6 +4872,9 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
   <dda.ammoloader.batchload>装填同款空匣（[count]）</dda.ammoloader.batchload>
   <dda.ammoloader.batchhint>优先装填选中的弹匣，再给随身的同款空匣各装一次当前编排。跳过枪内弹匣，材料不足时停止。</dda.ammoloader.batchhint>
   <dda.ammoloader.batchresult>已装填 [loaded]/[total] 个弹匣</dda.ammoloader.batchresult>
+  <dda.ammoloader.batchunload>卸载同款弹匣（[count]）</dda.ammoloader.batchunload>
+  <dda.ammoloader.batchunloadhint>卸下随身所有同款弹匣中的弹药，跳过枪内弹匣。回收的弹药优先补入对应弹药箱，多余部分存入压弹机。</dda.ammoloader.batchunloadhint>
+  <dda.ammoloader.batchunloadresult>已卸载 [loaded]/[total] 个弹匣</dda.ammoloader.batchunloadresult>
   <dda.ammoloader.confirmreplace>当前编排有未保存的修改，确定覆盖并加载所选预设？</dda.ammoloader.confirmreplace>
   <dda.ammoloader.nopresets>暂无兼容预设</dda.ammoloader.nopresets>
   <dda.ammoloader.add>+ 添加</dda.ammoloader.add>

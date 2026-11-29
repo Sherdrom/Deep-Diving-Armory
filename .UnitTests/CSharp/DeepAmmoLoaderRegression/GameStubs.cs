@@ -175,8 +175,16 @@ namespace Barotrauma
             (recursive ? AllItems.Select(item => item.OwnInventory?.FindItem(predicate, true)).FirstOrDefault(match => match != null) : null);
         public Func<ItemPrefab, bool>? Accepts;
         public bool RejectInsertion;
+        public int HowManyCanBePut(ItemPrefab prefab, int i, float? condition, bool ignoreItemsInSlot = false)
+        {
+            if (Accepts?.Invoke(prefab) == false) { return 0; }
+            if (ignoreItemsInSlot) { return prefab.MaxStackSize; }
+            var contents = GetItemsAt(i).ToArray();
+            return contents.All(item => item.Prefab == prefab && item.Condition == prefab.Health &&
+                (condition == null || condition == prefab.Health)) ? prefab.MaxStackSize - contents.Length : 0;
+        }
         public bool CanProbablyBePut(ItemPrefab prefab, float? condition = null, int? quality = null) =>
-            AllItems.Count < Capacity && (Accepts?.Invoke(prefab) ?? true);
+            Enumerable.Range(0, Capacity).Any(i => HowManyCanBePut(prefab, i, condition) > 0);
     }
     public sealed class EntitySpawner
     {

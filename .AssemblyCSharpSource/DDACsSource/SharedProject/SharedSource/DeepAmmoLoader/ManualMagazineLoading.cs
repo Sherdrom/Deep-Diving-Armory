@@ -66,9 +66,9 @@ public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerial
 
     private bool MoveMagazine(Character user, Inventory destination, int index, bool matchingStack = false)
     {
-        if (destination == Item.ParentInventory && destination is CharacterInventory character && HeldBy(user))
+        if (!matchingStack && destination == Item.ParentInventory && destination is CharacterInventory character && HeldBy(user))
         {
-            // Indexed TryPutItem clears every slot, including the hand holding this same item.
+            // Keep the hand during a split. Native stack insertion stows the magazine on success.
             int previous = SlotOf(Item).Index;
             if (previous < 0 || character.SlotTypes[previous] != InvSlotType.Any) { return false; }
             character.ForceToSlot(Item, index);
@@ -314,6 +314,7 @@ public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerial
             inventory.GetItemAt(index) is { } peer && peer != Item && Accessible(peer, user) &&
             inventory.CanBePutInSlot(Item, index, ignoreCondition: true) &&
             inventory.GetItemsAt(index).All(other => other != Item && other.Condition == Item.Condition &&
+                !user.HasEquippedItem(other, InvSlotType.LeftHand | InvSlotType.RightHand) &&
                 DeepAmmoLoader.SameMagazineContents(magazine!, other));
 
         if (splitFrom.Inventory is { } original && MatchesSlot(original, splitFrom.Index) &&
@@ -326,7 +327,6 @@ public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerial
             return inventory?.GetItemAt(index) == peer && MatchesSlot(inventory, index);
         }
 
-        // A held magazine can only join another hotbar stack while retaining its hand slot.
         var match = user.Inventory.FindItem(MatchesPeer, recursive: !held);
         if (match != null)
         {

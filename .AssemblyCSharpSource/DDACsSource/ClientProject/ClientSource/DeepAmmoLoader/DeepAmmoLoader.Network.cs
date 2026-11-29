@@ -39,14 +39,14 @@ public sealed partial class DeepAmmoLoader
     private void Send(Command command, AmmoRun[]? plan = null)
     {
         var magazine = GetOwnedMagazine(Target?.Item, Character.Controlled);
-        if ((command is Command.Load or Command.Unload or Command.LoadBatch) && magazine == null) { return; }
+        if ((command is Command.Load or Command.Unload or Command.LoadBatch or Command.UnloadBatch) && magazine == null) { return; }
         if (GameMain.Client != null)
         {
             Item.CreateClientEvent(this, new Request(command, revision, Target?.Item.ID ?? 0, plan ?? []));
         }
         else if (command == Command.Load && Character.Controlled!.CanInteractWith(Item)) { TryLoad(plan ?? [], magazine); }
-        else if (command == Command.LoadBatch && Character.Controlled!.CanInteractWith(Item))
-        { ShowBatchResult(LoadBatch(Character.Controlled, magazine, plan ?? [])); }
+        else if ((command is Command.LoadBatch or Command.UnloadBatch) && Character.Controlled!.CanInteractWith(Item))
+        { ShowBatchResult(ProcessBatch(Character.Controlled, magazine, plan ?? [], unloading: command == Command.UnloadBatch)); }
         else if (command == Command.Unload && Character.Controlled!.CanInteractWith(Item)) { TryUnload(magazine); }
         else if (command == Command.Withdraw && plan is { Length: 1 }) { TryWithdraw(plan[0].Id); }
     }

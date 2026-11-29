@@ -177,9 +177,23 @@ loader.Stock.TryAdd(Amount("b", 24));
     SendAs(sender, 4, Revision(), selected.Item.ID, (2, 1));
     Check(selected.LoadedCount == 11 && lastEmpty.LoadedCount == 1 && loader.Stock["b"] == 3,
         "a full selected magazine can be used as the template for the remaining empties");
-    foreach (var target in new[] { selected, firstEmpty, lastEmpty }) { SendAs(sender, 2, Revision(), target.Item.ID); }
-    Check(loader.Stock.TryTake(Amount("a", 1)) && loader.Stock["a"] == 120 && loader.Stock["b"] == 24,
-        "batch loading and unloading conserve shared stock");
+    foreach (var excluded in new[] { otherModel, inserted, theirs }) { excluded.LoadedAmmoIdentifiersArray = ["b".ToIdentifier()]; }
+    SendAs(sender, 5, start, selected.Item.ID);
+    SendAs(sender, 5, Revision(), selected.Item.ID, (1, 1));
+    SendAs(sender, 5, Revision(), inserted.Item.ID);
+    SendAs(sender, 5, Revision(), theirs.Item.ID);
+    Check(selected.LoadedCount == 11 && loader.Stock["b"] == 3, "reject stale, malformed, installed or unowned batch unload targets");
+    SendAs(sender, 2, Revision(), lastEmpty.Item.ID);
+    SendAs(sender, 5, Revision(), lastEmpty.Item.ID);
+    Check(new[] { selected, firstEmpty, partial, lastEmpty }.All(m => m.LoadedCount == 0) &&
+        new[] { otherModel, inserted, theirs }.All(m => m.LoadedCount == 1),
+        "an empty template unloads full, partial and nested matching magazines only");
+    reply = new NetEntityEvent.Wrapper(machine.Events.Last());
+    result = System.Text.Json.JsonDocument.Parse(Feedback(sender)).RootElement;
+    Check(result.GetProperty("Unloading").GetBoolean() && result.GetProperty("Loaded").GetInt32() == 3 &&
+        result.GetProperty("Total").GetInt32() == 3 && Feedback(client) == "", "batch unload reports the actual count to the requester");
+    Check(loader.Stock.TryTake(Amount("a", 2)) && loader.Stock["a"] == 120 && loader.Stock["b"] == 24,
+        "batch unloading conserves each type of round in mixed magazines");
 
     var twoSlots = new Character();
     twoSlots.Inventory.Capacity = 2;
@@ -211,7 +225,10 @@ loader.Stock.TryAdd(Amount("b", 24));
         "a batch continues with the saved item list after its selected magazine drops and charges once per instance");
     Check(machine.Events.Skip(eventsBefore).Count(e => e.GetType().Name == "SnapshotPage") == 1,
         "batch publishes the small final stock snapshot once");
-    loader.Stock.TryAdd(Amount("a", 6));
+    foreach (var m in stack.Take(2)) { packed.Inventory.ForceToSlot(m.Item, 0); }
+    SendAs(new Client { Character = packed }, 5, Revision(), stack[0].Item.ID);
+    Check(stack.All(m => m.Item.ParentInventory == packed.Inventory && m.LoadedCount == 0) && loader.Stock["a"] == 120,
+        "batch unload empties a whole stack in a full inventory without dropping magazines");
 }
 {
     var carrier = new Character();
@@ -453,6 +470,7 @@ ItemPrefab Package(string id, uint number, float health, string ammo, bool tagge
     var prefab = new ItemPrefab(id, number, tagged ? ["vceammopackage"] : [])
     {
         Health = health,
+        MaxStackSize = 1,
         ConfigElement = new(new XElement("Item",
             new XElement("VirtualizedAmmoStorage", new XAttribute("ProjectileIdentifier", ammo)),
             container ? new XElement("ItemContainer") : null))
@@ -511,7 +529,7 @@ foreach (var element in rounds.Values.Concat(AmmoItems("NewAmmoPackages")))
 {
     string packageId = (string)element.Attribute("identifier")!;
     var prefab = new ItemPrefab(packageId, packageNumber++, ReadTags(element, "tags"))
-        { Health = (float?)element.Attribute("health") ?? 100, ConfigElement = new(element) };
+        { Health = (float?)element.Attribute("health") ?? 100, MaxStackSize = (int?)element.Attribute("maxstacksize") ?? 1, ConfigElement = new(element) };
     ItemPrefab.Prefabs.Values.Add(prefab);
     if (element.Element("VirtualizedAmmoStorage") is not { } storage) { continue; }
     string ammo = (string)storage.Attribute("ProjectileIdentifier")!;
@@ -786,9 +804,39 @@ foreach (var shell in shotgunPackages)
     Check(mag.LoadedCount == 0 && source.Condition == before && loader.Stock[id] == 0, $"{id}: unload refunds the box");
     Send(3, Revision(), 20, true, (shell.UintIdentifier, 1));
     Entity.Spawner.ProcessQueue();
-    Check(pickup.Inventory.AllItems.SingleOrDefault() is { Condition: 1 } item && item.Prefab == shell &&
-        source.Condition == (float)(before - cost), $"{id}: withdrawal delivers one shell and charges for one round");
+    Check(pickup.Inventory.GetItemsAt(0).Count() == shell.MaxStackSize && pickup.Inventory.AllItems.Count == shell.MaxStackSize &&
+        pickup.Inventory.AllItems.All(item => item.Condition == 1 && item.Prefab == shell) &&
+        Math.Abs(source.Condition - (before - shell.MaxStackSize * cost)) < 0.0001,
+        $"{id}: a single click delivers one full native stack and charges for exactly those rounds");
     pickup.Inventory.AllItems.Clear();
+}
+{
+    var shell = shotgunPackages[0];
+    string id = shell.Identifier.Value;
+    loader.UseSupplyStorage = false;
+    loader.Stock.TryAdd(Amount(id, 5));
+    Send(3, Revision(), 0, true, (shell.UintIdentifier, 1));
+    Send(3, Revision(), 0, true, (shell.UintIdentifier, 1));
+    Check(Entity.Spawner.Pending.Count == 5 && loader.Stock[id] == 5, "low stock and duplicate clicks reserve no extra shells");
+    Entity.Spawner.ProcessQueue();
+    loader.Stock.TryAdd(Amount(id, 40));
+    pickup.Inventory.Capacity = 1;
+    Send(3, Revision(), 0, true, (shell.UintIdentifier, 1));
+    Check(Entity.Spawner.Pending.Count == shell.MaxStackSize - 5, "only queue the space left in the last output stack");
+    Entity.Spawner.ProcessQueue();
+    Check(pickup.Inventory.GetItemsAt(0).Count() == shell.MaxStackSize && loader.Stock[id] == 45 - shell.MaxStackSize,
+        "a partial output stack is filled with the exact debit");
+    Send(3, Revision(), 0, true, (shell.UintIdentifier, 1));
+    Check(Entity.Spawner.Pending.Count == 0, "full output rejects another stack");
+    pickup.Inventory.AllItems.Clear();
+    Send(3, Revision(), 0, true, (shell.UintIdentifier, 1));
+    loader.Stock.TryTake(Amount(id, loader.Stock[id] - 2));
+    Entity.Spawner.ProcessQueue();
+    Check(pickup.Inventory.AllItems.Count == 2 && loader.Stock[id] == 0,
+        "if stock changes while shells are queued, only paid shells remain in the output");
+    pickup.Inventory.AllItems.Clear();
+    pickup.Inventory.Capacity = 6;
+    loader.UseSupplyStorage = true;
 }
 intake.Inventory.AllItems.Clear();
 box = new Item(71, largest) { MaxCondition = 10, Condition = 9 };

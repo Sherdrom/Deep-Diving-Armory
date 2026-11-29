@@ -488,10 +488,13 @@ static void Run()
         var batch = (GUIButton)typeof(DeepAmmoLoader).GetField("batchButton", fields)!.GetValue(layoutLoader)!;
         var single = (GUIButton)typeof(DeepAmmoLoader).GetField("loadButton", fields)!.GetValue(layoutLoader)!;
         var unload = (GUIButton)typeof(DeepAmmoLoader).GetField("unloadButton", fields)!.GetValue(layoutLoader)!;
+        var batchUnload = (GUIButton)typeof(DeepAmmoLoader).GetField("batchUnloadButton", fields)!.GetValue(layoutLoader)!;
         if (single.Rect.Top <= actual.Rect.Bottom || single.Rect.Left != actual.Rect.Left ||
             single.Rect.Top != batch.Rect.Top || single.Rect.Bottom != batch.Rect.Bottom || single.Rect.Right >= batch.Rect.Left ||
             batch.Rect.Right != actual.Rect.Right || unload.Rect.Top <= batch.Rect.Bottom ||
-            unload.Rect.Left != actual.Rect.Left || unload.Rect.Right != actual.Rect.Right)
+            unload.Rect.Left != single.Rect.Left || unload.Rect.Right != single.Rect.Right ||
+            batchUnload.Rect.Left != batch.Rect.Left || batchUnload.Rect.Right != batch.Rect.Right ||
+            unload.Rect.Top != batchUnload.Rect.Top || unload.Rect.Bottom != batchUnload.Rect.Bottom)
         { throw new Exception($"Magazine buttons at {size}: list {actual.Rect}, load {single.Rect}, batch {batch.Rect}, unload {unload.Rect}."); }
         var check = (GUIListBox)typeof(DeepAmmoLoader).GetField("checkList", fields)!.GetValue(layoutLoader)!;
         var editorPreview = (GUIListBox)typeof(DeepAmmoLoader).GetField("previewList", fields)!.GetValue(layoutLoader)!;

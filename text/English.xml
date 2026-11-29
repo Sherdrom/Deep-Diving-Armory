@@ -6129,7 +6129,7 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
 <dda.ammoloader.intakehint>Ammo boxes supply rounds for loading magazines or withdrawing packages. Deposited packages refill matching boxes first. Any rounds that do not fit go into machine stock.</dda.ammoloader.intakehint>
 <dda.ammoloader.unload>Unload and recover ammo</dda.ammoloader.unload>
 <dda.ammoloader.unloadhint>Unloaded rounds refill matching boxes first. If a box is full or missing, the remaining rounds go into machine stock.</dda.ammoloader.unloadhint>
-<dda.ammoloader.withdrawmodehint>When checked, click an available ammo type to withdraw one package. Stored rounds are used first, then rounds from ammo boxes. When unchecked, click an ammo type to add it to the sequence.</dda.ammoloader.withdrawmodehint>
+<dda.ammoloader.withdrawmodehint>When checked, click an ammo type to withdraw one package or up to one stack of loose shotgun shells. Stored rounds are used first, then rounds from ammo boxes. When unchecked, click an ammo type to add it to the sequence.</dda.ammoloader.withdrawmodehint>
 <dda.ammoloader.needstock>Required / Available</dda.ammoloader.needstock>
 <dda.ammoloader.addhint>Click available ammunition below to add it to the sequence</dda.ammoloader.addhint>
 <dda.ammoloader.emptystock>Place an ammo box or deposit an ammo package</dda.ammoloader.emptystock>
@@ -6796,7 +6796,7 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
   <dda.ammoloader.stock>Machine ammunition stock</dda.ammoloader.stock>
   <dda.ammoloader.output>Ammo package pickup</dda.ammoloader.output>
   <dda.ammoloader.outputhint>Packed ammunition appears here; drag it out or return it to the intake</dda.ammoloader.outputhint>
-  <dda.ammoloader.withdraw>Click to withdraw one package</dda.ammoloader.withdraw>
+  <dda.ammoloader.withdraw>Click to withdraw ammunition</dda.ammoloader.withdraw>
   <dda.ammoloader.nooutput>No separate pickup slots configured</dda.ammoloader.nooutput>
   <dda.ammoloader.nopackage>No available package for this ammunition</dda.ammoloader.nopackage>
   <dda.ammoloader.outputfull>Pickup slots are full or cannot accept this package</dda.ammoloader.outputfull>
@@ -6810,6 +6810,9 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
   <dda.ammoloader.batchload>Load matching empties ([count])</dda.ammoloader.batchload>
   <dda.ammoloader.batchhint>Load the selected magazine first, then apply the current sequence once to each matching empty magazine in your inventory. Magazines in guns are skipped. Loading stops when supplies run short.</dda.ammoloader.batchhint>
   <dda.ammoloader.batchresult>Loaded [loaded]/[total] magazines</dda.ammoloader.batchresult>
+  <dda.ammoloader.batchunload>Unload matching ([count])</dda.ammoloader.batchunload>
+  <dda.ammoloader.batchunloadhint>Unload all matching magazines you carry, skipping magazines in guns. Recovered rounds refill matching ammo boxes first. Any excess goes into machine stock.</dda.ammoloader.batchunloadhint>
+  <dda.ammoloader.batchunloadresult>Unloaded [loaded]/[total] magazines</dda.ammoloader.batchunloadresult>
   <dda.ammoloader.confirmreplace>The current sequence has unsaved changes. Replace it with the selected preset?</dda.ammoloader.confirmreplace>
   <dda.ammoloader.nopresets>No compatible presets</dda.ammoloader.nopresets>
   <dda.ammoloader.add>+ Add</dda.ammoloader.add>
