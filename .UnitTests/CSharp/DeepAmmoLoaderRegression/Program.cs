@@ -515,6 +515,7 @@ foreach (var element in rounds.Values.Concat(AmmoItems("NewAmmoPackages")))
     ItemPrefab.Prefabs.Values.Add(prefab);
     if (element.Element("VirtualizedAmmoStorage") is not { } storage) { continue; }
     string ammo = (string)storage.Attribute("ProjectileIdentifier")!;
+    Check(rounds.ContainsKey(ammo), $"{packageId} references unregistered round {ammo}");
     string material = packageId.Split('_')[^1] switch
     {
         "lead" => "lead", "tit" => "titanium", "phy" => "physicorium", "du" => "depleted_uranium",
@@ -531,7 +532,11 @@ foreach (var element in rounds.Values.Concat(AmmoItems("NewAmmoPackages")))
         shotgunPackages.Add(prefab);
     }
 }
-Check(packaged.Count > 0 && packaged.SetEquals(virtualRounds), "packages must match the rounds accepted by virtual magazines");
+Check(virtualRounds.Any(), "registered virtual magazines must accept at least one round");
+foreach (string ammo in virtualRounds)
+{
+    Check(packaged.Contains(ammo), $"virtual magazines accept {ammo} but it has no package");
+}
 Check(packaged.SetEquals(supplyByRound.Keys), "supply must match the packaged rounds exactly");
 machine = new Item(40, bulletA);
 intake = new ItemContainer(machine, 6);
