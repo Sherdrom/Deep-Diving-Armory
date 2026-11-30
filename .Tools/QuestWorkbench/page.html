@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DDA 剧情工作台</title>
+<style>/* WORKBENCH_CSS */</style>
+<body>
+<header>
+  <div class="brand"><span class="brandmark" aria-hidden="true">D</span><b>深潜武装</b><i></i>剧情工作台</div>
+  <div class="tools"><span id="save" role="status">原稿</span><button id="diskSave" class="primary" title="将改动写回模组目录">保存 XML</button><button id="export">导出 XML</button></div>
+</header>
+<div class="workspace">
+  <aside class="shelf">
+    <label class="publisher-label" for="publisher">任务发布者</label>
+    <div class="profile"><canvas class="portrait" id="portrait" width="100" height="80" aria-hidden="true"></canvas><div><select id="publisher"></select><small id="role"></small></div></div>
+    <button id="newQuest" class="new-quest">＋ 新建委托</button>
+    <div class="navhead"><b>委托目录</b><span id="total"></span></div>
+    <nav id="quests" aria-label="委托目录"></nav>
+  </aside>
+  <main>
+    <div class="toolbar">
+      <div class="tabs" aria-label="工作模式"><button id="edit">稿件编辑</button><button id="preview">玩家预览</button></div>
+      <select id="language" aria-label="稿件语言"><option value="zh">简体中文</option><option value="en">English</option></select>
+    </div>
+    <article id="paper"></article>
+  </main>
+  <aside id="context" aria-label="委托资料"></aside>
+</div>
+<dialog id="delivery"><div class="dialoghead"><h2>导出改稿</h2><button id="close" aria-label="关闭导出">×</button></div><div id="summary"></div></dialog>
+<dialog id="diskDialog" aria-labelledby="diskTitle" aria-describedby="diskMessage"><div class="dialoghead"><h2 id="diskTitle">保存 XML</h2><button id="diskClose" aria-label="关闭保存提示">×</button></div><p id="diskMessage"></p>
+  <div id="diskPathHint" hidden><input id="diskPath" readonly aria-label="推测的模组目录"><button id="copyDiskPath">复制路径</button></div>
+  <button id="diskChoose" hidden>选择其他模组目录并保存</button></dialog>
+<script id="targetCatalog" type="application/json">TARGET_CATALOG</script>
+<script id="project" type="application/json" data-version="DATA_HASH">PROJECT_DATA</script>
+<script>/* WORKBENCH_JS */
+/* RULE_FORM */
+/* TARGET_PICKER */
+/* DISK_SAVE */
+render();</script>
+</body></html>
