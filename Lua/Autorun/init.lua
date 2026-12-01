@@ -126,7 +126,7 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadsetFootstepAmplifier.l
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ChipBodyshotPenetration.lua")--碎甲芯片额外穿甲(双端)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotMultiplier.lua")--爆头倍率
 if SERVER or not Game.IsMultiplayer then
-    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/LimbDamageMultiplier.lua")--武器对指定肢体的枪伤倍率(服务端)
+    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/LimbDamageMultiplier.lua")--武器对指定肢体的枪伤倍率(服务端)
 end
 if SERVER or not Game.IsMultiplayer then
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AmmoFill/NpcMagazineLoadout.lua")--NPC虚拟弹匣按身份填充弹药(服务端)

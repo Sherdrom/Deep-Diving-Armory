@@ -25,7 +25,7 @@ local MOD_NAME = "LimbDamageMultiplier"
 -- afflictions: 生效 affliction id 集合(如 枪伤 gunshotwound)
 local CONFIG = {
     ["deep_mac10"] = {
-        multiplier = 1.65, -- 增加65% => x1.65, 低于1表示减伤
+        multiplier = 1.5, -- 增加50% => x1.5, 低于1表示减伤
         limbs = {
             [LimbType.LeftThigh] = true,
             [LimbType.RightThigh] = true,
@@ -36,6 +36,48 @@ local CONFIG = {
         },
         afflictions = {
             ["gunshotwound"] = true, -- 枪伤; 可按需追加其他 affliction id
+        },
+    },
+    ["deep_thompson"] = {
+        multiplier = 1.5, -- 增加50% => x1.5, 低于1表示减伤
+        limbs = {
+            [LimbType.LeftThigh] = true,
+            [LimbType.RightThigh] = true,
+            [LimbType.LeftLeg] = true,
+            [LimbType.RightLeg] = true,
+            [LimbType.LeftFoot] = true,
+            [LimbType.RightFoot] = true,
+        },
+        afflictions = {
+            ["gunshotwound"] = true,
+        },
+    },
+    ["deep_vector"] = {
+        multiplier = 1.5,
+        limbs = {
+            [LimbType.LeftThigh] = true,
+            [LimbType.RightThigh] = true,
+            [LimbType.LeftLeg] = true,
+            [LimbType.RightLeg] = true,
+            [LimbType.LeftFoot] = true,
+            [LimbType.RightFoot] = true,
+        },
+        afflictions = {
+            ["gunshotwound"] = true,
+        },
+    },
+    ["deep_ump45"] = {
+        multiplier = 1.5,
+        limbs = {
+            [LimbType.LeftThigh] = true,
+            [LimbType.RightThigh] = true,
+            [LimbType.LeftLeg] = true,
+            [LimbType.RightLeg] = true,
+            [LimbType.LeftFoot] = true,
+            [LimbType.RightFoot] = true,
+        },
+        afflictions = {
+            ["gunshotwound"] = true,
         },
     },
 }

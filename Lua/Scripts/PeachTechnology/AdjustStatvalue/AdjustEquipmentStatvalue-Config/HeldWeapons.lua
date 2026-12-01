@@ -141,6 +141,7 @@ addEffect({
 addEffect({
     "deep_6p41_darkdog",
     "deep_dp28",
+    "deep_hs3000",
     "deep_m249",
     "deep_m60",
     "deep_mg42",
@@ -159,6 +160,7 @@ addEffect({
 addEffect({
     "deep_6p41_darkdog",
     "deep_dp28",
+    "deep_hs3000",
     "deep_m60",
     "deep_mg42",
     "deep_pkp",

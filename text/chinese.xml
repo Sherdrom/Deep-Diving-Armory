@@ -456,7 +456,7 @@
 ‖color:gui.blue‖手动退弹：手持弹匣退弹（受武器操作等级影响）‖end‖
 </entitydescription.deep_46x30_virtual_30_mp7>
 <entityname.deep_46x30_virtual_40_mp7>4.6*30扩容弹匣(40)|MP7</entityname.deep_46x30_virtual_40_mp7>
-<entitydescription.deep_46x30_virtual_40_mp7>容量30发的4.6*40弹匣，适用于兼容该口径弹匣的大部分枪械。初始为空匣，支持混装不同弹种；最后装入的子弹优先发射。
+<entitydescription.deep_46x30_virtual_40_mp7>容量40发的4.6*30弹匣，适用于兼容该口径弹匣的大部分枪械。初始为空匣，支持混装不同弹种；最后装入的子弹优先发射。
 ‖color:gui.red‖手动压弹：将对应子弹的弹药包拖到弹匣上‖end‖
 ‖color:gui.blue‖手动退弹：手持弹匣退弹（受武器操作等级影响）‖end‖
 </entitydescription.deep_46x30_virtual_40_mp7>
@@ -999,6 +999,7 @@ AK-201的改进涉及材料和制造工艺，以及一些设计上的调整，�
 <entitydescription.deep_thompson>汤姆逊冲锋枪M1921配有枪托和前握把，空枪重4.9千克、全长约860毫米，可发射.45英寸（11.43毫米）口径柯尔特自动手枪弹，最高射速为每分800发
 供弹系统可选择20发标准弹匣或专为冲锋枪设计的50发大型弹鼓
 你也可以称其为"芝加哥打字机"，装备大型弹鼓的汤姆逊可发挥其全部实力
+‖color:gui.red‖（腿部伤害倍率：1.5）‖end‖
 ‖color:gui.green‖（可在LuaCs设置里修改，默认按B切换射击模式，按F切换下挂武器：全自动，半自动）‖end‖
 ‖color:gui.green‖（半自动模式下：+30%伤害，-70%散布）‖end‖
 （换弹3s,射速750发/分钟）
@@ -1009,6 +1010,7 @@ AK-201的改进涉及材料和制造工艺，以及一些设计上的调整，�
 ‖color:gui.green‖（射击模式：半自动）‖end‖</entitydescription.deep_410>
 <entityname.deep_vector>维克托冲锋枪（刚素冲锋枪）</entityname.deep_vector>
 <entitydescription.deep_vector>短剑冲锋枪拥有恐怖的1200射速，可以把敌人打成马蜂窝
+‖color:gui.red‖（腿部伤害倍率：1.5）‖end‖
 ‖color:gui.green‖（可在LuaCs设置里修改，默认按B切换射击模式，按F切换下挂武器：全自动，半自动，三连发）‖end‖
 ‖color:gui.green‖（半自动模式下：+30%伤害，-70%散布）‖end‖
 ‖color:gui.green‖（三连发模式下：+10%伤害，-50%散布）‖end‖
@@ -1258,6 +1260,7 @@ AK-201的改进涉及材料和制造工艺，以及一些设计上的调整，�
 <entityname.deep_mac10>Mac10冲锋枪（钢制冲锋枪）</entityname.deep_mac10>
 <entitydescription.deep_mac10>MAC-10的设计注重紧凑性和便携性，其独特的外形让人过目难忘,像一个盒子。使用.45ACP子弹，在近距离展现出惊人的杀伤力
 然而，与之相对的是其较高的后座力，这使得射手需要付出更多的训练和技巧以掌握其射击
+‖color:gui.red‖（腿部伤害倍率：1.5）‖end‖
 ‖color:gui.green‖（可在LuaCs设置里修改，默认按B切换射击模式，按F切换下挂武器：全自动，半自动）‖end‖
 ‖color:gui.green‖（半自动模式下：+30%伤害，-70%散布）‖end‖
 （换弹1.5s,射速1200发/分钟）
@@ -1275,6 +1278,7 @@ AK-201的改进涉及材料和制造工艺，以及一些设计上的调整，�
 <entitydescription.deep_ump45>UMP45冲锋枪的自动方式不再是MP-5传统的半自由枪机式，而是采用自由式枪机
 与大部分冲锋枪采用的枪机停在后方位置和开膛待击的结构相比，这种结构可提高命中精度，并且扳机的操作非常轻巧灵活
 另外，为便于连发时操枪和减小射弹散布，UMP45还安装了射击减速器，把射速限制在580发/分
+‖color:gui.red‖（腿部伤害倍率：1.5）‖end‖
 ‖color:gui.green‖（可在LuaCs设置里修改，默认按B切换射击模式，按F切换下挂武器：全自动，半自动，三连发）‖end‖
 ‖color:gui.green‖（半自动模式下：+30%伤害，-70%散布）‖end‖
 ‖color:gui.green‖（三连发模式下：+10%伤害，-50%散布）‖end‖
