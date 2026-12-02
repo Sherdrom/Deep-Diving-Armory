@@ -132,6 +132,7 @@ end
 if SERVER or not Game.IsMultiplayer then
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AmmoFill/NpcMagazineLoadout.lua")--NPC虚拟弹匣按身份填充弹药(服务端)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AvoidMissionConflicts.lua")--任务冲突自动取消(服务端)
+    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/WreckEnemyPatrol.lua")--残骸内敌对NPC巡逻与索敌恢复(服务端)
 end
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GateBeaconStation.lua")--信标站按选中门控(双端,需与服务器同版本)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/SpinningBarrels.lua")--手持加特林旋转枪管(客户端)

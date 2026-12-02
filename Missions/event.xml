@@ -1,16 +1,16 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Randomevents>
   <EventSprites>
-    <Sprite identifier="pigcat_1" texture="%ModDir%/Missions/icon/pigcat.png" sourcerect="275,2,270,222" origin="0.9,0.5"/>
-    <Sprite identifier="pigcat_contract_room" texture="%ModDir%/Missions/icon/pigcat.png" sourcerect="576,3,322,308" origin="0.9,0.5"/>
-    <Sprite identifier="pigcat_contract_room_smile" texture="%ModDir%/Missions/icon/pigcat.png" sourcerect="18,373,322,308" origin="0.9,0.5"/>
-    <Sprite identifier="pigcat_contract_room_close_eyes" texture="%ModDir%/Missions/icon/pigcat.png" sourcerect="396,375,322,308" origin="0.9,0.5"/>
-    <Sprite identifier="pirate_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="8,0,190,220" origin="0.5,0.5"/>
-    <Sprite identifier="separatists_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="7,239,264,235" origin="0.5,0.5"/>
-    <Sprite identifier="coalition_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="7,239,264,235" origin="0.5,0.5"/>
-    <Sprite identifier="ghost_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="275,244,264,235" origin="0.5,0.5"/>
-    <Sprite identifier="grizzlies_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="14,490,264,235" origin="0.5,0.5"/>
-    <Sprite identifier="deep_pigcat_reinforce_end" texture="%ModDir%/Missions/icon/destory.png" sourcerect="570,510,233,237" origin="0.5,0.5"/>
+    <Sprite identifier="pigcat_1" texture="%ModDir%/Missions/icon/pigcat.png" sourcerect="275,2,270,222" origin="0.9,0.5" />
+    <Sprite identifier="pigcat_contract_room" texture="%ModDir%/Missions/icon/pigcat.png" sourcerect="576,3,322,308" origin="0.9,0.5" />
+    <Sprite identifier="pigcat_contract_room_smile" texture="%ModDir%/Missions/icon/pigcat.png" sourcerect="18,373,322,308" origin="0.9,0.5" />
+    <Sprite identifier="pigcat_contract_room_close_eyes" texture="%ModDir%/Missions/icon/pigcat.png" sourcerect="396,375,322,308" origin="0.9,0.5" />
+    <Sprite identifier="pirate_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="8,0,190,220" origin="0.5,0.5" />
+    <Sprite identifier="separatists_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="8,239,264,235" origin="0.5,0.5" />
+    <Sprite identifier="coalition_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="7,239,264,235" origin="0.5,0.5" />
+    <Sprite identifier="ghost_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="275,244,255,225" origin="0.5,0.5" />
+    <Sprite identifier="grizzlies_reinforce" texture="%ModDir%/Missions/icon/destory.png" sourcerect="14,490,254,226" origin="0.5,0.5" />
+    <Sprite identifier="deep_pigcat_reinforce_end" texture="%ModDir%/Missions/icon/destory.png" sourcerect="570,510,233,237" origin="0.5,0.5" />
   </EventSprites>
   <EventPrefabs>
     <ScriptedEvent identifier="deep_abandoned_indestructible">
@@ -26,7 +26,6 @@
         <StatusEffect target="This" indestructible="true" />
       </StatusEffectAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_contract_nonInteractable_false">
       <!-- 确保合约门解锁 -->
       <TagAction criteria="itemidentifier:windoweddoorwbuttons" tag="targetdoor" submarinetype="outpost" continueifnotargetsfound="true" />
@@ -35,26 +34,22 @@
         <StatusEffect target="This" NonInteractable="false" />
       </StatusEffectAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_importantitem_del">
       <!-- 确保玩家身上的白卡删除 -->
       <TagAction criteria="itemidentifier:deep_white_keycard" tag="targetkeycard" submarinetype="Any" continueifnotargetsfound="true" />
       <TagAction criteria="itemidentifier:deep_reinforce_transmitter" tag="targetkeycard" submarinetype="Any" continueifnotargetsfound="true" />
       <StatusEffectAction targettag="targetkeycard">
         <StatusEffect target="This">
-          <remove/>
+          <remove />
         </StatusEffect>
       </StatusEffectAction>
     </ScriptedEvent>
-
     <!-- 地图Debuff选择——夜图 -->
     <ScriptedEvent identifier="deep_map_debuff_select_night">
-
       <TagAction criteria="itemtag:light" tag="targetlight_all" submarinetype="outpost" continueifnotargetsfound="true" />
       <TagAction criteria="itemtag:lightcomponent" tag="targetlight_on" submarinetype="outpost" continueifnotargetsfound="true" />
       <TagAction criteria="itemidentifier:emergencylight" tag="targetlight_on" submarinetype="outpost" continueifnotargetsfound="true" />
       <TagAction criteria="itemtag:searchlight" tag="targetlight_on" submarinetype="outpost" continueifnotargetsfound="true" />
-
       <StatusEffectAction targettag="targetlight_all">
         <StatusEffect target="This" setvalue="true" ison="false" />
       </StatusEffectAction>
@@ -63,15 +58,12 @@
         <StatusEffect target="This" setvalue="true" ison="true" />
       </StatusEffectAction>
     </ScriptedEvent>
-
     <!-- 地图Debuff选择——夜图——远港建造厂 -->
     <ScriptedEvent identifier="deep_map_debuff_select_night_farport">
-
       <TagAction criteria="itemtag:light" tag="targetlight_all" submarinetype="outpost" continueifnotargetsfound="true" />
       <TagAction criteria="itemtag:lightcomponent" tag="targetlight_on_red" submarinetype="outpost" continueifnotargetsfound="true" />
       <TagAction criteria="itemidentifier:emergencylight" tag="targetlight_on" submarinetype="outpost" continueifnotargetsfound="true" />
       <TagAction criteria="itemtag:searchlight" tag="targetlight_on" submarinetype="outpost" continueifnotargetsfound="true" />
-
       <StatusEffectAction targettag="targetlight_all">
         <StatusEffect target="This" setvalue="true" ison="false" />
       </StatusEffectAction>
@@ -83,7 +75,6 @@
         <StatusEffect target="This" setvalue="true" ison="true" lightcolor="84,17,17,125" />
       </StatusEffectAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_beaconstation_indestructible">
       <!-- 信标站无敌 -->
       <TagAction criteria="structureidentifier:ff_x_wall" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
@@ -100,7 +91,6 @@
       <TagAction criteria="structureidentifier:sshella25wrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:sshellaglassewrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:sshellaglassfwrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
-
       <!-- 外壳 -->
       <TagAction criteria="structureidentifier:shella90deg" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:shella16deg" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
@@ -139,7 +129,6 @@
       <TagAction criteria="structureidentifier:shellacap0degb" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:shellacap90dega" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:shellacap90degb" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
-
       <!-- 遇难外壳 -->
       <TagAction criteria="structureidentifier:shella90degwrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:shella16degwrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
@@ -178,7 +167,6 @@
       <TagAction criteria="structureidentifier:shellacap0degbwrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:shellacap90degawrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:shellacap90degbwrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
-
       <!-- 小艇外壳 -->
       <TagAction criteria="structureidentifier:sshella01" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:sshella02" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
@@ -224,7 +212,6 @@
       <TagAction criteria="structureidentifier:sshellaglassd" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:sshellaglasse" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:sshellaglassf" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
-
       <!-- 遇难小艇外壳 -->
       <TagAction criteria="structureidentifier:sshella01wrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:sshella02wrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
@@ -270,7 +257,6 @@
       <TagAction criteria="structureidentifier:sshellaglassdwrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:sshellaglassewrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:sshellaglassfwrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
-
       <!-- 尾翼 -->
       <TagAction criteria="structureidentifier:tailfinep1" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:tailfinep2" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
@@ -298,14 +284,11 @@
       <TagAction criteria="structureidentifier:subfrontg2p1_Wrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:subfrontg2p2_Wrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:subfrontg2p3_Wrecked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
-
       <!-- 冰 -->
       <TagAction criteria="structureidentifier:icewall" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:icewallcracked" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:icewall90" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="structureidentifier:icewallcracked90" tag="targetwall" submarinetype="beaconstation" continueifnotargetsfound="true" />
-
-
       <!-- 门 -->
       <TagAction criteria="itemidentifier:door" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="itemidentifier:windoweddoor" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
@@ -313,7 +296,6 @@
       <TagAction criteria="itemidentifier:doorwbuttons" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="itemidentifier:windoweddoorwbuttons" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="itemidentifier:hatchwbuttons" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
-
       <!-- 遇难门 -->
       <TagAction criteria="itemidentifier:doorwrecked" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="itemidentifier:windoweddoorwrecked" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
@@ -321,7 +303,6 @@
       <TagAction criteria="itemidentifier:doorwbuttonswrecked" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="itemidentifier:windoweddoorwbuttonswrecked" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
       <TagAction criteria="itemidentifier:hatchwbuttonswrecked" tag="targetdoor" submarinetype="beaconstation" continueifnotargetsfound="true" />
-
       <StatusEffectAction targettag="targetwall">
         <StatusEffect target="This">
           <Explosion range="500" force="0.0" camerashake="0" smoke="false" flames="false" flash="false" sparks="false" underwaterbubble="false" structuredamage="-400" itemdamage="-100"></Explosion>
@@ -329,73 +310,63 @@
         <StatusEffect target="This" delay="2" setvalue="true" indestructible="true" />
       </StatusEffectAction>
       <StatusEffectAction targettag="targetdoor">
-        <StatusEffect target="This" InvulnerabletoDamage="true">
-        </StatusEffect>
+        <StatusEffect target="This" InvulnerabletoDamage="true"></StatusEffect>
       </StatusEffectAction>
     </ScriptedEvent>
-
     <!-- 湮灭炸弹 -->
     <ScriptedEvent identifier="deep_meet_on_the_battleground_clear">
       <TagAction criteria="structureidentifier:ff_x_wall" tag="targetclear" submarinetype="wreck" continueifnotargetsfound="true" />
       <StatusEffectAction targettag="targetclear">
         <StatusEffect target="This" maxhealth="0">
-          <remove/>
+          <remove />
         </StatusEffect>
       </StatusEffectAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_easy" commonness="200">
       <SpawnAction npcsetidentifier="deep_outpostnpcs" npcidentifier="deep_pigcat_easy" targettag="deep_pigcat_easy_captain" spawnlocation="Outpost" spawnpointtype="Path" targetmoduletags="adminmodule" />
       <TagAction criteria="player" tag="player" />
-      <TriggerAction target1tag="deep_pigcat_easy_captain" target2tag="player" applytotarget2="triggerer_player" radius="100" waitforinteraction="true"/>
+      <TriggerAction target1tag="deep_pigcat_easy_captain" target2tag="player" applytotarget2="triggerer_player" radius="100" waitforinteraction="true" />
       <NPCWaitAction npctag="deep_pigcat_easy_captain" wait="true" />
       <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_easy.c1" eventsprite="pigcat_1">
         <Option text="EventText.deep_pigcat_easy.mine">
           <MissionAction missionidentifier="deep_mine_saltpeter_mineral" />
           <MissionAction missionidentifier="deep_mine_sulfur_mineral" />
-          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_easy.mine2">
-          </ConversationAction>
+          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_easy.mine2"></ConversationAction>
         </Option>
         <Option text="EventText.deep_pigcat_easy.money">
           <MissionAction missionidentifier="deep_clear_wreck" />
           <MissionAction missionidentifier="deep_clear_husk_beacon" />
           <MissionAction missionidentifier="deep_beacon_fight_pirate_normal" />
-          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_easy.money2">
-          </ConversationAction>
+          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_easy.money2"></ConversationAction>
         </Option>
         <Option text="EventText.deep_pigcat_medium.wangdao">
           <MissionAction missionidentifier="deep_beacon_fight_pirate_hard" />
-          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.wangdao2">
-          </ConversationAction>
+          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.wangdao2"></ConversationAction>
         </Option>
       </ConversationAction>
       <NPCWaitAction npctag="deep_pigcat_easy_captain" wait="false" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_medium" commonness="200">
       <SpawnAction npcsetidentifier="deep_outpostnpcs" npcidentifier="deep_pigcat_medium" targettag="deep_pigcat_medium_captain" spawnlocation="Outpost" spawnpointtype="Path" targetmoduletags="adminmodule" />
       <TagAction criteria="player" tag="player" />
-      <TriggerAction target1tag="deep_pigcat_medium_captain" target2tag="player" applytotarget2="triggerer_player" radius="100" waitforinteraction="true"/>
+      <TriggerAction target1tag="deep_pigcat_medium_captain" target2tag="player" applytotarget2="triggerer_player" radius="100" waitforinteraction="true" />
       <NPCWaitAction npctag="deep_pigcat_medium_captain" wait="true" />
       <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.c1" eventsprite="pigcat_1">
         <Option text="EventText.deep_pigcat_medium.mine">
           <MissionAction missionidentifier="deep_mine_saltpeter_mineral" />
           <MissionAction missionidentifier="deep_mine_sulfur_mineral" />
-          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.mine2">
-          </ConversationAction>
+          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.mine2"></ConversationAction>
         </Option>
         <Option text="EventText.deep_pigcat_medium.money">
           <MissionAction missionidentifier="deep_clear_wreck" />
           <MissionAction missionidentifier="deep_clear_husk_beacon" />
           <MissionAction missionidentifier="deep_beacon_fight_pirate_normal" />
-          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.money2">
-          </ConversationAction>
+          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.money2"></ConversationAction>
         </Option>
         <Option text="EventText.deep_pigcat_medium.wangdao">
           <MissionAction missionidentifier="deep_clear_husk_ruin" />
           <MissionAction missionidentifier="deep_meet_on_the_battleground" />
-          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.wangdao2">
-          </ConversationAction>
+          <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.wangdao2"></ConversationAction>
         </Option>
       </ConversationAction>
       <NPCWaitAction npctag="deep_pigcat_medium_captain" wait="false" />
@@ -406,31 +377,26 @@
       <Label name="deep_pigcat_contract_room_loop" />
       <GodModeAction targettag="deep_pigcat_contract_room_pirate" enabled="true" />
       <TagAction criteria="player" tag="player" />
-      <TriggerAction target1tag="deep_pigcat_contract_room_pirate" target2tag="player" applytotarget2="triggerer_player" radius="100" waitforinteraction="true"/>
+      <TriggerAction target1tag="deep_pigcat_contract_room_pirate" target2tag="player" applytotarget2="triggerer_player" radius="100" waitforinteraction="true" />
       <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_contract_room_start.c1" eventsprite="pigcat_contract_room">
-
         <Option text="EventText.deep_pigcat_contract_room_option.c1">
           <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_contract_room.contract_answer" eventsprite="pigcat_contract_room_smile" />
         </Option>
-
         <Option text="EventText.deep_pigcat_contract_room_option.c2">
           <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_contract_room.xianbei_answer" eventsprite="pigcat_contract_room_close_eyes" />
         </Option>
-
       </ConversationAction>
       <Goto name="deep_pigcat_contract_room_loop" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_grizzlies_reinforce_start" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_grizzlies_reinforce_20min.c1" dialogtype="Small" eventsprite="grizzlies_reinforce"/>
+      <ConversationAction text="EventText.deep_grizzlies_reinforce_20min.c1" dialogtype="Small" eventsprite="grizzlies_reinforce" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pirate_reinforce_easy_end" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="pirate_reinforce"/>
+      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="pirate_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_soldier" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -438,12 +404,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_rookie" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter"/>
+      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
         <Success>
@@ -455,11 +420,10 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pirate_reinforce_normal_end" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="pirate_reinforce"/>
+      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="pirate_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_leader_normal" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -473,12 +437,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_heavy" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter"/>
+      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
         <Success>
@@ -490,11 +453,10 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pirate_reinforce_hard_end" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="pirate_reinforce"/>
+      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="pirate_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_pirate_elite" npcidentifier="deep_pirate_leader_hard_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -508,12 +470,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_soldier" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter"/>
+      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
         <Success>
@@ -524,13 +485,11 @@
           <Goto name="deep_all_reinforce1_alive" />
         </Failure>
       </CountTargetsAction>
-
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_separatists_reinforce_normal_end" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="separatists_reinforce"/>
+      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="separatists_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_separatists_hard" npcidentifier="deep_separatist_leader_hard" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -548,12 +507,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_separatists_elite" npcidentifier="deep_separatist_sniper_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter"/>
+      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
         <Success>
@@ -565,11 +523,10 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_separatists_reinforce_hard_end" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="separatists_reinforce"/>
+      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="separatists_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_separatists_elite" npcidentifier="deep_separatist_leader_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -587,12 +544,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_separatists_hard" npcidentifier="deep_separatist_striker_hard" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter"/>
+      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
         <Success>
@@ -604,11 +560,10 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_coalition_reinforce_hard_end" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="coalition_reinforce"/>
+      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="coalition_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_co_elite" npcidentifier="deep_co_leader_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -626,12 +581,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_co" npcidentifier="deep_co_heavy" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter"/>
+      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
         <Success>
@@ -643,11 +597,10 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_ghost_reinforce_end" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="ghost_reinforce"/>
+      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="ghost_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_ghost" npcidentifier="deep_ghost_Fearless_Vanguard" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="0.5" />
@@ -665,12 +618,11 @@
       <WaitAction time="0.5" />
       <SpawnAction npcsetidentifier="deep_ghost_elite" npcidentifier="deep_ghost_special_forces_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter"/>
+      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
         <Success>
@@ -682,11 +634,10 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_grizzlies_reinforce_end" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="grizzlies_reinforce"/>
+      <ConversationAction text="EventText.deep_reinforce_end.c1" dialogtype="Small" eventsprite="grizzlies_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_grizzlies_elite" npcidentifier="deep_grizzlies_leader_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -704,12 +655,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_grizzlies_elite" npcidentifier="deep_grizzlies_heavy_gl_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter"/>
+      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
         <Success>
@@ -721,33 +671,30 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_end_2">
       <RNGAction Chance="0.5">
         <Success>
-           <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_2" />
+          <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_2" />
         </Success>
         <Failure>
-           <TriggerEventAction Identifier="deep_pigcat_reinforce_team2_2" />
+          <TriggerEventAction Identifier="deep_pigcat_reinforce_team2_2" />
         </Failure>
       </RNGAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_end_3">
       <RNGAction Chance="0.5">
         <Success>
-           <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_3" />
+          <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_3" />
         </Success>
         <Failure>
-           <TriggerEventAction Identifier="deep_pigcat_reinforce_team2_3" />
+          <TriggerEventAction Identifier="deep_pigcat_reinforce_team2_3" />
         </Failure>
       </RNGAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_team1_2" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_2.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end"/>
+      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_2.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_huohuade" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -765,9 +712,8 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_xiaohua" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="pigcatteam_2" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="pigcatteam_2" targettag="deep_keycard" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="pigcatteam_2" MaxAmount="0">
         <Success>
@@ -780,11 +726,10 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_team2_2">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team2_2.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end"/>
+      <ConversationAction text="EventText.deep_pigcat_reinforce_team2_2.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_qaz_75" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -802,9 +747,8 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_zhuxi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="pigcatteam_2" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="pigcatteam_2" targettag="deep_keycard" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="pigcatteam_2" MaxAmount="0">
         <Success>
@@ -817,10 +761,9 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_team1_3" commonness="150">
       <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_3.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end"/>
+      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_3.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
       <WaitAction time="5" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_binary" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -838,7 +781,6 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_ruarua" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="pigcatteam_3" MaxAmount="0">
         <Success>
@@ -851,10 +793,9 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_team2_3" commonness="150">
       <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team2_3.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end"/>
+      <ConversationAction text="EventText.deep_pigcat_reinforce_team2_3.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
       <WaitAction time="5" />
       <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_ruangutou" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -870,7 +811,6 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_tinqianxi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="pigcatteam_3" MaxAmount="0">
         <Success>
@@ -883,10 +823,9 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_team1_4" commonness="150">
       <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_4.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end"/>
+      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_4.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
       <WaitAction time="5" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_39" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_4" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -900,7 +839,6 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_roger" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_4" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="pigcatteam_4" MaxAmount="0">
         <Success>
@@ -913,10 +851,9 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_team1_5" commonness="150">
       <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_5.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end"/>
+      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_5.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
       <WaitAction time="5" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_noob" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_5" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -930,7 +867,6 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_pigbig" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_5" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="pigcatteam_5" MaxAmount="0">
         <Success>
@@ -943,10 +879,9 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_team1_6" commonness="150">
       <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_6.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end"/>
+      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_6.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
       <WaitAction time="5" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_yangtuo" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_6" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -960,7 +895,6 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_xianbei" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_6" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-
       <Label name="deep_all_reinforce1_alive" />
       <CountTargetsAction targettag="pigcatteam_6" MaxAmount="0">
         <Success>
@@ -973,16 +907,14 @@
         </Failure>
       </CountTargetsAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pigcat_reinforce_complete" commonness="150">
       <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_complete.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end"/>
+      <ConversationAction text="EventText.deep_pigcat_reinforce_complete.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pirate_reinforce_easy_20min" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_pirate_reinforce_20min.c2" dialogtype="Small" eventsprite="pirate_reinforce"/>
+      <ConversationAction text="EventText.deep_pirate_reinforce_20min.c2" dialogtype="Small" eventsprite="pirate_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_soldier" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -990,11 +922,10 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_leader_easy" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pirate_reinforce_normal_20min" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_pirate_reinforce_20min.c2" dialogtype="Small" eventsprite="pirate_reinforce"/>
+      <ConversationAction text="EventText.deep_pirate_reinforce_20min.c2" dialogtype="Small" eventsprite="pirate_reinforce" />
       <WaitAction time="10" />
       <!-- 任务bgm改变，未完成<MissionStateAction missionidentifier="deep_destory_pirate_base_normal" operation="Set" value="2" />-->
       <SpawnAction npcsetidentifier="deep_pirate_elite" npcidentifier="deep_pirate_leader_normal_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
@@ -1009,11 +940,10 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pirate_elite" npcidentifier="deep_pirate_scout_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_pirate_reinforce_hard_20min" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_pirate_reinforce_20min.c2" dialogtype="Small" eventsprite="pirate_reinforce"/>
+      <ConversationAction text="EventText.deep_pirate_reinforce_20min.c2" dialogtype="Small" eventsprite="pirate_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_pirate_elite" npcidentifier="deep_pirate_leader_hard_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -1027,11 +957,10 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pirate_elite" npcidentifier="deep_pirate_scout_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_separatists_reinforce_normal_20min" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_separatists_reinforce_20min.c2" dialogtype="Small" eventsprite="separatists_reinforce"/>
+      <ConversationAction text="EventText.deep_separatists_reinforce_20min.c2" dialogtype="Small" eventsprite="separatists_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_separatists_elite" npcidentifier="deep_separatist_leader_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -1045,11 +974,10 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_separatists_elite" npcidentifier="deep_separatist_sniper_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_separatists_reinforce_hard_20min" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_separatists_reinforce_20min.c2" dialogtype="Small" eventsprite="separatists_reinforce"/>
+      <ConversationAction text="EventText.deep_separatists_reinforce_20min.c2" dialogtype="Small" eventsprite="separatists_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_separatists_elite" npcidentifier="deep_separatist_leader_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -1063,11 +991,10 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_separatists_elite" npcidentifier="deep_separatist_sniper_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_coalition_reinforce_hard_20min" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_coalition_reinforce_20min.c2" dialogtype="Small" eventsprite="coalition_reinforce"/>
+      <ConversationAction text="EventText.deep_coalition_reinforce_20min.c2" dialogtype="Small" eventsprite="coalition_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_co_elite" npcidentifier="deep_co_heavy_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
@@ -1081,11 +1008,10 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_co_elite" npcidentifier="deep_co_blaster_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_ghost_reinforce_20min" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_ghost_reinforce_20min.c2" dialogtype="Small" eventsprite="ghost_reinforce"/>
+      <ConversationAction text="EventText.deep_ghost_reinforce_20min.c2" dialogtype="Small" eventsprite="ghost_reinforce" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_ghost_elite" npcidentifier="deep_ghost_Fearless_Vanguard_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="0.5" />
@@ -1099,11 +1025,10 @@
       <WaitAction time="0.5" />
       <SpawnAction npcsetidentifier="deep_ghost_elite" npcidentifier="deep_ghost_sniper_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_grizzlies_reinforce_20min" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_grizzlies_reinforce_20min.c2" dialogtype="Small" eventsprite="grizzlies_reinforce"/>
+      <ConversationAction text="EventText.deep_grizzlies_reinforce_20min.c2" dialogtype="Small" eventsprite="grizzlies_reinforce" />
       <MissionStateAction missionidentifier="deep_destory_grizzlies_base_hard" operation="Set" value="2" />
       <WaitAction time="10" />
       <SpawnAction npcsetidentifier="deep_grizzlies_elite" npcidentifier="deep_grizzlies_machinegun_fort_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
@@ -1120,16 +1045,14 @@
       <WaitAction time="600" />
       <MissionStateAction missionidentifier="deep_destory_grizzlies_base_hard" operation="Set" value="3" />
     </ScriptedEvent>
-
-
     <ScriptedEvent identifier="deep_pigcatman_reinforce_easy" commonness="150">
       <TagAction criteria="player" tag="player" />
       <RNGAction chance="0.5">
         <Success>
           <WaitAction time="5" />
-          <ConversationAction text="EventText.deep_pigcatman_reinforce_call.c1" dialogtype="Small" eventsprite="pigcat_1"/>
+          <ConversationAction text="EventText.deep_pigcatman_reinforce_call.c1" dialogtype="Small" eventsprite="pigcat_1" />
           <WaitAction time="180" />
-          <ConversationAction text="EventText.deep_pigcatman_reinforce.c1" dialogtype="Small" eventsprite="pigcat_1"/>
+          <ConversationAction text="EventText.deep_pigcatman_reinforce.c1" dialogtype="Small" eventsprite="pigcat_1" />
           <WaitAction time="5" />
           <SpawnAction npcsetidentifier="deep_outpostnpcs" npcidentifier="deep_pigcat_reinforce_easy" LootingIsStealing="false" TeamID="1" targettag="reinforce_pigcatman" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
           <WaitAction time="0.5" />
@@ -1142,7 +1065,6 @@
         </Success>
       </RNGAction>
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_beacon_pirate_normal" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="0" />
@@ -1156,9 +1078,8 @@
       <WaitAction time="0" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_heavy" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="BeaconStation" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_beacon_fight_pirate.c1" dialogtype="Small" eventsprite="pirate_reinforce"/>
+      <ConversationAction text="EventText.deep_beacon_fight_pirate.c1" dialogtype="Small" eventsprite="pirate_reinforce" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_beacon_pirate_hard" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="0" />
@@ -1172,9 +1093,8 @@
       <WaitAction time="0" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_scout" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="BeaconStation" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_beacon_fight_pirate.c1" dialogtype="Small" eventsprite="pirate_reinforce"/>
+      <ConversationAction text="EventText.deep_beacon_fight_pirate.c1" dialogtype="Small" eventsprite="pirate_reinforce" />
     </ScriptedEvent>
-
     <ScriptedEvent identifier="deep_meet_on_the_battleground_separatists_state0" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="1" />
@@ -1194,66 +1114,54 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_separatists_hard" npcidentifier="deep_separatist_sniper_hard" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard"/>
+      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
       <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_meet_on_the_battleground_separatists" dialogtype="Small" eventsprite="separatists_reinforce"/>
+      <ConversationAction text="EventText.deep_meet_on_the_battleground_separatists" dialogtype="Small" eventsprite="separatists_reinforce" />
     </ScriptedEvent>
-
-
-    <ScriptedEvent identifier="deep_quick_move_typhoon" >
+    <ScriptedEvent identifier="deep_quick_move_typhoon">
       <Label name="start" />
       <ClearTagAction tag="triggerer_player" />
       <TagAction criteria="player" tag="player" />
       <TagAction criteria="itemidentifier:deep_contract_terminal_quick_move_typhoon" tag="deep_contract_terminal_quick_move_typhoon" />
       <TriggerAction target1tag="deep_contract_terminal_quick_move_typhoon" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile" >
+      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile">
         <Option text="EventText.quick_move_yes">
-          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2" >
-
+          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2">
             <Option text="EventText.quick_move_typhoon_boarding">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_boarding"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_boarding" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_typhoon_diving1">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_diving1"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_diving1" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_typhoon_diving2">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_diving2"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_diving2" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_typhoon_diving3">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_diving3"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_diving3" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_typhoon_diving4">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_diving4"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_diving4" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_typhoon_west">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_west"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_west" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_typhoon_east1">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_east1"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_east1" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_typhoon_east2">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_east2"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_typhoon_east2" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_no" endconversation="true">
-               <GoTo name="start" />
+              <GoTo name="start" />
             </Option>
-
           </ConversationAction>
         </Option>
         <Option text="EventText.quick_move_no" endconversation="true">
@@ -1261,36 +1169,30 @@
         </Option>
       </ConversationAction>
     </ScriptedEvent>
-
-    <ScriptedEvent identifier="deep_quick_move_latte" >
+    <ScriptedEvent identifier="deep_quick_move_latte">
       <Label name="start" />
       <ClearTagAction tag="triggerer_player" />
       <TagAction criteria="player" tag="player" />
       <TagAction criteria="itemidentifier:deep_contract_terminal_quick_move_latte" tag="deep_contract_terminal_quick_move_latte" />
       <TriggerAction target1tag="deep_contract_terminal_quick_move_latte" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile" >
+      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile">
         <Option text="EventText.quick_move_yes">
-          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2" >
-
+          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2">
             <Option text="EventText.quick_move_latte_diving1">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_latte_diving1"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_latte_diving1" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_latte_reactor">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_latte_reactor"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_latte_reactor" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_latte_dormitory">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_latte_dormitory"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_latte_dormitory" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_no" endconversation="true">
-               <GoTo name="start" />
+              <GoTo name="start" />
             </Option>
-
           </ConversationAction>
         </Option>
         <Option text="EventText.quick_move_no" endconversation="true">
@@ -1298,31 +1200,26 @@
         </Option>
       </ConversationAction>
     </ScriptedEvent>
-
-    <ScriptedEvent identifier="deep_quick_move_103_shipyard" >
+    <ScriptedEvent identifier="deep_quick_move_103_shipyard">
       <Label name="start" />
       <ClearTagAction tag="triggerer_player" />
       <TagAction criteria="player" tag="player" />
       <TagAction criteria="itemidentifier:deep_contract_terminal_quick_move_103_shipyard" tag="deep_contract_terminal_quick_move_103_shipyard" />
       <TriggerAction target1tag="deep_contract_terminal_quick_move_103_shipyard" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile" >
+      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile">
         <Option text="EventText.quick_move_yes">
-          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2" >
-
+          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2">
             <Option text="EventText.quick_move_103_diving1">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_103_diving1"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_103_diving1" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_103_diving2">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_103_diving2"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_103_diving2" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_no" endconversation="true">
-               <GoTo name="start" />
+              <GoTo name="start" />
             </Option>
-
           </ConversationAction>
         </Option>
         <Option text="EventText.quick_move_no" endconversation="true">
@@ -1330,31 +1227,26 @@
         </Option>
       </ConversationAction>
     </ScriptedEvent>
-
-    <ScriptedEvent identifier="deep_quick_move_frozen_armory" >
+    <ScriptedEvent identifier="deep_quick_move_frozen_armory">
       <Label name="start" />
       <ClearTagAction tag="triggerer_player" />
       <TagAction criteria="player" tag="player" />
       <TagAction criteria="itemidentifier:deep_contract_terminal_quick_move_frozen_armory" tag="deep_contract_terminal_quick_move_frozen_armory" />
       <TriggerAction target1tag="deep_contract_terminal_quick_move_frozen_armory" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile" >
+      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile">
         <Option text="EventText.quick_move_yes">
-          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2" >
-
+          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2">
             <Option text="EventText.quick_move_frozen_armory_attack">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_frozen_armory_attack"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_frozen_armory_attack" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_frozen_armory_diving1">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_frozen_armory_diving1"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_frozen_armory_diving1" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_no" endconversation="true">
-               <GoTo name="start" />
+              <GoTo name="start" />
             </Option>
-
           </ConversationAction>
         </Option>
         <Option text="EventText.quick_move_no" endconversation="true">
@@ -1362,41 +1254,34 @@
         </Option>
       </ConversationAction>
     </ScriptedEvent>
-
-    <ScriptedEvent identifier="deep_quick_move_mining" >
+    <ScriptedEvent identifier="deep_quick_move_mining">
       <Label name="start" />
       <ClearTagAction tag="triggerer_player" />
       <TagAction criteria="player" tag="player" />
       <TagAction criteria="itemidentifier:deep_contract_terminal_quick_move_mining" tag="deep_contract_terminal_quick_move_mining" />
       <TriggerAction target1tag="deep_contract_terminal_quick_move_mining" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile" >
+      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile">
         <Option text="EventText.quick_move_yes">
-          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2" >
-
+          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2">
             <Option text="EventText.quick_move_mining_attack1">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_mining_attack1"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_mining_attack1" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_mining_attack2">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_minging_attack2"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_minging_attack2" />
+              <GoTo name="start" />
             </Option>
-
-             <Option text="EventText.quick_move_mining_diving1">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_minging_diving1"/>
-               <GoTo name="start" />
+            <Option text="EventText.quick_move_mining_diving1">
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_minging_diving1" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_mining_diving2">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_minging_diving2"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_minging_diving2" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_no" endconversation="true">
-               <GoTo name="start" />
+              <GoTo name="start" />
             </Option>
-
           </ConversationAction>
         </Option>
         <Option text="EventText.quick_move_no" endconversation="true">
@@ -1404,41 +1289,34 @@
         </Option>
       </ConversationAction>
     </ScriptedEvent>
-
-    <ScriptedEvent identifier="deep_quick_move_farport" >
+    <ScriptedEvent identifier="deep_quick_move_farport">
       <Label name="start" />
       <ClearTagAction tag="triggerer_player" />
       <TagAction criteria="player" tag="player" />
       <TagAction criteria="itemidentifier:deep_contract_terminal_quick_move_farport" tag="deep_contract_terminal_quick_move_farport" />
       <TriggerAction target1tag="deep_contract_terminal_quick_move_farport" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile" >
+      <ConversationAction targettag="triggerer_player" text="EventText.quick_move" eventsprite="pigcat_contract_room_smile">
         <Option text="EventText.quick_move_yes">
-          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2" >
-
+          <ConversationAction targettag="triggerer_player" text="EventText.quick_move2">
             <Option text="EventText.quick_move_farport_attack1">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_farport_attack1"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_farport_attack1" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_farport_attack2">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_farport_attack2"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_farport_attack2" />
+              <GoTo name="start" />
             </Option>
-
-             <Option text="EventText.quick_move_farport_attack3">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_farport_attack3"/>
-               <GoTo name="start" />
+            <Option text="EventText.quick_move_farport_attack3">
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_farport_attack3" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_farport_attack4">
-               <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_farport_attack4"/>
-               <GoTo name="start" />
+              <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_farport_attack4" />
+              <GoTo name="start" />
             </Option>
-
             <Option text="EventText.quick_move_no" endconversation="true">
-               <GoTo name="start" />
+              <GoTo name="start" />
             </Option>
-
           </ConversationAction>
         </Option>
         <Option text="EventText.quick_move_no" endconversation="true">
@@ -1446,16 +1324,15 @@
         </Option>
       </ConversationAction>
     </ScriptedEvent>
-
-    <ScriptedEvent identifier="deep_quick_move_contract_room" >
+    <ScriptedEvent identifier="deep_quick_move_contract_room">
       <Label name="start" />
       <ClearTagAction tag="triggerer_player" />
       <TagAction criteria="player" tag="player" />
       <TagAction criteria="itemidentifier:deep_contract_terminal_quick_move_contract_room" tag="deep_contract_terminal_quick_move_contract_room" />
       <TriggerAction target1tag="deep_contract_terminal_quick_move_contract_room" target2tag="player" applytotarget2="triggerer_player" radius="150" waitforinteraction="true" />
-      <ConversationAction targettag="triggerer_player" text="EventText.quick_move_contract_room" >
+      <ConversationAction targettag="triggerer_player" text="EventText.quick_move_contract_room">
         <Option text="EventText.quick_move_contract_room_yes">
-          <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_contract_room"/>
+          <TeleportAction targettag="triggerer_player" Position="outpost" SpawnType="Cargo" SpawnPointTag="deep_quick_move_contract_room" />
           <GoTo name="start" />
         </Option>
         <Option text="EventText.quick_move_contract_room_no" endconversation="true">
@@ -1463,24 +1340,20 @@
         </Option>
       </ConversationAction>
     </ScriptedEvent>
-
-     <!--合约奖励箱子事件-->
-    <ScriptedEvent identifier="deep_contract_reward_n1" >
+    <!--合约奖励箱子事件-->
+    <ScriptedEvent identifier="deep_contract_reward_n1">
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" />
-      <SpawnAction itemidentifier="deep_normal_supply_crate" targetinventory="deep_securesteelcabinet"/>
+      <SpawnAction itemidentifier="deep_normal_supply_crate" targetinventory="deep_securesteelcabinet" />
     </ScriptedEvent>
-
-    <ScriptedEvent identifier="deep_contract_reward_n2" >
+    <ScriptedEvent identifier="deep_contract_reward_n2">
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" />
-      <SpawnAction itemidentifier="deep_exquisite_supply_crate" targetinventory="deep_securesteelcabinet"/>
+      <SpawnAction itemidentifier="deep_exquisite_supply_crate" targetinventory="deep_securesteelcabinet" />
     </ScriptedEvent>
-
-    <ScriptedEvent identifier="deep_contract_reward_n3" >
+    <ScriptedEvent identifier="deep_contract_reward_n3">
       <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" />
-      <SpawnAction itemidentifier="deep_rare_supply_crate" targetinventory="deep_securesteelcabinet"/>
+      <SpawnAction itemidentifier="deep_rare_supply_crate" targetinventory="deep_securesteelcabinet" />
     </ScriptedEvent>
     <!--合约奖励箱子事件-->
-
     <!-- 通过切换队伍，可取消敌人的消灭入侵者命令，从而避免冲家 
     <ScriptedEvent identifier="deep_Initial_enemy_team_switch">
       <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
@@ -1489,20 +1362,16 @@
       <WaitAction time="0.5" />
       <NPCChangeTeamAction NPCTag="deep_initial_enemy" TeamID="None" addtocrew="false" />
     </ScriptedEvent>-->
-
     <!-- Lua代码取消敌人命令更可靠，可取消敌人的消灭入侵者命令，从而避免冲家 -->
     <ScriptedEvent identifier="deep_cancel_order_fightintruders">
       <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
       <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
-
       <StatusEffectAction targettag="deep_initial_enemy">
         <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" disabledeltatime="true" setvalue="true">
           <Affliction identifier="deep_cancel_order_detect" strength="10" />
         </StatusEffect>
       </StatusEffectAction>
-
     </ScriptedEvent>
-
     <!--<ScriptedEvent identifier="deep_meet_on_the_battleground_separatists_state1" commonness="150">
       <TagAction criteria="player" tag="player" />
       <ConversationAction text="EventText.deep_meet_on_the_battleground_separatists_reinforce" dialogtype="Small" eventsprite="separatists_reinforce"/>
@@ -1519,41 +1388,32 @@
       <WaitAction time="0" />
       <SpawnAction npcsetidentifier="deep_separatists_hard" npcidentifier="deep_separatist_grenadier_hard" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>-->
-
   </EventPrefabs>
-
   <EventSet identifier="deep_outpost_mission_easy" leveltype="outpost" locationtype="deep_mobile_city_typhoon,outpost,city,research,military,mine,colony,settlement,construction,camp,base,blockade,survey,extraction,study,lab,clinic,hospital,surgery,hydroponics,biosphere,nourishment,factory,shipyard,fusion,MilitaryForces,HuskChurch,SinkingCircus" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="15" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true">
     <EventSet identifier="deep_pigcat_easy_man" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" chooserandom="false" campaign="false" selectalways="true" additive="true">
       <ScriptedEvent identifier="deep_pigcat_easy" commonness="100" probability="1" triggercooldown="false" />
     </EventSet>
   </EventSet>
-
   <EventSet identifier="deep_outpost_mission_medium" leveltype="outpost" locationtype="deep_mobile_city_typhoon,outpost,city,research,military,mine,colony,settlement,construction,camp,base,blockade,survey,extraction,study,lab,clinic,hospital,surgery,hydroponics,biosphere,nourishment,factory,shipyard,fusion,MilitaryForces,HuskChurch,SinkingCircus" allowatstart="true" minleveldifficulty="15" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true">
     <EventSet identifier="deep_pigcat_medium_man" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" chooserandom="false" campaign="false" selectalways="true" additive="true">
       <ScriptedEvent identifier="deep_pigcat_medium" commonness="100" probability="1" triggercooldown="false" />
     </EventSet>
   </EventSet>
-
   <EventSet identifier="deep_outpost_indestructible" leveltype="outpost" locationtype="deep_mobile_city_typhoon" allowatstart="true" minleveldifficulty="15" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true">
     <EventSet identifier="deep_outpost_indestructible_2" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" chooserandom="false" campaign="false" selectalways="true" additive="true">
       <ScriptedEvent identifier="deep_abandoned_indestructible" commonness="100" probability="1" triggercooldown="false" />
     </EventSet>
   </EventSet>
-
-
   <EventSet identifier="deep_outpost_event" leveltype="outpost" locationtype="deep_mobile_city_typhoon" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true">
-
     <!-- ****************************************************************************************************************************************************** -->
     <!-- Mission EventSets -->
     <!-- ****************************************************************************************************************************************************** -->
-
     <!-- Biome specific sets. Difficulty progression. -->
     <EventSet identifier="missionevents.coldcaverns.start" minleveldifficulty="0" maxleveldifficulty="1" allowatstart="true" eventcount="3" chooserandom="false" exhaustible="true">
       <ScriptedEvent identifier="missionevent_cargoany" />
       <ScriptedEvent identifier="missionevent_killmonster_set1" />
       <ScriptedEvent identifier="missionevent_collectminerals_mainpath" />
     </EventSet>
-
     <EventSet identifier="missionevents.coldcaverns.basic" minleveldifficulty="1" maxleveldifficulty="5" allowatstart="true" setcount="3" chooserandom="false" exhaustible="true">
       <EventSet identifier="missionevents.coldcaverns.basic.cargo" chooserandom="true" allowatstart="true">
         <ScriptedEvent identifier="missionevent_cargoany" commonness="50" />
@@ -1569,7 +1429,6 @@
         <ScriptedEvent identifier="missionevent_collectminerals_set1" commonness="50" />
       </EventSet>
     </EventSet>
-
     <EventSet identifier="missionevents.coldcaverns.advanced" minleveldifficulty="5" maxleveldifficulty="15" allowatstart="true" chooserandom="false" exhaustible="true">
       <EventSet identifier="missionevents.coldcaverns.advanced.general" chooserandom="true" setcount="2" allowatstart="true">
         <EventSet identifier="missionevents.coldcaverns.advanced.general.cargo" chooserandom="true" commonness="100" allowatstart="true">
@@ -1592,7 +1451,6 @@
         <ScriptedEvent identifier="missionevent_escort1separatists" commonness="100" faction="separatists" />
       </EventSet>
     </EventSet>
-
     <EventSet identifier="missionevents.europanridge.basic" minleveldifficulty="15" maxleveldifficulty="25" allowatstart="true" chooserandom="false" exhaustible="true">
       <EventSet identifier="missionevents.europanridge.basic.general" chooserandom="true" setcount="3" allowatstart="true">
         <EventSet identifier="missionevents.europanridge.basic.general.cargo" chooserandom="true" commonness="200" allowatstart="true">
@@ -1626,7 +1484,6 @@
         <ScriptedEvent identifier="missionevent_escort1separatists,missionevent_escort2separatists,missionevent_escort3separatists" commonness="100" faction="separatists" />
       </EventSet>
     </EventSet>
-
     <EventSet identifier="missionevents.europanridge.advanced" minleveldifficulty="25" maxleveldifficulty="35" allowatstart="true" chooserandom="false" exhaustible="true">
       <EventSet identifier="missionevents.europanridge.advanced.general" chooserandom="true" setcount="3" allowatstart="true">
         <EventSet identifier="missionevents.europanridge.advanced.general.cargo" chooserandom="true" commonness="200" allowatstart="true">
@@ -1668,7 +1525,6 @@
         <ScriptedEvent identifier="missionevent_pirate1separatists" commonness="50" faction="separatists" />
       </EventSet>
     </EventSet>
-
     <EventSet identifier="missionevents.theaphoticplateau" minleveldifficulty="35" maxleveldifficulty="50" allowatstart="true" chooserandom="false" exhaustible="true">
       <EventSet identifier="missionevents.theaphoticplateau.general" chooserandom="true" setcount="3" allowatstart="true">
         <EventSet identifier="missionevents.theaphoticplateau.general.cargo" chooserandom="true" commonness="200" allowatstart="true">
@@ -1695,7 +1551,7 @@
         </EventSet>
         <EventSet identifier="missionevents.theaphoticplateau.general.nest" chooserandom="true" commonness="100" allowatstart="true">
           <ScriptedEvent identifier="missionevent_crawlernest_hard" commonness="33" />
-          <ScriptedEvent identifier="missionevent_mudraptornest" commmonness="33"/>
+          <ScriptedEvent identifier="missionevent_mudraptornest" commmonness="33" />
           <ScriptedEvent identifier="missionevent_tigerthreshernest" commonness="33" />
         </EventSet>
         <EventSet identifier="missionevents.theaphoticplateau.general.mining" chooserandom="true" commonness="100" allowatstart="true">
@@ -1716,7 +1572,6 @@
         <ScriptedEvent identifier="missionevent_pirate1separatists" commonness="100" faction="separatists" />
       </EventSet>
     </EventSet>
-
     <EventSet identifier="missionevents.greatsea" minleveldifficulty="50" maxleveldifficulty="65" allowatstart="true" chooserandom="false" exhaustible="true">
       <EventSet identifier="missionevents.greatsea.general" chooserandom="true" setcount="3" allowatstart="true">
         <EventSet identifier="missionevents.greatsea.general.cargo" chooserandom="true" commonness="200" allowatstart="true">
@@ -1744,7 +1599,7 @@
         </EventSet>
         <EventSet identifier="missionevents.greatsea.general.nest" chooserandom="true" commonness="100" allowatstart="true">
           <ScriptedEvent identifier="missionevent_crawlernest_hard" commonness="33" />
-          <ScriptedEvent identifier="missionevent_mudraptornest_hard" commmonness="33"/>
+          <ScriptedEvent identifier="missionevent_mudraptornest_hard" commmonness="33" />
           <ScriptedEvent identifier="missionevent_tigerthreshernest_hard" commonness="33" />
         </EventSet>
         <EventSet identifier="missionevents.greatsea.general.mining" chooserandom="true" commonness="100" allowatstart="true">
@@ -1767,7 +1622,6 @@
         <ScriptedEvent identifier="missionevent_pirate1separatists" commonness="100" faction="separatists" />
       </EventSet>
     </EventSet>
-
     <EventSet identifier="missionevents.wastes" minleveldifficulty="65" maxleveldifficulty="100" allowatstart="true" chooserandom="false" exhaustible="true">
       <EventSet identifier="missionevents.wastes.general" chooserandom="true" setcount="3" allowatstart="true">
         <EventSet identifier="missionevents.wastes.general.cargo" chooserandom="true" commonness="100" allowatstart="true">
@@ -1795,7 +1649,7 @@
         </EventSet>
         <EventSet identifier="missionevents.wastes.general.nest" chooserandom="true" commonness="100" allowatstart="true">
           <ScriptedEvent identifier="missionevent_crawlernest_hard" commonness="20" />
-          <ScriptedEvent identifier="missionevent_mudraptornest_hard" commmonness="40"/>
+          <ScriptedEvent identifier="missionevent_mudraptornest_hard" commmonness="40" />
           <ScriptedEvent identifier="missionevent_tigerthreshernest_hard" commonness="40" />
         </EventSet>
         <EventSet identifier="missionevents.wastes.general.mining" chooserandom="true" commonness="100" allowatstart="true">
@@ -1817,7 +1671,6 @@
         <ScriptedEvent identifier="missionevent_pirate1separatists" commonness="100" faction="separatists" />
       </EventSet>
     </EventSet>
-
     <!-- generic clown missions -->
     <EventSet identifier="outpostevents.clowns.missionevents" minleveldifficulty="0" maxleveldifficulty="100" allowatstart="true" chooserandom="true" exhaustible="true">
       <ScriptedEvent identifier="missionevent_escort1clowns" commonness="50" faction="clowns" probability="0.8" />
@@ -1829,15 +1682,10 @@
       <ScriptedEvent identifier="missionevent_escort1huskcult" commonness="50" faction="huskcult" probability="0.8" />
       <ScriptedEvent identifier="missionevent_cargohuskcult" commonness="50" faction="huskcult" probability="0.8" />
     </EventSet>
-
-
-
     <!-- ****************************************************************************************************************************************************** -->
     <!-- Story EventSets -->
     <!-- ****************************************************************************************************************************************************** -->
-
     <!-- TODO: more sets here-->
-
     <!-- low-difficulty random events -->
     <EventSet identifier="outpostevents.easy.generic.randomevents" minleveldifficulty="0" maxleveldifficulty="30" allowatstart="true" chooserandom="true" onceperoutpost="true">
       <OverrideEventCount locationtype="City" eventcount="3" />
@@ -1848,7 +1696,7 @@
       <ScriptedEvent identifier="fanclub" commonness="100" />
       <ScriptedEvent identifier="shockjock" commonness="60" />
       <ScriptedEvent identifier="manandhisraptor1" commonness="50" />
-      <ScriptedEvent identifier="timetrials" commonness="90"/>
+      <ScriptedEvent identifier="timetrials" commonness="90" />
       <ScriptedEvent identifier="assassinationofjacovsubra2" commonness="100" />
       <ScriptedEvent identifier="assassinationofjacovsubra3" commonness="100" />
       <ScriptedEvent identifier="propaganda" commonness="100" faction="coalition" />
@@ -1861,7 +1709,6 @@
       <!-- events that only occur in low difficulty-->
       <ScriptedEvent identifier="atwitsend" commonness="60" />
     </EventSet>
-
     <!-- high-difficulty random events -->
     <EventSet identifier="outpostevent.difficult.generic.randomevents" minleveldifficulty="30" maxleveldifficulty="80" allowatstart="true" chooserandom="true" onceperoutpost="true">
       <OverrideEventCount locationtype="City" eventcount="3" />
@@ -1873,7 +1720,7 @@
       <ScriptedEvent identifier="fanclub" commonness="50" />
       <ScriptedEvent identifier="shockjock" commonness="40" />
       <ScriptedEvent identifier="manandhisraptor1" commonness="60" />
-      <ScriptedEvent identifier="timetrials" commonness="80"/>
+      <ScriptedEvent identifier="timetrials" commonness="80" />
       <ScriptedEvent identifier="assassinationofjacovsubra2" commonness="100" />
       <ScriptedEvent identifier="assassinationofjacovsubra3" commonness="100" />
       <ScriptedEvent identifier="nothingtoseehere" commonness="50" faction="coalition" />
@@ -1898,7 +1745,6 @@
       <ScriptedEvent identifier="returner" commonness="50" />
       <ScriptedEvent identifier="mindsunraveled" commonness="50" />
     </EventSet>
-
     <!-- Events specific to optional modules, always try these - since they don't do anything if the optional module isn't there -->
     <EventSet identifier="outpostevents.any.optionalmodules" minleveldifficulty="0" maxleveldifficulty="80" allowatstart="true" chooserandom="false" onceperoutpost="true">
       <EventSet identifier="engineeringstorage" minleveldifficulty="0" maxleveldifficulty="80" allowatstart="true" chooserandom="true" onceperoutpost="true">
@@ -1908,15 +1754,12 @@
       <ScriptedEvent identifier="lostvaluables" commonness="100" />
       <ScriptedEvent identifier="lostclownstorage" commonness="100" />
     </EventSet>
-
-
     <!-- Events specific to military outposts -->
     <EventSet identifier="outpostevent.military.randomevents" minleveldifficulty="0" maxleveldifficulty="80" locationtype="military" allowatstart="true" chooserandom="true" onceperoutpost="true">
       <!-- 50% chance of getting a military-specific event (TODO: increase if/when we have more of these available?) -->
-      <ScriptedEvent identifier="bigbrother" commonness="150" probability="0.5" faction="coalition"/>
+      <ScriptedEvent identifier="bigbrother" commonness="150" probability="0.5" faction="coalition" />
       <ScriptedEvent identifier="tastetest" commonness="150" probability="0.5" />
     </EventSet>
-
     <!-- Events specific to research outposts -->
     <EventSet identifier="outpostevent.research.randomevents" minleveldifficulty="0" maxleveldifficulty="80" locationtype="research" allowatstart="true" chooserandom="true" onceperoutpost="true">
       <!-- 50% chance of getting a research-specific event (TODO: increase if/when we have more of these available?) -->
@@ -1926,20 +1769,17 @@
       <ScriptedEvent identifier="researcherescort" commonness="50" />
       <ScriptedEvent identifier="explosivemishap" commonness="50" probability="0.5" />
     </EventSet>
-
     <EventSet identifier="outpostevents.research.triggeralways" allowatstart="true" eventcount="3">
       <ScriptedEvent identifier="explorealienruins1" />
       <ScriptedEvent identifier="explorealienruins2" />
       <ScriptedEvent identifier="explorealienruins3" />
     </EventSet>
-
     <!-- Events specific to mining outposts -->
     <EventSet identifier="outpostevent.mine.randomevents" minleveldifficulty="0" maxleveldifficulty="80" locationtype="mine" allowatstart="true" chooserandom="true" onceperoutpost="true">
       <!-- 50% chance of getting a mine-specific event (TODO: increase if/when we have more of these available?) -->
       <ScriptedEvent identifier="consultant" commonness="150" probability="0.5" />
       <ScriptedEvent identifier="occupationalhazards" commonness="150" probability="0.5" />
     </EventSet>
-
     <!-- Events specific to cities -->
     <EventSet identifier="outpostevent.city.randomevents" minleveldifficulty="0" maxleveldifficulty="80" locationtype="city" allowatstart="true" chooserandom="true" onceperoutpost="true">
       <!-- 50% chance of getting a city-specific event (TODO: increase if/when we have more of these available?) -->
@@ -1948,27 +1788,21 @@
       <ScriptedEvent identifier="hognose" commonness="50" probability="0.5" />
       <ScriptedEvent identifier="radiationescapee" commonness="50" />
     </EventSet>
-
     <!--Always trigger when past difficulty 15, unless completed. Foreshadows explore alien ruins event set, completing part 1 of that set first will block this event.-->
     <EventSet identifier="ruinmissionforeshadowing" minleveldifficulty="15">
       <ScriptedEvent identifier="associate" />
     </EventSet>
-
     <!--Always trigger when past difficulty 25, unless completed. Introduces alien ruins.-->
     <EventSet identifier="ruinintroduction" allowatstart="true" minleveldifficulty="25">
       <ScriptedEvent identifier="badvibrations1" />
     </EventSet>
-
     <!--Always trigger when past difficulty 50, unless completed. Foreshadows Dr. af Grann. -->
     <EventSet identifier="outpostevent.nowayout" minleveldifficulty="50">
       <ScriptedEvent identifier="nowayout" />
     </EventSet>
-
-
     <!-- ****************************************************************************************************************************************************** -->
     <!-- Faction EventSets -->
     <!-- ****************************************************************************************************************************************************** -->
-
     <!-- low-difficulty repeatable clown events -->
     <EventSet identifier="outpostevents.easy.generic.randomevents.clowns" minleveldifficulty="0" maxleveldifficulty="30" allowatstart="true" chooserandom="true" onceperoutpost="true">
       <ScriptedEvent identifier="clownrelations1" commonness="100" faction="clowns" probability="0.5" />
@@ -1979,7 +1813,6 @@
     <EventSet identifier="outpostevents.easy.generic.randomevents.huskcult" minleveldifficulty="0" maxleveldifficulty="30" allowatstart="true" chooserandom="true" onceperoutpost="true">
       <ScriptedEvent identifier="huskcultist" commonness="100" faction="huskcult" probability="0.5" />
     </EventSet>
-
     <!-- high-difficulty repeatable clown events -->
     <EventSet identifier="outpostevent.difficult.generic.randomevents.clowns" minleveldifficulty="30" maxleveldifficulty="80" allowatstart="true" chooserandom="true" onceperoutpost="true">
       <ScriptedEvent identifier="clownrelations1" commonness="50" faction="clowns" probability="0.5" />
@@ -1993,7 +1826,6 @@
       <ScriptedEvent identifier="huskcultambush" commonness="50" faction="huskcult" probability="0.5" />
       <ScriptedEvent identifier="huskcultrelations" commonness="100" faction="huskcult" probability="0.5" />
     </EventSet>
-
     <!--  Faction-specific events that can only occur once. 
         In a separate set to make these very common (when they are valid for the situation) -->
     <EventSet identifier="outpostevents.clowns" allowatstart="true" chooserandom="true" eventcount="3" faction="clowns">
@@ -2026,6 +1858,5 @@
       <ScriptedEvent identifier="waytoascension4" commonness="100" />
       <ScriptedEvent identifier="waytoascension5" commonness="100" />
     </EventSet>
-
   </EventSet>
 </Randomevents>
