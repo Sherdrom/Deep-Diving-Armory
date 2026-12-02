@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
+  <!--
   <Item identifier="deep_APS" category="Equipment" subcategory="deep_tac" tags="deep_tac_heavy,mobilecontainer" Scale="0.4" hideinmenus="false">
     <Price baseprice="1000" sold="false" buyingpricemultiplier="2.0" minamount="1" maxamount="1" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
       <Price storeidentifier="merchantoutpost" multiplier="1" />
@@ -22,7 +23,7 @@
     <Sprite texture="%ModDir%/testfiles/APS/APS.png" sourcerect="174,132,166,329" depth="0.55" origin="0.5,0.5" />
     <Body width="166" height="329" density="30" />
     <Holdable canbecombined="false" slots="LeftHand+RightHand" holdpos="45,-25" handle1="-30,-5" holdangle="0" aimable="false" msg="ItemMsgPickUpSelect">
-      <!-- slow down the character when holding the item -->
+      slow down the character when holding the item (inner comment markers removed, XML comments do not nest)
       <StatValue stattype="MovementSpeed" value="-0.2" />
     </Holdable>
     <Wearable slots="Bag" msg="ItemMsgEquipSelect" canbeselected="false" canbepicked="true" pickkey="Select">
@@ -58,4 +59,5 @@
       </StatusEffect>
     </LightComponent>
   </Item>
+  -->
 </Items>
