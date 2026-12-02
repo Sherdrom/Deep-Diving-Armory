@@ -78,7 +78,7 @@ local DEBUG = false
 local WatchedMissions = {
     "deep_beacon_fight_pirate_normal",
     "deep_beacon_fight_pirate_hard",
-    "deep_meet_on_the_battleground",
+    "deep_meet_on_the_battleground_separatists",
 }
 
 -- 受管任务索引: 小写 identifier -> true (与游戏 Identifier 不区分大小写语义一致)

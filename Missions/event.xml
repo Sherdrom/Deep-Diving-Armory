@@ -365,7 +365,7 @@
         </Option>
         <Option text="EventText.deep_pigcat_medium.wangdao">
           <MissionAction missionidentifier="deep_clear_husk_ruin" />
-          <MissionAction missionidentifier="deep_meet_on_the_battleground" />
+          <MissionAction missionidentifier="deep_meet_on_the_battleground_separatists" />
           <ConversationAction targettag="triggerer_player" text="EventText.deep_pigcat_medium.wangdao2"></ConversationAction>
         </Option>
       </ConversationAction>

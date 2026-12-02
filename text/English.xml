@@ -5185,21 +5185,21 @@ If you simply dragged the Lua mod into the mod list on the left and enabled it, 
 <entitydescription.deep_separatist_confidential_information>Contains confidential military intelligence of the Separatist organization. It's best not to open it.
 "Sometimes, the less you know, the better. We just need to hand it over to the Coalition."</entitydescription.deep_separatist_confidential_information>
 
-<missionname.deep_meet_on_the_battleground>Armed Conflict (Separatist - Hard)</missionname.deep_meet_on_the_battleground>
-<missiondescription.deep_meet_on_the_battleground>
+<missionname.deep_meet_on_the_battleground_separatists>Armed Conflict (Separatist - Hard)</missionname.deep_meet_on_the_battleground_separatists>
+<missiondescription.deep_meet_on_the_battleground_separatists>
 ‖color:gui.red‖To Modders: If you want to fix the generation bug with wrecktags and beacontags, check out the Wrecktags And Beacontags Bug Fix mod.‖end‖
 "Our advance team has discovered a Separatist military outpost. Eliminate the enemies inside and seize their confidential documents. The Coalition will not be stingy with your reward. We await good news."
-‖color:gui.red‖(The confidential documents are in a safe, which requires an enemy's encrypted card.)‖end‖</missiondescription.deep_meet_on_the_battleground>
+‖color:gui.red‖(The confidential documents are in a safe, which requires an enemy's encrypted card.)‖end‖</missiondescription.deep_meet_on_the_battleground_separatists>
 <entityname.deep_meet_on_the_battleground_clear>?!The Great Cleansing!?</entityname.deep_meet_on_the_battleground_clear>
 <entitydescription.deep_meet_on_the_battleground_clear>
 ‖color:gui.red‖Due to softshell turtle's spaghetti code, accepting this mission (regardless of whether it is checked, as long as the mission exists) will force the "Armed Conflict" outpost to spawn on the map.‖end‖
 Thus, the Great Cleansing!</entitydescription.deep_meet_on_the_battleground_clear>
-<missionmessage.deep_meet_on_the_battleground.pickedup>Confidential intel acquired. Bring it back to the submarine.</missionmessage.deep_meet_on_the_battleground.pickedup>
-<missionheader0.deep_meet_on_the_battleground>Confidential Intel Acquired</missionheader0.deep_meet_on_the_battleground>
-<missionmessage0.deep_meet_on_the_battleground>Deliver the intel to the next destination.</missionmessage0.deep_meet_on_the_battleground>
-<missionsuccess.deep_meet_on_the_battleground>"Well done. Your actions will bring a bright future to Europa. By the way, you didn't open it, did you... Good."</missionsuccess.deep_meet_on_the_battleground>
-<missionfailure.deep_meet_on_the_battleground>"Captain, are we abandoning the intel?"
-"I don't like dealing with the Coalition. They're all just empty words."</missionfailure.deep_meet_on_the_battleground>
+<missionmessage.deep_meet_on_the_battleground_separatists.pickedup>Confidential intel acquired. Bring it back to the submarine.</missionmessage.deep_meet_on_the_battleground_separatists.pickedup>
+<missionheader0.deep_meet_on_the_battleground_separatists>Confidential Intel Acquired</missionheader0.deep_meet_on_the_battleground_separatists>
+<missionmessage0.deep_meet_on_the_battleground_separatists>Deliver the intel to the next destination.</missionmessage0.deep_meet_on_the_battleground_separatists>
+<missionsuccess.deep_meet_on_the_battleground_separatists>"Well done. Your actions will bring a bright future to Europa. By the way, you didn't open it, did you... Good."</missionsuccess.deep_meet_on_the_battleground_separatists>
+<missionfailure.deep_meet_on_the_battleground_separatists>"Captain, are we abandoning the intel?"
+"I don't like dealing with the Coalition. They're all just empty words."</missionfailure.deep_meet_on_the_battleground_separatists>
 <eventtext.deep_meet_on_the_battleground_separatists>"Objective for this operation: Separatist confidential documents."
 "The Separatists intend to conduct frequent military operations in this area. We need to intercept their military intelligence. Breach the enemy outpost and search for the intel!"</eventtext.deep_meet_on_the_battleground_separatists>
 <eventtext.deep_meet_on_the_battleground_separatists_reinforce>"The Coalition dogs have stolen our military secrets! Stop those bastards!"</eventtext.deep_meet_on_the_battleground_separatists_reinforce>
