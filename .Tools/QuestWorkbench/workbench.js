@@ -93,7 +93,9 @@ function saveInput(field, value) {
 }
 function showSave() {
     const count = langs.reduce((n, l) => n + Object.keys(drafts[l]).length, Object.keys(drafts.rules).length);
-    $("save").textContent = draftError || (pendingRules ? "有待保存的改动" : count ? "已存草稿 · " + count + " 处" : "原稿");
+    const el = $("save");
+    el.textContent = draftError || (pendingRules ? "有待保存的改动" : count ? "已存草稿 · " + count + " 处" : "原稿");
+    el.dataset.status = draftError ? "error" : pendingRules ? "pending" : count ? "draft" : "clean";
 }
 function nav() {
     const visible = quests.filter(q => q.npc === quest.npc);
@@ -163,7 +165,9 @@ function sidebar() {
     }
     let html = '';
     if (mode === "preview") {
-        html += '<section><h2>任务链试走</h2><div class="simstate">' + state(quest) + '</div>' +
+        const currentState = state(quest);
+        const stateCode = currentState === "已完成" ? "done" : currentState === "可接" ? "ready" : "locked";
+        html += '<section><h2>任务链试走</h2><div class="simstate" data-state="' + stateCode + '">' + currentState + '</div>' +
             '<ul>' + missing(quest).map(s => '<li>' + escape(s) + '</li>').join('') + '</ul>' +
             Object.keys(npcs).filter(id => id === quest.npc || id in quest.trust).map(id =>
                 '<label class="row"><span>' + escape(people[id]) + '信任</span><input data-trust="' + escape(id) +
@@ -188,6 +192,7 @@ let shownPortrait = "";
 function publisher() {
     $("publisher").value = quest.npc;
     $("role").textContent = npcLabel(quest.npc, "role");
+    document.documentElement.style.setProperty("--npc-accent", npcs[quest.npc]?.color || "#C2661A");
     if (shownPortrait === quest.npc) return;
     const npc = npcs[quest.npc], canvas = $("portrait"), ctx = canvas.getContext("2d");
     shownPortrait = quest.npc;
