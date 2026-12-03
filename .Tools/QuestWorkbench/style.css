@@ -378,19 +378,25 @@ nav button::before {
     transition: background-color var(--fast) var(--ease);
 }
 
-nav button:hover:not(:disabled) {
+nav button:not([aria-current="true"]):hover:not(:disabled) {
     background: var(--hull-hover);
     border-color: transparent;
     border-left-color: #4d6b88;
     color: #ffffff;
 }
 
-nav button[aria-current="true"] {
+nav button[aria-current="true"],
+nav button[aria-current="true"]:hover:not(:disabled) {
     background: var(--paper);
+    border-color: transparent;
+    border-left-color: var(--signal);
     color: var(--ink);
     font-weight: 600;
-    border-left-color: var(--signal);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+nav button[aria-current="true"]:hover:not(:disabled) {
+    background: var(--surface);
 }
 
 nav button[aria-current="true"]::before {
@@ -948,6 +954,12 @@ details[open] .readfield b {
 .target-field button[aria-expanded="true"] {
     background: var(--accent);
     border-color: var(--accent);
+    color: #ffffff;
+}
+
+.target-field button[aria-expanded="true"]:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
     color: #ffffff;
 }
 
