@@ -3,6 +3,7 @@ local function loadScripts(server, multiplayer, csActive, vceInstalled)
     SERVER, Game, CSActive = server, { IsMultiplayer = multiplayer }, csActive
     Identifier = function(value) return value end
     Deep_Lua, Descriptors = {}, {}
+    DDAControlHub = { RegisterControl = function() end }
     local hooks, registrations = {}, 0
     Hook = {
         HookMethodType = { After = "After" },
