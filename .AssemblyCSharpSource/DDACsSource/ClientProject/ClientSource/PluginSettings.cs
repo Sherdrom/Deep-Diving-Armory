@@ -7,15 +7,26 @@ namespace DeepDivingArmory;
 internal static class PluginSettings
 {
     private const string Prefix = "Deep-Diving-Armory";
-    private sealed record Entry(string Name, ISetting Setting, LocalizedString Label, LocalizedString Category, LocalizedString? Tooltip);
+    private sealed record Entry(
+        string Name,
+        ISetting Setting,
+        LocalizedString Label,
+        LocalizedString Category,
+        LocalizedString? Tooltip,
+        string[]? Choices = null,
+        KeyOrMouse? DefaultKey = null);
     private static readonly List<Entry> ordered = [];
     private static readonly ConditionalWeakTable<GUIComponent, object?> menuRows = new();
     private static readonly Dictionary<string, ISetting> registered = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, Entry> entriesByName = new(StringComparer.OrdinalIgnoreCase);
+    private static ISettingsService? activeService;
 
     internal static void Register(ContentPackage package, ISettingsService service)
     {
         ordered.Clear();
         registered.Clear();
+        entriesByName.Clear();
+        activeService = null;
         string path = Path.Combine(package.Dir, "Config", "PluginSettings.xml");
         if (!File.Exists(path))
         {
@@ -38,12 +49,19 @@ internal static class PluginSettings
             service.RegisterSetting(entry.Setting);
             ordered.Add(entry);
             registered[name] = entry.Setting;
+            entriesByName[name] = entry;
         }
         service.OverrideUI = BuildUI;
+        activeService = service;
     }
 
     internal static void Clear()
     {
+        if (activeService != null)
+        {
+            activeService.OverrideUI = null;
+            activeService = null;
+        }
         foreach (var (row, _) in menuRows)
         {
             if (GUI.KeyboardDispatcher?.Subscriber is GUIComponent focused && row.RectTransform.IsParentOf(focused.RectTransform))
@@ -55,6 +73,7 @@ internal static class PluginSettings
             row.RectTransform.Parent = null;
         }
         menuRows.Clear();
+        entriesByName.Clear();
         ordered.Clear();
         registered.Clear();
     }
@@ -70,8 +89,16 @@ internal static class PluginSettings
         return false;
     }
 
-    internal static string GetString(string name, string fallback) =>
-        TryGet<BaseSetting<string>>(name, out var s) && s != null ? s.Value : fallback;
+    internal static string GetString(string name, string fallback)
+    {
+        if (!entriesByName.TryGetValue(name, out var entry) || entry.Setting is not BaseSetting<string> s)
+        {
+            return fallback;
+        }
+        return entry.Choices is { Length: > 0 } choices
+            ? NormalizeChoice(choices, s.Value, s.DefaultValue)
+            : s.Value;
+    }
 
     internal static bool GetBool(string name, bool fallback) =>
         TryGet<BooleanSetting>(name, out var s) && s != null ? s.Value : fallback;
@@ -83,7 +110,9 @@ internal static class PluginSettings
         TryGet<FloatSetting>(name, out var s) && s != null ? s.Value : fallback;
 
     internal static KeyOrMouse GetKey(string name, KeyOrMouse fallback) =>
-        TryGet<KeyBindSetting>(name, out var s) && s != null ? s.KeyValue : fallback;
+        entriesByName.TryGetValue(name, out var entry) && entry.Setting is BaseSetting<string> s
+            ? (TryParseKey(s.Value, out var key) ? key : entry.DefaultKey ?? fallback)
+            : fallback;
 
     private static Entry? Create(XElement el, string name)
     {
@@ -96,10 +125,12 @@ internal static class PluginSettings
         // Resolve tooltip lazily so Plugin.Init() works before text packs load.
         LocalizedString tooltip = TextManager.Get($"{Prefix}.{name}.Tooltip").Fallback("");
 
+        // Use native StringSetting so LuaCs/MoonSharp's TypeDescriptorRegistry never caches a collectible DDA type.
+        if (type == "liststring") { return CreateListString(el, name, id, raw, show, label, category, tooltip); }
+        if (type == "control") { return CreateKeyBind(name, id, raw, show, label, category, tooltip); }
+
         ISetting? setting = type switch
         {
-            "liststring" => CreateListString(el, id, raw, show, label, tooltip),
-            "control" => new KeyBindSetting(id, KeyBindSetting.TryParse(raw, out var parsed) ? parsed : Keys.Escape, label, tooltip) { ShowInUI = show },
             "bool" => new BooleanSetting(id, bool.TryParse(raw, out bool b) && b, label) { ShowInUI = show, ToolTip = tooltip },
             "int" => CreateInt(el, id, raw, show, label, tooltip),
             "float" => CreateFloat(el, id, raw, show, label, tooltip),
@@ -114,7 +145,15 @@ internal static class PluginSettings
         return new Entry(name, setting, label, category, tooltip);
     }
 
-    private static ListStringSetting CreateListString(XElement el, Identifier id, string raw, bool show, LocalizedString label, LocalizedString tooltip)
+    private static Entry CreateListString(
+        XElement el,
+        string name,
+        Identifier id,
+        string raw,
+        bool show,
+        LocalizedString label,
+        LocalizedString category,
+        LocalizedString tooltip)
     {
         string[] choices = el.Element("Values")?.Elements("Value")
             .Select(v => (string?)v.Attribute("Value"))
@@ -123,8 +162,23 @@ internal static class PluginSettings
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray() ?? [];
         if (choices.Length == 0) { choices = [raw]; }
-        string fallback = choices.FirstOrDefault(c => c.Equals(raw, StringComparison.OrdinalIgnoreCase)) ?? choices[0];
-        return new ListStringSetting(id, fallback, choices, label, tooltip) { ShowInUI = show };
+        string fallback = NormalizeChoice(choices, raw, choices[0]);
+        var setting = new StringSetting(id, fallback, label) { ShowInUI = show, ToolTip = tooltip };
+        return new Entry(name, setting, label, category, tooltip, Choices: choices);
+    }
+
+    private static Entry CreateKeyBind(
+        string name,
+        Identifier id,
+        string raw,
+        bool show,
+        LocalizedString label,
+        LocalizedString category,
+        LocalizedString tooltip)
+    {
+        KeyOrMouse defaultKey = TryParseKey(raw, out var parsed) ? parsed : Keys.Escape;
+        var setting = new StringSetting(id, FormatKey(defaultKey), label) { ShowInUI = show, ToolTip = tooltip };
+        return new Entry(name, setting, label, category, tooltip, DefaultKey: defaultKey);
     }
 
     private static IntSetting CreateInt(XElement el, Identifier id, string raw, bool show, LocalizedString label, LocalizedString tooltip)
@@ -171,21 +225,25 @@ internal static class PluginSettings
                 {
                     ToolTip = tip
                 };
-                AddRowControl(row, entry.Setting, tip);
+                AddRowControl(row, entry, tip);
             }
         }
     }
 
-    private static void AddRowControl(GUILayoutGroup row, ISetting setting, LocalizedString? tip)
+    private static void AddRowControl(GUILayoutGroup row, Entry entry, LocalizedString? tip)
     {
-        switch (setting)
+        if (entry.Setting is StringSetting listSetting && entry.Choices is { Length: > 0 } choices)
         {
-            case ListStringSetting list:
-                list.AddRowControl(row, tip);
-                break;
-            case KeyBindSetting keyBind:
-                keyBind.AddRowControl(row, tip);
-                break;
+            AddListStringControl(row, listSetting, choices, tip);
+            return;
+        }
+        if (entry.Setting is StringSetting keySetting && entry.DefaultKey is { } defaultKey)
+        {
+            AddKeyBindControl(row, keySetting, defaultKey, tip);
+            return;
+        }
+        switch (entry.Setting)
+        {
             case BooleanSetting toggle:
             {
                 var box = new GUITickBox(new RectTransform((0.4f, 1.0f), row.RectTransform), "")
@@ -253,24 +311,8 @@ internal static class PluginSettings
             }
         }
     }
-}
 
-internal sealed class ListStringSetting(
-    Identifier identifier,
-    string defaultValue,
-    string[] choices,
-    LocalizedString label,
-    LocalizedString? tooltip) : BaseSetting<string>(identifier, defaultValue)
-{
-    public override void Load(XElement element)
-    {
-        string raw = element.GetAttributeString("value", DefaultValue);
-        Value = choices.FirstOrDefault(c => c.Equals(raw, StringComparison.OrdinalIgnoreCase)) ?? DefaultValue;
-    }
-
-    public override void Save(XElement element) => element.SetAttributeValue("value", Value);
-
-    internal void AddRowControl(GUILayoutGroup row, LocalizedString? tip)
+    private static void AddListStringControl(GUILayoutGroup row, StringSetting setting, string[] choices, LocalizedString? tip)
     {
         var picker = new GUIDropDown(new RectTransform((0.4f, 1.0f), row.RectTransform), elementCount: choices.Length)
         {
@@ -278,54 +320,23 @@ internal sealed class ListStringSetting(
         };
         foreach (string choice in choices)
         {
-            picker.AddItem(TextManager.Get($"Deep-Diving-Armory.{Identifier}.{choice}.DisplayName").Fallback(choice), choice);
+            picker.AddItem(TextManager.Get($"{Prefix}.{setting.Identifier}.{choice}.DisplayName").Fallback(choice), choice);
         }
-        picker.SelectItem(PendingValue);
-        picker.OnSelected = (_, value) => { PendingValue = (string)value; return true; };
+        picker.SelectItem(NormalizeChoice(choices, setting.PendingValue, setting.DefaultValue));
+        picker.OnSelected = (_, value) => { setting.PendingValue = (string)value; return true; };
         picker.OnAddedToGUIUpdateList = _ =>
         {
-            picker.Enabled = CanClientEdit;
-            if (!Equals(picker.SelectedData, PendingValue)) { picker.SelectItem(PendingValue); }
+            picker.Enabled = setting.CanClientEdit;
+            string pending = NormalizeChoice(choices, setting.PendingValue, setting.DefaultValue);
+            if (!Equals(picker.SelectedData, pending)) { picker.SelectItem(pending); }
         };
     }
 
-    public override void CreateUI()
-    {
-        MainUI = new GUIFrame(new RectTransform((1f, 0.07f), null), style: null);
-        var row = new GUILayoutGroup(new RectTransform(Vector2.One, MainUI.RectTransform), isHorizontal: true, childAnchor: Anchor.CenterLeft);
-        new GUITextBlock(new RectTransform((0.6f, 1f), row.RectTransform), label, textAlignment: Alignment.CenterLeft) { ToolTip = tooltip };
-        AddRowControl(row, tooltip);
-    }
-}
-
-internal sealed class KeyBindSetting : BaseSetting<string>
-{
-    private readonly KeyOrMouse defaultKey;
-    private readonly LocalizedString label;
-    private readonly LocalizedString? tooltip;
-    public KeyOrMouse KeyValue => TryParse(Value, out var key) ? key : defaultKey;
-
-    public KeyBindSetting(Identifier identifier, KeyOrMouse defaultKey, LocalizedString label, LocalizedString? tooltip)
-        : base(identifier, Format(defaultKey))
-    {
-        this.defaultKey = defaultKey;
-        this.label = label;
-        this.tooltip = tooltip;
-    }
-
-    public override void Load(XElement element)
-    {
-        string raw = element.GetAttributeString("value", DefaultValue);
-        Value = TryParse(raw, out var key) ? Format(key) : DefaultValue;
-    }
-
-    public override void Save(XElement element) => element.SetAttributeValue("value", Value);
-
-    internal void AddRowControl(GUILayoutGroup row, LocalizedString? tip)
+    private static void AddKeyBindControl(GUILayoutGroup row, StringSetting setting, KeyOrMouse defaultKey, LocalizedString? tip)
     {
         bool listening = false;
         bool skipClick = false;
-        var button = new GUIButton(new RectTransform((0.4f, 1.0f), row.RectTransform), DisplayName(PendingValue), style: "GUITextBoxNoIcon")
+        var button = new GUIButton(new RectTransform((0.4f, 1.0f), row.RectTransform), DisplayKeyName(setting.PendingValue, defaultKey), style: "GUITextBoxNoIcon")
         {
             ToolTip = tip
         };
@@ -338,13 +349,13 @@ internal sealed class KeyBindSetting : BaseSetting<string>
         };
         button.OnAddedToGUIUpdateList = _ =>
         {
-            button.Enabled = CanClientEdit;
-            if (!CanClientEdit && listening)
+            button.Enabled = setting.CanClientEdit;
+            if (!setting.CanClientEdit && listening)
             {
                 listening = false;
                 button.Selected = false;
             }
-            if (!listening) { button.Text = DisplayName(PendingValue); }
+            if (!listening) { button.Text = DisplayKeyName(setting.PendingValue, defaultKey); }
         };
         new GUICustomComponent(new RectTransform(Vector2.Zero, row.RectTransform), onUpdate: (_, _) =>
         {
@@ -381,27 +392,23 @@ internal sealed class KeyBindSetting : BaseSetting<string>
 
         void SetPending(KeyOrMouse key)
         {
-            PendingValue = Format(key);
+            setting.PendingValue = FormatKey(key);
             button.Text = key.Name;
             listening = false;
             button.Selected = false;
         }
     }
 
-    public override void CreateUI()
-    {
-        MainUI = new GUIFrame(new RectTransform((1f, 0.07f), null), style: null);
-        var row = new GUILayoutGroup(new RectTransform(Vector2.One, MainUI.RectTransform), isHorizontal: true, childAnchor: Anchor.CenterLeft);
-        new GUITextBlock(new RectTransform((0.6f, 1f), row.RectTransform), label, textAlignment: Alignment.CenterLeft) { ToolTip = tooltip };
-        AddRowControl(row, tooltip);
-    }
+    private static string NormalizeChoice(string[] choices, string? raw, string fallback) =>
+        choices.FirstOrDefault(c => c.Equals(raw, StringComparison.OrdinalIgnoreCase)) ?? fallback;
 
-    private LocalizedString DisplayName(string raw) => (TryParse(raw, out var key) ? key : defaultKey).Name;
+    private static LocalizedString DisplayKeyName(string raw, KeyOrMouse defaultKey) =>
+        (TryParseKey(raw, out var key) ? key : defaultKey).Name;
 
-    private static string Format(KeyOrMouse key) =>
+    private static string FormatKey(KeyOrMouse key) =>
         key.MouseButton != MouseButton.None ? key.MouseButton.ToString() : key.Key.ToString();
 
-    internal static bool TryParse(string? raw, out KeyOrMouse key)
+    private static bool TryParseKey(string? raw, out KeyOrMouse key)
     {
         if (!string.IsNullOrWhiteSpace(raw) && !int.TryParse(raw, out _))
         {

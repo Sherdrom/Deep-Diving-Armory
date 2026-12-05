@@ -145,12 +145,32 @@ static (WeakReference Context, object[] GameObjects) Run(string[] args)
             var registeredSettings = (System.Collections.IDictionary)settingsType.GetField("registered", hiddenStatic)!.GetValue(null)!;
             Assert(registeredSettings.Contains("KillNotification") && registeredSettings.Contains("NVGColorMode") && registeredSettings.Contains("StopManualLoading"),
                 "Config/PluginSettings.xml must register KillNotification, NVGColorMode, and StopManualLoading.");
+            var services = ((IEnumerable)GameType("PluginData").GetField("SettingsServices", staticMethods)!.GetValue(null)!).Cast<object>();
+            var ddaSettingsService = services.Single(s => ReferenceEquals(s.GetType().GetProperty("PluginAssembly")!.GetValue(s), adapter));
+            var moonSharp = Assembly.Load("MoonSharp.Interpreter");
+            var userData = moonSharp.GetType("MoonSharp.Interpreter.UserData", true)!;
+            var accessMode = moonSharp.GetType("MoonSharp.Interpreter.InteropAccessMode", true)!;
+            var registerType = userData.GetMethod("RegisterType", [typeof(Type), accessMode, typeof(string)])!;
+            var createUserData = userData.GetMethod("Create", [typeof(object)])!;
+            var serviceSettings = ((IEnumerable)ddaSettingsService.GetType().GetProperty("RegisteredSettings")!.GetValue(ddaSettingsService)!).Cast<object>().ToArray();
+            Assert(serviceSettings.Length == 3, "DDA SettingsService must own all three settings.");
+            foreach (object s in serviceSettings)
+            {
+                registerType.Invoke(null, [s.GetType(), Enum.ToObject(accessMode, 7), null]);
+                createUserData.Invoke(null, [s]);
+                Assert(s.GetType().Assembly == game, $"Registered setting {s.GetType().FullName} must use a native Barotrauma type so MoonSharp cannot pin DDA's load context.");
+            }
+
+            var getString = settingsType.GetMethod("GetString", hiddenStatic)!;
             var colorSetting = registeredSettings["NVGColorMode"]!;
-            Assert(colorSetting.GetType().GetProperty("Value")!.GetValue(colorSetting)!.ToString() == "Green",
+            Assert(getString.Invoke(null, ["NVGColorMode", "Green"])!.ToString() == "Green",
                 "Expected default Green NVGColorMode.");
-            colorSetting.GetType().GetMethod("Load")!.Invoke(colorSetting, [XElement.Parse("<Setting value='Blue' />")]);
-            Assert(colorSetting.GetType().GetProperty("Value")!.GetValue(colorSetting)!.ToString() == "Blue",
-                "Saved NVGColorMode must be respected.");
+            colorSetting.GetType().GetMethod("Load")!.Invoke(colorSetting, [XElement.Parse("<Setting value='blue' />")]);
+            Assert(getString.Invoke(null, ["NVGColorMode", "Green"])!.ToString() == "Blue",
+                "Saved NVGColorMode must be respected case-insensitively.");
+            colorSetting.GetType().GetMethod("Load")!.Invoke(colorSetting, [XElement.Parse("<Setting value='Invalid' />")]);
+            Assert(getString.Invoke(null, ["NVGColorMode", "Green"])!.ToString() == "Green",
+                "Invalid NVGColorMode must fall back to default Green.");
             colorSetting.GetType().GetMethod("ResetToDefault")!.Invoke(colorSetting, null);
             Assert(colorSetting.GetType().GetProperty("Value")!.GetValue(colorSetting)!.ToString() == "Green",
                 "Reset must restore Green NVGColorMode.");
@@ -158,13 +178,14 @@ static (WeakReference Context, object[] GameObjects) Run(string[] args)
             var manualType = adapter.GetType("DDA.AmmoLoading.ManualMagazineLoading", true)!;
             var binding = manualType.GetProperty("StopKey", hiddenStatic)!;
             var setting = registeredSettings["StopManualLoading"]!;
-            Assert(setting.GetType().Assembly == adapter, "StopManualLoading must be owned by DDA, not VCE.");
             Assert(binding.GetValue(null)!.ToString() == "Escape", "Expected default Escape binding.");
             setting.GetType().GetMethod("Load")!.Invoke(setting, [XElement.Parse("<Setting value='K' />")]);
             Assert(binding.GetValue(null)!.ToString() == "K", "Saved key binding must be respected.");
             var saved = new XElement("Setting");
             setting.GetType().GetMethod("Save")!.Invoke(setting, [saved]);
             Assert(saved.Attribute("value")?.Value == "K", "Saved XML attribute must use value='K'.");
+            setting.GetType().GetMethod("Load")!.Invoke(setting, [XElement.Parse("<Setting value='NotAKey' />")]);
+            Assert(binding.GetValue(null)!.ToString() == "Escape", "Invalid key binding must fall back to Escape.");
             setting.GetType().GetMethod("ResetToDefault")!.Invoke(setting, null);
             Assert(binding.GetValue(null)!.ToString() == "Escape", "Reset must restore Escape.");
         }
