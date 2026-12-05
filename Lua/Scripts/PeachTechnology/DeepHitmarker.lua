@@ -5,7 +5,7 @@ local HIT_HINT_DURATION = 0.25
 local KILL_HINT_DURATION = 0.5
 local DEBUG_MODE = false
 
-local GameMain = LuaUserData.CreateStatic("Barotrauma.GameMain")
+local GameMain = AfflictionHelper.Static.GameMain
 
 if not CLIENT then return end
 

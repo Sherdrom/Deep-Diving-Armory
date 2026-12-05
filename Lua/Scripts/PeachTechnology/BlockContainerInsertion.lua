@@ -70,9 +70,7 @@ local BLOCK_RULES = {
 
 local MOD_ID = "BlockContainerInsertion"
 
-local function dbg(...)
-    if DEBUG_MODE then print("[" .. MOD_ID .. "]", ...) end
-end
+local dbg = AfflictionHelper.CreateVarargDebugLogger(MOD_ID, function() return DEBUG_MODE end)
 
 -- ==================== 规则预处理 ====================
 

@@ -53,11 +53,7 @@ local BLOCKED_EVENT_TAGS = {
     outpostconquered = true,
 }
 
-local function DebugLog(message)
-    if DEBUG then
-        print(string.format("[%s] %s", MOD_ID, message))
-    end
-end
+local DebugLog = AfflictionHelper.CreateDebugLogger(MOD_ID, function() return DEBUG end)
 
 -- 读取 Barotrauma.Identifier 的字符串值
 -- .Value 是代码库已验证的读取方式(AvoidMissionConflicts.lua L94);

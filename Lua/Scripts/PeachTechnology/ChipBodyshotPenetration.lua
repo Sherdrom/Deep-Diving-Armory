@@ -39,19 +39,7 @@ local function containsChip(item)
 end
 
 -- 定位攻击来源对应的枪械物品: 弹丸取 Launcher, 直射类攻击取来源物品自身
-local function findSourceGun(source)
-    if source == nil or source.Removed then return nil end
-    local projectile = source.GetComponentString("Projectile")
-    local launcher = projectile and projectile.Launcher
-    if launcher ~= nil and not launcher.Removed then
-        return launcher
-    end
-    if source.GetComponentString("SwitchableRangedWeapon") ~= nil
-        or source.GetComponentString("RangedWeapon") ~= nil then
-        return source
-    end
-    return nil
-end
+local findSourceGun = AfflictionHelper.FindSourceGun
 
 -- ApplyAttack(Before): 命中来源为装有碎甲芯片的枪械时, 注入 +0.1 穿透
 -- 仅对带 gunsmith 标签的枪械生效

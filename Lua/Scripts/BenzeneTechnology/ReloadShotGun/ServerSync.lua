@@ -8,10 +8,6 @@ if CLIENT then
    return
 end
 
-LuaUserData.RegisterType("Barotrauma.Items.Components.ItemContainer+SlotRestrictions")
-LuaUserData.MakeFieldAccessible(Descriptors['Barotrauma.ItemInventory'], 'slots')
-LuaUserData.MakeFieldAccessible(Descriptors['Barotrauma.Items.Components.ItemContainer'], 'slotRestrictions')
-
 -- ===== 配置参数 =====
 local RELOAD_CONFIG = {
     BaseDelay = 0.1,         -- 首次延迟
@@ -25,26 +21,12 @@ local reloadStates = {} -- 结构: { [itemID] = { count = N, timers = { ... } } 
 
 -- ===== 重置状态跟踪器 =====
 local function cancelReload(itemID)
-    local state = reloadStates[itemID]
-    if state then
-        -- 取消所有定时器
-        for _, timerID in pairs(state.timers) do
-            Timer.Cancel(timerID)
-        end
-        reloadStates[itemID] = nil
-        -- print("装填状态已重置")
-    end
+    AfflictionHelper.CancelReload(reloadStates, itemID)
 end
 
 -- ===== 装填完成处理 =====
 local function onReloadComplete(itemID)
-    local state = reloadStates[itemID]
-    if state then
-        -- 标记完成时间（而不是立即清理）
-        state.completeTime = Timer.GetTime()
-        -- print("装填完成，等待清理："..itemID)
-        -- print("state.completeTime:"..state.completeTime)
-    end
+    AfflictionHelper.OnReloadComplete(reloadStates, itemID)
 end
 
 -- ===== M870 =====

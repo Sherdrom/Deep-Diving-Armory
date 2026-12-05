@@ -98,23 +98,10 @@ local forced = {}
 
 -- ==================== 工具 ====================
 
-local function DebugLog(message)
-    if DEBUG then
-        print(string.format("[%s] %s", MOD_ID, message))
-    end
-end
+local DebugLog = AfflictionHelper.CreateDebugLogger(MOD_ID, function() return DEBUG end)
 
 -- 取任务预制体 identifier 字符串 (小写)
-local function GetMissionIdentifier(mission)
-    if mission == nil or mission.Prefab == nil then
-        return nil
-    end
-    local identifier = mission.Prefab.Identifier
-    if identifier == nil then
-        return nil
-    end
-    return string.lower(identifier.Value)
-end
+local GetMissionIdentifier = AfflictionHelper.GetMissionIdentifier
 
 local function IsWatched(mission)
     local id = GetMissionIdentifier(mission)

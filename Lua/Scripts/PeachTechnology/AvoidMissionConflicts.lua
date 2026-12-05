@@ -65,11 +65,7 @@ local NET_FLAG_MAP_AND_MISSIONS = 2
 
 -- ==================== 工具 ====================
 
-local function DebugLog(message)
-    if DEBUG then
-        print(string.format("[%s] %s", MOD_ID, message))
-    end
-end
+local DebugLog = AfflictionHelper.CreateDebugLogger(MOD_ID, function() return DEBUG end)
 
 -- 通知: SERVER 上下文走服务器聊天广播;
 -- 单人 CLIENT 上下文没有 Game.SendMessage (#if SERVER 专有, LuaGame.cs L532),
@@ -83,16 +79,7 @@ local function Notify(text)
 end
 
 -- 取任务预制体 identifier 字符串 (Mission.Prefab.Identifier.Value)
-local function GetMissionIdentifier(mission)
-    if mission == nil or mission.Prefab == nil then
-        return nil
-    end
-    local identifier = mission.Prefab.Identifier
-    if identifier == nil then
-        return nil
-    end
-    return string.lower(identifier.Value)
-end
+local GetMissionIdentifier = AfflictionHelper.GetMissionIdentifier
 
 -- 取任务显示名 (MissionPrefab.Name 为 LocalizedString, .Value 为当前语言翻译,
 -- MissionPrefab.cs L90)

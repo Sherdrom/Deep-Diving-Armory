@@ -77,13 +77,8 @@ local trackedItems = {}
 -- 角色碰撞体快照: 复用数组, 元素 { x, y, halfW, halfH, isTeam1 }
 local threats = {}
 
-local function Log(msg)
-    print("[" .. MOD_NAME .. "] " .. tostring(msg))
-end
-
-local function LogDebug(msg)
-    if CONFIG.debug then Log(msg) end
-end
+local Log = AfflictionHelper.CreateLogger(MOD_NAME)
+local LogDebug = AfflictionHelper.CreateDebugLogger(MOD_NAME, function() return CONFIG.debug end)
 
 local function BuildConfig()
     local categories = {

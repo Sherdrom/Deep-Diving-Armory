@@ -240,13 +240,8 @@ local queuedCharacters = {}
 local identityByCharacter = {}
 local preferenceByCharacter = {}
 
-local function Log(msg)
-    print("[" .. MOD_NAME .. "] " .. tostring(msg))
-end
-
-local function LogDebug(msg)
-    if Config.Debug then Log(msg) end
-end
+local Log = AfflictionHelper.CreateLogger(MOD_NAME)
+local LogDebug = AfflictionHelper.CreateDebugLogger(MOD_NAME, function() return Config.Debug end)
 
 -- 从补丁参数表取 HumanPrefab, 返回其 npcset 身份标识符
 -- 注意: 本环境ptable是userdata, 不可pairs遍历, 只能按参数名取值

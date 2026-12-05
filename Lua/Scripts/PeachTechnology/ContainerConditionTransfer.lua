@@ -639,13 +639,8 @@ local CONFIG = {
     },
 }
 
-local function Log(msg)
-    print("[" .. MOD_NAME .. "] " .. tostring(msg))
-end
-
-local function LogDebug(msg)
-    if CONFIG.debug then Log(msg) end
-end
+local Log = AfflictionHelper.CreateLogger(MOD_NAME)
+local LogDebug = AfflictionHelper.CreateDebugLogger(MOD_NAME, function() return CONFIG.debug end)
 
 -- 预编译配置表 (BuildConfig 在服务端守卫内填充)
 local containerByIdentifier = {} -- 小写容器 identifier -> true
@@ -784,7 +779,7 @@ end
 -- 仅服务端/单机加载: 耐久写入必须由服务端权威执行 (与 init.lua 服务端脚本守卫一致)
 if SERVER or not Game.IsMultiplayer then
 
-    local IdentifierStatic = LuaUserData.CreateStatic("Barotrauma.Identifier")
+    local IdentifierStatic = AfflictionHelper.Static.Identifier
     local virtualMagazineType = Deep_Lua.HF.VirtualMagazineType
 
     -- 5.56 虚拟弹匣按选定弹药箱装填，原配方只提供容量对应的速率与消耗。

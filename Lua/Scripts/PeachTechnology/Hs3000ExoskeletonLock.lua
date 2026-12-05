@@ -60,9 +60,7 @@ local ITEM_EXO    = "deep_exoskeleton_ast_rivet"     -- 解锁持握的外骨骼
 
 local MOD_ID = "Hs3000ExoskeletonLock"
 
-local function dbg(...)
-    if DEBUG_MODE then print("[" .. MOD_ID .. "]", ...) end
-end
+local dbg = AfflictionHelper.CreateVarargDebugLogger(MOD_ID, function() return DEBUG_MODE end)
 
 -- 取物品 prefab 标识符字符串 (统一小写), 不可判时返回 nil
 local function GetPrefabIdentValue(item)

@@ -1,6 +1,9 @@
 Deep_Lua = Deep_Lua or {}
 Deep_Lua.Path = ...
 
+-- 全局工具库(AfflictionHelper): 日志器/任务标识/换弹状态/共享静态, 必须先于所有脚本加载
+dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HelperFunctions.lua")
+
 -- Control 系 patch 合并调度器：将 9 个 Character.Control/ControlLocalPlayer
 -- 的独立 patch 合并为 2 个（每帧 Lua 互操作 9 次 -> 2 次）。
 -- 必须先于 zoom/reloadPatch/M32/霰弹枪系等注册方加载。
@@ -106,7 +109,6 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/supernova.
 
 --桃子科技
 -- ==================== 双端（客户端与服务端各自加载生效） ====================
-dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HelperFunctions.lua")--工具函数(AfflictionHelper全局库,无钩子,必须最先加载)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua")--装备属性调整(服务端计算+同步,客户端接收+本地微调)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/Hs3000ExoskeletonLock.lua")--HS3000需外骨骼持握(槽位校验双端,掉落动作内部仅服务端)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoCollisionHoldable.lua")--盾牌不推人(物理碰撞回调双端)
@@ -124,11 +126,8 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotMultiplier.lua")--
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GateBeaconStation.lua")--信标站按选中门控(双端,需与服务器同版本)
 -- ==================== 服务端（AI模拟/物品生成/伤害权威均在服务端） ====================
 if SERVER or not Game.IsMultiplayer then
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua")--敌人脑子修改(脚本内部自带服务端守卫)
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HumanAiFleeGrenade.lua")--AI强制逃离已激活的手雷(注册内部自带服务端守卫)
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HumanAiVision.lua")--敌人后脑勺有眼睛修复(脚本内部自带服务端守卫)
+    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua")--敌人脑子修改(含手雷逃离/后脑勺视野/随机换武器,服务端)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GiveTalents.lua")--给予天赋(脚本内部自带服务端守卫)
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AIRandomWeapon.lua")--AI随机切换武器(AIObjectiveCombat仅服务端执行,无需守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua")--压弹机和插板修理台(注册内部自带服务端守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DeepClaymoreAutoArm.lua")--敌我识别阔剑(注册内部自带服务端守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/LimbDamageMultiplier.lua")--武器对指定肢体的枪伤倍率

@@ -419,8 +419,7 @@ local textColor = {
 -- Part 3
 -- GUI Draw
 --------------------------------------------------
-local GameMain =
-    LuaUserData.CreateStatic("Barotrauma.GameMain")
+local GameMain = AfflictionHelper.Static.GameMain
 
 -- 绘制Hook
 --------------------------------------------------
