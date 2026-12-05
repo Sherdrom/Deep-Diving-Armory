@@ -57,14 +57,14 @@
     <Reputation identifier="coalition" amount="3" />
     <Reputation identifier="separatists" amount="3" />
     <Characters>
-      <Character identifier="deep_pirate_rookie" from="deep_pirate" moduleflags="crewmodule" requirekill="true" />
-      <Character identifier="deep_pirate_rookie" from="deep_pirate" moduleflags="engineeringmodule" requirekill="true" />
-      <Character identifier="deep_pirate_rookie" from="deep_pirate" moduleflags="engineeringmodule" requirekill="true" />
-      <Character identifier="deep_pirate_soldier" from="deep_pirate" moduleflags="researchmodule" requirekill="true" />
-      <Character identifier="deep_pirate_soldier" from="deep_pirate" moduleflags="researchmodule" requirekill="true" />
-      <Character identifier="deep_pirate_scout" from="deep_pirate" moduleflags="engineeringmodule" requirekill="true" />
-      <Character identifier="deep_pirate_scout" from="deep_pirate" moduleflags="engineeringmodule" requirekill="true" />
-      <Character identifier="deep_pirate_heavy" from="deep_pirate" moduleflags="researchmodule" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
+      <Character identifier="deep_pirate_rookie" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_rookie" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_rookie" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_soldier" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_soldier" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_scout" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_scout" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_heavy" from="deep_pirate" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
       <Character identifier="deep_pirate_leader_easy" from="deep_pirate" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" />
     </Characters>
     <message header="missionheader0.deep_destory_pirate_base_easy" text="missionmessage0.deep_destory_pirate_base_easy" />
@@ -93,12 +93,12 @@
     <Reputation identifier="coalition" amount="5" />
     <Reputation identifier="separatists" amount="5" />
     <Characters>
-      <Character identifier="deep_pirate_scout" from="deep_pirate" moduleflags="crewmodule" requirekill="true" />
-      <Character identifier="deep_pirate_scout" from="deep_pirate" moduleflags="crewmodule" requirekill="true" />
-      <Character identifier="deep_pirate_soldier" from="deep_pirate" moduleflags="researchmodule" requirekill="true" />
-      <Character identifier="deep_pirate_soldier" from="deep_pirate" moduleflags="engineeringmodule" requirekill="true" />
-      <Character identifier="deep_pirate_soldier_elite" from="deep_pirate_elite" moduleflags="researchmodule" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
-      <Character identifier="deep_pirate_scout_elite" from="deep_pirate_elite" moduleflags="engineeringmodule" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
+      <Character identifier="deep_pirate_scout" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_scout" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_soldier" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_soldier" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_soldier_elite" from="deep_pirate_elite" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
+      <Character identifier="deep_pirate_scout_elite" from="deep_pirate_elite" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
       <Character identifier="deep_pirate_leader_normal" from="deep_pirate" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" />
       <Character identifier="deep_pirate_leader_normal" from="deep_pirate" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" />
       <Character identifier="deep_pirate_leader_normal_elite" from="deep_pirate_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
@@ -129,14 +129,14 @@
     <Reputation identifier="coalition" amount="8" />
     <Reputation identifier="separatists" amount="8" />
     <Characters>
-      <Character identifier="deep_pirate_soldier" from="deep_pirate" moduleflags="crewmodule" requirekill="true" />
-      <Character identifier="deep_pirate_soldier" from="deep_pirate" moduleflags="researchmodule" requirekill="true" />
-      <Character identifier="deep_pirate_scout" from="deep_pirate" moduleflags="researchmodule" requirekill="true" asfaraspossible="true" />
-      <Character identifier="deep_pirate_heavy" from="deep_pirate" moduleflags="researchmodule" requirekill="true" />
-      <Character identifier="deep_pirate_heavy" from="deep_pirate" moduleflags="crewmodule" requirekill="true" />
-      <Character identifier="deep_pirate_leader_hard" from="deep_pirate" moduleflags="crewmodule" requirekill="true" />
-      <Character identifier="deep_pirate_soldier_elite" from="deep_pirate_elite" moduleflags="engineeringmodule" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
-      <Character identifier="deep_pirate_scout_elite" from="deep_pirate_elite" moduleflags="crewmodule" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
+      <Character identifier="deep_pirate_soldier" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_soldier" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_scout" from="deep_pirate" requirekill="true" asfaraspossible="true" />
+      <Character identifier="deep_pirate_heavy" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_heavy" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_leader_hard" from="deep_pirate" requirekill="true" />
+      <Character identifier="deep_pirate_soldier_elite" from="deep_pirate_elite" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
+      <Character identifier="deep_pirate_scout_elite" from="deep_pirate_elite" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
     </Characters>
     <message header="missionheader0.deep_destory_pirate_base_hard" text="missionmessage0.deep_destory_pirate_base_hard" />
     <OverrideMusic state="0" type="deep_pir_hard" />
@@ -164,16 +164,16 @@
     <Reputation identifier="coalition" amount="10" />
     <Reputation identifier="separatists" amount="-8" />
     <Characters>
-      <Character identifier="deep_separatist_soldier_moderate" from="deep_separatists_moderate" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_separatist_striker_moderate" from="deep_separatists_moderate" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_separatist_heavy_moderate" from="deep_separatists_moderate" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_separatist_heavy_moderate" from="deep_separatists_moderate" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_separatist_sniper_moderate" from="deep_separatists_moderate" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_separatist_grenadier_moderate" from="deep_separatists_moderate" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_separatist_soldier_elite" from="deep_separatists_elite" moduleflags="crewmodule" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
-      <Character identifier="deep_separatist_striker_elite" from="deep_separatists_elite" moduleflags="crewmodule" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
-      <Character identifier="deep_separatist_heavy_elite" from="deep_separatists_elite" moduleflags="crewmodule" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
-      <Character identifier="deep_separatist_sniper_elite" from="deep_separatists_elite" moduleflags="crewmodule" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
+      <Character identifier="deep_separatist_soldier_moderate" from="deep_separatists_moderate" requirekill="true" />
+      <Character identifier="deep_separatist_striker_moderate" from="deep_separatists_moderate" requirekill="true" />
+      <Character identifier="deep_separatist_heavy_moderate" from="deep_separatists_moderate" requirekill="true" />
+      <Character identifier="deep_separatist_heavy_moderate" from="deep_separatists_moderate" requirekill="true" />
+      <Character identifier="deep_separatist_sniper_moderate" from="deep_separatists_moderate" requirekill="true" />
+      <Character identifier="deep_separatist_grenadier_moderate" from="deep_separatists_moderate" requirekill="true" />
+      <Character identifier="deep_separatist_soldier_elite" from="deep_separatists_elite" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
+      <Character identifier="deep_separatist_striker_elite" from="deep_separatists_elite" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
+      <Character identifier="deep_separatist_heavy_elite" from="deep_separatists_elite" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
+      <Character identifier="deep_separatist_sniper_elite" from="deep_separatists_elite" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
     </Characters>
     <message header="missionheader0.deep_destory_separatist_base_normal" text="missionmessage0.deep_destory_separatist_base_normal" />
     <OverrideMusic state="0" type="deep_sp_normal" />
@@ -200,16 +200,16 @@
     <Reputation identifier="coalition" amount="12" />
     <Reputation identifier="separatists" amount="-10" />
     <Characters>
-      <Character identifier="deep_separatist_blaster_hard" from="deep_separatists_hard" moduleflags="engineeringmodule" requirekill="true" />
-      <Character identifier="deep_separatist_grenadier_hard" from="deep_separatists_hard" moduleflags="engineeringmodule" requirekill="true" />
-      <Character identifier="deep_separatist_striker_hard" from="deep_separatists_hard" moduleflags="crewmodule" requirekill="true" />
-      <Character identifier="deep_separatist_heavy_hard" from="deep_separatists_hard" moduleflags="crewmodule" requirekill="true" />
+      <Character identifier="deep_separatist_blaster_hard" from="deep_separatists_hard" requirekill="true" />
+      <Character identifier="deep_separatist_grenadier_hard" from="deep_separatists_hard" requirekill="true" />
+      <Character identifier="deep_separatist_striker_hard" from="deep_separatists_hard" requirekill="true" />
+      <Character identifier="deep_separatist_heavy_hard" from="deep_separatists_hard" requirekill="true" />
       <Character identifier="deep_separatist_sniper_hard" from="deep_separatists_hard" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" />
       <Character identifier="deep_separatist_leader_hard" from="deep_separatists_hard" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" />
       <Character identifier="deep_separatist_leader_elite" from="deep_separatists_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
-      <Character identifier="deep_separatist_blaster_elite" from="deep_separatists_elite" moduleflags="engineeringmodule" requirekill="true" multiplayeronly="true" />
-      <Character identifier="deep_separatist_sniper_elite" from="deep_separatists_elite" moduleflags="engineeringmodule" requirekill="true" multiplayeronly="true" />
-      <Character identifier="deep_separatist_heavy_elite" from="deep_separatists_elite" moduleflags="engineeringmodule" requirekill="true" multiplayeronly="true" />
+      <Character identifier="deep_separatist_blaster_elite" from="deep_separatists_elite" requirekill="true" multiplayeronly="true" />
+      <Character identifier="deep_separatist_sniper_elite" from="deep_separatists_elite" requirekill="true" multiplayeronly="true" />
+      <Character identifier="deep_separatist_heavy_elite" from="deep_separatists_elite" requirekill="true" multiplayeronly="true" />
     </Characters>
     <message header="missionheader0.deep_destory_separatist_base_hard" text="missionmessage0.deep_destory_separatist_base_hard" />
     <OverrideMusic state="0" type="deep_sp_normal" />
@@ -236,11 +236,11 @@
     <Reputation identifier="separatists" amount="14" />
     <Reputation identifier="coalition" amount="-12" />
     <Characters>
-      <Character identifier="deep_co_soldier" from="deep_co" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_co_blaster" from="deep_co" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_co_heavy" from="deep_co" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_co_sniper" from="deep_co" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_co_grenadier" from="deep_co" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
+      <Character identifier="deep_co_soldier" from="deep_co" requirekill="true" />
+      <Character identifier="deep_co_blaster" from="deep_co" requirekill="true" />
+      <Character identifier="deep_co_heavy" from="deep_co" requirekill="true" />
+      <Character identifier="deep_co_sniper" from="deep_co" requirekill="true" />
+      <Character identifier="deep_co_grenadier" from="deep_co" requirekill="true" />
       <Character identifier="deep_co_leader" from="deep_co" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" />
       <Character identifier="deep_co_sniper_elite" from="deep_co_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
       <Character identifier="deep_co_blaster_elite" from="deep_co_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
@@ -272,12 +272,12 @@
     <Reputation identifier="separatists" amount="20" />
     <Reputation identifier="coalition" amount="-20" />
     <Characters>
-      <Character identifier="deep_ghost_special_forces" from="deep_ghost" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_ghost_special_forces" from="deep_ghost" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_ghost_special_forces" from="deep_ghost" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_ghost_Fearless_Vanguard" from="deep_ghost" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_ghost_sniper" from="deep_ghost" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_ghost_leader" from="deep_ghost" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
+      <Character identifier="deep_ghost_special_forces" from="deep_ghost" requirekill="true" />
+      <Character identifier="deep_ghost_special_forces" from="deep_ghost" requirekill="true" />
+      <Character identifier="deep_ghost_special_forces" from="deep_ghost" requirekill="true" />
+      <Character identifier="deep_ghost_Fearless_Vanguard" from="deep_ghost" requirekill="true" />
+      <Character identifier="deep_ghost_sniper" from="deep_ghost" requirekill="true" />
+      <Character identifier="deep_ghost_leader" from="deep_ghost" requirekill="true" />
       <Character identifier="deep_ghost_special_forces_elite" from="deep_ghost_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
       <Character identifier="deep_ghost_Fearless_Vanguard_elite" from="deep_ghost_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
       <Character identifier="deep_ghost_sniper_elite" from="deep_ghost_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
@@ -308,12 +308,12 @@
     <Reputation identifier="separatists" amount="-30" />
     <Reputation identifier="coalition" amount="30" />
     <Characters>
-      <Character identifier="deep_grizzlies_team_juggernaut" from="deep_grizzlies" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_grizzlies_political_commissar" from="deep_grizzlies" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_grizzlies_heavy_gunner" from="deep_grizzlies" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_grizzlies_heavy_gl" from="deep_grizzlies" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_grizzlies_leader" from="deep_grizzlies" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
-      <Character identifier="deep_grizzlies_machinegun_fort" from="deep_grizzlies" moduleflags="crewmodule,seccrewmodule,engineeringmodule,adminmodule,MedicalModule,researchmodule,clownmodule,huskmodule" requirekill="true" />
+      <Character identifier="deep_grizzlies_team_juggernaut" from="deep_grizzlies" requirekill="true" />
+      <Character identifier="deep_grizzlies_political_commissar" from="deep_grizzlies" requirekill="true" />
+      <Character identifier="deep_grizzlies_heavy_gunner" from="deep_grizzlies" requirekill="true" />
+      <Character identifier="deep_grizzlies_heavy_gl" from="deep_grizzlies" requirekill="true" />
+      <Character identifier="deep_grizzlies_leader" from="deep_grizzlies" requirekill="true" />
+      <Character identifier="deep_grizzlies_machinegun_fort" from="deep_grizzlies" requirekill="true" />
       <Character identifier="deep_grizzlies_machinegun_fort_elite" from="deep_grizzlies_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
       <Character identifier="deep_grizzlies_heavy_gunner_elite" from="deep_grizzlies_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />
       <Character identifier="deep_grizzlies_heavy_gl_elite" from="deep_grizzlies_elite" spawnpointtags="banditleader" requirekill="true" asfaraspossible="true" multiplayeronly="true" />

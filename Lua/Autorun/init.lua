@@ -131,6 +131,7 @@ if SERVER or not Game.IsMultiplayer then
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AvoidMissionConflicts.lua")--任务冲突自动取消
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/WreckEnemyPatrol.lua")--残骸内敌对NPC巡逻与索敌恢复
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/BattlefieldWreckCleaner.lua")--战场残骸不生成尸体/装死husk/残骸核心
+    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/BlockOutpostClaim.lua")--禁止占领交战区前哨(DLC占领提示拦截,内部自带权威端守卫)
 end
 -- ==================== 客户端（UI/音效/本地渲染表现） ====================
 if CLIENT or not Game.IsMultiplayer then
