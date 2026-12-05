@@ -1,24 +1,42 @@
 <Project>
+  <Import Project="$(MSBuildThisFileDirectory)../../.Tools/Versions.props" />
   <PropertyGroup>
-    <Refs>$(MSBuildThisFileDirectory)../../.Tools/Refs</Refs>
-    <RefPlatform>$(PlatformName)</RefPlatform>
-    <RefPlatform Condition="'$(PlatformName)' == 'Mac'">OSX</RefPlatform>
-    <MonoGamePlatform>$(PlatformName)</MonoGamePlatform>
-    <MonoGamePlatform Condition="'$(PlatformName)' == 'Mac'">MacOS</MonoGamePlatform>
     <GameAssembly Condition="'$(BuildTarget)' == 'Client'">Barotrauma</GameAssembly>
     <GameAssembly Condition="'$(BuildTarget)' == 'Server'">DedicatedServer</GameAssembly>
-    <GameReference>$(Refs)/$(RefPlatform)/$(GameAssembly).dll</GameReference>
+    <VceAssembly>$(VceDir)/bin/$(PlatformName)/$(BuildTarget)/VanillaComponentsExpanded$(BuildTarget).dll</VceAssembly>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="$(GameAssembly)" HintPath="$(Refs)/$(RefPlatform)/$(GameAssembly).dll" Private="false" />
-    <Reference Include="BarotraumaCore" HintPath="$(Refs)/$(RefPlatform)/BarotraumaCore.dll" Private="false" />
-    <Reference Include="VanillaComponentsExpanded$(BuildTarget)" HintPath="$(Refs)/$(RefPlatform)/VanillaComponentsExpanded$(BuildTarget).dll" Private="false" />
-    <Reference Include="0Harmony" HintPath="$(Refs)/0Harmony.dll" Private="false" />
-    <Reference Include="MonoMod.Utils" HintPath="$(Refs)/MonoMod.Utils.dll" Private="false" />
-    <Reference Include="Farseer.NetStandard" HintPath="$(Refs)/Farseer.NetStandard.dll" Private="false" />
-    <Reference Include="Lidgren.NetStandard" HintPath="$(Refs)/Lidgren.NetStandard.dll" Private="false" />
-    <Reference Include="MonoGame.Framework.$(MonoGamePlatform).NetStandard" HintPath="$(Refs)/MonoGame.Framework.$(MonoGamePlatform).NetStandard.dll" Private="false" />
-    <Reference Include="XNATypes" HintPath="$(Refs)/XNATypes.dll" Private="false" />
-    <Reference Include="System.Collections.Immutable" HintPath="$(Refs)/System.Collections.Immutable.dll" Private="false" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla.Publicized"
+                      Version="$(BarotraumaReferenceVersion)"
+                      Condition="'$(UsePublicizedAssemblies)' == 'true'"
+                      GeneratePathProperty="true"
+                      PrivateAssets="all" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla"
+                      Version="$(BarotraumaReferenceVersion)"
+                      Condition="'$(UsePublicizedAssemblies)' != 'true'"
+                      GeneratePathProperty="true"
+                      PrivateAssets="all" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries"
+                      Version="$(BarotraumaReferenceVersion)"
+                      PrivateAssets="all" />
+    <PackageReference Include="HarmonyX"
+                      Version="$(HarmonyXVersion)"
+                      ExcludeAssets="runtime"
+                      PrivateAssets="all" />
+    <PackageReference Include="System.Collections.Immutable"
+                      Version="$(ImmutableCollectionsVersion)"
+                      ExcludeAssets="runtime"
+                      PrivateAssets="all" />
+    <Reference Include="VanillaComponentsExpanded$(BuildTarget)"
+               HintPath="$(VceAssembly)"
+               Private="false" />
   </ItemGroup>
+  <PropertyGroup>
+    <GameReference Condition="'$(UsePublicizedAssemblies)' == 'true'">$(PkgBarotrauma_ReferenceAssemblies_Vanilla_Publicized)/assemblies/$(PlatformName)/$(GameAssembly).dll</GameReference>
+    <GameReference Condition="'$(UsePublicizedAssemblies)' != 'true'">$(PkgBarotrauma_ReferenceAssemblies_Vanilla)/assemblies/$(PlatformName)/$(GameAssembly).dll</GameReference>
+  </PropertyGroup>
+  <Target Name="VerifyVceReference" BeforeTargets="BeforeResolveReferences">
+    <Error Condition="!Exists('$(VceAssembly)')"
+           Text="Missing VCE reference assembly at '$(VceAssembly)'. Clone Vanilla-Components-Expanded beside this repo or pass -p:VceDir=&lt;path&gt;." />
+  </Target>
 </Project>

@@ -10,6 +10,9 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using DDA.AmmoLoading;
 using VCE_VirtualizedMagazine;
+using AmmoPlan = DDA.AmmoLoading.AmmoPlan;
+using AmmoRun = DDA.AmmoLoading.AmmoRun;
+using AmmoStock = DDA.AmmoLoading.AmmoStock;
 
 [assembly: IgnoresAccessChecksTo("Barotrauma")]
 [assembly: IgnoresAccessChecksTo("BarotraumaCore")]

@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <BarotraumaReferenceVersion>1.15.36.1</BarotraumaReferenceVersion>
+    <HarmonyXVersion>2.16.0</HarmonyXVersion>
+    <ImmutableCollectionsVersion>9.0.0</ImmutableCollectionsVersion>
+    <VceDir Condition="'$(VceDir)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', 'Vanilla-Components-Expanded'))</VceDir>
+  </PropertyGroup>
+</Project>

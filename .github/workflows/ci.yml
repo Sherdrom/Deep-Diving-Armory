@@ -64,6 +64,15 @@ jobs:
           print(f"Validated {count} XML files.")
           PY
 
+      - name: Fetch VCE reference assemblies
+        shell: bash
+        run: &fetch_vce |
+          set -euo pipefail
+          git clone --depth 1 --branch Dev --filter=blob:none --sparse \
+            https://github.com/NotAlwaysTrue/Vanilla-Components-Expanded.git "$RUNNER_TEMP/vce"
+          git -C "$RUNNER_TEMP/vce" sparse-checkout set bin
+          echo "VceDir=$RUNNER_TEMP/vce" >> "$GITHUB_ENV"
+
       - name: Build C# plugins
         shell: bash
         run: .Tools/build-csharp.sh "$RUNNER_TEMP/mod"
@@ -185,6 +194,10 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dda-dotnet
         with:
           dotnet-version: 8.0.x
+
+      - name: Fetch VCE reference assemblies
+        shell: bash
+        run: *fetch_vce
 
       - name: Build C# plugins
         shell: bash
