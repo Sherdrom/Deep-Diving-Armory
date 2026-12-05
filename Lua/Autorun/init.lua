@@ -20,9 +20,9 @@ if CLIENT or not Game.IsMultiplayer then
 end
 dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/configmisc.lua")--护甲配置注册接口 AddtoMain(双端)
 
-dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/deployables.lua")--Deployables
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/deployables.lua")--Deployables
 
-dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/Airburst.lua")--Airburst stuff, work both side
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/Airburst.lua")--Airburst stuff, work both side
 
 if SERVER or not Game.IsMultiplayer then
     dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/CorpseRemover.lua")--CR

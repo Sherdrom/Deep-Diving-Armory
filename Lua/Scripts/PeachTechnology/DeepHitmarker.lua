@@ -11,6 +11,8 @@ if not CLIENT then return end
 
 local HitHintTimer = 0
 local KillHintTimer = 0
+local BlockedHintTimer = 0
+local BlockedKillTimer = 0
 local IsHeadshot = false
 local lastThinkTime = Timer.Time
 
@@ -39,11 +41,16 @@ local function IsDefaultAttackResult(result)
 end
 
 local function DrawHint(spriteBatch, position)
-    if HitHintTimer <= 0 and KillHintTimer <= 0 then return end
+    if HitHintTimer <= 0 and KillHintTimer <= 0 and BlockedKillTimer <= 0 then return end
 
-    local baseColor = IsHeadshot and Color.Red or Color.White
     local hintAlpha = HitHintTimer > 0 and 255 or 0
-    local hintColor = Color(baseColor.R, baseColor.G, baseColor.B, hintAlpha)
+    local hintColor
+    if BlockedHintTimer > 0 then
+        hintColor = Color(0, 150, 255, hintAlpha)                                --护甲未击穿：蓝色
+    else
+        local baseColor = IsHeadshot and Color.Red or Color.White
+        hintColor = Color(baseColor.R, baseColor.G, baseColor.B, hintAlpha)
+    end
     local distance = CROSSHAIR_DISTANCE
 
     GUI.DrawLine(spriteBatch,
@@ -67,6 +74,14 @@ local function DrawHint(spriteBatch, position)
         local alpha = KillHintTimer / KILL_HINT_DURATION
         local killAlpha = alpha > 1.0 and 255 or math.floor(alpha * 255)
         local killColor = Color(255, 0, 0, killAlpha)
+        GUI.DrawRectangle(spriteBatch,
+            position, KILL_HINT_SIZE * 2, KILL_HINT_SIZE * 2,
+            math.pi / 4, killColor, 0, 2)
+    end
+    if BlockedKillTimer > 0 then
+        local alpha = BlockedKillTimer / KILL_HINT_DURATION
+        local killAlpha = alpha > 1.0 and 255 or math.floor(alpha * 255)
+        local killColor = Color(0, 150, 255, killAlpha)                          --跳弹：蓝色击杀框
         GUI.DrawRectangle(spriteBatch,
             position, KILL_HINT_SIZE * 2, KILL_HINT_SIZE * 2,
             math.pi / 4, killColor, 0, 2)
@@ -227,16 +242,42 @@ Hook.Patch("Barotrauma.Items.Components.Projectile", "HandleProjectileCollision"
     end,
     Hook.HookMethodType.After)
 
+-- 护甲未击穿反馈：多人由服务器在格挡判定时通知，单机由 armorMain 直接置共享标记
+Networking.Receive("DDAArmorBlocked", function(message)
+    local isRicochet = message.ReadBoolean()
+    BlockedHintTimer = HIT_HINT_DURATION
+    if HitHintTimer < HIT_HINT_DURATION then HitHintTimer = HIT_HINT_DURATION end
+    if isRicochet then
+        BlockedKillTimer = KILL_HINT_DURATION
+    end
+end)
+
 Hook.Add("think", "DeepHitMarkerUpdate", function()
     local now = Timer.Time
     local dt = now - lastThinkTime
     lastThinkTime = now
     if dt > 0.1 then dt = 0.1 end
 
+    if Deep_Lua ~= nil and Deep_Lua.ArmorBlockedHit then
+        Deep_Lua.ArmorBlockedHit = nil
+        BlockedHintTimer = HIT_HINT_DURATION
+        if HitHintTimer < HIT_HINT_DURATION then HitHintTimer = HIT_HINT_DURATION end
+    end
+    if Deep_Lua ~= nil and Deep_Lua.ArmorBlockedRicochet then
+        Deep_Lua.ArmorBlockedRicochet = nil
+        BlockedKillTimer = KILL_HINT_DURATION
+    end
+
     if HitHintTimer > 0 then
         HitHintTimer = HitHintTimer > dt and HitHintTimer - dt or 0
     end
     if KillHintTimer > 0 then
         KillHintTimer = KillHintTimer > dt and KillHintTimer - dt or 0
+    end
+    if BlockedHintTimer > 0 then
+        BlockedHintTimer = BlockedHintTimer > dt and BlockedHintTimer - dt or 0
+    end
+    if BlockedKillTimer > 0 then
+        BlockedKillTimer = BlockedKillTimer > dt and BlockedKillTimer - dt or 0
     end
 end)

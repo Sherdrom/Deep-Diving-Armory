@@ -69,8 +69,27 @@ local function CaculateMetalDamage(item,affliction,data)
     return condition
 end
 
+-- 未击穿时通知攻击者：多人由服务器发消息给攻击者客户端，单机直接置共享标记
+-- isRicochet 为 true 时客户端额外显示蓝色击杀反馈（跳弹更醒目）
+local function NotifyBlockedHit(attacker, isRicochet)
+    if attacker == nil then return end
+    if Game.IsMultiplayer then
+        local client = Util.FindClientCharacter(attacker)
+        if client ~= nil and client.Connection ~= nil then
+            local message = Networking.Start("DDAArmorBlocked")
+            message.WriteBoolean(isRicochet == true)
+            Networking.Send(message, client.Connection)
+        end
+    elseif attacker == Character.Controlled then
+        Deep_Lua.ArmorBlockedHit = true
+        if isRicochet then
+            Deep_Lua.ArmorBlockedRicochet = true
+        end
+    end
+end
 
-function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,affliction,char,limb)
+
+function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,affliction,char,limb,attacker)
     local continue = true
     if data.isHelmet then                                                        --If target is a masked helmet
         local light = item.GetComponentString("LightComponent")
@@ -81,12 +100,23 @@ function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,afflictio
 
     local ricochet = VCE.HF.DoChance(data.ricochetchance)                        --Roll the dice
 
-    if data.enablecorrection == true and data.correctionaffliction ~= nil then   --Corrections
-        local prefab = AfflictionPrefab.Prefabs[data.correctionaffliction]
-        if prefab ~= nil then
-            local strength = affliction.Strength * data.correctionmultiplier * damagemultiplier * char.MaxVitality / 100
-            local correctaffliction = prefab.Instantiate(strength, nil)
-            char.CharacterHealth.ApplyAffliction(limb,correctaffliction,true,false,false)
+    -- correction 仅在未击穿(跳弹/未破防)时施加；击穿时不施加
+    local function ApplyCorrection()
+        if data.enablecorrection == true and data.correctionaffliction ~= nil then
+            local prefab = AfflictionPrefab.Prefabs[data.correctionaffliction]
+            if prefab ~= nil then
+                local strength = affliction.Strength * data.correctionmultiplier * damagemultiplier * char.MaxVitality / 100
+                local correctaffliction = prefab.Instantiate(strength, nil)
+                char.CharacterHealth.ApplyAffliction(limb,correctaffliction,true,false,false)
+                -- ApplyAffliction 绕过 Character.DamageLimb 的攻击通知管线(OnAttacked/声望)，
+                -- 导致 correction 扣血但敌人不把攻击者加入目标。这里按引擎的虚拟伤害接口补发一次被攻击通知。
+                if attacker ~= nil and attacker ~= char and not attacker.Removed then
+                    local correctionDamage = correctaffliction.GetVitalityDecrease(char.CharacterHealth)
+                    if correctionDamage > 0 then
+                        char:ApplyKarmaChangeFromSource(attacker, -correctionDamage)
+                    end
+                end
+            end
         end
     end
 
@@ -98,6 +128,8 @@ function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,afflictio
 
     if ricochet then                                                             --Jackpot
         continue = false
+        ApplyCorrection()                                                        --未击穿(跳弹)，施加 correction
+        NotifyBlockedHit(attacker, true)                                         --未击穿反馈(蓝色命中+蓝色击杀框)
         if Game.IsMultiplayer then
             local message = Networking.Start("PlayRicochetSound")
             message.WriteString(item.Prefab.Identifier)
@@ -131,6 +163,8 @@ function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,afflictio
 
     if penlevel < data.level and item.Condition > 0 then                         --No Pen, good condition
         continue = false
+        ApplyCorrection()                                                        --未击穿(未破防)，施加 correction
+        NotifyBlockedHit(attacker)                                               --未击穿反馈(蓝色命中)
         return 0, 0, continue
     end
 
@@ -167,6 +201,7 @@ Hook.Patch("Kilo","Barotrauma.Character", "DamageLimb", function(instance, ptabl
     local targetlimb = ptable["hitLimb"]
     if targetlimb == nil then return end
     local afflictions = ptable["afflictions"]
+    local attacker = ptable["attacker"]
 
     -- if something already put something into it, which will change the type of it
     -- then just return because we assume something had done something on that already.
@@ -246,13 +281,13 @@ Hook.Patch("Kilo","Barotrauma.Character", "DamageLimb", function(instance, ptabl
     local damagemultiplier = 1.0
     local continue = true
     if executeplate then
-        damagemultiplier,penetrationlevel,continue = VCE.ArmorSystem.PlateMain(platedata,innerplate,penetrationlevel,damagemultiplier,plateaffliction,targetcharacter,targetlimb)
+        damagemultiplier,penetrationlevel,continue = VCE.ArmorSystem.PlateMain(platedata,innerplate,penetrationlevel,damagemultiplier,plateaffliction,targetcharacter,targetlimb,attacker)
         ptable.PreventExecution = not continue
         if not continue then return end
     end
     --Note: Basically we are doing what we did again.
     if executecloth and clothdata.protectionarea ~= nil and clothdata.protectionarea[targetlimb.type] then
-        damagemultiplier,penetrationlevel,continue =  VCE.ArmorSystem.PlateMain(clothdata,outercloth,penetrationlevel,damagemultiplier,clothaffliction,targetcharacter,targetlimb)
+        damagemultiplier,penetrationlevel,continue =  VCE.ArmorSystem.PlateMain(clothdata,outercloth,penetrationlevel,damagemultiplier,clothaffliction,targetcharacter,targetlimb,attacker)
         ptable.PreventExecution = not continue
         if not continue then return end
     end
