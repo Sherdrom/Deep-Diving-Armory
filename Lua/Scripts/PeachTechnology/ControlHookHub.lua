@@ -44,13 +44,16 @@ Hook.Patch(
     Hook.HookMethodType.After
 )
 
-Hook.Patch(
-    "DDAControlHub.ControlLocalPlayer",
-    "Barotrauma.Character", "ControlLocalPlayer",
-    function(instance, ptable)
-        for i = 1, #controlLocalHandlers do
-            controlLocalHandlers[i](instance, ptable)
-        end
-    end,
-    Hook.HookMethodType.After
-)
+-- ControlLocalPlayer 仅客户端存在（专用服务器无此方法，patch 会抛错并中断 init.lua）
+if CLIENT or not Game.IsMultiplayer then
+    Hook.Patch(
+        "DDAControlHub.ControlLocalPlayer",
+        "Barotrauma.Character", "ControlLocalPlayer",
+        function(instance, ptable)
+            for i = 1, #controlLocalHandlers do
+                controlLocalHandlers[i](instance, ptable)
+            end
+        end,
+        Hook.HookMethodType.After
+    )
+end
