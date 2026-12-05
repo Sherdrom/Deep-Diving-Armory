@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "barotrauma": {
+      "command": "dotnet",
+      "args": [
+        "E:\\SteamLibrary\\steamapps\\common\\Barotrauma\\LocalMods\\BarotraumaMCP\\MCPHost\\BarotraumaMCPHost.dll"
+      ],
+      "env": {
+        "BAROTRAUMA_GAME_DIR": "E:\\SteamLibrary\\steamapps\\common\\Barotrauma"
+      }
+    }
+  }
+}

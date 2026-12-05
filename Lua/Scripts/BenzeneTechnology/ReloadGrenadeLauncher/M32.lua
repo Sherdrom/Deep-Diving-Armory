@@ -224,7 +224,7 @@ Hook.Add("M32Removed", "ReloadCleanup", function(_, _, item)
     cancelReload(item.ID)   --重置状态
 end)
 
-Hook.Patch("Barotrauma.Character", "Control", function(instance, ptable)
+DDAControlHub.RegisterControl(function(instance, ptable)
     if not reloadStates then return end
     local currentTime = Timer.GetTime()
     
@@ -253,4 +253,4 @@ Hook.Patch("Barotrauma.Character", "Control", function(instance, ptable)
             -- print("自动清理超时状态："..itemID)
         end
     end
-end, Hook.HookMethodType.After)
+end)

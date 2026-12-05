@@ -36,7 +36,7 @@ local function reInputMag(handItem, character)
     end
 end
 
-Hook.Patch("Barotrauma.Character", "Control", function(instance, ptable)
+DDAControlHub.RegisterControl(function(instance, ptable)
     local character = instance
     if not character or not character.Inventory then return end
     local rightHand = character.Inventory.GetItemInLimbSlot(InvSlotType.RightHand)
@@ -54,4 +54,4 @@ Hook.Patch("Barotrauma.Character", "Control", function(instance, ptable)
             state.Mag = nil
         end
     end
-end, Hook.HookMethodType.After)
+end)

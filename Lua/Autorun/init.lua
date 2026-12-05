@@ -1,6 +1,11 @@
 Deep_Lua = Deep_Lua or {}
 Deep_Lua.Path = ...
 
+-- Control 系 patch 合并调度器：将 9 个 Character.Control/ControlLocalPlayer
+-- 的独立 patch 合并为 2 个（每帧 Lua 互操作 9 次 -> 2 次）。
+-- 必须先于 zoom/reloadPatch/M32/霰弹枪系等注册方加载。
+dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ControlHookHub.lua")
+
 --爱丽丝科技
 dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/HelpFunctions.lua")--Help Functions
 dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/armorconfigs.lua")--Armor configs

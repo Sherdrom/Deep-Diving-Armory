@@ -81,7 +81,7 @@ local function applyZoom(offset)
     Screen.Selected.Cam.OffsetAmount = offset
 end
 
-Hook.Patch("Barotrauma.Character", "ControlLocalPlayer", function(instance, ptable)
+DDAControlHub.RegisterControlLocalPlayer(function(instance, ptable)
     local currentTime = os.clock()
     if currentTime - lastWheelTime < WHEEL_COOLDOWN then return end
     
@@ -102,4 +102,4 @@ Hook.Patch("Barotrauma.Character", "ControlLocalPlayer", function(instance, ptab
     end
 
     applyZoom(offset)
-end, Hook.HookMethodType.After)
+end)

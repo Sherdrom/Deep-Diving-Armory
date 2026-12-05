@@ -9,6 +9,8 @@
 --      N 根枪管。绘制算法 1:1 移植自
 --      ClientSource/Items/Components/Turret.cs L415-438
 --      （圆周相位 SmoothStep 位移 + 黑灰明暗 + 前后半圈深度差）。
+--      patch 带存在性门控动态装卸：场景内无目标物品时卸载，
+--      避免"每个可见物品每帧一次"的 Lua 互操作开销（见文件尾部）。
 --   2. 手持态深度：复刻 ClientSource/Items/Item.cs L468-502 的
 --      GetHeldItemDepth 局部函数（右上臂贴图深度 + AnimController
 --      深度偏移 + 手部偏移 + 穿戴物与头部约束），并复刻 L451-466
@@ -344,15 +346,77 @@ Hook.Patch(
 
 -- 枪管绘制：挂在 Item.Draw 的 3 参重载上（主世界 / 手持 / 高亮批次均经此路径；
 -- 带显式 overrideColor 的特殊批次如阴影黑图经 4 参重载直接调用，天然被跳过）
-Hook.Patch(
-    "Barotrauma.Item", "Draw",
-    { "Microsoft.Xna.Framework.Graphics.SpriteBatch", "System.Boolean", "System.Boolean" },
-    function(instance, ptable)
-        if instance.Prefab == nil or instance.Prefab.Identifier ~= ITEM_IDENTIFIER then return end
-        DrawSpinningBarrels(instance, ptable["spriteBatch"], ptable["back"])
-    end,
-    Hook.HookMethodType.After
-)
+-- 性能：该 patch 是全局的，每个可见物品每帧一次 Lua 互操作，地板成本无法在
+-- 回调内消除。因此做成存在性门控：场景内不存在目标物品时彻底卸载 patch
+-- （LuaCs 的 patch 派发为单 detour + 注册表，RemovePatch 即时生效），
+-- 由 item.created / item.removed 维护计数，roundStart 全量扫描校正。
+
+local DRAW_PATCH_ID  = "SpinningBarrels.ItemDraw"
+local DRAW_PATCH_SIG = { "Microsoft.Xna.Framework.Graphics.SpriteBatch", "System.Boolean", "System.Boolean" }
+
+local function OnItemDraw(instance, ptable)
+    if instance.Prefab == nil or instance.Prefab.Identifier ~= ITEM_IDENTIFIER then return end
+    DrawSpinningBarrels(instance, ptable["spriteBatch"], ptable["back"])
+end
+
+local targetCount = 0        -- 场景内目标物品计数（roundStart 扫描校正，事件增量维护）
+local drawPatchAttached = false
+-- 同一次删除的去重标记: [item.ID] = true
+-- 本 LuaCs fork 对 Item.Remove 挂了两个 postfix，item.removed 每次删除双触发；
+-- 不去重会导致"多把枪删除其中一把"时计数被双扣而误卸载 patch
+local removedSeen = {}
+
+local function UpdateDrawPatch()
+    if targetCount > 0 and not drawPatchAttached then
+        Hook.Patch(DRAW_PATCH_ID, "Barotrauma.Item", "Draw", DRAW_PATCH_SIG, OnItemDraw, Hook.HookMethodType.After)
+        drawPatchAttached = true
+        if DEBUG_MODE then
+            print("[SpinningBarrels] draw patch attached, targetCount=" .. targetCount)
+        end
+    elseif targetCount == 0 and drawPatchAttached then
+        Hook.RemovePatch(DRAW_PATCH_ID, "Barotrauma.Item", "Draw", DRAW_PATCH_SIG, Hook.HookMethodType.After)
+        drawPatchAttached = false
+        if DEBUG_MODE then
+            print("[SpinningBarrels] draw patch detached, targetCount=" .. targetCount)
+        end
+    end
+end
+
+-- 全量扫描：Item.ItemList 访问会整表转换为 Lua 表（每回合一次，成本可接受）
+local function CountTargetItems()
+    local count = 0
+    for _, item in pairs(Item.ItemList) do
+        if item.Prefab ~= nil and tostring(item.Prefab.Identifier) == ITEM_IDENTIFIER then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+Hook.Add("item.created", "SpinningBarrels.CountCreate", function(item)
+    if item.Prefab ~= nil and tostring(item.Prefab.Identifier) == ITEM_IDENTIFIER then
+        removedSeen[item.ID] = nil  -- ID 跨回合复用防护：新建物品清掉旧的删除标记
+        targetCount = targetCount + 1
+        UpdateDrawPatch()
+    end
+end)
+
+Hook.Add("item.removed", "SpinningBarrels.CountRemove", function(item)
+    if item.Prefab ~= nil and tostring(item.Prefab.Identifier) == ITEM_IDENTIFIER then
+        local id = item.ID
+        if removedSeen[id] then return end  -- 同一次删除的双发事件只扣一次
+        removedSeen[id] = true
+        if targetCount > 0 then targetCount = targetCount - 1 end
+        UpdateDrawPatch()
+    end
+end)
+
+Hook.Add("roundStart", "SpinningBarrels.CountResync", function()
+    -- 回合开局以全量扫描为准，校正上一回合可能的事件漂移
+    for k in pairs(removedSeen) do removedSeen[k] = nil end
+    targetCount = CountTargetItems()
+    UpdateDrawPatch()
+end)
 
 -- 回合结束清理状态，防止物品 ID 跨回合复用导致相位串扰
 Hook.Add("roundEnd", "SpinningBarrels.Reset", function()
@@ -361,6 +425,9 @@ Hook.Add("roundEnd", "SpinningBarrels.Reset", function()
     WipeTable(lastTriggerTime)
     WipeTable(lastDrawTime)
     WipeTable(componentCache)
+    WipeTable(removedSeen)
+    targetCount = 0
+    UpdateDrawPatch()
 end)
 
 if DEBUG_MODE then

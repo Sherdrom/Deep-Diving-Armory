@@ -226,7 +226,7 @@ Hook.Add("M4_super90PumbOutSprite", "M4_super90PumbOut", function(_, _, item)
     item.Sprite.SourceRect=Rectangle(15,662,532,113)
 end)
 
-Hook.Patch("Barotrauma.Character", "ControlLocalPlayer", function(instance, ptable)
+DDAControlHub.RegisterControlLocalPlayer(function(instance, ptable)
     if not reloadStates then return end
     local currentTime = Timer.GetTime()
     
@@ -250,4 +250,4 @@ Hook.Patch("Barotrauma.Character", "ControlLocalPlayer", function(instance, ptab
             -- print("自动清理超时状态："..itemID)
         end
     end
-end, Hook.HookMethodType.After)
+end)
