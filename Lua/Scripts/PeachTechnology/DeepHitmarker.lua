@@ -3,11 +3,27 @@ local KILL_HINT_SIZE = 30
 local CROSSHAIR_DISTANCE = 12
 local HIT_HINT_DURATION = 0.25
 local KILL_HINT_DURATION = 0.5
-local DEBUG_MODE = false
+
+-- 多人模式下客户端命中瞬间拿不到服务端的权威死亡状态，
+-- 命中后在此窗口内观察目标 IsDead，服务端死亡同步到达时补显示击杀框。
+local KILL_CONFIRM_DURATION = 1.0
 
 local GameMain = AfflictionHelper.Static.GameMain
 
+local DEBUG_MODE = true
+
+local function DebugLog(...)
+    if DEBUG_MODE then
+        print("[DeepHitmarker]", ...)
+    end
+end
+
+-- 纯客户端脚本：服务器不注册任何钩子、不发送任何网络消息。
+-- 多人模式下客户端本地弹道仍会执行碰撞/射线判定（DamageRollbackFix 只跳过伤害结算），
+-- 因此命中反馈完全可由本地预测事件与服务端已有事件驱动，服务器零开销。
 if not CLIENT then return end
+
+DebugLog("load CLIENT=true MP=" .. tostring(Game.IsMultiplayer))
 
 local HitHintTimer = 0
 local KillHintTimer = 0
@@ -16,11 +32,37 @@ local BlockedKillTimer = 0
 local IsHeadshot = false
 local lastThinkTime = Timer.Time
 
-local dbg
-if not DEBUG_MODE then
-    dbg = function() end
-else
-    dbg = function(...) print("[DeepHitMarker]", ...) end
+-- 待确认击杀：characterId -> 过期时间
+local pendingKills = {}
+
+local function ConfirmHit(character, isHeadshot)
+    HitHintTimer = HIT_HINT_DURATION
+    IsHeadshot = isHeadshot == true
+    if character.IsDead then
+        KillHintTimer = KILL_HINT_DURATION
+    elseif character.ID ~= nil then
+        pendingKills[character.ID] = Timer.GetTime() + KILL_CONFIRM_DURATION
+    end
+end
+
+local function UpdatePendingKills()
+    if next(pendingKills) == nil then return end
+    local now = Timer.GetTime()
+    for id, expire in pairs(pendingKills) do
+        if now >= expire then
+            pendingKills[id] = nil
+        else
+            local entity = Entity.FindEntityByID(id)
+            if entity == nil or entity.Removed then
+                pendingKills[id] = nil
+            elseif entity.IsDead then
+                pendingKills[id] = nil
+                if KillHintTimer < KILL_HINT_DURATION then
+                    KillHintTimer = KILL_HINT_DURATION
+                end
+            end
+        end
+    end
 end
 
 local function IsOutOfScreen(position)
@@ -38,6 +80,46 @@ local function IsDefaultAttackResult(result)
         and result.Afflictions == nil
         and result.HitLimb == nil
         and result.AppliedDamageModifiers == nil
+end
+
+-- Inventory.Owner 指向拥有该物品栏的实体：容器物品栏为物品本身，角色物品栏为角色。
+local function ResolveContainerItem(inventory)
+    if inventory == nil then return nil end
+    local owner = inventory.Owner
+    if owner == nil or not LuaUserData.IsTargetType(owner, "Barotrauma.Item") then return nil end
+    return owner
+end
+
+-- 判断 VCE 虚拟弹丸命中的开火武器是否由本地玩家持有/操作。
+-- 虚拟弹丸命中时仍装在弹匣内：弹丸 -> 弹匣 -> 武器/炮塔，沿原版物品容器链上溯即可，
+-- 无需在 Lua 沙盒下访问或挂钩 VCE 类型。
+local function IsLocalPlayerVirtualShot(item)
+    if item == nil then return false end
+
+    local magazine = ResolveContainerItem(item.ParentInventory)
+    if magazine == nil then return false end
+    if not magazine.HasTag("deep_virtualmagazine") and not magazine.HasTag("VCE_VirtualizedMagazine") then
+        return false
+    end
+
+    local weapon = ResolveContainerItem(magazine.ParentInventory)
+    if weapon == nil then return false end
+
+    local controlled = Character.Controlled
+    if controlled == nil then return false end
+
+    -- 手持：武器位于本地玩家的装备栏
+    local holder = weapon.ParentInventory
+    if holder ~= nil and holder.Owner ~= nil and holder.Owner.ID == controlled.ID then
+        return true
+    end
+
+    -- 炮塔：直接选中或经潜望镜等控制器操作
+    if controlled.SelectedItem ~= nil and controlled.SelectedItem.ID == weapon.ID then
+        return true
+    end
+    local viewTarget = controlled.ViewTarget
+    return viewTarget ~= nil and viewTarget.ID == weapon.ID
 end
 
 local function DrawHint(spriteBatch, position)
@@ -186,6 +268,8 @@ Hook.Patch("Barotrauma.Items.Components.Turret", "DrawHUD",
     end,
     Hook.HookMethodType.After)
 
+-- 近战/客户端预测伤害命中：多人模式下客户端预测近战时 ApplyAttack 仍会执行（弹道伤害被 DamageRollbackFix 跳过），
+-- 单机模式全部伤害路径都会经过这里。
 Hook.Patch("Barotrauma.Character", "ApplyAttack",
     { "Barotrauma.Character", "Microsoft.Xna.Framework.Vector2", "Barotrauma.Attack",
       "System.Single", "Microsoft.Xna.Framework.Vector2", "System.Boolean",
@@ -195,28 +279,26 @@ Hook.Patch("Barotrauma.Character", "ApplyAttack",
         if instance == nil or attacker == nil then return end
 
         local result = ptable.ReturnValue
-        if IsDefaultAttackResult(result) then return end
+        if DEBUG_MODE then
+            DebugLog("[CL] ApplyAttack attacker=" .. tostring(attacker.Name) .. " target=" .. tostring(instance.Name) .. " result=" .. tostring(result ~= nil))
+        end
+        if result == nil or IsDefaultAttackResult(result) then return end
         if attacker ~= Character.Controlled then return end
         if IsOutOfScreen(instance.WorldPosition) then return end
 
-        HitHintTimer = HIT_HINT_DURATION
-        if instance.IsDead then
-            KillHintTimer = KILL_HINT_DURATION
-        end
-
-        IsHeadshot = false
         local hitLimb = result.HitLimb
-        if hitLimb ~= nil and hitLimb.type == LimbType.Head then
-            IsHeadshot = true
-        end
+        ConfirmHit(instance, hitLimb ~= nil and hitLimb.type == LimbType.Head)
     end,
     Hook.HookMethodType.After)
 
--- 弹道命中检测：直接在碰撞级别捕获命中，不依赖 ApplyAttack 是否被调用。
--- 兼容 DamageRollbackFix（多人模式下 ApplyAttack 被 Prefix 跳过，但 HandleProjectileCollision 仍执行）。
+-- 原版弹道命中检测：在碰撞级别捕获本地预测命中，不依赖 ApplyAttack。
+-- 多人模式下 DamageRollbackFix 会跳过客户端伤害结算，但 HandleProjectileCollision 照常执行并返回命中结果。
 Hook.Patch("Barotrauma.Items.Components.Projectile", "HandleProjectileCollision",
     { "FarseerPhysics.Dynamics.Fixture", "Microsoft.Xna.Framework.Vector2", "Microsoft.Xna.Framework.Vector2" },
     function(instance, ptable)
+        -- 返回 false 表示该碰撞被忽略（友军、断肢、护盾手臂判定等），不应显示命中
+        if ptable.ReturnValue ~= true then return end
+
         local user = instance.User
         if user == nil or user ~= Character.Controlled then return end
 
@@ -234,13 +316,32 @@ Hook.Patch("Barotrauma.Items.Components.Projectile", "HandleProjectileCollision"
         if not instance.FriendlyFire and character.IsFriendly(user) then return end
         if IsOutOfScreen(character.WorldPosition) then return end
 
-        HitHintTimer = HIT_HINT_DURATION
-        IsHeadshot = (limb.type == LimbType.Head)
-        if character.IsDead then
-            KillHintTimer = KILL_HINT_DURATION
-        end
+        ConfirmHit(character, limb.type == LimbType.Head)
     end,
     Hook.HookMethodType.After)
+
+-- VCE 虚拟弹丸命中（多人权威路径）：VCE 在服务端结算命中后把 Impact 广播给所有客户端，
+-- 客户端在 VirtualizedProjectile.ApplyImpact 中逐个应用 OnImpact 状态效果并最终调用 Item.ApplyStatusEffect。
+-- Lua 沙盒禁止挂钩 VCE 类型，因此这里只挂原版 Item.ApplyStatusEffect，再用容器链确认该命中的
+-- 开火武器由本地玩家持有/操作。命中结果仍来自服务端，且不产生任何服务器 Lua 开销。
+-- 单机模式下虚拟弹丸命中会直接经过 Character.ApplyAttack，无需重复注册。
+if Game.IsMultiplayer then
+    Hook.Patch("DeepHitmarker_VirtualProjectileImpact", "Barotrauma.Item", "ApplyStatusEffect",
+        { "Barotrauma.StatusEffect", "Barotrauma.ActionType", "System.Single", "Barotrauma.Character",
+          "Barotrauma.Limb", "Barotrauma.Entity", "System.Boolean", "System.Boolean",
+          "Microsoft.Xna.Framework.Vector2" },
+        function(instance, ptable)
+            local character = ptable["character"]
+            if character == nil or character.Removed then return end
+            local limb = ptable["limb"]
+            if limb == nil or limb.character == nil or limb.character.ID ~= character.ID or limb.IsSevered then return end
+            if not IsLocalPlayerVirtualShot(instance) then return end
+            if IsOutOfScreen(character.WorldPosition) then return end
+
+            ConfirmHit(character, limb.type == LimbType.Head)
+        end,
+        Hook.HookMethodType.After)
+end
 
 -- 护甲未击穿反馈：多人由服务器在格挡判定时通知，单机由 armorMain 直接置共享标记
 Networking.Receive("DDAArmorBlocked", function(message)
@@ -280,4 +381,6 @@ Hook.Add("think", "DeepHitMarkerUpdate", function()
     if BlockedKillTimer > 0 then
         BlockedKillTimer = BlockedKillTimer > dt and BlockedKillTimer - dt or 0
     end
+
+    UpdatePendingKills()
 end)

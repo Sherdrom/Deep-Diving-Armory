@@ -38,10 +38,10 @@ local function getHeadshotMultipliers(item)
 	local tags = item.Tags
 	local cached = multiplierCache[tags]
 	if cached ~= nil then
-		return cached
+		return cached or nil
 	end
 	local result = parseHeadshotMultipliers(tags)
-	multiplierCache[tags] = result
+	multiplierCache[tags] = result or false
 	return result
 end
 
@@ -59,7 +59,8 @@ Hook.Patch("Barotrauma.Character", "ApplyAttack",
 	"System.Single"
 },
 function(instance, p)
-	pendingHeadshot[instance] = nil
+	local characterId = instance.ID
+	pendingHeadshot[characterId] = nil
 
 	local targetLimb = p["targetLimb"]
 	if targetLimb == nil or targetLimb.type ~= LimbType.Head then
@@ -87,16 +88,14 @@ function(instance, p)
 	for k, v in pairs(multipliers) do
 		copy[k] = v
 	end
-	pendingHeadshot[instance] = copy
+	pendingHeadshot[characterId] = copy
 	log("-> multipliers recorded")
 end, Hook.HookMethodType.Before)
 
 -- A later prefix can cancel this hit before AddLimbAffliction consumes its multipliers.
 Hook.Patch("Barotrauma.Character", "ApplyAttack", function(instance)
-	pendingHeadshot[instance] = nil
+	pendingHeadshot[instance.ID] = nil
 end, Hook.HookMethodType.After)
-
-local bypassResistanceId = nil
 
 Hook.Patch("Barotrauma.CharacterHealth", "AddLimbAffliction",
 {
@@ -107,7 +106,14 @@ Hook.Patch("Barotrauma.CharacterHealth", "AddLimbAffliction",
 },
 function(instance, p)
 	local character = instance.Character
-	local multipliers = pendingHeadshot[character]
+	if character == nil then
+		return
+	end
+	local characterId = character.ID
+	if characterId == nil then
+		return
+	end
+	local multipliers = pendingHeadshot[characterId]
 	if multipliers == nil then
 		return
 	end
@@ -129,7 +135,7 @@ function(instance, p)
 
 	multipliers[affId] = nil
 	if next(multipliers) == nil then
-		pendingHeadshot[character] = nil
+		pendingHeadshot[characterId] = nil
 	end
 
 	local resistance = instance:GetResistance(affliction.Prefab, limb.type)
@@ -138,39 +144,17 @@ function(instance, p)
 
 	local oldStrength = affliction.Strength
 
-	if divisor > 0.001 then
+	if CONFIG.bypassResistance or divisor <= 0.001 then
+		affliction.Strength = oldStrength * mult
+		log(">>> Multiplier applied (resistance bypass)! " .. affId .. " x" .. mult
+			.. " old:" .. tostring(oldStrength)
+			.. " new:" .. tostring(affliction.Strength)
+			.. " resistance:" .. tostring(resistance))
+	else
 		affliction.Strength = oldStrength * mult / divisor
 		log(">>> Multiplier applied (compensation)! " .. affId .. " x" .. mult
 			.. " old:" .. tostring(oldStrength)
 			.. " new:" .. tostring(affliction.Strength)
 			.. " resistance:" .. tostring(resistance))
-	else
-		if CONFIG.bypassResistance then
-			bypassResistanceId = affId
-		end
-		affliction.Strength = oldStrength * mult
-		log(">>> Multiplier applied (resistance bypass)! " .. affId .. " x" .. mult
-			.. " old:" .. tostring(oldStrength)
-			.. " new:" .. tostring(affliction.Strength)
-			.. (CONFIG.bypassResistance and "" or " (bypass disabled)"))
-	end
-end, Hook.HookMethodType.Before)
-
-Hook.Patch("Barotrauma.CharacterHealth", "GetResistance",
-{
-	"Barotrauma.AfflictionPrefab",
-	"Barotrauma.LimbType"
-},
-function(instance, p)
-	if bypassResistanceId ~= nil then
-		local prefab = p["afflictionPrefab"]
-		local prefabId = tostring(prefab.Identifier)
-		log("GetResistance called: prefab=" .. prefabId .. " bypassId=" .. bypassResistanceId)
-		if prefabId == bypassResistanceId then
-			bypassResistanceId = nil
-			log("-> bypass resistance: return 0")
-			p.PreventExecution = true
-			return 0
-		end
 	end
 end, Hook.HookMethodType.Before)

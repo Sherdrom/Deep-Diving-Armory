@@ -124,6 +124,7 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadsetTeamAutoSwitch.lua"
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ChipBodyshotPenetration.lua")--碎甲芯片额外穿甲(伤害计算双端)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotMultiplier.lua")--爆头倍率(伤害计算双端)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GateBeaconStation.lua")--信标站按选中门控(双端,需与服务器同版本)
+
 -- ==================== 服务端（AI模拟/物品生成/伤害权威均在服务端） ====================
 if SERVER or not Game.IsMultiplayer then
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua")--敌人脑子修改(含手雷逃离/后脑勺视野/随机换武器,服务端)
@@ -139,11 +140,11 @@ if SERVER or not Game.IsMultiplayer then
 end
 -- ==================== 客户端（UI/音效/本地渲染表现） ====================
 if CLIENT or not Game.IsMultiplayer then
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DeepHitmarker.lua")--命中反馈(脚本内部自带客户端守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/KillNotification.lua")--击杀通知(脚本内部自带客户端守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DdaRefreshUI.lua")--额外插槽UI（大肥鱼科技）(脚本内部自带客户端守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadsetFootstepAmplifier.lua")--耳机声音放大(脚本内部自带客户端守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/SpinningBarrels.lua")--手持加特林旋转枪管(脚本内部自带客户端守卫)
+    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DeepHitmarker.lua")--命中反馈(纯客户端:本地预测碰撞+VCE服务端Impact事件,服务器零开销)
 end
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/WearableContainerPatch.lua")--穿着态容器物品绘制(客户端)（未完成）
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/TwoHandGripSwitch.lua")--双持切换(暂时用不到)

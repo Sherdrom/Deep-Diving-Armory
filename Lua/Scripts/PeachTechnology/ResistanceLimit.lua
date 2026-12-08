@@ -37,7 +37,7 @@ local DEBUG = false
 -- Attack depth counter (handles nested ApplyAttack calls)
 -- ============================================================
 
-local enemyAttackDepth = 0
+local activeEnemyTargets = {}
 
 -- ============================================================
 -- Build lowercase lookup table for O(1) resistance override access
@@ -54,6 +54,32 @@ for key, maxVal in pairs(RESISTANCE_OVERRIDES) do
 end
 
 local hasOverrides = overrideCount > 0
+
+-- Per-AfflictionPrefab cap cache: 避免每次 GetResistance 都做 ToString/lower 分配
+local overrideCapCache = {}
+
+local function GetOverrideCap(prefab)
+    local idValue = prefab.Identifier.Value
+    local cached = overrideCapCache[idValue]
+    if cached ~= nil then
+        return cached or nil
+    end
+
+    local id = idValue:lower()
+    local affType = prefab.AfflictionType.Value:lower()
+    local capById = resistanceOverrideLookup[id]
+    local capByType = resistanceOverrideLookup[affType]
+    local cap = nil
+    if capById or capByType then
+        cap = capById
+        if capByType and (not cap or capByType < cap) then
+            cap = capByType
+        end
+    end
+
+    overrideCapCache[idValue] = cap or false
+    return cap
+end
 
 -- ============================================================
 -- Helper: check if a character is a valid enemy-job attacker
@@ -96,9 +122,18 @@ Hook.Patch(
     function(instance, ptable)
         local attacker = ptable["attacker"]
         if IsEnemyJobAttacker(attacker) then
-            enemyAttackDepth = enemyAttackDepth + 1
+            local targetId = instance.ID
+            local entry = activeEnemyTargets[targetId]
+            if entry ~= nil then
+                entry.count = entry.count + 1
+                entry.lastTime = Timer.GetTime()
+            else
+                activeEnemyTargets[targetId] = { count = 1, lastTime = Timer.GetTime() }
+            end
             if DEBUG then
-                print("[ResistanceLimit] enemy attack begin, depth=" .. enemyAttackDepth .. " attacker=" .. (attacker.Name or "?"))
+                print("[ResistanceLimit] enemy attack begin, target=" .. targetId
+                    .. " count=" .. activeEnemyTargets[targetId].count
+                    .. " attacker=" .. (attacker.Name or "?"))
             end
         end
     end,
@@ -125,10 +160,15 @@ Hook.Patch(
         "System.Single",
     },
     function(instance, ptable)
-        if enemyAttackDepth > 0 then
-            enemyAttackDepth = enemyAttackDepth - 1
+        local targetId = instance.ID
+        local entry = activeEnemyTargets[targetId]
+        if entry ~= nil then
+            entry.count = entry.count - 1
+            if entry.count <= 0 then
+                activeEnemyTargets[targetId] = nil
+            end
             if DEBUG then
-                print("[ResistanceLimit] enemy attack end, depth=" .. enemyAttackDepth)
+                print("[ResistanceLimit] enemy attack end, target=" .. targetId)
             end
         end
     end,
@@ -148,15 +188,17 @@ Hook.Patch(
     "GetResistance",
     { "Barotrauma.AfflictionPrefab", "Barotrauma.LimbType" },
     function(instance, ptable)
-        if enemyAttackDepth <= 0 then
+        local character = instance.Character
+        if character == nil then
+            return
+        end
+        local entry = activeEnemyTargets[character.ID]
+        if entry == nil or entry.count <= 0 then
             return
         end
 
         local value = ptable.ReturnValue
-        if type(value) ~= "number" then
-            return
-        end
-        if value == 0 then
+        if type(value) ~= "number" or value == 0 then
             return
         end
 
@@ -165,41 +207,20 @@ Hook.Patch(
             return
         end
 
-        local id = prefab.Identifier:ToString():lower()
-        local affType = prefab.AfflictionType:ToString():lower()
-
-        -- Determine the effective max cap from overrides
-        local maxCap = nil
-        if hasOverrides then
-            local capById = resistanceOverrideLookup[id]
-            local capByType = resistanceOverrideLookup[affType]
-            if capById or capByType then
-                -- Use the stricter (lower) cap if both id and type match
-                maxCap = capById
-                if capByType and (not maxCap or capByType < maxCap) then
-                    maxCap = capByType
-                end
-            end
-        end
-
-        if not maxCap then
-            -- No override configured: keep original resistance
+        if not hasOverrides then
             return
         end
 
-        -- Clamp: resistance cannot exceed the configured max
-        if value <= maxCap then
+        local maxCap = GetOverrideCap(prefab)
+        if not maxCap or value <= maxCap then
             return
         end
 
         if DEBUG then
-            local label = id ~= "" and id or affType
-            print("[ResistanceLimit] resistance override: " .. label .. " original=" .. tostring(value) .. " -> " .. maxCap)
+            print("[ResistanceLimit] resistance override: " .. prefab.Identifier.Value
+                .. " original=" .. tostring(value) .. " -> " .. maxCap)
         end
 
-        -- Return clamped value directly; the LuaCs framework will convert
-        -- it to the correct type (float) via DynValue.ToObject(typeof(float)),
-        -- matching the game's GetResistance return type.
         return maxCap
     end,
     Hook.HookMethodType.After
@@ -224,8 +245,20 @@ Hook.Add("loaded", "ResistanceLimit.Loaded", function()
     end
 end)
 
+Hook.Add("think", "ResistanceLimit.Watchdog", function()
+    if next(activeEnemyTargets) == nil then
+        return
+    end
+    local now = Timer.GetTime()
+    for id, entry in pairs(activeEnemyTargets) do
+        if now - entry.lastTime > 1.0 then
+            activeEnemyTargets[id] = nil
+        end
+    end
+end)
+
 Hook.Add("roundStart", "ResistanceLimit.RoundStart", function()
-    enemyAttackDepth = 0
+    activeEnemyTargets = {}
     if not DEBUG then return end
-    print("[ResistanceLimit] roundStart, depth reset")
+    print("[ResistanceLimit] roundStart, active targets reset")
 end)

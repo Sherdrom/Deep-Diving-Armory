@@ -16,10 +16,33 @@ local DEEP_GUN_IN_WATER_MULTIPLIER = 0.5
 local DEEP_GUN_LEVIATHAN_MULTIPLIER = 0.1
 local DEEP_GUN_LEVIATHAN_MASS_THRESHOLD = 3000
 local IN_WATER_CHIP_MARKER = Identifier("deepgun_inwater_detect_chip")
+local DEEP_GUN_CACHE_TTL = 0.5
+local deepGunCache = {}
 
 local function hasDeepGunEquipped(character)
     if character == nil or character.Inventory == nil then return false end
     return character.HasEquippedItem(DEEP_GUN_TAG)
+end
+
+local function hasDeepGunEquippedCached(character)
+    if character == nil or character.Inventory == nil then return false end
+    local characterId = character.ID
+    if characterId == nil then
+        return hasDeepGunEquipped(character)
+    end
+
+    local now = Timer.GetTime()
+    local cached = deepGunCache[characterId]
+    if cached ~= nil and now < cached.expire then
+        return cached.value
+    end
+
+    local value = hasDeepGunEquipped(character) and true or false
+    deepGunCache[characterId] = {
+        value = value,
+        expire = now + DEEP_GUN_CACHE_TTL,
+    }
+    return value
 end
 
 -- ==================== 距离衰减 ====================
@@ -41,6 +64,92 @@ local falloffProfiles = {
 
 local pendingFalloff = {}
 local RANGED_THRESHOLD = 150
+local FALLOFF_CACHE_TTL = 0.5
+local falloffCache = {}
+
+-- 虚拟弹匣的当前弹种上下文：弹鼓可混装霰弹/独头弹，不能靠弹鼓上的静态标记判断。
+-- ApplyAttack 时读取 VCE 虚拟弹丸对应弹匣的当前顶部弹种，damageLimb 时按实际弹种决定是否衰减。
+local SHOTGUN_FALLOFF_NAME = "deep_damage_fall_off_600_1200_detect"
+local SHOTGUN_FALLOFF_PROFILE = falloffProfiles[SHOTGUN_FALLOFF_NAME]
+local VIRTUAL_PROJECTILE_ID = "VCE_VirtualizedProjectile"
+local LOADED_AMMO_PROPERTY = Identifier("LoadedAmmoIdentifiersArray")
+local VIRTUAL_AMMO_CONTEXT_TTL = 0.5
+local pendingVirtualShotgunAmmo = {}
+
+local function classifyShotgunAmmo(ammoId)
+    if ammoId == nil or ammoId == "" then return nil, nil end
+    -- 独头弹不衰减；霰弹(含原版 shotgunshell)使用 600-1200 衰减。
+    if string.sub(ammoId, 1, 13) == "deep_12slug_" then
+        return false, ammoId
+    end
+    if string.sub(ammoId, 1, 13) == "deep_12shell_" or ammoId == "shotgunshell" then
+        return SHOTGUN_FALLOFF_PROFILE, ammoId
+    end
+    return nil, nil
+end
+
+local function resolveVirtualShotgunAmmo(sourceItem)
+    if sourceItem == nil or sourceItem.Removed then return nil, nil end
+    local prefab = sourceItem.Prefab
+    if prefab == nil then return nil, nil end
+
+    local prefabId = prefab.Identifier.Value
+    if prefabId == nil then return nil, nil end
+
+    -- BOSG 等实体弹药直接读弹药物品标识，不依赖会随装填/发射变化的 talent marker。
+    if prefabId ~= VIRTUAL_PROJECTILE_ID then
+        return classifyShotgunAmmo(prefabId)
+    end
+
+    local inventory = sourceItem.ParentInventory
+    local magazine = inventory and inventory.Container
+    if magazine == nil then return nil, nil end
+
+    -- VCE 的 TopIdentifier 未暴露给 MoonSharp，改读可序列化数组。
+    -- LoadedAmmoIdentifiersArray 是栈反转后的顺序，数组最后一项就是当前顶部弹。
+    local serializable = magazine.SerializableProperties
+    local property = serializable and serializable[LOADED_AMMO_PROPERTY]
+    if property == nil then return nil, nil end
+    local values = property:GetValue(magazine)
+    if values == nil or values == false then return nil, nil end
+
+    -- CLR 数组在当前环境不能可靠地按下标访问，改用 for-in 枚举。
+    -- 枚举顺序与数组存储顺序一致，数组最后一项就是当前顶部弹。
+    local topIdentifier
+    for id in values do
+        topIdentifier = id
+    end
+    if topIdentifier == nil then return nil, nil end
+
+    local ammoId = topIdentifier.Value
+    if ammoId == nil or ammoId == "" then ammoId = tostring(topIdentifier) end
+    return classifyShotgunAmmo(ammoId)
+end
+
+local function captureVirtualShotgunAmmo(instance, ptable)
+    local targetId = instance and instance.ID
+    if targetId == nil then return end
+
+    local attack = ptable["attack"]
+    local sourceItem = attack and attack.SourceItem
+    local profile, ammoId = resolveVirtualShotgunAmmo(sourceItem)
+    if profile == nil then return end
+
+    pendingVirtualShotgunAmmo[targetId] = {
+        profile = profile,
+        ammoId = ammoId,
+        expire = Timer.GetTime() + VIRTUAL_AMMO_CONTEXT_TTL,
+    }
+end
+
+Hook.Patch("DamageFallOffAll_CaptureVirtualShotgunAmmo", "Barotrauma.Character", "ApplyAttack",
+    captureVirtualShotgunAmmo, Hook.HookMethodType.Before)
+
+Hook.Patch("DamageFallOffAll_ClearVirtualShotgunAmmo", "Barotrauma.Character", "ApplyAttack",
+function(instance)
+    local targetId = instance and instance.ID
+    if targetId ~= nil then pendingVirtualShotgunAmmo[targetId] = nil end
+end, Hook.HookMethodType.After)
 
 local function debugPrint(...)
     if not cfg.debugMode then return end
@@ -68,12 +177,43 @@ end
 local function detectFalloff(attacker)
     if attacker == nil or attacker.Info == nil then return nil, nil end
 
+    local attackerId = attacker.ID
+    if attackerId == nil then
+        for affName, profile in pairs(falloffProfiles) do
+            if attacker.Info:GetSavedStatValue(StatTypes.None, profile.marker) > 0 then
+                debugPrint("Match:", affName)
+                return affName, profile
+            end
+        end
+        return nil, nil
+    end
+
+    local now = Timer.GetTime()
+    local cached = falloffCache[attackerId]
+    if cached ~= nil and now < cached.expire then
+        if cached.name then
+            return cached.name, cached.profile
+        end
+        return nil, nil
+    end
+
     for affName, profile in pairs(falloffProfiles) do
         if attacker.Info:GetSavedStatValue(StatTypes.None, profile.marker) > 0 then
             debugPrint("Match:", affName)
+            falloffCache[attackerId] = {
+                name = affName,
+                profile = profile,
+                expire = now + FALLOFF_CACHE_TTL,
+            }
             return affName, profile
         end
     end
+
+    falloffCache[attackerId] = {
+        name = false,
+        profile = false,
+        expire = now + FALLOFF_CACHE_TTL,
+    }
 
     if cfg.debugMode then
         local names = {}
@@ -108,8 +248,16 @@ function(character, worldPosition, hitLimb, afflictions, stun, playSound, attack
     if attacker == nil or attacker.Removed then return nil end
     if character == nil or character.Removed then return nil end
 
-    local matchedName, matchedProfile = detectFalloff(attacker)
-    local hasBurn = (matchedProfile ~= nil)
+    local targetId = character.ID
+    local ammoContext = targetId ~= nil and pendingVirtualShotgunAmmo[targetId] or nil
+    local matchedName, matchedProfile
+    if ammoContext ~= nil and Timer.GetTime() <= ammoContext.expire then
+        matchedName = ammoContext.ammoId
+        matchedProfile = ammoContext.profile
+    else
+        matchedName, matchedProfile = detectFalloff(attacker)
+    end
+    local hasBurn = (matchedProfile ~= nil and matchedProfile ~= false)
     if not hasBurn and not cfg.showInConsole then return nil end
 
     local attackerPos = attacker.WorldPosition
@@ -147,6 +295,9 @@ function(character, worldPosition, hitLimb, afflictions, stun, playSound, attack
             if affs ~= "" then
                 msg = msg .. " | " .. affs
             end
+            if ammoContext ~= nil and matchedName ~= nil then
+                msg = msg .. " | ammo:" .. tostring(matchedName) .. " (no falloff)"
+            end
         end
         if not hasBurn then
             msg = msg .. " | no falloff"
@@ -160,7 +311,8 @@ function(character, worldPosition, hitLimb, afflictions, stun, playSound, attack
     end
 
     if falloffMultiplier < 1.0 then
-        local charId = tostring(character.ID or "")
+        local charId = character.ID
+        if charId == nil then return nil end
         pendingFalloff[charId] = {
             multiplier = falloffMultiplier,
             time = os.time()
@@ -179,7 +331,8 @@ function(instance, ptable)
     local character = instance.Character
     if character == nil then return end
 
-    local charId = tostring(character.ID or "")
+    local charId = character.ID
+    if charId == nil then return end
     local data = pendingFalloff[charId]
     if data == nil then return end
 
@@ -214,7 +367,7 @@ Hook.Add("think", "DamageFallOffAll.Cleanup", function()
     if cleanupCounter < 60 then return end
     cleanupCounter = 0
 
-    if not next(pendingFalloff) then return end
+    if not next(pendingFalloff) and not next(pendingVirtualShotgunAmmo) then return end
 
     local now = os.time()
     local expired = {}
@@ -225,6 +378,19 @@ Hook.Add("think", "DamageFallOffAll.Cleanup", function()
     end
     for _, id in ipairs(expired) do
         pendingFalloff[id] = nil
+    end
+
+    if next(pendingVirtualShotgunAmmo) then
+        local nowSeconds = Timer.GetTime()
+        local expiredAmmo = {}
+        for id, data in pairs(pendingVirtualShotgunAmmo) do
+            if nowSeconds > data.expire then
+                expiredAmmo[#expiredAmmo + 1] = id
+            end
+        end
+        for _, id in ipairs(expiredAmmo) do
+            pendingVirtualShotgunAmmo[id] = nil
+        end
     end
 end)
 
@@ -238,7 +404,7 @@ function(characterHealth, attackResult, hitLimb, allowStacking)
     local attacker = targetCharacter.LastAttacker
     if attacker == nil or attacker.Removed then return end
 
-    if not hasDeepGunEquipped(attacker) then return end
+    if not hasDeepGunEquippedCached(attacker) then return end
 
     local inWater = attacker.InWater or targetCharacter.InWater
     if inWater and attacker.Info and attacker.Info:GetSavedStatValue(StatTypes.None, IN_WATER_CHIP_MARKER) > 0 then
@@ -266,8 +432,14 @@ function(characterHealth, attackResult, hitLimb, allowStacking)
     end
 end)
 
--- ==================== 聊天命令 ====================
+Hook.Add("roundEnd", "DamageFallOffAll.ResetCaches", function()
+    falloffCache = {}
+    deepGunCache = {}
+    pendingFalloff = {}
+    pendingVirtualShotgunAmmo = {}
+end)
 
+-- ==================== 聊天命令 ====================
 Hook.Add("chatMessage", "DamageFallOffAll.Commands", function(message, client)
     if not message:startsWith("/distance") then return end
 

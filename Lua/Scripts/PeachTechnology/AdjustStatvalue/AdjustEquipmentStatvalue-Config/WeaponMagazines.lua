@@ -52,10 +52,22 @@ add({
     "deep_762x51_virtual_50_x25",
     "deep_9x19_virtual_50_glock",
     "deep_45acp_virtual_50_tom50",
-    "deep_12shell_virtual_25_aa12",
     "deep_58x42_virtual_75_qbz",
     "deep_762x51_virtual_50_m14",
     "deep_792x57_virtual_75_mg",
+}, {
+    blockedByEnemyResistance = true,
+    statsKey = "expansion_drum",
+    stats = {
+        { statType = "WeaponsSkillBonus", value = -20 },
+        { statType = "MovementSpeed", value = -0.15 },
+    },
+})
+
+-- 12号霰弹25发弹鼓使用 VirtualizedMagazine，可混装霰弹/独头弹。
+-- 衰减不在弹鼓上挂静态标记，由 DamageFallOffAll 按当前顶部弹种逐发判断。
+add({
+    "deep_12shell_virtual_25_aa12",
 }, {
     blockedByEnemyResistance = true,
     statsKey = "expansion_drum",
@@ -82,7 +94,9 @@ add({
     },
 })
 
--- 12号霰弹(6种材质)保留600-1200衰减标记；独头弹(deep_12slug_*)无衰减，不登记。
+-- 12号霰弹保留600-1200衰减标记；独头弹(deep_12slug_*)无衰减，不登记。
+-- 只登记当前加载的物品；Legacy/shotgun_ammo.xml 未在 filelist 中，旧版弹不写入。
+-- deep_three_mag 位于 Supporter Pack，未启用时校验会静默跳过。
 add({
     "deep_12shell_lead",
     "deep_12shell_tit",
@@ -90,6 +104,7 @@ add({
     "deep_12shell_fu",
     "deep_12shell_ap",
     "deep_12shell_du",
+    "shotgunshell",
     "deep_three_mag",
 }, {
     talentMarkers = { "deep_damage_fall_off_600_1200_detect" },

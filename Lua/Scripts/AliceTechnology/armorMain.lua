@@ -98,7 +98,8 @@ function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,afflictio
         end
     end
 
-    local ricochet = VCE.HF.DoChance(data.ricochetchance)                        --Roll the dice
+    -- 耐久为 0 的插板/护甲不再参与跳弹判定，避免破损护甲仍触发蓝色未击穿反馈
+    local ricochet = item.Condition > 0 and VCE.HF.DoChance(data.ricochetchance) --Roll the dice
 
     -- correction 仅在未击穿(跳弹/未破防)时施加；击穿时不施加
     local function ApplyCorrection()

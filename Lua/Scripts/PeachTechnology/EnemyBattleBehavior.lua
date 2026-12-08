@@ -161,6 +161,7 @@ local JOB_CONFIGS = {
     ["deep_securityofficer_enemy"] = {
         AttackDistanceLimit = 1100,
         CanReport = false,
+        ForceOffensive = true,
         BlockedByAffliction = {
             Identifier = "deep_enemy_attacked_result",
             MinStrength = 0.1,
@@ -185,18 +186,22 @@ end
 
 -- ------------------------------------------------------------
 -- GetJobConfig: match character to config, check affliction block
+-- ignoreBlockedByAffliction = true 时只匹配 job, 跳过 affliction 阻断.
+-- 用于受击报告逻辑: 无论是否处于"刚被攻击"状态, 都不能回退到原版喊人行为.
 -- ------------------------------------------------------------
-local function GetJobConfig(character)
+local function GetJobConfig(character, ignoreBlockedByAffliction)
     if character == nil or not character.IsHuman then
         return nil
     end
     for jobId, config in pairs(JOB_CONFIGS) do
         if character:HasJob(jobId) then
-            local block = config.BlockedByAffliction
-            if block ~= nil then
-                local affliction = character.CharacterHealth:GetAffliction(block.Identifier)
-                if affliction ~= nil and affliction.Strength > block.MinStrength then
-                    return nil
+            if not ignoreBlockedByAffliction then
+                local block = config.BlockedByAffliction
+                if block ~= nil then
+                    local affliction = character.CharacterHealth:GetAffliction(block.Identifier)
+                    if affliction ~= nil and affliction.Strength > block.MinStrength then
+                        return nil
+                    end
                 end
             end
             return config
@@ -204,6 +209,33 @@ local function GetJobConfig(character)
     end
     return nil
 end
+
+-- ------------------------------------------------------------
+-- Force offensive combat for deep security jobs
+--
+-- deep_securityofficer_enemy 是主动战斗 job，强制使用 Offensive。
+-- deep_medicaldoctor_enemy 设计为被动防守，保持原版 Defensive 行为：
+-- 发现玩家后会使用武器，但会优先退到安全舱室。
+-- ------------------------------------------------------------
+local FORCE_OFFENSIVE_INTERVAL = 1.0
+local lastForceOffensiveTime = 0
+
+Hook.Add("think", "EnemyBattleBehavior_ForceOffensive", function()
+    local now = Timer.GetTime()
+    if now - lastForceOffensiveTime < FORCE_OFFENSIVE_INTERVAL then
+        return
+    end
+    lastForceOffensiveTime = now
+
+    for _, character in pairs(Character.CharacterList) do
+        if character.IsHuman and not character.Removed and not character.IsDead then
+            local config = GetJobConfig(character, true)
+            if config ~= nil and config.ForceOffensive then
+                character.ForceOffensiveCombatBehavior = true
+            end
+        end
+    end
+end)
 
 -- ------------------------------------------------------------
 -- [PATCH 1] Attack Distance Limiter
@@ -276,6 +308,8 @@ Hook.Patch(
 -- [PATCH 2] Disable Attack Reporting + Force Immediate Counterattack
 -- Target: HumanAIController.RespondToAttack(Character, AttackResult, AttackResult?)
 -- Not affected by NFF (NFF does not patch RespondToAttack)
+-- CanReport 与 BlockedByAffliction 解耦: 受击方永远不喊人/不报告,
+-- affliction 只保留解除攻击距离限制的作用 (见 PATCH 1), 两者互不干扰.
 -- ------------------------------------------------------------
 
 Hook.Patch(
@@ -283,7 +317,7 @@ Hook.Patch(
     "Barotrauma.HumanAIController",
     "RespondToAttack",
     function(instance, ptable)
-        local config = GetJobConfig(instance.Character)
+        local config = GetJobConfig(instance.Character, true)
         if config == nil then
             return
         end
@@ -305,6 +339,78 @@ Hook.Patch(
     end,
     Hook.HookMethodType.Before
 )
+
+-- ------------------------------------------------------------
+-- [PATCH 3] 保留 ReportProblems
+--
+-- 不能对 deep_securityofficer_enemy / deep_medicaldoctor_enemy 跳过此方法：
+-- ReportProblems 同时负责同舱室入侵者检测，会立即调用
+-- AIObjectiveFightIntruders.IsValidTarget 并添加战斗目标。
+-- 跳过它会导致敌方 AI 在自家潜艇内看到玩家却不主动攻击，
+-- 只进入 Defensive/Patrol 状态远离目标。
+-- ------------------------------------------------------------
+
+-- ------------------------------------------------------------
+-- [PATCH 4] Combat-only job: lower AIObjectiveFightIntruders target scan rate
+-- Target: AIObjectiveFightIntruders.get_TargetUpdateTimeMultiplier
+--
+-- 原版 AIObjectiveFightIntruders.TargetUpdateTimeMultiplier = 0.2,
+-- 配合 job 的 prioritymodifier=100 后, 目标扫描间隔为 0.2 秒 (5 次/秒),
+-- 每次都会遍历 Character.CharacterList.
+-- 对这两个 deep job 返回 1.0, 将间隔降到 1 秒 (1 次/秒), 减少 80% 扫描.
+-- 索敌仍由 SpotEnemies / RespondToAttack 以及已上报的目标驱动.
+-- ------------------------------------------------------------
+Hook.Patch(
+    "CombatJobPerformance_TargetUpdateMultiplier",
+    "Barotrauma.AIObjectiveFightIntruders",
+    "get_TargetUpdateTimeMultiplier",
+    function(instance, ptable)
+        local config = GetJobConfig(instance.character, true)
+        if config ~= nil then
+            return 1.0
+        end
+        return ptable.ReturnValue
+    end,
+    Hook.HookMethodType.After
+)
+
+-- ------------------------------------------------------------
+-- [PATCH 5] Combat-only job: throttle SpotEnemies to about 0.5s
+-- Target: HumanAIController.SpotEnemies()
+--
+-- 原版 enemyCheckInterval = 0.2, 每 0.15~0.25 秒调用一次 SpotEnemies,
+-- 每次都会遍历 Character.CharacterList 做视线/距离检测.
+-- 对这两个 deep job 用 Lua 侧计时器把实际扫描间隔限制到 0.5 秒,
+-- 原版调用节拍不变, 只在窗口内跳过原方法.
+-- 注意: 原版调用节拍有 0.75~1.25 的随机抖动, 实际间隔约 0.5~0.65 秒.
+-- ------------------------------------------------------------
+local SPOT_ENEMIES_INTERVAL = 0.5
+local spotEnemiesLastTime = {}
+
+Hook.Patch(
+    "CombatJobPerformance_SpotEnemiesThrottle",
+    "Barotrauma.HumanAIController",
+    "SpotEnemies",
+    function(instance, ptable)
+        local character = instance.Character
+        local config = GetJobConfig(character, true)
+        if config == nil then
+            return
+        end
+        local now = Timer.Time
+        local last = spotEnemiesLastTime[character.ID]
+        if last ~= nil and now - last < SPOT_ENEMIES_INTERVAL then
+            ptable.PreventExecution = true
+            return
+        end
+        spotEnemiesLastTime[character.ID] = now
+    end,
+    Hook.HookMethodType.Before
+)
+
+Hook.Add("roundStart", "EnemyBattleBehavior.ResetSpotEnemiesThrottle", function()
+    spotEnemiesLastTime = {}
+end)
 
 -- ============================================================
 -- 以下模块由原 HumanAiFleeGrenade / HumanAiVision / AIRandomWeapon 合并而来

@@ -20,8 +20,10 @@ local STABLE_SHOOTING_MARKER = Identifier("deep_stable_shooting")
 
 local CACHE_TTL = 0.5
 local PRUNE_INTERVAL = 30.0
+local PRUNE_AGE = 60.0
 local cache = {}
 local lastPruneTime = 0
+local currentTime = 0
 
 -- nil角色/无生命组件角色的共享空状态(不写入缓存)
 local EMPTY_STATE = { hasBuff = false, hasStable = false }
@@ -51,27 +53,34 @@ local function GetState(character)
         return EMPTY_STATE
     end
 
-    local now = Timer.GetTime()
-
-    -- 低频清理: 移除已移除角色的残留条目, 防止长回合内缓存无界增长
-    if now - lastPruneTime >= PRUNE_INTERVAL then
-        lastPruneTime = now
-        for cachedCharacter in pairs(cache) do
-            if cachedCharacter.Removed then
-                cache[cachedCharacter] = nil
-            end
-        end
+    local id = character.ID
+    if id == nil then
+        return ComputeState(character, currentTime)
     end
 
-    local entry = cache[character]
-    if entry ~= nil and now < entry.expire then
+    local entry = cache[id]
+    if entry ~= nil and currentTime < entry.expire then
         return entry
     end
 
-    entry = ComputeState(character, now)
-    cache[character] = entry
+    entry = ComputeState(character, currentTime)
+    cache[id] = entry
     return entry
 end
+
+-- 每帧只取一次时间, 同时做低频缓存清理; 避免在逐帧热路径里反复跨边界取时间
+Hook.Add("think", "NoInjuryShaking.Tick", function()
+    currentTime = Timer.GetTime()
+    if currentTime - lastPruneTime >= PRUNE_INTERVAL then
+        lastPruneTime = currentTime
+        local expireLimit = currentTime - PRUNE_AGE
+        for id, entry in pairs(cache) do
+            if entry.expire < expireLimit then
+                cache[id] = nil
+            end
+        end
+    end
+end)
 
 Hook.Patch("Barotrauma.AnimController", "GetAimWobble", function(instance, ptable)
     local state = GetState(instance.Character)

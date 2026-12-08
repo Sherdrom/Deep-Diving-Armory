@@ -11,8 +11,9 @@ Hook.Patch("Barotrauma.CharacterHealth", "AddLimbAffliction",
 	"System.Boolean"
 },
 function(instance, p)
-	local identifier = tostring(p["newAffliction"].Prefab.Identifier)
-	if not DEADLY_AFFLICTIONS[identifier] then
+	local prefab = p["newAffliction"].Prefab
+	local identifier = prefab and prefab.Identifier.Value
+	if not identifier or not DEADLY_AFFLICTIONS[identifier] then
 		return
 	end
 

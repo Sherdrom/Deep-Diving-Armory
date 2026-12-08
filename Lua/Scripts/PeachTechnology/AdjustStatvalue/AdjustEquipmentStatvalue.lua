@@ -351,7 +351,7 @@ end
 
 local function getMainConfig(item)
     if not item or item.Removed or not item.Prefab then return nil end
-    local itemId = tostring(item.Prefab.Identifier)
+    local itemId = item.Prefab.Identifier.Value
     local cfg = MAIN_CONFIG[itemId]
     if not cfg then return nil end
     return cfg, itemId
@@ -699,7 +699,7 @@ local function gunsmithOwnsAccessoryStats(host, accessory)
     local core = gunsmith and gunsmith.Core
     if not accessory or not core or not core.WeaponConfig or not core.WeaponConfig(host) then return false end
 
-    local itemId = tostring(accessory.Prefab.Identifier)
+    local itemId = accessory.Prefab.Identifier.Value
     for _, part in pairs(gunsmith.Config.parts or {}) do
         if part.item and part.item.identifier == itemId then return true end
     end
@@ -808,7 +808,7 @@ local function activeSubItems(mainItem, configs)
     if items then
         for item in items do
             if item and not item.Removed and item.Prefab then
-                local itemId = tostring(item.Prefab.Identifier)
+                local itemId = item.Prefab.Identifier.Value
                 local cfg = configs[itemId]
                 if cfg then
                     local slot = checkSubSlot and inventory:FindIndex(item)
@@ -905,11 +905,15 @@ end
 
 local function addMain(character, item)
     if not canAdjustCharacter(character) or character.Removed or character.IsDead then return end
+    if not item or item.Removed or not item.Prefab then return end
+
+    local state = charStates[character]
+    if state and state.mains[item] then return end
+
     local cfg, itemId = getMainConfig(item)
     if not cfg or not isStillEquipped(character, item) then return end
 
-    local state = ensureState(character)
-    if state.mains[item] then return end
+    state = ensureState(character)
 
     local source = {
         item = item,
@@ -940,12 +944,14 @@ local function removeMain(state, item)
 end
 
 local function addWeapon(character, item)
-    if not canAdjustCharacter(character) or character.Removed or character.IsDead or not isStillHeld(character, item) then return end
+    if not canAdjustCharacter(character) or character.Removed or character.IsDead then return end
     if not item or item.Removed or not item.Prefab then return end
-    local itemId = tostring(item.Prefab.Identifier)
+
     local state = charStates[character]
     if state and state.weapons[item] then return end
+    if not isStillHeld(character, item) then return end
 
+    local itemId = item.Prefab.Identifier.Value
     local cfg = HELD_WEAPON_CONFIG[itemId]
     local current = activeSubItems(item, WEAPON_ACCESSORY_CONFIG)
     if not cfg and not next(current) then return end
@@ -1426,8 +1432,9 @@ Hook.Add("character.applyAffliction", "AdjustEquipmentStatvalue.LegacyAffliction
     if CLIENT and not SERVER and Game and Game.IsMultiplayer then return end
 
     local prefab = newAffliction.Prefab
-    local afflictionId = tostring(prefab and prefab.Identifier or newAffliction.Identifier)
-    if not LEGACY_AFFLICTION_CONFIG[afflictionId] then return end
+    local identifier = prefab and prefab.Identifier or newAffliction.Identifier
+    local afflictionId = identifier and identifier.Value
+    if not afflictionId or not LEGACY_AFFLICTION_CONFIG[afflictionId] then return end
     armLegacyAffliction(characterHealth.Character, afflictionId)
 end)
 
