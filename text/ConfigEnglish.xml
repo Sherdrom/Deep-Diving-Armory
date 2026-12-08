@@ -5,6 +5,11 @@
     <Deep-Diving-Armory.KillNotification.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.KillNotification.DisplayCategory>
     <Deep-Diving-Armory.KillNotification.Tooltip>Whether to enable kill notifications</Deep-Diving-Armory.KillNotification.Tooltip>
 
+    <!-- CorpseRemoval -->
+    <Deep-Diving-Armory.CorpseRemoval.DisplayName>Auto Remove Corpses</Deep-Diving-Armory.CorpseRemoval.DisplayName>
+    <Deep-Diving-Armory.CorpseRemoval.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.CorpseRemoval.DisplayCategory>
+    <Deep-Diving-Armory.CorpseRemoval.Tooltip>Whether corpses are automatically removed after death. In multiplayer, only the host or an admin can change it</Deep-Diving-Armory.CorpseRemoval.Tooltip>
+
     <!--NVGColorMode-->
     <Deep-Diving-Armory.NVGColorMode.DisplayName>Night Vision Color</Deep-Diving-Armory.NVGColorMode.DisplayName>
     <Deep-Diving-Armory.NVGColorMode.ToolTip>Set night vision color</Deep-Diving-Armory.NVGColorMode.ToolTip>

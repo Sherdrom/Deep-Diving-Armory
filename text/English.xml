@@ -1031,8 +1031,6 @@ Features a shorter barrel, making it more suitable for indoor CQB.
 ‖color:gui.red‖(Lethal Headshot: 2)‖end‖
 ‖color:gui.red‖(Reload using Deep Diving Armory Ammo Loader, requires Lead Reloading Box.)‖end‖</entitydescription.deep_9mmp>
 <entityname.ammoreload>Lead Rifle Ammo Loader</entityname.ammoreload>
-<entityname.ammoreload_machine>Deep Diving Armory Universal Ammo Loader</entityname.ammoreload_machine>
-<entitydescription.ammoreload_machine>Fully automatic ammo loader, used for pressing ammunition. Logistics can finally enjoy some downtime.</entitydescription.ammoreload_machine>
 <entityname.deep_new_ammoloader>Deep Diving Armory New Ammo Loader</entityname.deep_new_ammoloader>
 <entitydescription.deep_new_ammoloader>A quartermaster's best friend. Loads ammunition into the new magazines. Place ammo supplies in the input slots, then drag a magazine from your inventory onto the target slot. It stays in your inventory, and each player can select their own magazine.</entitydescription.deep_new_ammoloader>
 <entityname.deep_plate_repairtable>Deep Diving Armory Plate Repair Station</entityname.deep_plate_repairtable>

@@ -4,6 +4,10 @@
     <Deep-Diving-Armory.KillNotification.DisplayCategory>深潜武装</Deep-Diving-Armory.KillNotification.DisplayCategory>
     <Deep-Diving-Armory.KillNotification.DisplayName>击杀通知</Deep-Diving-Armory.KillNotification.DisplayName>
     <Deep-Diving-Armory.KillNotification.Tooltip>是否开启击杀通知</Deep-Diving-Armory.KillNotification.Tooltip>
+    <!-- CorpseRemoval -->
+    <Deep-Diving-Armory.CorpseRemoval.DisplayCategory>深潜武装</Deep-Diving-Armory.CorpseRemoval.DisplayCategory>
+    <Deep-Diving-Armory.CorpseRemoval.DisplayName>自动清除尸体</Deep-Diving-Armory.CorpseRemoval.DisplayName>
+    <Deep-Diving-Armory.CorpseRemoval.Tooltip>角色死亡后是否自动清除尸体；多人模式下由服主或管理员切换，服务器执行</Deep-Diving-Armory.CorpseRemoval.Tooltip>
     <!--NVGColorMode-->
     <Deep-Diving-Armory.NVGColorMode.DisplayCategory>深潜武装</Deep-Diving-Armory.NVGColorMode.DisplayCategory>
     <Deep-Diving-Armory.NVGColorMode.DisplayName>夜视颜色</Deep-Diving-Armory.NVGColorMode.DisplayName>

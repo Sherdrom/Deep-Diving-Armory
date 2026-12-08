@@ -10,7 +10,7 @@ local KILL_CONFIRM_DURATION = 1.0
 
 local GameMain = AfflictionHelper.Static.GameMain
 
-local DEBUG_MODE = true
+local DEBUG_MODE = false
 
 local function DebugLog(...)
     if DEBUG_MODE then

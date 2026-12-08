@@ -2,6 +2,7 @@
 <Configuration>
   <Settings>
     <Setting Name="KillNotification" Type="bool" Value="true" ShowInMenus="true" />
+    <Setting Name="CorpseRemoval" Type="bool" Value="true" ShowInMenus="true" />
     <Setting Name="NVGColorMode" Type="listString" Value="Green" ShowInMenus="true">
       <Values>
         <Value Value="Blue" />

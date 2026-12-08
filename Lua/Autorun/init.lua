@@ -23,12 +23,14 @@ if CLIENT or not Game.IsMultiplayer then
 end
 dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/configmisc.lua")--护甲配置注册接口 AddtoMain(双端)
 
+--尸体自动清除(服务器权威执行,多人客户端同步开关,内部自带端侧守卫)
+dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/CorpseRemover.lua")
+
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/deployables.lua")--Deployables
 
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/Airburst.lua")--Airburst stuff, work both side
 
 if SERVER or not Game.IsMultiplayer then
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/CorpseRemover.lua")--CR
     dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/missileconfigs.lua")--Missile configs, will load before missileframework
     dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/missileframework.lua")--Missile Main, will be override if Framework is already exist
     dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/LockFix.lua")--Locked Item Fixer
