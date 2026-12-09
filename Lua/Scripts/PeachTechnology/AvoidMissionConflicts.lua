@@ -98,7 +98,7 @@ end
 
 -- 检查当前地点已选任务, 取消所有发生互斥冲突的组内全部已选任务
 local function CancelConflictingMissions()
-    -- 经 LuaGame 访问会话 (Game.GameSession, TyphoonCall.lua L74 同款);
+    -- 经 LuaGame 访问会话 (Game.GameSession, DLCMobileBase.lua L74 同款);
     -- GameMain 非内置全局, SERVER 上下文中为 nil
     local session = Game.GameSession
     if session == nil then return end

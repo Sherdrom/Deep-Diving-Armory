@@ -30,6 +30,12 @@
       </ChangeTo>
     </deep_outpost_fight>
 
+    <deep_dlc_mobile_base identifier="deep_dlc_mobile_base" nameidentifiers="city" missiontags="deep_dlc_mobile_base" AllowAsBiomeGate="false">
+      <Symbol texture="%ModDir%/misc/ui.png" sourcerect="165,377,122,128" />
+      <Portrait texture="Content/Map/LocationPortraits/HabitationOutpost.png" sourcerect="0,0,2160,1080" premultiplyalpha="false"/>
+      <Portrait texture="Content/Map/LocationPortraits/HabitationOutpost2.png" sourcerect="0,0,2160,1080" premultiplyalpha="false"/>
+    </deep_dlc_mobile_base>
+
     <None identifier="None" nameidentifiers="generic,alien" commonnessperzone="1: 1.5, 2: 3.0, 3: 4.0, 4: 5.0, 5: 5.0, 6: 0" hasoutpost="false" beaconstationchance="0.5" AllowAsBiomeGate="false">
 
       <Symbol texture="Content/Map/MapAtlas.png" sourcerect="640,640,128,128" color="128,206,175,255" />

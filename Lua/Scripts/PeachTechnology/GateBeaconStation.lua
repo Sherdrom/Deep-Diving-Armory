@@ -6,17 +6,17 @@
 --   只有在玩家已选中时, 才允许其强制目标连接生成信标站/指定残骸;
 --   取消选中后恢复该连接的原始状态 (快照恢复, 原版随机信标/残骸不受影响)。
 --
---   修复原版机制缺陷: 两类任务的 AdjustLevelData 在任务解锁(实例化)时就
+--   修复原版机制缺陷: 信标任务 AdjustLevelData 在任务解锁(实例化)时就
 --   强写连接 LevelData, 与"选中"完全无关; 而 Location.DeselectMission
 --   (Location.cs L952) 只移除选中状态不回滚 LevelData:
 --   BeaconMission.AdjustLevelData (BeaconMission.cs L187-205) 写
 --   HasBeaconStation=true 并按 beaconTags 选定 ForceBeaconStation;
---   SalvageMission.AdjustLevelData (SalvageMission.cs L771-786) 按
---   wreckTags 写 ForceWreck (带 MissionTags 的残骸无法随机出现, 只能
---   经 ForceWreck 生成, Level.cs L4574/L4629)。
+--   SalvageMission 在当前版本未重写 AdjustLevelData, 残骸强制改由
+--   关卡生成时的 GetSpecificWreck (SalvageMission.cs L771) 完成,
+--   因此其补丁统一挂在基类 Mission.AdjustLevelData 上。
 --
 -- 触发机制:
---   1. Hook.Patch 分别挂 Barotrauma.BeaconMission 与 Barotrauma.SalvageMission
+--   1. Hook.Patch 分别挂 Barotrauma.BeaconMission 与 Barotrauma.Mission
 --      的 AdjustLevelData 的 Before 阶段 (即 Harmony Prefix, LuaCs 的
 --      HookMethodType 枚举只有 Before/After; 解锁 MissionAction/
 --      UnlockMission、存档加载 InstantiateLoadedMissions、关卡随机生成
@@ -387,8 +387,9 @@ Hook.Patch("Barotrauma.Location", "SetSelectedMissionIndices",
 
 -- 受管任务写入收口 (解锁/存档加载/关卡随机生成三条路径), 两个任务类型共用
 -- 同一前缀处理函数 OnAdjustLevelData:
---   BeaconMission.AdjustLevelData  (BeaconMission.cs L187, 写 HasBeaconStation/ForceBeaconStation)
---   SalvageMission.AdjustLevelData (SalvageMission.cs L771, 按 wreckTags 写 ForceWreck)
+--   BeaconMission.AdjustLevelData (BeaconMission.cs L187, 写 HasBeaconStation/ForceBeaconStation)
+--   Mission.AdjustLevelData       (Mission.cs L1297, 当前版本 SalvageMission 未重写;
+--                                  残骸强制在关卡生成时经 SalvageMission.GetSpecificWreck 完成)
 -- LuaCs 的 HookMethodType 只有 Before/After (ILuaCsHook.cs L21),
 -- Before 即 Harmony Prefix, 支持 ptable.PreventExecution 跳过原方法。
 -- 必须传显式参数类型: 两个类的 AdjustLevelData 均是对基类
@@ -403,8 +404,12 @@ Hook.Patch("GateBeaconStation.BeaconMission.AdjustLevelData",
     end,
     Hook.HookMethodType.Before)
 
-Hook.Patch("GateBeaconStation.SalvageMission.AdjustLevelData",
-    "Barotrauma.SalvageMission", "AdjustLevelData",
+-- 当前版本 SalvageMission 没有重写 AdjustLevelData (只有 GetSpecificWreck):
+-- 经 Barotrauma.SalvageMission 反射得到的是 ReflectedType=SalvageMission、
+-- DeclaringType=Mission 的继承方法, Harmony 的 IsDeclaredMember 检查会抛
+-- "You can only patch implemented methods/constructors", 因此直接补丁声明类 Mission。
+Hook.Patch("GateBeaconStation.Mission.AdjustLevelData",
+    "Barotrauma.Mission", "AdjustLevelData",
     { "Barotrauma.LevelData" },
     function(instance, ptable)
         OnAdjustLevelData(instance, ptable)
@@ -414,5 +419,5 @@ Hook.Patch("GateBeaconStation.SalvageMission.AdjustLevelData",
 -- 加载确认 (不受 DEBUG 门控, 用于确认双端脚本与补丁均已注册)
 print(string.format(
     "[%s] loaded (debug=%s), hooks: Location.SelectMission/DeselectMission/" ..
-    "SetSelectedMissionIndices After + BeaconMission/SalvageMission.AdjustLevelData Before",
+    "SetSelectedMissionIndices After + BeaconMission/Mission.AdjustLevelData Before",
     MOD_ID, tostring(DEBUG)))

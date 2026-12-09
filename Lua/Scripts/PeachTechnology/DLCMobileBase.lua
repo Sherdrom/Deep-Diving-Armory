@@ -1,4 +1,7 @@
-local TARGET_TYPE_ID = "deep_mobile_city_typhoon"
+-- 已由 C# 插件 DLCMobileBase 接管；保留此文件用于回退参考，禁止重复执行。
+do return end
+
+local TARGET_TYPE_ID = "deep_dlc_mobile_base"
 local NOTIFY_DURATION = 5.0
 local NOTIFY_TEXT = "Typhoon Has Landed"
 local NOTIFY_SOUND = "deep_player_kill"
@@ -70,7 +73,7 @@ if CLIENT then
         end
     end
 
-    Hook.Add("TyphoonCall", "TyphoonCall.Notify", function(effect, deltaTime, entity, targets, worldPosition, element)
+    Hook.Add("DLCMobileBase", "DLCMobileBase.Notify", function(effect, deltaTime, entity, targets, worldPosition, element)
         local campaign = Game.GameSession.Campaign
         if not campaign then
             return
@@ -93,7 +96,7 @@ if CLIENT then
         SoundPlayer.PlaySound(NOTIFY_SOUND, NOTIFY_SOUND_VOLUME)
     end)
 
-    Hook.Add("think", "TyphoonCall.Think", function()
+    Hook.Add("think", "DLCMobileBase.Think", function()
         local now = Timer.Time
         local dt = now - lastThinkTime
         lastThinkTime = now
@@ -236,7 +239,7 @@ end
 if SERVER or not Game.IsMultiplayer then
     local usedLocations = {}
 
-    Hook.Add("TyphoonCall", "TyphoonCall.Main", function(effect, deltaTime, entity, targets, worldPosition, element)
+    Hook.Add("DLCMobileBase", "DLCMobileBase.Main", function(effect, deltaTime, entity, targets, worldPosition, element)
         local campaign = Game.GameSession.Campaign
         if not campaign then
             return
@@ -253,7 +256,7 @@ if SERVER or not Game.IsMultiplayer then
 
         local prefabs = currentLocation.Type.Prefabs
         if not prefabs.ContainsKey(TARGET_TYPE_ID) then
-            print("[TyphoonCall] Target LocationType " .. TARGET_TYPE_ID .. " not found")
+            print("[DLCMobileBase] Target LocationType " .. TARGET_TYPE_ID .. " not found")
             return
         end
         local targetType = prefabs[TARGET_TYPE_ID]
@@ -277,7 +280,7 @@ if SERVER or not Game.IsMultiplayer then
         local target = noneLocations[math.random(1, noneIndex)]
 
         if target.LocationTypeChangesBlocked then
-            print("[TyphoonCall] Location type change blocked for " .. target.DisplayName.Value)
+            print("[DLCMobileBase] Location type change blocked for " .. target.DisplayName.Value)
             return
         end
 
@@ -285,6 +288,6 @@ if SERVER or not Game.IsMultiplayer then
 
         target.ChangeType(campaign, targetType)
 
-        print("[TyphoonCall] Changed location " .. target.DisplayName.Value .. " from None to " .. TARGET_TYPE_ID)
+        print("[DLCMobileBase] Changed location " .. target.DisplayName.Value .. " from None to " .. TARGET_TYPE_ID)
     end)
 end

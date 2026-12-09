@@ -1,6 +1,6 @@
 namespace DeepDivingArmory;
 
-internal enum NetworkHeader { Thermal, WeaponUse }
+internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase }
 
 public sealed class Plugin : IBarotraumaPlugin
 {
@@ -18,6 +18,7 @@ public sealed class Plugin : IBarotraumaPlugin
         var components = PluginServiceProvider.GetService<IItemComponentRegistrar>();
         components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading));
         Network.RegisterNetworkHeaders<NetworkHeader>();
+        DLCMobileBase.DLCMobileBasePlugin.Init(hooks);
         hooks.RegisterHook<PluginRoundEndedDelegate>(RoundEnded);
         ProjectilePatches.Install(patches.GetHarmony());
         NoProjectileConsume.Install(patches.GetHarmony());
@@ -42,6 +43,7 @@ public sealed class Plugin : IBarotraumaPlugin
         PatchOptionalMods();
 #endif
         patches.PatchAll();
+        DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
     }
 
@@ -63,6 +65,7 @@ public sealed class Plugin : IBarotraumaPlugin
         FriendlyFireProjectile.ClearRound();
         ContractNoHighPenetration.ClearRound();
         DeepSlotExpanded.DeepSlotExpandedPlugin.ClearRound();
+        DLCMobileBase.DLCMobileBasePlugin.ClearRound();
 #if CLIENT
         MoreInformationDisplay.Patch_TooltipShiftRefresh.ClearRound();
         DeepVisionPatch.DeepVisionPatch.ClearRound();
@@ -79,6 +82,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ClearRound();
         DeepSlotExpanded.SlotRegistry.ClearForReload();
         DDA.AmmoLoading.Plugin.Dispose();
+        DLCMobileBase.DLCMobileBasePlugin.Dispose();
 #if CLIENT
         DeepVisionPatch.DeepVisionPatch.RemoveActions();
         PluginSettings.Clear();

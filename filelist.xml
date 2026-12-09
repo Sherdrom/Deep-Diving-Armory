@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<contentpackage name="Deep-Diving-Armory" modversion="0.5.206" corepackage="False" steamworkshopid="3159849099" gameversion="1.15.34.1" AccentColor="{R:255 G:255 B:255 A:255}">
+<contentpackage name="Deep-Diving-Armory" modversion="0.5.207" corepackage="False" steamworkshopid="3159849099" gameversion="1.15.34.1" AccentColor="{R:255 G:255 B:255 A:255}">
   <Dependency identifier="vce" names="Vanilla_Components_Expanded" ids="3606054332" SteamAppIds="" isoptional="False" order="Above" />
   <Dependency identifier="GunsmithFramework" names="GunsmithFramework" ids="3827696145" SteamAppIds="" isoptional="False" order="Above" />
   <PluginInfo file="%ModDir%/PluginInfo.xml" />

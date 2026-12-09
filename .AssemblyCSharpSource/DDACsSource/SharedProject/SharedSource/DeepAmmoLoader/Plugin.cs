@@ -11,8 +11,15 @@ internal static class Plugin
     internal static void Init(Harmony harmony, ContentPackage package)
     {
         ownerPackage = package;
-        harmony.Patch(AccessTools.Method(typeof(Item), nameof(Item.Load),
-                [typeof(ContentXElement), typeof(Submarine), typeof(IdRemap), typeof(bool)]),
+        var itemLoadMethod = AccessTools.Method(typeof(Item), nameof(Item.Load),
+            [typeof(ContentXElement), typeof(Submarine), typeof(IdRemap), typeof(bool)]);
+        if (itemLoadMethod is null)
+        {
+            DebugConsole.NewMessage("[DDA.AmmoLoading] Item.Load patch skipped: method not found");
+            return;
+        }
+
+        harmony.Patch(itemLoadMethod,
             prefix: new HarmonyMethod(typeof(Plugin), nameof(MigrateSavedComponent)));
     }
 
@@ -21,8 +28,9 @@ internal static class Plugin
         var transpiler = new HarmonyMethod(typeof(Plugin), nameof(PatchProjectileCleanup));
         foreach (var type in new[] { typeof(RangedWeapon), typeof(SwitchableRangedWeapon) })
         {
-            harmony.Patch(AccessTools.DeclaredMethod(type, nameof(RangedWeapon.Use), [typeof(float), typeof(Character)]),
-                transpiler: transpiler);
+            var useMethod = AccessTools.DeclaredMethod(type, nameof(RangedWeapon.Use), [typeof(float), typeof(Character)]);
+            if (useMethod is null) { continue; }
+            harmony.Patch(useMethod, transpiler: transpiler);
         }
     }
 
