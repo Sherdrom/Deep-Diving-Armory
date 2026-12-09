@@ -5,20 +5,21 @@
 -- 不解析也不绘制该元素，因此无法通过 XML 直接给手持武器加旋转枪管。
 --
 -- 实现方式（移植客户端 Turret 的伪 3D 枪管算法）：
---   1. Hook.Patch Item.Draw（After，6 参完整重载）：对目标物品手动绘制
---      N 根枪管。绘制算法 1:1 移植自
+--   1. Hook.Patch Submarine.DrawPaintedColors（After，静态，每帧一次）：
+--      在主世界 SpriteBatch 的 Begin/End 之间、主 DrawBack 之后补绘 N 根
+--      枪管。绘制算法 1:1 移植自
 --      ClientSource/Items/Components/Turret.cs L415-438
 --      （圆周相位 SmoothStep 位移 + 黑灰明暗 + 前后半圈深度差）。
---      patch 带存在性门控动态装卸：场景内无目标物品时卸载，
---      避免"每个可见物品每帧一次"的 Lua 互操作开销（见文件尾部）。
---      注意：必须挂 6 参完整重载而非 3 参便捷重载。3 参重载方法体只有
---      一行转发调用，JIT 分层编译 tier-up 后会把它内联进
---      Submarine.DrawBack 等调用点，内联后的代码直接调用 6 参实现，
---      绕过 3 参的 Harmony detour，表现为"patch 已挂载但回调从不触发、
---      枪管概率性不绘制"。6 参实现方法体巨大不可能被内联，detour 稳定命中。
---      6 参重载同时被阴影黑图(overrideColor=Black)、高亮模糊
---      (highlightBlurDistance)、放置预览(overrideDepth)等特殊批次调用，
---      回调内必须只放行参数全为 nil 的主世界批次。
+--      该 SpriteBatch 为 BackToFront 排序，深度统一在 End 时比较，
+--      补绘的枪管与物品本体、角色肢体之间的前后关系与原版绘制一致。
+--      不能挂 Item.Draw：3 参便捷重载方法体只有一行转发调用，JIT
+--      tier-up 后会被内联进调用点、绕开 Harmony detour（此前概率性
+--      不绘制的根因）；6 参完整重载虽稳定命中，但它是"每个可见物品
+--      每帧一次"的全局回调，实测使 Draw:Map:BackCharactersItems
+--      从约 0.1ms 恶化到 5.6ms。DrawPaintedColors 每帧仅调用一次，
+--      且含 foreach 循环不会被内联，兼具稳定性与性能。
+--      目标物品由注册表维护：item.created / item.removed 增量更新，
+--      roundStart 全量扫描校正，think 周期对账兜底自愈。
 --   2. 手持态深度：复刻 ClientSource/Items/Item.cs L468-502 的
 --      GetHeldItemDepth 局部函数（右上臂贴图深度 + AnimController
 --      深度偏移 + 手部偏移 + 穿戴物与头部约束），并复刻 L451-466
@@ -431,78 +432,77 @@ Hook.Patch(
     Hook.HookMethodType.Before
 )
 
--- 枪管绘制：挂在 Item.Draw 的 6 参完整重载上。世界绘制的所有路径最终都
--- 汇入该实现（3 参重载被内联时直接调用它，未被内联时转发到它），
--- 每次实际绘制恰好命中一次，不会重复。
--- 性能：该 patch 是全局的，每个可见物品每帧一次 Lua 互操作，地板成本无法在
--- 回调内消除。因此做成存在性门控：场景内不存在目标物品时彻底卸载 patch
--- （LuaCs 的 patch 派发为单 detour + 注册表，RemovePatch 即时生效），
--- 由 item.created / item.removed 维护计数，roundStart 全量扫描校正。
+-- ==================== 绘制帧钩子 ====================
+-- 挂 Submarine.DrawPaintedColors：GameScreen.DrawMap 每帧在主世界
+-- SpriteBatch 内调用一次（主 DrawBack 之后、角色绘制之前），
+-- 每帧仅 1 次 Lua 跨界调用。该静态方法含 foreach 循环，JIT 不会内联，
+-- detour 稳定命中。
+-- 不能挂 Submarine.DrawBack：GameScreen 每帧调用它 3 次（背景结构 /
+-- outpost 背景 / 主批次），补绘会重复且落入错误批次。
+-- 该 patch 常驻挂载：本 fork 的 Lua 侧 RemovePatch 按类名而非
+-- identifier 移除，动态卸载不可靠；无目标物品时回调只遍历空注册表，
+-- 成本为每帧一次空循环，可忽略。
 
-local DRAW_PATCH_ID  = "SpinningBarrels.ItemDraw"
-local DRAW_PATCH_SIG = {
-    "Microsoft.Xna.Framework.Graphics.SpriteBatch",
-    "System.Boolean",
-    "System.Boolean",
-    "System.Nullable`1[Microsoft.Xna.Framework.Color]",
-    "System.Nullable`1[System.Single]",
-    "System.Nullable`1[System.Single]"
-}
-
-local function OnItemDraw(instance, ptable)
-    -- 只放行主世界批次：阴影黑图(overrideColor)、高亮模糊
-    -- (highlightBlurDistance)、放置预览(overrideDepth)等特殊批次跳过，
-    -- 否则会重复绘制或在错误批次里画出彩色枪管。
-    -- 该判断为纯 Lua 字段判空，先于 IsTargetItem 执行，减少非目标物品的跨界调用。
-    if ptable["overrideColor"] ~= nil
-        or ptable["overrideDepth"] ~= nil
-        or ptable["highlightBlurDistance"] ~= nil then
-        return
-    end
-    if not IsTargetItem(instance) then return end
-    DrawSpinningBarrels(instance, ptable["spriteBatch"], ptable["back"])
-end
-
-local targetCount = 0        -- 场景内目标物品计数（roundStart 扫描校正，事件增量维护）
-local drawPatchAttached = false
+local targetItems       = {}   -- [item.ID] = item，绘制帧遍历
+local targetCount       = 0    -- 注册表有效条目数（事件增量维护）
 local nextReconcileTime = 0.0
 -- 同一次删除的去重标记: [item.ID] = true
 -- 本 LuaCs fork 对 Item.Remove 挂了两个 postfix，item.removed 每次删除双触发；
--- 不去重会导致"多把枪删除其中一把"时计数被双扣而误卸载 patch
+-- 不去重会把"多把枪删除其中一把"的注册项误删
 local removedSeen = {}
 
-local function UpdateDrawPatch()
-    if targetCount > 0 and not drawPatchAttached then
-        Hook.Patch(DRAW_PATCH_ID, "Barotrauma.Item", "Draw", DRAW_PATCH_SIG, OnItemDraw, Hook.HookMethodType.After)
-        drawPatchAttached = true
-        if DEBUG_MODE then
-            print("[SpinningBarrels] draw patch attached, targetCount=" .. targetCount)
-        end
-    elseif targetCount == 0 and drawPatchAttached then
-        Hook.RemovePatch(DRAW_PATCH_ID, "Barotrauma.Item", "Draw", DRAW_PATCH_SIG, Hook.HookMethodType.After)
-        drawPatchAttached = false
-        if DEBUG_MODE then
-            print("[SpinningBarrels] draw patch detached, targetCount=" .. targetCount)
+local function OnDrawFrame(instance, ptable)
+    -- 静态方法 instance 恒为 nil；spriteBatch 由参数表取得
+    local spriteBatch = ptable["spriteBatch"]
+    if spriteBatch == nil then return end
+    for id, item in pairs(targetItems) do
+        if item.Removed then
+            -- 删除事件漏收时的惰性清理
+            targetItems[id] = nil
+            targetCount = targetCount - 1
+        else
+            DrawSpinningBarrels(item, spriteBatch, true)
         end
     end
 end
 
--- 全量扫描：Item.ItemList 访问会整表转换为 Lua 表（回合开局与周期对账各一次，成本可接受）
-local function CountTargetItems()
+local function AddTargetItem(item)
+    local id = item.ID
+    if targetItems[id] == nil then
+        targetItems[id] = item
+        targetCount = targetCount + 1
+    end
+end
+
+local function RemoveTargetItem(item)
+    local id = item.ID
+    if targetItems[id] ~= nil then
+        targetItems[id] = nil
+        targetCount = targetCount - 1
+    end
+end
+
+-- 全量重建注册表：Item.ItemList 访问会整表转换为 Lua 表
+-- （回合开局与周期对账各一次，成本可接受）
+local function RescanTargetItems()
+    WipeTable(targetItems)
     local count = 0
     for _, item in pairs(Item.ItemList) do
-        if IsTargetItem(item) then
+        if not item.Removed and IsTargetItem(item) then
+            targetItems[item.ID] = item
             count = count + 1
         end
     end
-    return count
+    targetCount = count
 end
+
+Hook.Patch("SpinningBarrels.DrawFrame", "Barotrauma.Submarine", "DrawPaintedColors",
+    OnDrawFrame, Hook.HookMethodType.After)
 
 Hook.Add("item.created", "SpinningBarrels.CountCreate", function(item)
     if IsTargetItem(item) then
         removedSeen[item.ID] = nil  -- ID 跨回合复用防护：新建物品清掉旧的删除标记
-        targetCount = targetCount + 1
-        UpdateDrawPatch()
+        AddTargetItem(item)
     end
 end)
 
@@ -511,16 +511,17 @@ Hook.Add("item.removed", "SpinningBarrels.CountRemove", function(item)
         local id = item.ID
         if removedSeen[id] then return end  -- 同一次删除的双发事件只扣一次
         removedSeen[id] = true
-        if targetCount > 0 then targetCount = targetCount - 1 end
-        UpdateDrawPatch()
+        RemoveTargetItem(item)
     end
 end)
 
 Hook.Add("roundStart", "SpinningBarrels.CountResync", function()
     -- 回合开局以全量扫描为准，校正上一回合可能的事件漂移
-    for k in pairs(removedSeen) do removedSeen[k] = nil end
-    targetCount = CountTargetItems()
-    UpdateDrawPatch()
+    WipeTable(removedSeen)
+    RescanTargetItems()
+    if DEBUG_MODE then
+        print("[SpinningBarrels] roundStart scan, targetCount=" .. targetCount)
+    end
 end)
 
 -- 回合结束清理状态，防止物品 ID 跨回合复用导致相位串扰
@@ -532,31 +533,27 @@ Hook.Add("roundEnd", "SpinningBarrels.Reset", function()
     WipeTable(componentCache)
     WipeTable(removedSeen)
     WipeTable(traceState)
+    WipeTable(targetItems)
     targetCount = 0
     nextReconcileTime = 0.0  -- 立刻允许下一次对账，回合边界状态从零重建
-    UpdateDrawPatch()
 end)
 
 -- ==================== 周期对账兜底 ====================
--- item.created/item.removed 事件驱动计数存在概率性漂移场景：多人入服时
--- 批量物品同步的事件时序、回合切换边界、Lua 脚本热重载（重载后计数归零
--- 而场景内目标物品仍在）等，任一漏计都会让 patch 停在卸载态且无人纠正。
--- 以 think 钩子按固定周期做一次全量扫描对账，把计数校正为真实值并同步
--- 挂载状态：无论漂移原因是什么，最多 RECONCILE_INTERVAL 秒内自愈。
--- 成本：每周期一次 ItemList 整表转换（数千物品约 2-5ms，摊平后可忽略），
--- 状态一致时 UpdateDrawPatch 仅做两次条件判断即返回。
+-- item.created/item.removed 事件驱动注册表存在概率性漂移场景：多人入服时
+-- 批量物品同步的事件时序、回合切换边界、Lua 脚本热重载（重载后注册表归零
+-- 而场景内目标物品仍在）等，任一漏计都会让枪管不再绘制。
+-- 以 think 钩子按固定周期做一次全量扫描重建注册表：
+-- 无论漂移原因是什么，最多 RECONCILE_INTERVAL 秒内自愈。
+-- 成本：每周期一次 ItemList 整表转换（数千物品约 2-5ms，摊平后可忽略）。
 
 Hook.Add("think", "SpinningBarrels.Reconcile", function()
     if Timer.Time < nextReconcileTime then return end
     nextReconcileTime = Timer.Time + RECONCILE_INTERVAL
-    local actual = CountTargetItems()
-    if actual ~= targetCount then
-        if DEBUG_MODE then
-            print("[SpinningBarrels] reconcile drift: count " .. targetCount .. " -> " .. actual)
-        end
-        targetCount = actual
+    local before = targetCount
+    RescanTargetItems()
+    if DEBUG_MODE and before ~= targetCount then
+        print("[SpinningBarrels] reconcile drift: count " .. before .. " -> " .. targetCount)
     end
-    UpdateDrawPatch()
 end)
 
 if DEBUG_MODE then
