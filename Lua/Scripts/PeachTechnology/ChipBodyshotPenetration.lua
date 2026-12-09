@@ -30,9 +30,11 @@ local function containsChip(item)
     local contained = inventory and inventory.AllItems or item.ContainedItems
     if contained == nil then return false end
     for containedItem in contained do
-        if containedItem ~= nil and not containedItem.Removed
-            and tostring(containedItem.Prefab.Identifier) == CHIP_IDENTIFIER then
-            return true
+        if containedItem ~= nil and not containedItem.Removed then
+            local identifier = containedItem.Prefab.Identifier
+            if identifier ~= nil and identifier.Value == CHIP_IDENTIFIER then
+                return true
+            end
         end
     end
     return false

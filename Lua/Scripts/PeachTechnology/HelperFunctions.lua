@@ -56,19 +56,41 @@ end
 
 -- ==================== 通用工具 ====================
 
+-- 物品 -> 发射源枪械 的弱键缓存: 同一件枪/弹丸会被反复查询, 缓存可避免重复反射
+local sourceGunCache = setmetatable({}, { __mode = "k" })
+
 -- 定位攻击来源对应的枪械物品: 弹丸取 Launcher, 直射类攻击取来源物品自身
 function AfflictionHelper.FindSourceGun(source)
     if source == nil or source.Removed then return nil end
+
+    local cached = sourceGunCache[source]
+    if cached ~= nil then
+        if cached == false then return nil end
+        if cached.Removed then
+            sourceGunCache[source] = nil
+            return nil
+        end
+        return cached
+    end
+
     local projectile = source.GetComponentString("Projectile")
     local launcher = projectile and projectile.Launcher
     if launcher ~= nil and not launcher.Removed then
+        sourceGunCache[source] = launcher
         return launcher
     end
+
+    local gun = nil
     if source.GetComponentString("SwitchableRangedWeapon") ~= nil
         or source.GetComponentString("RangedWeapon") ~= nil then
-        return source
+        gun = source
     end
-    return nil
+
+    -- 有 Projectile 组件但 Launcher 为空: 可能是尚未发射的弹丸, 结果不稳定, 不缓存
+    if projectile == nil then
+        sourceGunCache[source] = gun or false
+    end
+    return gun
 end
 
 -- 取任务预制体 identifier 字符串 (Mission.Prefab.Identifier.Value), 统一小写
