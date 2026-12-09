@@ -87,7 +87,7 @@ local TRIGGER_TIMEOUT    = 0.1     -- 判定"扣住扳机"的最大 Use 调用�
 local DRAW_FRAME_CLAMP   = 0.1     -- 单帧相位推进上限（秒），防止卡顿跳变
 local RECONCILE_INTERVAL = 3.0     -- think 对账周期（秒），计数漂移自愈上限
 
-local DEBUG_MODE         = true    -- 开启后输出加载/挂载/对账诊断信息
+local DEBUG_MODE         = false    -- 开启后输出加载/挂载/对账诊断信息
 
 -- ==================== 枚举表 ====================
 -- 复刻 GetHeldItemDepth 需要的肢体与槽位枚举（CreateEnumTable 与
