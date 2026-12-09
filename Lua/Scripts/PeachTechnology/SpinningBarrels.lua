@@ -5,12 +5,20 @@
 -- 不解析也不绘制该元素，因此无法通过 XML 直接给手持武器加旋转枪管。
 --
 -- 实现方式（移植客户端 Turret 的伪 3D 枪管算法）：
---   1. Hook.Patch Item.Draw（After，3 参重载）：对目标物品手动绘制
+--   1. Hook.Patch Item.Draw（After，6 参完整重载）：对目标物品手动绘制
 --      N 根枪管。绘制算法 1:1 移植自
 --      ClientSource/Items/Components/Turret.cs L415-438
 --      （圆周相位 SmoothStep 位移 + 黑灰明暗 + 前后半圈深度差）。
 --      patch 带存在性门控动态装卸：场景内无目标物品时卸载，
 --      避免"每个可见物品每帧一次"的 Lua 互操作开销（见文件尾部）。
+--      注意：必须挂 6 参完整重载而非 3 参便捷重载。3 参重载方法体只有
+--      一行转发调用，JIT 分层编译 tier-up 后会把它内联进
+--      Submarine.DrawBack 等调用点，内联后的代码直接调用 6 参实现，
+--      绕过 3 参的 Harmony detour，表现为"patch 已挂载但回调从不触发、
+--      枪管概率性不绘制"。6 参实现方法体巨大不可能被内联，detour 稳定命中。
+--      6 参重载同时被阴影黑图(overrideColor=Black)、高亮模糊
+--      (highlightBlurDistance)、放置预览(overrideDepth)等特殊批次调用，
+--      回调内必须只放行参数全为 nil 的主世界批次。
 --   2. 手持态深度：复刻 ClientSource/Items/Item.cs L468-502 的
 --      GetHeldItemDepth 局部函数（右上臂贴图深度 + AnimController
 --      深度偏移 + 手部偏移 + 穿戴物与头部约束），并复刻 L451-466
@@ -186,22 +194,25 @@ end
 
 -- ==================== 守卫追踪（诊断概率性失效用） ====================
 -- DEBUG_MODE 下在每个提前返回点与成功绘制点输出节流日志：
--- 同一物品同一原因最多 1 秒打印一次，原因切换立即打印。
+-- 同一物品的同一原因最多 1 秒打印一次。
+-- 注意：enter 与 draw-ok 在同一次调用内先后触发，若按"当前原因"
+-- 节流会因原因每次切换而失效、退化为每帧两条日志刷屏；因此按
+-- (id, 原因) 维度分别记录时间。
 -- traceState 由 roundEnd 清空。detail 传函数延迟构造字符串，
 -- 未打印时零分配；调用点先判 DEBUG_MODE，关闭时完全零开销。
-local traceState = {}  -- [id] = { reason = string, time = number }
+local traceState = {}  -- [id] = { [reason] = lastPrintTime }
 
 local function TraceGuard(id, reason, detailFn)
     if not DEBUG_MODE then return end
     local now = Timer.Time
     local st = traceState[id]
     if st == nil then
-        st = { reason = "", time = 0.0 }
+        st = {}
         traceState[id] = st
     end
-    if st.reason ~= reason or now - st.time >= 1.0 then
-        st.reason = reason
-        st.time = now
+    local last = st[reason]
+    if last == nil or now - last >= 1.0 then
+        st[reason] = now
         print("[SpinningBarrels] trace item=" .. id .. " " .. reason
             .. (detailFn ~= nil and (" | " .. detailFn()) or ""))
     end
@@ -420,17 +431,34 @@ Hook.Patch(
     Hook.HookMethodType.Before
 )
 
--- 枪管绘制：挂在 Item.Draw 的 3 参重载上（主世界 / 手持 / 高亮批次均经此路径；
--- 带显式 overrideColor 的特殊批次如阴影黑图经 4 参重载直接调用，天然被跳过）
+-- 枪管绘制：挂在 Item.Draw 的 6 参完整重载上。世界绘制的所有路径最终都
+-- 汇入该实现（3 参重载被内联时直接调用它，未被内联时转发到它），
+-- 每次实际绘制恰好命中一次，不会重复。
 -- 性能：该 patch 是全局的，每个可见物品每帧一次 Lua 互操作，地板成本无法在
 -- 回调内消除。因此做成存在性门控：场景内不存在目标物品时彻底卸载 patch
 -- （LuaCs 的 patch 派发为单 detour + 注册表，RemovePatch 即时生效），
 -- 由 item.created / item.removed 维护计数，roundStart 全量扫描校正。
 
 local DRAW_PATCH_ID  = "SpinningBarrels.ItemDraw"
-local DRAW_PATCH_SIG = { "Microsoft.Xna.Framework.Graphics.SpriteBatch", "System.Boolean", "System.Boolean" }
+local DRAW_PATCH_SIG = {
+    "Microsoft.Xna.Framework.Graphics.SpriteBatch",
+    "System.Boolean",
+    "System.Boolean",
+    "System.Nullable`1[Microsoft.Xna.Framework.Color]",
+    "System.Nullable`1[System.Single]",
+    "System.Nullable`1[System.Single]"
+}
 
 local function OnItemDraw(instance, ptable)
+    -- 只放行主世界批次：阴影黑图(overrideColor)、高亮模糊
+    -- (highlightBlurDistance)、放置预览(overrideDepth)等特殊批次跳过，
+    -- 否则会重复绘制或在错误批次里画出彩色枪管。
+    -- 该判断为纯 Lua 字段判空，先于 IsTargetItem 执行，减少非目标物品的跨界调用。
+    if ptable["overrideColor"] ~= nil
+        or ptable["overrideDepth"] ~= nil
+        or ptable["highlightBlurDistance"] ~= nil then
+        return
+    end
     if not IsTargetItem(instance) then return end
     DrawSpinningBarrels(instance, ptable["spriteBatch"], ptable["back"])
 end
