@@ -8,13 +8,16 @@ internal static class DLCMobileBasePlugin
     private static bool dlcUnavailable;
     private static bool dlcUnavailableLogged;
 
-    internal static void Init(ISimpleHookService hooks)
+    internal static void Init(IStatusEffectService statusEffectService, ISimpleHookService hooks)
     {
         if (initialized) { return; }
         initialized = true;
 
-        // 紧急更新：不再注册 DDA_DLCMobileBase 动作工厂，
-        // 使内容 XML 中的 <DDA_DLCMobileBase /> 被 StatusEffect 解析时直接忽略，不触发呼叫。
+        // 动作工厂必须在内容解析前注册；DLC 程序集此时可能尚未加载，
+        // 因此 PersistentOutpostData 的可用性检查延后到 OnContentLoaded。
+        statusEffectService.RegisterAction(new StatusEffectActionFactory("DDA_DLCMobileBase",
+            (effect, _) => new DLCMobileBaseAction()));
+
         hooks.RegisterHook<PluginCampaignMapGenerationFinishedDelegate>(MobileBase.OnMapGenerationFinished);
         hooks.RegisterHook<PluginRoundStartedDelegate>(_ => EnsureDlcAvailable());
 
@@ -53,6 +56,15 @@ internal static class DLCMobileBasePlugin
             }
             return;
         }
+
+#if CLIENT
+        // DLC 已加载：安装客户端弹窗抑制补丁。
+        // DLC 的归属同步会用默认 createMessageBox=true 调用 SetPlayerOwned，
+        // 导致移动基地迁移时弹出“哨站失守”提示。
+        DLCMobileBasePopupGuard.Install(
+            PluginServiceProvider.GetService<IHarmonyProvider>(),
+            DLCMobileBaseOutpostBridge.DataType);
+#endif
 
 #if SERVER
         if (LocationType.Prefabs.TryGet(MobileBase.TargetTypeId, out LocationType baseType))

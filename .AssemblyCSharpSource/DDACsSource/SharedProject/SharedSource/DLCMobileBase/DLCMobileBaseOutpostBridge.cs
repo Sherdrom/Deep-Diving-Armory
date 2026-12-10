@@ -24,6 +24,8 @@ internal static class DLCMobileBaseOutpostBridge
 
     internal static bool IsAvailable => Resolve();
 
+    internal static Type? DataType => dataType;
+
     private static bool Resolve()
     {
         if (dataType is not null) { return true; }

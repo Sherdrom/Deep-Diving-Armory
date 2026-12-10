@@ -18,7 +18,7 @@ public sealed class Plugin : IBarotraumaPlugin
         var components = PluginServiceProvider.GetService<IItemComponentRegistrar>();
         components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading));
         Network.RegisterNetworkHeaders<NetworkHeader>();
-        DLCMobileBase.DLCMobileBasePlugin.Init(hooks);
+        DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
         hooks.RegisterHook<PluginRoundEndedDelegate>(RoundEnded);
         ProjectilePatches.Install(patches.GetHarmony());
         NoProjectileConsume.Install(patches.GetHarmony());

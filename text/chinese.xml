@@ -4635,6 +4635,7 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
 <entitydescription.deep_12slug_ap>单发钨刚弹丸，拥有最高的穿甲等级</entitydescription.deep_12slug_ap>
 <entityname.deep_12slug_du>12号独头弹（贫铀）</entityname.deep_12slug_du>
 <entitydescription.deep_12slug_du>单发贫铀弹丸，对目标造成严重的辐射病，让敌人慢性死亡</entitydescription.deep_12slug_du>
+<entityname.deep_button_call>呼叫按钮</entityname.deep_button_call>
   <dda.ammoloader.title>通用装弹机</dda.ammoloader.title>
   <dda.ammoloader.presets>预设管理</dda.ammoloader.presets>
   <dda.ammoloader.plan>编排</dda.ammoloader.plan>
