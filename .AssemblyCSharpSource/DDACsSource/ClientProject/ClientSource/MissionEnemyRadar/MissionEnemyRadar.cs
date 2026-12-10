@@ -62,6 +62,15 @@ internal static class EnemyRadar
         if (scanTimer > 0f) { return; }
         scanTimer = ScanInterval;
 
+        // 模组设置中的开关（Config/PluginSettings.xml），关闭时立即停用并复位状态。
+        if (!DeepDivingArmory.PluginSettings.GetBool("MissionEnemyRadar", true))
+        {
+            activated = false;
+            trackedEnemies.Clear();
+            visible = false;
+            return;
+        }
+
         // 一旦本回合检测到目标任务就常驻启用：
         // 任务完成后仍会触发增援，因此不能因 mission.Completed 而关闭统计。
         if (FindTargetMission() is not null)

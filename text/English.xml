@@ -6850,4 +6850,6 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
   <dda.ammoloader.movedown>Move later</dda.ammoloader.movedown>
   <dda.ammoloader.remove>Delete</dda.ammoloader.remove>
   <dda.ammoloader.dragorder>Drag the name to reorder</dda.ammoloader.dragorder>
+  <deep-diving-armory.missionenemyradar.displayname>Show Last Remaining Enemies in Combat Zone</deep-diving-armory.missionenemyradar.displayname>
+  <deep-diving-armory.missionenemyradar.tooltip>When 2 or fewer enemies remain in the combat zone, indicate their positions.</deep-diving-armory.missionenemyradar.tooltip>
 </infotexts>

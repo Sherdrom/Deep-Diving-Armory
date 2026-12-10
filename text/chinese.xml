@@ -4704,4 +4704,6 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
   <dda.ammoloader.movedown>向后移动</dda.ammoloader.movedown>
   <dda.ammoloader.remove>删除</dda.ammoloader.remove>
   <dda.ammoloader.dragorder>拖动名称调整顺序</dda.ammoloader.dragorder>
+  <deep-diving-armory.missionenemyradar.displayname>交战区最后剩余敌人显示</deep-diving-armory.missionenemyradar.displayname>
+  <deep-diving-armory.missionenemyradar.tooltip>当交战区敌人小于等于2时，提示其位置</deep-diving-armory.missionenemyradar.tooltip>
 </infotexts>

@@ -10,5 +10,6 @@
       </Values>
     </Setting>
     <Setting Name="StopManualLoading" Type="control" Value="Escape" ShowInMenus="true" />
+    <Setting Name="MissionEnemyRadar" Type="bool" Value="true" ShowInMenus="true" />
   </Settings>
 </Configuration>
