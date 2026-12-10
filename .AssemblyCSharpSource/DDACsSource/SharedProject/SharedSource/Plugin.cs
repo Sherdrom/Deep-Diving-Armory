@@ -26,6 +26,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DeepSlotExpanded.DeepSlotExpandedPlugin.Init(patches.GetHarmony());
 #if CLIENT
         hooks.RegisterHook<PluginRoundStartedDelegate>(_ => PatchOptionalMods());
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
         PluginSettings.Register(Package, PluginServiceProvider.GetService<ISettingsService>());
         DeepVisionPatch.DeepVisionPatch.RegisterActions(PluginServiceProvider.GetService<IStatusEffectService>());
         ThermalVisablePatch.ThermalVisablePatch.Register();
@@ -72,6 +73,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DDA.AmmoLoading.DeepAmmoLoader.ClosePresetPrompts();
         DDA.AmmoLoading.ManualMagazineLoading.ResetClient();
         ThermalVisablePatch.ThermalVisablePatch.ClearRound();
+        global::MissionEnemyRadar.EnemyRadar.Clear();
 #else
         EntitySpawnerBudget.Plugin.ClearRound();
 #endif

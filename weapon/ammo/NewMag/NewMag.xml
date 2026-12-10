@@ -1766,7 +1766,7 @@
     <ManualMagazineLoading />
   </Item>
   <!--shotgun_ammo-->
-  <Item name="" identifier="deep_12shell_virtual_25_aa12" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.2" health="25" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_aa12_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_12shell_virtual_25_aa12" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.15" health="25" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_aa12_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
     <Price baseprice="40" sold="false" buyingpricemultiplier="2.0" minamount="8" maxamount="8" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
       <Price storeidentifier="merchantoutpost" multiplier="1" />
