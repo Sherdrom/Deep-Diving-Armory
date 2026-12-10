@@ -3126,7 +3126,7 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 ‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_no_gl>
 <entityname.deep_balance_contract_no_high_penetration>禁用高穿弹</entityname.deep_balance_contract_no_high_penetration>
 <entitydescription.deep_balance_contract_no_high_penetration>"钨刚弹的威力，想必不必我多说，联盟和分离一直在争夺钨矿资源点，这次作战就当节省点钨刚弹吧"
-‖color:gui.red‖禁用≥9穿的子弹（仅限深潜武装模组）‖end‖
+‖color:gui.red‖≥9穿的子弹无法造成伤害‖end‖
 （奖励1个深潜武装常规补给箱）
 ‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖
 ‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_no_high_penetration>

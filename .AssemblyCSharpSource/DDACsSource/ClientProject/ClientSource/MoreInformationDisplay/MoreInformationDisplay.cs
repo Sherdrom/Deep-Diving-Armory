@@ -90,8 +90,8 @@ namespace MoreInformationDisplay
     /// <summary>
     /// 可安装弹匣提示：从枪械根 ItemContainer 的根级 Containable 声明解析适配弹匣，
     /// 仅显示 Deep-Diving-Armory 模组内定义的弹匣，防止跨模组信息过多。
-    /// 解析口径与游戏源码 RelatedItem 构造一致（items/item/identifiers/tags 属性按序读取，
-    /// identifier 命中与 tag 命中取并集）；候选弹匣必须是容器类物品
+    /// 解析口径与游戏源码 RelatedItem.MatchesItem 一致（items/item/identifiers/tags 属性按序读取，
+    /// excluded* 属性优先排除，identifier 命中与 tag 命中取并集）；候选弹匣必须是容器类物品
     /// （ItemContainer 或 *Magazine 结尾组件），以此过滤发射器的炮弹/保险销/后喷器等附件。
     /// 结果按枪械 identifier 缓存——prefab 数据会话内不变，悬停时零解析开销。
     /// </summary>
@@ -138,41 +138,53 @@ namespace MoreInformationDisplay
             }
             if (containerEl == null) return result;
 
-            var tokens = new HashSet<Identifier>();
+            var seen = new HashSet<Identifier>();
+            // 按 Containable 逐条解析：排除项仅作用于声明它的 Containable（与 RelatedItem 每槽位独立匹配一致），
+            // identifier 命中与 tag 命中取并集，单条 Containable 内 excluded* 优先于命中
             foreach (var containable in containerEl.Elements())
             {
                 if (!containable.Name.LocalName.Equals("Containable", StringComparison.OrdinalIgnoreCase)) continue;
-                foreach (var token in ReadContainableTokens(containable)) tokens.Add(token);
-            }
-            if (tokens.Count == 0) return result;
+                var tokens = ReadContainableTokens(containable).ToList();
+                if (tokens.Count == 0) continue;
+                var excluded = ReadContainableExcludedTokens(containable);
 
-            // identifier 命中与 tag 命中取并集（与 RelatedItem.MatchesItem 一致）；
-            // tag 需全 prefab 扫描，prefab 数据静态且结果整体缓存，开销可忽略
-            var seen = new HashSet<Identifier>();
-            foreach (var token in tokens)
-            {
-                if (ItemPrefab.Prefabs.TryGet(token, out var prefab)) AddCandidate(prefab, seen, result);
-            }
-            foreach (var prefab in ItemPrefab.Prefabs)
-            {
                 foreach (var token in tokens)
                 {
-                    if (prefab.Tags.Contains(token)) { AddCandidate(prefab, seen, result); break; }
+                    if (ItemPrefab.Prefabs.TryGet(token, out var prefab)) AddCandidate(prefab, excluded, seen, result);
+                }
+                // tag 需全 prefab 扫描，prefab 数据静态且结果整体缓存，开销可忽略
+                foreach (var prefab in ItemPrefab.Prefabs)
+                {
+                    foreach (var token in tokens)
+                    {
+                        if (prefab.Tags.Contains(token)) { AddCandidate(prefab, excluded, seen, result); break; }
+                    }
                 }
             }
             return result;
         }
 
-        private static bool AddCandidate(ItemPrefab prefab, HashSet<Identifier> seen, List<ItemPrefab> result)
+        private static bool AddCandidate(ItemPrefab prefab, HashSet<Identifier> excluded, HashSet<Identifier> seen, List<ItemPrefab> result)
         {
-            if (prefab == null || !seen.Add(prefab.Identifier)) return false;
+            if (prefab == null || IsExcluded(prefab, excluded) || !seen.Add(prefab.Identifier)) return false;
             if (!IsDDAOwned(prefab) || !IsMagazinePrefab(prefab)) return false;
             result.Add(prefab);
             return true;
         }
 
-        // Containable 属性优先级与游戏源码 RelatedItem 构造一致；
-        // DDA 枪械根容器未使用 excludedidentifiers/allowvariants 属性，无需解析
+        // 排除判定与 RelatedItem.MatchesItem 一致：identifier 直接命中或 tag 命中任一排除项即排除
+        private static bool IsExcluded(ItemPrefab prefab, HashSet<Identifier> excluded)
+        {
+            if (excluded.Count == 0) return false;
+            if (excluded.Contains(prefab.Identifier)) return true;
+            foreach (var token in excluded)
+            {
+                if (prefab.Tags.Contains(token)) return true;
+            }
+            return false;
+        }
+
+        // Containable 属性优先级与游戏源码 RelatedItem 构造一致
         private static IEnumerable<Identifier> ReadContainableTokens(ContentXElement containable)
         {
             string raw = null;
@@ -187,6 +199,26 @@ namespace MoreInformationDisplay
                 string id = part.Trim();
                 if (id.Length > 0) yield return id.ToIdentifier();
             }
+        }
+
+        // 排除项属性优先级与游戏源码 RelatedItem 构造一致：
+        // excludeditems/excludeditem → excludedidentifiers/excludedtags → excludedidentifier/excludedtag
+        private static HashSet<Identifier> ReadContainableExcludedTokens(ContentXElement containable)
+        {
+            var set = new HashSet<Identifier>();
+            string raw = null;
+            foreach (string attr in new[] { "excludeditems", "excludeditem", "excludedidentifiers", "excludedtags", "excludedidentifier", "excludedtag" })
+            {
+                var a = containable.GetAttribute(attr);
+                if (a != null && !string.IsNullOrWhiteSpace(a.Value)) { raw = a.Value; break; }
+            }
+            if (raw == null) return set;
+            foreach (string part in raw.Split(','))
+            {
+                string id = part.Trim();
+                if (id.Length > 0) set.Add(id.ToIdentifier());
+            }
+            return set;
         }
 
         // 归属判断：包名精确匹配（filelist.xml 的 name 属性），回退到来源文件路径包含模组目录名
