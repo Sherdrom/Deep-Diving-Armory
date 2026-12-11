@@ -36,9 +36,9 @@ internal static class GuardSenses
         return range;
     }
 
-    internal static bool CanSee(Character guard, Character target)
+    internal static bool CanSee(Character guard, Character target, bool includeIncapacitated = false)
     {
-        if (target.Removed || !target.Enabled || target.IsIncapacitated || guard.IsIncapacitated) { return false; }
+        if (target.Removed || !target.Enabled || (!includeIncapacitated && target.IsIncapacitated) || guard.IsIncapacitated) { return false; }
         Vector2 delta = target.WorldPosition - guard.WorldPosition;
         float d2 = delta.LengthSquared();
         if (d2 > 2100 * 2100) { return false; }
@@ -49,20 +49,34 @@ internal static class GuardSenses
         float range = smoke ? 140f : GuardSystem.HasNightVision(head) ? 2100f : VisibleRange(target);
         if (!smoke && d2 > range * range) range = Math.Max(range,GuardOptics.FlashlightRangeAt(target));
         if (d2 > range * range) { return false; }
-        if (d2 > 80 * 80)
-        {
-            float cosHalfAngle = 0.174f; // 160 degree forward sector.
-            if (HasObstruction(guard, head, "ObstructVision_30".ToIdentifier())) { cosHalfAngle = 0.966f; }
-            else if (HasObstruction(guard, head, "ObstructVision_45".ToIdentifier())) { cosHalfAngle = 0.924f; }
-            Vector2 facing = new(guard.AnimController.Dir, 0);
-            Vector2 aim = guard.CursorWorldPosition - guard.WorldPosition;
-            if (guard.IsKeyDown(InputType.Aim) && aim.LengthSquared() > 16) { facing = Vector2.Normalize(aim); }
-            if (Vector2.Dot(delta, facing) < MathF.Sqrt(d2) * cosHalfAngle) { return false; }
-        }
+        if (!InView(guard,head,delta,d2)) { return false; }
         if (d2 > 140 * 140 && CrossesSmoke(guard.WorldPosition, delta, d2)) { return false; }
         // Use the current sight ray. Character.CanSeeTarget caches answers across a closing door.
         return ISpatialEntity.CheckVisibility(target.AnimController.MainLimb,
             guard.AnimController.GetLimb(LimbType.Head) ?? guard.AnimController.MainLimb, seeThroughWindows: true);
+    }
+
+    private static bool InView(Character guard, Item? head, Vector2 delta, float d2)
+    {
+        if (d2 <= 80 * 80) return true;
+        float cosHalfAngle = 0.174f;
+        if (HasObstruction(guard,head,"ObstructVision_30".ToIdentifier())) cosHalfAngle = 0.966f;
+        else if (HasObstruction(guard,head,"ObstructVision_45".ToIdentifier())) cosHalfAngle = 0.924f;
+        Vector2 facing = new(guard.AnimController.Dir,0);
+        Vector2 aim = guard.CursorWorldPosition - guard.WorldPosition;
+        if (guard.IsKeyDown(InputType.Aim) && aim.LengthSquared() > 16) facing = Vector2.Normalize(aim);
+        return Vector2.Dot(delta,facing) >= MathF.Sqrt(d2) * cosHalfAngle;
+    }
+
+    internal static bool CanInspect(Character guard, Vector2 point)
+    {
+        Vector2 delta = point - guard.WorldPosition;
+        float d2 = delta.LengthSquared();
+        if (d2 > 320 * 320 || guard.CharacterHealth.GetAfflictionStrengthByIdentifier("blind_hard".ToIdentifier()) > 0.5f ||
+            !InView(guard,guard.Inventory.GetItemInLimbSlot(InvSlotType.Head),delta,d2)) return false;
+        if (d2 > 140 * 140 && (CrossesSmoke(guard.WorldPosition,delta,d2) ||
+            guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f)) return false;
+        return true;
     }
 
     private static bool HasObstruction(Character guard, Item? head, Identifier tag) =>

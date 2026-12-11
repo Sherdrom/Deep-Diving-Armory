@@ -57,6 +57,14 @@ internal sealed class HunterPatrol
     }
 
     private static readonly ConditionalWeakTable<Submarine,Map> maps = new();
+    internal static bool LeadsTo(Hull from, Hull next, Hull goal)
+    {
+        if (from == goal || from.Submarine == null || next.Submarine != from.Submarine || goal.Submarine != from.Submarine) return false;
+        var map = maps.GetValue(from.Submarine, s => new Map(s));
+        if (!map.Index.TryGetValue(from,out int a) || !map.Index.TryGetValue(next,out int b) ||
+            !map.Index.TryGetValue(goal,out int c) || map.Distance[a,b] != 1) return false;
+        return b == c || map.Distance[b,c] > 0 && map.Distance[a,c] == map.Distance[b,c] + 1;
+    }
     internal static float ArrivalSeconds(Hull from, Hull to)
     {
         if (from == to) return 0;

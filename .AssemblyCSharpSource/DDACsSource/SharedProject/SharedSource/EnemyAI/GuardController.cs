@@ -15,6 +15,13 @@ internal sealed class GuardController
     private readonly HumanAIController ai;
     private GuardPlace post;
     internal readonly GuardPolicy Policy;
+    internal double Clock => now;
+    internal GuardObstacleFire? Breach { get; private set; }
+    internal void EnableBreach(bool enable)
+    {
+        Breach?.Cancel();
+        Breach = enable ? new(guard,ai,Policy.Tier) : null;
+    }
     internal GuardAction Action { get; private set; }
     internal Character? Visible { get; private set; }
     internal CueKind Cue { get; private set; }
@@ -119,6 +126,7 @@ internal sealed class GuardController
 
     internal void Fired()
     {
+        Breach?.Fired();
         projectiles++;
         if (projectiles == 1 || now - lastLoggedShot > 1) { Record(now, "shot"); lastLoggedShot = now; }
     }
@@ -129,7 +137,7 @@ internal sealed class GuardController
         now += deltaTime;
         // HumanAIController clears last frame's inputs before this decision. Only the same
         // held, powered scope may contribute the observation from our previous survey input.
-        var previousAim = surveyWeapon;
+        var previousAim = surveyWeapon ?? Breach?.AimedWeapon;
         surveyWeapon = null;
         if (Duty == null && Station?.Busy != true && Cue == CueKind.None && Visible == null) { post = GuardPlace.At(guard.Submarine, guard.WorldPosition); }
         // Check the tracked contact every tick, including ticks between wider scans.
@@ -149,6 +157,7 @@ internal sealed class GuardController
         {
             scanAt = now + 0.12 + guard.ID % 7 * 0.009;
             anotherResponding = false;
+            Breach?.Heat.Prune(now);
             float best = float.MaxValue;
             Character? pendingContact = null;
             var scope = GuardOptics.HeldScope(guard, powered: true, previousAim);
@@ -162,7 +171,13 @@ internal sealed class GuardController
             float nearestHeat = thermalRange * thermalRange;
             foreach (Character c in Character.CharacterList)
             {
-                if (c == guard || c.Removed || c.IsIncapacitated || !c.IsHuman) { continue; }
+                if (c == guard || c.Removed || !c.IsHuman) continue;
+                if (c.IsIncapacitated)
+                {
+                    if (Breach != null && GuardSenses.CanSee(guard,c,includeIncapacitated:true))
+                        Breach.Heat.Protect(c.ID,GuardPlace.At(c.Submarine,c.WorldPosition),now);
+                    continue;
+                }
                 float distance = Vector2.DistanceSquared(guard.WorldPosition, c.WorldPosition);
                 if (!GuardSenses.CanSee(guard, c))
                 {
@@ -174,10 +189,13 @@ internal sealed class GuardController
                     }
                     continue;
                 }
+                if (Breach != null && (ai.IsFriendly(c) || !c.IsOnPlayerTeam))
+                    Breach.Heat.Protect(c.ID,GuardPlace.At(c.Submarine,c.WorldPosition),now);
                 if (c.IsOnPlayerTeam && Visible == null)
                 {
                     bool familiarDisguise = c.HideFace && c.Info != null && knownFaces.Contains(c.Info.DisplayName) &&
                         GameMain.NetworkMember?.ServerSettings.AllowDisguises != false && !c.IsKeyDown(InputType.Aim);
+                    if (familiarDisguise) Breach?.Heat.Protect(c.ID,GuardPlace.At(c.Submarine,c.WorldPosition),now);
                     bool priority = scannedBleeding && c == scanned;
                     if ((priority || !preferScanned && distance < best) && !ai.IsFriendly(c) && !familiarDisguise)
                     {
@@ -210,6 +228,7 @@ internal sealed class GuardController
         {
             clue = GuardPlace.At(Visible.Submarine, Visible.WorldPosition);
             Cue = CueKind.LastSeen;
+            Breach?.Heat.SeeHostile(clue,now);
             clueTime = now;
             if (Trial != null)
             {
@@ -254,6 +273,17 @@ internal sealed class GuardController
             GuardSystem.Report(guard, clue);
             reportAt = now + 1.25;
         }
+        bool obstacles = Breach != null && Trial == null && !urgent && !NeedsSafety();
+        if (obstacles)
+        {
+            Breach!.HelmetRange = GuardSenses.PrepareOptics(guard,Cue != CueKind.None && now - clueTime < 5.5);
+            Breach.Scope = GuardOptics.HeldScope(guard,powered:true,previousAim);
+            if (Visible != null && Action is GuardAction.Aim or GuardAction.Engage && Breach!.Window(Visible,now,deltaTime))
+                return false;
+            if (Visible == null && Breach.TryHeat(now,deltaTime)) return false;
+        }
+        if (!obstacles || Visible != null || Duty == null || Action is not (GuardAction.Investigate or GuardAction.Patrol))
+            Breach?.Cancel();
         if (urgent)
         {
             if (!registerCombat) combat = null;
@@ -287,6 +317,9 @@ internal sealed class GuardController
         };
         if (Action is GuardAction.Return or GuardAction.Investigate or GuardAction.Patrol)
         {
+            if (obstacles && Duty != null && Action is GuardAction.Patrol or GuardAction.Investigate &&
+                Breach!.Route(destination,now,deltaTime)) return false;
+            Breach?.Cancel();
             if (Duty != null || Station?.Destination != null) { ai.AutoFaceMovement = true; }
             Submarine? targetSub = Action switch
             {
@@ -330,7 +363,9 @@ internal sealed class GuardController
             Vector2.Dot(ally.AnimController.Collider.LinearVelocity, direction) > 20;
     }
     internal bool CanFire => !environmentalEmergency && Action == GuardAction.Engage && Visible is { IsOnPlayerTeam: true } &&
-        !ai.IsFriendly(Visible) && GuardSenses.CanSee(guard, Visible);
+        !ai.IsFriendly(Visible) && GuardSenses.CanSee(guard, Visible) &&
+        (Breach == null || Visible.Submarine != guard.Submarine ||
+            !GuardBarrier.Trace(guard,Visible.AnimController.MainLimb.WorldPosition,out _));
     private void Record(double now, string message)
     {
         if (history.Count == 20) { history.Dequeue(); }
@@ -339,5 +374,5 @@ internal sealed class GuardController
     internal string Describe() =>
         $"id={guard.ID} N{Policy.Tier} {Action} visible={Visible?.ID ?? 0} cue={Cue} " +
         $"estimateLocal=({clue.Local.X:F0},{clue.Local.Y:F0}) projectiles={projectiles} " +
-        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} thermalRange={thermalRange:F0} scannerRange={scannerRange:F0} scanBleeding={scannedBleeding} executor={(GuardSystem.RegisterCombat(this) ? "registered" : "private")} registered={registered} hazard={environmentalEmergency} | {string.Join(" | ", history)}";
+        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} thermalRange={thermalRange:F0} scannerRange={scannerRange:F0} scanBleeding={scannedBleeding} executor={(GuardSystem.RegisterCombat(this) ? "registered" : "private")} registered={registered} hazard={environmentalEmergency} {Breach?.Describe()}| {string.Join(" | ", history)}";
 }

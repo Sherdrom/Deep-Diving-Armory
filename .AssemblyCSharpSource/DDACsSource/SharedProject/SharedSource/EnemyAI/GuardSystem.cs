@@ -11,7 +11,7 @@ internal static class GuardSystem
     internal static bool ScannerEnabled(Item item) => equipment.TryGetValue(item,out var state) && state.Scanner;
     internal static bool HasOpenMask(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.OpenMask;
     private static readonly ConditionalWeakTable<StatusEffect, object> observedEffects = new();
-    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | combat [auto|registered|private] | optics observer subject | raidstate IDs";
+    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | combat [auto|registered|private] | breach ID on|off | optics observer subject | raidstate IDs";
     private static readonly DebugConsole.Command command = new("ddaai", Usage, Inspect, isCheat: true);
     private static DutyAction[]? missionTable;
     private static PatrolStyle missionPatrol;
@@ -93,8 +93,11 @@ internal static class GuardSystem
                         controller.AssignStation(new(c,role,SpawnMission(c),timeBids:missionTimeBids && role == StationRole.Outpost));
                     }
                     if (role != StationRole.Ordinary)
+                    {
                         controller.Duty = new(c, hunter, missionTable, controller.Policy.Tier >= 8 ? missionPatrol : PatrolStyle.Original,
                             controller.Policy.Tier >= 8 ? missionHandoff : null);
+                        if (MissionCombat && controller.Policy.Tier >= 8) controller.EnableBreach(true);
+                    }
                 }
             }
             GuardSenses.PruneSmoke();
@@ -190,7 +193,9 @@ internal static class GuardSystem
             {
                 // Report the observed compartment, without an entity handle or a fresh target position.
                 var cell = new Vector2(MathF.Round(clue.Local.X / 200) * 200, MathF.Round(clue.Local.Y / 200) * 200);
-                guard.Hear(CueKind.Report, new GuardPlace(clue.Sub, cell));
+                var reported = new GuardPlace(clue.Sub, cell);
+                guard.Hear(CueKind.Report, reported);
+                if (origin?.Visible is { } seen && GuardSenses.CanSee(from,seen)) guard.Breach?.Heat.Report(reported,guard.Clock);
             }
         }
     }
@@ -383,8 +388,8 @@ internal static class GuardSystem
     [HarmonyPatch(typeof(Item), nameof(Item.UseItemComponent))]
     private static class DirectShot
     {
-        private static bool Prefix(ItemComponent ic, Character? user) =>
-            ic is not RangedWeapon || user == null || Get(user) is not { } guard || guard.CanFire;
+        private static bool Prefix(Item __instance, ItemComponent ic, Character? user) =>
+            ic is not RangedWeapon || user == null || Get(user) is not { } guard || guard.CanFire || guard.Breach?.FiringWeapon == __instance;
 
         private static void Postfix(Item __instance, ItemComponent ic, Character? user, bool __result)
         {
@@ -393,9 +398,15 @@ internal static class GuardSystem
             if (range > 0) { Emit(user, __instance.WorldPosition, __instance.CurrentHull, CueKind.Gunshot, range); }
         }
     }
-    [HarmonyPatch(typeof(Projectile), nameof(Projectile.Shoot))]
+    [HarmonyPatch]
     private static class ProjectileLaunched
     {
+        private static IEnumerable<System.Reflection.MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Projectile),nameof(Projectile.Shoot));
+            yield return AccessTools.DeclaredMethod(typeof(VCE_VirtualizedMagazine.VirtualizedProjectile),nameof(Projectile.Shoot));
+        }
+
         private static void Postfix(Character user)
         {
             if (user != null && guards.TryGetValue(user, out var guard)) { guard.Fired(); }
@@ -439,6 +450,7 @@ internal static class GuardSystem
             missionHandoff = HandoffPolicy.Parse(setting);
             foreach (var pair in guards.ToArray())
             {
+                pair.Value.EnableBreach(false);
                 pair.Value.Duty = null;
                 pair.Value.AssignStation(null);
                 pair.Value.DutyDisabled = false;
@@ -460,7 +472,7 @@ internal static class GuardSystem
             DebugConsole.NewMessage($"{status}{g.Station?.Describe()} mission={SpawnMission(c) ?? "none"}");
             return;
         }
-        if (args is [_, _, "off"]) { g.DutyDisabled = true; g.Duty = null; g.AssignStation(null); DebugConsole.NewMessage("DDADUTY off"); return; }
+        if (args is [_, _, "off"]) { g.DutyDisabled = true; g.EnableBreach(false); g.Duty = null; g.AssignStation(null); DebugConsole.NewMessage("DDADUTY off"); return; }
         if (args is [_, _, var role, var policy] && c.CurrentHull != null)
         {
             bool timeBids = role == "outpost" && policy == "eta";
@@ -504,6 +516,14 @@ internal static class GuardSystem
     private static void Inspect(string[] args)
     {
         ushort id = 0;
+        if (args is ["breach", var breachId, "on" or "off"] && Authority && GameMain.GameSession != null &&
+            ushort.TryParse(breachId,out ushort bid) && Entity.FindEntityByID(bid) is Character breacher &&
+            Get(breacher) is { Policy.Tier: >= 8 } b)
+        {
+            b.EnableBreach(args[2] == "on");
+            DebugConsole.NewMessage("DDABREACH " + args[2]);
+            return;
+        }
         if (args.Length is 1 or 2 && args[0] == "combat" && Authority && GameMain.GameSession != null)
         {
             EnsureSession();
