@@ -1,0 +1,90 @@
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSystem.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSystem.cs
+@@ -479,7 +479,11 @@
+             if (timeBids) policy = "station";
+             int cadence = 0;
+             bool squadSteps = policy == "sweep2" && role is "outpost" or "ordinary" or "hunter";
+-            bool sweep = role == "outpost" && (policy == "sweep" || squadSteps);
++            bool gate = role == "outpost" && policy.StartsWith("shiftgate",StringComparison.Ordinal) &&
++                policy.Length == 13 && policy[9..].All(bit => bit is '0' or '1');
++            bool shift = role == "outpost" && (policy == "shift" || gate && policy[9 + HunterPatrol.Context(c)] == '1');
++            if (gate) policy = "station";
++            bool sweep = role == "outpost" && (policy == "sweep" || squadSteps || shift);
+             if (sweep || squadSteps)
+             {
+                 cadence = sweep ? 1 : 0;
+@@ -503,7 +507,7 @@
+                 if (policy == "station" && role == "auto" && !hunter.Value && OrdinaryGarrison(c)) role = "ordinary";
+                 g.Trial = null;
+                 g.DutyDisabled = false;
+-                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps,timeBids) : null);
++                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps,timeBids,shift) : null);
+                 g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
+                     g.Policy.Tier >= 8 ? HandoffPolicy.Parse(policy) : null);
+                 DebugConsole.NewMessage((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/StationDuty.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/StationDuty.cs
+@@ -4,7 +4,7 @@
+ 
+ // Each order belongs to one pair. Progress is reported by the NPC standing in the room.
+ internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0,
+-    bool sweep = false, bool squadSteps = false, bool timeBids = false)
++    bool sweep = false, bool squadSteps = false, bool timeBids = false, bool shift = false)
+ {
+     internal readonly Character Actor = actor;
+     internal readonly StationRole Role = role;
+@@ -20,7 +20,8 @@
+     private readonly Dictionary<Hull,double>? roundAttempts = cadence > 0 ? new() : null;
+     private double lastEvidence = Now, nextRound;
+     private int roundsIssued, roundsDone, matchedSteps;
+-    private int routeReports;
++    private readonly int initialContext = role == StationRole.Outpost ? HunterPatrol.Context(actor) : -1;
++    private int routeReports, secondRooms;
+     internal bool UsesRouteReports => sweep;
+     internal void ReceivePatrol(Hull from, Hull? goal, double time)
+     {
+@@ -63,7 +64,8 @@
+     private sealed class Order(StationDuty owner, StationDuty other, Hull room, bool relief, double now, bool quiet = false)
+     {
+         internal readonly StationDuty Owner = owner, Other = other;
+-        internal readonly Hull Goal = room;
++        internal Hull Goal = room;
++        internal bool Extended;
+         internal readonly bool Relief = relief;
+         internal readonly bool Quiet = quiet;
+         internal double SurveySince = double.NaN;
+@@ -205,6 +207,8 @@
+         Destination = null;
+         var here = Actor.CurrentHull;
+         bool fresh = obs.Cue != CueKind.None && obs.CueAge < 4;
++        // The volunteer still has to accept and arrive. A footstep alone need not recall the covered patrol.
++        if (shift && obs.Cue == CueKind.Footstep && (order == null || order.Quiet)) fresh = false;
+         if (fresh || obs.Contact != 0 || urgent) lastEvidence = Now;
+         if (fresh && order is { Quiet: true } quiet)
+         {
+@@ -299,6 +303,16 @@
+                 }
+                 if (owner && inspecting && linked)
+                 {
++                    if (shift && job.Quiet && !job.Extended && now + 3 < job.Until &&
++                        HunterPatrol.NextRoundRoom(here, home, roundAttempts!) is { } next)
++                    {
++                        job.Extended = true;
++                        job.Goal = next;
++                        job.SurveySince = double.NaN;
++                        roundAttempts![next] = now;
++                        secondRooms++;
++                        return Go(next);
++                    }
+                     job.ReturnToPost("checked", now);
+                     return Go(post);
+                 }
+@@ -319,7 +333,7 @@
+         return null;
+     }
+ 
+-    internal string Describe() => $" station={Role} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
++    internal string Describe() => $" station={Role} postContext={initialContext} shift={(shift ? 1 : 0)} secondRooms={secondRooms} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
+         $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Quiet ? "round" : job.Relief ? "relief" : "check") : "none")}" +
+         $" stationHome={home.ID} stationDest={Destination?.ID ?? 0} returning={order?.ReturnReason ?? "none"}" +
+         $" timeBids={(timeBids ? 1 : 0)} timedChecks={timedChecks} timedReliefs={timedReliefs} cadence={cadence} sweep={(sweep ? 1 : 0)} squadSteps={(squadSteps ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
