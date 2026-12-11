@@ -14,6 +14,7 @@ internal static class GuardSystem
     private static readonly DebugConsole.Command command = new("ddaai", Usage, Inspect, isCheat: true);
     private static DutyAction[]? missionTable;
     private static PatrolStyle missionPatrol;
+    private static HandoffPolicy? missionHandoff;
     private static bool recordNext;
     private static GuardRecording? recording;
     private static GameSession? session;
@@ -34,6 +35,7 @@ internal static class GuardSystem
     {
         missionTable = null;
         missionPatrol = PatrolStyle.Original;
+        missionHandoff = null;
         guards.Clear();
         equipment.Clear();
         GuardSenses.Clear();
@@ -59,7 +61,8 @@ internal static class GuardSystem
                 {
                     if (!controller.DutyDisabled && controller.Duty == null && controller.Trial == null && c.CurrentHull != null &&
                         MissionDuty(c) is bool hunter) controller.Duty = new(c, hunter, missionTable,
-                            controller.Policy.Tier >= 8 ? missionPatrol : PatrolStyle.Original);
+                            controller.Policy.Tier >= 8 ? missionPatrol : PatrolStyle.Original,
+                            controller.Policy.Tier >= 8 ? missionHandoff : null);
                 }
             }
             GuardSenses.PruneSmoke();
@@ -134,6 +137,8 @@ internal static class GuardSystem
     }
     internal static void Report(Character from, GuardPlace clue)
     {
+        guards.TryGetValue(from, out var origin);
+        origin?.Duty?.Relay?.Offer(clue);
         WifiComponent? sender = Radio(from);
         if (sender == null) { return; }
         foreach (var (c, guard) in guards)
@@ -150,6 +155,24 @@ internal static class GuardSystem
     }
     internal static WifiComponent? Radio(Character c) => ChatMessage.CanUseRadio(c, out var radio) &&
         radio.Item.Condition > 0 ? radio : null;
+    internal static bool OfferHandoff(Character from, GuardHandoff origin, Hull room, bool near, int number)
+    {
+        if (Radio(from) is not { } sender) return false;
+        foreach (var (c, guard) in guards)
+        {
+            if (guard.Duty?.Relay is not { } peer || c == from || c.Removed || c.IsIncapacitated ||
+                guard.Visible != null || !SameSquad(from,c) || c.CurrentHull?.Submarine != room.Submarine) continue;
+            if (Radio(c) is { } receiver && receiver.CanReceive(sender) && sender.CanReceive(receiver) &&
+                peer.Receive(from,origin,room,near,number)) return true;
+        }
+        return false;
+    }
+    internal static void FinishHandoff(Character from, Character to, GuardHandoff origin, int number)
+    {
+        if (to.Removed || to.IsIncapacitated || !SameSquad(from,to) || !guards.TryGetValue(to,out var recipient)) return;
+        if (recipient.Duty?.Relay == origin && Radio(from) is { } sender && Radio(to)?.CanReceive(sender) == true)
+            origin.Checked(number);
+    }
     internal static int ReportPatrol(Character from, Hull room, Hull? destination, double time)
     {
         var sender = Radio(from);
@@ -297,7 +320,8 @@ internal static class GuardSystem
     }
     private static GuardNetwork? LoadDutyNetwork(string setting)
     {
-        if (setting is not ("on" or "route" or "survey" or "adaptive")) return GuardNetwork.Load(setting, 8) ?? GuardNetwork.Load(setting, 7) ?? GuardNetwork.Load(setting);
+        if (setting is not ("on" or "route" or "survey" or "adaptive") && HandoffPolicy.Parse(setting) == null)
+            return GuardNetwork.Load(setting, 8) ?? GuardNetwork.Load(setting, 7) ?? GuardNetwork.Load(setting);
         using var stream = typeof(GuardSystem).Assembly.GetManifestResourceStream("DDA.MissionDutyWeights");
         if (stream == null) return null;
         using var reader = new System.IO.StreamReader(stream);
@@ -312,9 +336,10 @@ internal static class GuardSystem
             "route" => PatrolStyle.Coordinated,
             "survey" => PatrolStyle.Survey,
             "adaptive" => PatrolStyle.Learned,
+            _ when HandoffPolicy.Parse(setting) != null => PatrolStyle.Learned,
             _ => PatrolStyle.Original
         };
-        const string help = "ddaai duties on|off|route|survey|adaptive|WEIGHTS / ddaai duty ID [off] or [hunter|outpost|auto on|route|survey|adaptive|follow|anchor|patrol|WEIGHTS]";
+        const string help = "ddaai duties on|off|route|survey|adaptive|relay:H0,H1,H2,E0,E1,E2|WEIGHTS / ddaai duty ID [off] or [hunter|outpost|auto POLICY]";
         if (!Authority || GameMain.GameSession == null) { DebugConsole.NewMessage(help); return; }
         EnsureSession();
         if (args is ["duties", var setting])
@@ -323,6 +348,7 @@ internal static class GuardSystem
             if (setting != "off" && network == null) { DebugConsole.NewMessage(help); return; }
             missionTable = network == null ? null : DutyObservation.Policy(network);
             missionPatrol = Style(setting);
+            missionHandoff = HandoffPolicy.Parse(setting);
             foreach (var pair in guards.ToArray())
             {
                 pair.Value.Duty = null;
@@ -354,7 +380,8 @@ internal static class GuardSystem
             {
                 g.Trial = null;
                 g.DutyDisabled = false;
-                g.Duty = new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original);
+                g.Duty = new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
+                    g.Policy.Tier >= 8 ? HandoffPolicy.Parse(policy) : null);
                 DebugConsole.NewMessage(g.Duty.Describe());
                 return;
             }
@@ -366,16 +393,34 @@ internal static class GuardSystem
     {
         ushort id = 0;
 #if SERVER
+        if (args is ["handoffprobe", var senderId, var areaId] &&
+            GameMain.Server is { ConnectedClients.Count: 0 } && GameMain.GameSession?.GameMode?.Preset == GameModePreset.Sandbox &&
+            ushort.TryParse(senderId,out ushort emitterId) && Entity.FindEntityByID(emitterId) is Character emitter &&
+            Get(emitter) is { Duty: not null, Visible: null } probeGuard &&
+            ushort.TryParse(areaId,out ushort reportedId) && Entity.FindEntityByID(reportedId) is Hull reported &&
+            emitter.CurrentHull?.Submarine == reported.Submarine)
+        {
+            // A controlled coarse observation for the empty-server exercise, using the normal reporting path.
+            var observed = GuardPlace.At(reported.Submarine,reported.WorldPosition);
+            probeGuard.Hear(CueKind.Report, observed);
+            Report(emitter, observed);
+            DebugConsole.NewMessage("DDAHANDOFF probe");
+            return;
+        }
         // Paired dedicated trials spawn every participant in place with a specified stock item set
         // before the first update. A random lobby spawn can leak a sighting before the trial starts.
-        if (args is ["fixture", "hunter" or "entrant", var kit, var hullId, var dx] &&
+        if (args is ["fixture", "hunter" or "entrant" or "resident", var kit, var hullId, var dx] &&
             GameMain.Server is { } server && !server.ConnectedClients.Any() && GameMain.GameSession != null &&
             ushort.TryParse(hullId,out ushort fixtureId) && Entity.FindEntityByID(fixtureId) is Hull room &&
             int.TryParse(kit,out int set) && int.TryParse(dx,out int spawnOffset) && Math.Abs((long)spawnOffset) < room.Rect.Width/2)
         {
-            bool hunter = args[1] == "hunter";
-            var fixturePrefab = hunter ? NPCSet.Get("deep_grizzlies_elite".ToIdentifier(),"deep_grizzlies_hunter_elite".ToIdentifier()) :
-                NPCSet.Get("deep_pirate".ToIdentifier(),"deep_pirate_soldier".ToIdentifier());
+            bool defender = args[1] != "entrant";
+            var fixturePrefab = args[1] switch
+            {
+                "hunter" => NPCSet.Get("deep_grizzlies_elite".ToIdentifier(),"deep_grizzlies_hunter_elite".ToIdentifier()),
+                "resident" => NPCSet.Get("deep_grizzlies_elite".ToIdentifier(),"deep_grizzlies_political_commissar_elite".ToIdentifier()),
+                _ => NPCSet.Get("deep_pirate".ToIdentifier(),"deep_pirate_soldier".ToIdentifier())
+            };
             if (fixturePrefab == null || (uint)set >= fixturePrefab.ItemSets.Count) return;
             var position = room.WorldPosition + new Vector2(spawnOffset, 72 - room.Rect.Height / 2);
             var node = WayPoint.WayPointList.Where(w => w.CurrentHull == room && w.SpawnType == SpawnType.Path && !w.IsDisabled)
@@ -386,7 +431,7 @@ internal static class GuardSystem
             Entity.Spawner.AddCharacterToSpawnQueue(CharacterPrefab.HumanSpeciesName,position,fixturePrefab.CreateCharacterInfo(),onSpawn: actor =>
             {
                 actor.HumanPrefab = fixturePrefab;
-                actor.TeamID = hunter ? CharacterTeamType.None : CharacterTeamType.Team1;
+                actor.TeamID = defender ? CharacterTeamType.None : CharacterTeamType.Team1;
                 foreach (var item in fixturePrefab.ItemSets[set].element.GetChildElements("item"))
                     for (int i = 0; i < item.GetAttributeInt("amount",1); i++)
                         HumanPrefab.InitializeItem(actor,item,room.Submarine,fixturePrefab);

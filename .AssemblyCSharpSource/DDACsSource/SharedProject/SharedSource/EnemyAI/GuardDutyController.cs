@@ -1,8 +1,10 @@
 namespace DDA.EnemyAI;
 
 // Per-guard experimental assignment. Navigation uses the boat's authored path nodes.
-internal sealed class GuardDutyController(Character actor, bool hunter, DutyAction[] table, PatrolStyle style = PatrolStyle.Original)
+internal sealed class GuardDutyController(Character actor, bool hunter, DutyAction[] table, PatrolStyle style = PatrolStyle.Original,
+    HandoffPolicy? handoff = null)
 {
+    internal readonly GuardHandoff? Relay = handoff == null ? null : new(actor, hunter, handoff);
     internal readonly HunterPatrol? Route = hunter && style != PatrolStyle.Original ? new(actor,style) : null;
     private readonly Hull? home = actor.CurrentHull;
     internal readonly GuardPlace Post = GuardPlace.At(actor.Submarine, actor.WorldPosition);
@@ -15,7 +17,8 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
     private DutyAction selected;
     internal bool HomeContains(Character ally) => home != null && ally.CurrentHull == home;
     internal void SeeCover(double time) => coveredUntil = time + 3;
-    internal Vector2 Destination => Route?.Goal ?? destination?.WorldPosition ?? actor.WorldPosition;
+    internal Vector2 Destination => Relay is { Inspecting: true } relay ? relay.Destination :
+        Route?.Goal ?? destination?.WorldPosition ?? actor.WorldPosition;
 
     internal GuardAction Decide(GuardObservation o, GuardAction rule, GuardPlace clue, int losses)
     {
@@ -24,6 +27,11 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         {
             nextCheck = 0;
             return rule;
+        }
+        if (Relay?.Decide(actor.CurrentHull, home) is { } assignment)
+        {
+            nextCheck = 0;
+            return assignment;
         }
         if (o.Time < nextCheck && oldCue == o.Cue && current != GuardAction.Guard &&
             !(current == GuardAction.Patrol && destination == actor.CurrentHull)) return current;
@@ -71,5 +79,5 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         return current = destination == null ? GuardAction.Search : GuardAction.Patrol;
     }
     internal string Describe() =>
-        $"DDADUTY role={(hunter ? "hunter" : "outpost")} key={key} choice={selected} decisions={decisions} post={home?.ID ?? 0} dest={destination?.ID ?? 0}{Route?.Describe()}";
+        $"DDADUTY role={(hunter ? "hunter" : "outpost")} key={key} choice={selected} decisions={decisions} post={home?.ID ?? 0} dest={destination?.ID ?? 0}{Route?.Describe()}{Relay?.Describe()}";
 }

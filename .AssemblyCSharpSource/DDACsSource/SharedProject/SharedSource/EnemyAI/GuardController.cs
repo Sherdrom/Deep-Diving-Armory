@@ -54,6 +54,8 @@ internal sealed class GuardController
         clue = place;
         clueTime = now;
         sameDoorway = hasLoss && Vector2.DistanceSquared(clue.World, lastLoss.World) < 220 * 220;
+        if (kind is CueKind.Footstep or CueKind.Gunshot && Duty?.Relay?.CanOffer == true)
+            GuardSystem.Report(guard, place);
     }
 
     internal void Fired()
@@ -160,7 +162,7 @@ internal sealed class GuardController
             double time = GameMain.GameSession.RoundDuration;
             Duty.Route?.Observe(guard.CurrentHull, time);
             next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
-            Duty.Route?.Broadcast(next == GuardAction.Patrol, time);
+            Duty.Route?.Broadcast(next == GuardAction.Patrol && Duty.Relay?.Inspecting != true, time);
         }
         if (next != Action)
         {
