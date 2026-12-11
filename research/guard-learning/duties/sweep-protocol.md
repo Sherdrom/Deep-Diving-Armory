@@ -39,3 +39,22 @@
 用 `b704675f` 的 GuardController 依次应用本目录的 `combat-observation.patch`、`registered-combat-experiment.patch`、`registered-safety-experiment.patch` 可重建三个诊断版本的源码。第一份只增加原生目标观察；第二份登记已识别的目标；第三份在失去视野或遇到实际环境危险时清除目标和射击输入。另加 `combat-air-observation.patch` 可以记录原生缺氧抗性、潜水装备需求和角色头部是否入水。可用 `contact_probe.py` 复跑同舱诊断，用 `combat_safety_probe.py <新文件> --build <哈希>` 在隔离专服复跑火灾、失去视野和灌水试验。
 
 原生求生把同舱敌人视作危险时，会检查自身目标表中是否已有战斗目标。原混编私有的战斗目标没有登记，三个开局连续出现 DDA 已识别敌人而原生仍执行求生。登记后 8808、8816、8849 在第 5 秒观察到陪练倒地，8833 仍超时。仅登记时，生火后继续发射了 2 枚弹丸。增加危险退让后，生火和失去视野两组均零发射。持续灌水到 100%、氧气降到零时，该灰熊精英头部浸水，原生缺氧抗性为 1.00，原生没有提出潜水装备需求，它仍发射了 2 枚弹丸。该组只覆盖有这种抗性的角色。[同舱观测](station-contact-safety.jsonl) · [环境干预](station-contact-hazards.jsonl)
+
+持续洪水的附加对照使用相同的诊断 DLL，在隔离副本中只把 `deep_water_protect` 对 `oxygenlow` 的最小和最大抗性从 1 改成 0。干舱时原生目标为 combat，第 36 帧施加洪水，第 42 帧读到需要潜水装备、当前没有装备、原生目标已转为 find safety。整段没有发射弹丸。原抗性与修改后 XML 的校验值和逐次采样随 [环境记录](station-contact-hazards.jsonl) 保存。
+
+## 64 个独立开局的结果
+
+五组各跑 64 局，共 320 局。实验构建的混编赢 56/64（54 次歼灭、2 次击退），普通规则 48/64，V5/V7 双角色 53/64，固定主动巡逻 52/64。开发时冻结的旧发布构建默认混编为 40/64（39 次歼灭、1 次击退）。混编岗位占用均值为实验版 97.0%、原发布版 98.8%、固定巡逻 69.0%。[同构建的 256 局](station-registered-holdout.jsonl) · [冻结的原默认对照 64 局](station-registered-shipping.jsonl)
+
+| 混编的配对对手 | 混编独赢 | 对手独赢 | 胜率差（百分点） | 双侧精确 p |
+| --- | ---: | ---: | ---: | ---: |
+| 同构建普通规则 | 9 | 1 | +12.50 | 0.021484 |
+| 同构建 V5/V7 双角色 | 4 | 1 | +4.69 | 0.375 |
+| 同构建固定主动巡逻 | 5 | 1 | +6.25 | 0.21875 |
+| 原发布版默认混编 | 16 | 0 | +25.00 | 0.000031 |
+
+原默认与实验混编拥有相同战术配置，显著的 16 局净增包含原生战斗接管的修正。同构建普通对照超过预定的十个百分点，但没有越过多重比较后的 p < 0.05/3；另外两个同构建对照在两个条件上都未达标。本次候选没有通过默认晋级验收。可在本目录运行下列命令重新检查每局开局、原生职责回执与胜负。
+
+```sh
+python3 registered_benchmark.py judge station-registered-holdout.jsonl --development station-registered-development.jsonl --previous station-registered-shipping.jsonl --build 18f67bd552f1c7c9cfa35980669cfa0ec3e3690fb721c4cc1f2687011ffd7a4d
+```

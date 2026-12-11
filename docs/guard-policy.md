@@ -67,4 +67,6 @@ dotnet run --project .UnitTests/CSharp/GuardPolicy/GuardPolicy.Tests.csproj -- 8
 
 两张实船地图共 96 对专服开局中，90 秒内击倒海盗陪练的比例由普通 N9 的 43/96 升至协同追猎的 71/96。在另有手写主动巡查对照的 32 个开局中，两者各赢 24 局。另用 N8 GHOST 追猎者做入口验证，启用后自动分配到协同模型，实际经过三个舱，关闭后解除了职责。[任务目标、原始记录与复现命令](../research/guard-learning/duties/README.md)
 
+如需试用原生目标登记，可在本轮输入 `ddaai combat registered`。精英亲眼确认敌人并进入瞄准阶段后，把目标登记给自己的游戏 AI 管理器。失去视线、遇到火灾或危险压力、自身缺氧或缺少所需潜水装备时，守卫交回控制。输入 `ddaai combat` 可查看当前状态，`ddaai combat private` 可在交战中恢复原执行方式。新回合默认使用 `private`。64 个配对开局中，冻结实验版混编 56 胜，原发布版混编 40 胜；同构建普通规则 48 胜，主动巡逻 52 胜。战术默认晋级条件尚未全部满足。[验收判据和全部 320 局](../research/guard-learning/duties/sweep-protocol.md)
+
 要在单轮沙盒中试用接防巡舱，分别给三名 NPC 输入 `ddaai duty ID outpost sweep2`、`ddaai duty ID ordinary sweep2` 和 `ddaai duty ID hunter sweep2`。普通队员到岗确认后，精英才出发。精英根据收到的巡逻通报选择附近的舱室，抵达后短暂停留，再返回原岗。整队可在双向通信或同舱互见时核对脚步。失联后仍按角色自己的听觉处理。用 `ddaai duty ID` 可查看发出几次巡逻令（rounds）、完成几次巡舱并回岗（roundsDone）、收过几次巡逻通报（routeReports）以及核对过几次脚步（matchedSteps）。正式任务使用 `station`。[专服试验与启用条件](../research/guard-learning/duties/sweep-protocol.md)

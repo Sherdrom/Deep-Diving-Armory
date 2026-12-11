@@ -11,12 +11,13 @@ internal static class GuardSystem
     internal static bool ScannerEnabled(Item item) => equipment.TryGetValue(item,out var state) && state.Scanner;
     internal static bool HasOpenMask(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.OpenMask;
     private static readonly ConditionalWeakTable<StatusEffect, object> observedEffects = new();
-    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | optics observer subject | raidstate IDs";
+    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | combat [registered|private] | optics observer subject | raidstate IDs";
     private static readonly DebugConsole.Command command = new("ddaai", Usage, Inspect, isCheat: true);
     private static DutyAction[]? missionTable;
     private static PatrolStyle missionPatrol;
     private static HandoffPolicy? missionHandoff;
     private static bool useRoundDefaults, stationMode;
+    internal static bool RegisterCombat { get; private set; }
     private static bool recordNext;
     private static GuardRecording? recording;
     private static GameSession? session;
@@ -40,6 +41,8 @@ internal static class GuardSystem
         missionHandoff = null;
         useRoundDefaults = true;
         stationMode = false;
+        RegisterCombat = false;
+        foreach (var controller in guards.Values) controller.ReleaseCombat();
         guards.Clear();
         equipment.Clear();
         GuardSenses.Clear();
@@ -67,7 +70,11 @@ internal static class GuardSystem
             }
             foreach (var pair in guards)
             {
-                if (pair.Key.Removed || pair.Key.IsDead || !Eligible(pair.Key)) { guards.Remove(pair.Key); }
+                if (pair.Key.Removed || pair.Key.IsDead || !Eligible(pair.Key))
+                {
+                    guards.Remove(pair.Key);
+                    pair.Value.ReleaseCombat();
+                }
             }
             if (missionTable != null)
             {
@@ -137,7 +144,11 @@ internal static class GuardSystem
         GameMain.GameSession.Missions.FirstOrDefault(m => m.characters.Contains(c))?.Prefab.Identifier.Value;
     private static GuardController? Get(Character c)
     {
-        if (!Eligible(c) || c.Removed || c.IsDead || c.AIController is not HumanAIController ai || GameMain.GameSession == null) { return null; }
+        if (!Eligible(c) || c.Removed || c.IsDead || c.AIController is not HumanAIController ai || GameMain.GameSession == null)
+        {
+            if (guards.Remove(c,out var previous)) previous.ReleaseCombat();
+            return null;
+        }
         EnsureSession();
         if (guards.TryGetValue(c, out var guard)) { return guard; }
         int tier = Tier(c);
@@ -273,8 +284,9 @@ internal static class GuardSystem
     {
         private static bool Prefix(AIObjectiveCombat __instance)
         {
+            bool owned = guards.TryGetValue(__instance.character,out var previous) && previous.OwnsRegistered(__instance);
             var guard = Get(__instance.character);
-            return guard == null || (guard.Visible == __instance.Enemy && guard.CanFire);
+            return guard == null ? !owned : guard.Visible == __instance.Enemy && guard.CanFire;
         }
     }
 
@@ -470,6 +482,22 @@ internal static class GuardSystem
     private static void Inspect(string[] args)
     {
         ushort id = 0;
+        if (args.Length is 1 or 2 && args[0] == "combat" && Authority && GameMain.GameSession != null)
+        {
+            EnsureSession();
+            if (args.Length == 2)
+            {
+                if (args[1] is not ("registered" or "private")) { DebugConsole.NewMessage(Usage); return; }
+                bool enable = args[1] == "registered";
+                if (RegisterCombat != enable)
+                {
+                    foreach (var controller in guards.Values) controller.ReleaseCombat();
+                    RegisterCombat = enable;
+                }
+            }
+            DebugConsole.NewMessage(RegisterCombat ? "DDACOMBAT registered" : "DDACOMBAT private");
+            return;
+        }
 #if SERVER
         if (args is ["handoffprobe", var senderId, var areaId] &&
             GameMain.Server is { ConnectedClients.Count: 0 } && GameMain.GameSession?.GameMode?.Preset == GameModePreset.Sandbox &&

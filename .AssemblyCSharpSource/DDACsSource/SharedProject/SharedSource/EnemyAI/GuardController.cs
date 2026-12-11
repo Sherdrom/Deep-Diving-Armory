@@ -25,6 +25,54 @@ internal sealed class GuardController
     private int contactNumber;
     private bool hasLoss, sameDoorway, anotherResponding;
     private AIObjectiveCombat? combat;
+    private bool registered, environmentalEmergency;
+    internal bool OwnsRegistered(AIObjectiveCombat objective) => registered && combat == objective;
+
+    internal void ReleaseCombat()
+    {
+        environmentalEmergency = false;
+        var old = combat;
+        combat = null;
+        if (old == null) return;
+        bool wasRegistered = registered;
+        registered = false;
+        var manager = old.objectiveManager;
+        if (wasRegistered) manager.Objectives.Remove(old);
+        if (guard.Removed || guard.IsDead || GameMain.GameSession == null) return;
+        if (wasRegistered)
+        {
+            if (!old.Abandon) old.Abandon = true;
+            if (manager.CurrentObjective == old) manager.SortObjectives();
+        }
+        guard.ClearInput(InputType.Shoot);
+    }
+
+    private bool NeedsSafety()
+    {
+        if (guard.IsLowInOxygen) return true;
+        var hull = guard.CurrentHull;
+        if (hull != null && (hull.FireCount > 0 || hull.LethalPressure > 0 && !guard.IsProtectedFromPressure ||
+            hull.linkedTo.Any(e => e is Hull neighbor && neighbor.FireCount > 0))) return true;
+        if (!ai.NeedsDivingGear(hull,out bool suit)) return false;
+        float air = AIObjectiveFindDivingGear.GetMinOxygen(guard);
+        return suit ? !HumanAIController.HasDivingSuit(guard,air) : !HumanAIController.HasDivingGear(guard,air);
+    }
+
+    private void UpdateRegisteredCombat(AIObjectiveManager manager, GuardAction next)
+    {
+        bool hazard = Visible != null && NeedsSafety();
+        if (Visible == null || next is not (GuardAction.Aim or GuardAction.Engage) || hazard)
+        {
+            ReleaseCombat();
+            environmentalEmergency = hazard;
+            return;
+        }
+        if (registered && combat is { Abandon: false, IsCompleted: false } && manager.Objectives.Contains(combat)) return;
+        ReleaseCombat();
+        combat = new AIObjectiveCombat(guard,Visible,AIObjectiveCombat.CombatMode.Offensive,manager);
+        manager.AddObjective(combat);
+        registered = true;
+    }
     private readonly Queue<string> history = new();
     private readonly HashSet<string> knownFaces = new(StringComparer.Ordinal);
     private int projectiles;
@@ -91,7 +139,7 @@ internal sealed class GuardController
             Cue = CueKind.LastSeen;
             clueSince = clueTime = now;
             Visible = null;
-            combat = null;
+            ReleaseCombat();
             guard.ClearInput(InputType.Shoot);
             Record(now, "lost");
         }
@@ -185,7 +233,8 @@ internal sealed class GuardController
             Duty.Route?.Observe(guard.CurrentHull, time);
             next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
         }
-        bool urgent = manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
+        if (GuardSystem.RegisterCombat) UpdateRegisteredCombat(manager,next);
+        bool urgent = environmentalEmergency || manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
         if (Trial == null && Station?.Step(observation,next,clue,urgent) is { } order) next = order;
         if (Trial == null)
             Duty?.Route?.Broadcast(next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&
@@ -204,7 +253,7 @@ internal sealed class GuardController
         }
         if (urgent)
         {
-            combat = null;
+            if (!GuardSystem.RegisterCombat) combat = null;
             return true;
         }
         if (Action == GuardAction.Guard)
@@ -215,6 +264,11 @@ internal sealed class GuardController
         }
         if (Action is GuardAction.Aim or GuardAction.Engage && Visible != null)
         {
+            if (GuardSystem.RegisterCombat)
+            {
+                combat?.TryComplete(deltaTime);
+                return false;
+            }
             combat ??= new AIObjectiveCombat(guard, Visible, AIObjectiveCombat.CombatMode.Offensive, manager);
             if (combat.Abandon || combat.IsCompleted) { combat = null; return false; }
             combat.Update(deltaTime);
@@ -272,7 +326,7 @@ internal sealed class GuardController
         return Vector2.DistanceSquared(clue.World, guard.WorldPosition) > direction.LengthSquared() &&
             Vector2.Dot(ally.AnimController.Collider.LinearVelocity, direction) > 20;
     }
-    internal bool CanFire => Action == GuardAction.Engage && Visible is { IsOnPlayerTeam: true } &&
+    internal bool CanFire => !environmentalEmergency && Action == GuardAction.Engage && Visible is { IsOnPlayerTeam: true } &&
         !ai.IsFriendly(Visible) && GuardSenses.CanSee(guard, Visible);
     private void Record(double now, string message)
     {
@@ -282,5 +336,5 @@ internal sealed class GuardController
     internal string Describe() =>
         $"id={guard.ID} N{Policy.Tier} {Action} visible={Visible?.ID ?? 0} cue={Cue} " +
         $"estimateLocal=({clue.Local.X:F0},{clue.Local.Y:F0}) projectiles={projectiles} " +
-        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} thermalRange={thermalRange:F0} scannerRange={scannerRange:F0} scanBleeding={scannedBleeding} | {string.Join(" | ", history)}";
+        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} thermalRange={thermalRange:F0} scannerRange={scannerRange:F0} scanBleeding={scannedBleeding} registered={registered} hazard={environmentalEmergency} | {string.Join(" | ", history)}";
 }

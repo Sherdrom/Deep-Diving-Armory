@@ -1,5 +1,6 @@
 """Compare mixed roles with identical native combat arbitration in all five arms."""
 import argparse
+import hashlib
 from math import comb
 from pathlib import Path
 
@@ -11,9 +12,9 @@ SEEDS = range(9600,9624)
 ARMS = {**SETTINGS,"sweep":dict(SETTINGS["station"],resident="outpost sweep")}
 TAG = "registered-physical-safety-v1"
 
-
 HOLDOUT = range(9200,9264)
 EXPERIMENT = "18f67bd552f1c7c9cfa35980669cfa0ec3e3690fb721c4cc1f2687011ffd7a4d"
+DEVELOPMENT_SHA256 = "23f5e59df2e9e6a4154803ba4b40e1cc899ee50a8a890de04905e1b99753f55f"
 RELEASE = "693e9a21a1a8e96b4db65353da9e1d93a48e011415c7b1380a8bc147e268c7f4"
 
 
@@ -22,6 +23,9 @@ def check(rows,seeds,arms,tag,assigned,build):
     if any(r["build"] != build for r in rows):
         raise ValueError("Expected the frozen server in every opening")
     for r in rows:
+        hunter = r["receipts"]["hunter"]
+        if ("route=6 " in hunter) != (r["arm"] in ("station","shipping","sweep","current")):
+            raise ValueError("Hunter route does not match the assigned policy")
         if r["arm"] == "sweep" and reply_fields(r["receipts"]["resident"],"sweep cadence squadSteps") != {
                 "sweep":1, "cadence":1, "squadSteps":0}:
             raise ValueError("Missing native receipt for the relief commander")
@@ -63,6 +67,8 @@ def main():
     if args.operation in ("confirm","previous","judge"):
         if not args.development:
             parser.error("Confirmation needs the complete frozen development cohort")
+        if hashlib.sha256(args.development.read_bytes()).hexdigest() != DEVELOPMENT_SHA256:
+            parser.error("Development records differ from the committed selection cohort")
         development = rows_at(args.development)
         check(development,SEEDS,ARMS,TAG,SEEDS,EXPERIMENT)
         candidate = select(development)
@@ -88,7 +94,7 @@ def main():
             summary(rows+previous)
             wins = winners(rows+previous)
             passed = True
-            for arm in wins.keys() - {candidate}:
+            for arm in sorted(wins.keys() - {candidate}):
                 delta,p = paired(wins,candidate,arm,len(HOLDOUT))
                 passed &= delta > 0 if arm in ("station","shipping") else delta >= .10 and p < .05/3
             print("Promotion gate passed:",passed)
