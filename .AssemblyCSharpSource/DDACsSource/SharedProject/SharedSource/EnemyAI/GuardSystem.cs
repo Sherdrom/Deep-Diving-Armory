@@ -6,11 +6,12 @@ internal static class GuardSystem
 {
     private static readonly Dictionary<Character, GuardController> guards = new();
     private static readonly ConditionalWeakTable<Item, GearState> equipment = new();
-    private sealed class GearState { internal bool NightVision, OpenMask; }
+    private sealed class GearState { internal bool NightVision, OpenMask, Scanner; }
     internal static bool HasNightVision(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.NightVision;
+    internal static bool ScannerEnabled(Item item) => equipment.TryGetValue(item,out var state) && state.Scanner;
     internal static bool HasOpenMask(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.OpenMask;
     private static readonly ConditionalWeakTable<StatusEffect, object> observedEffects = new();
-    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | raidstate IDs";
+    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | optics observer subject | raidstate IDs";
     private static readonly DebugConsole.Command command = new("ddaai", Usage, Inspect, isCheat: true);
     private static DutyAction[]? missionTable;
     private static PatrolStyle missionPatrol;
@@ -302,7 +303,8 @@ internal static class GuardSystem
                        xml.GetAttributeString("type", "").Equals("OnUse", StringComparison.OrdinalIgnoreCase);
             float range = 0;
             float smokeRange = 0;
-            string? gear = null;
+            string? gear = xml.GetAttributeString("targetitemcomponent","") == "StatusHUD" &&
+                xml.GetAttributeBool("showtexts",false) ? (xml.GetAttributeBool("drawhudwhenequipped",false) ? "ScannerOn" : "ScannerOff") : null;
             foreach (var child in xml.Elements())
             {
                 string name = child.Name.LocalName;
@@ -334,6 +336,7 @@ internal static class GuardSystem
             {
                 GearState state = equipment.GetOrCreateValue(item);
                 if (gear.StartsWith("DDA_NightVision", StringComparison.Ordinal)) { state.NightVision = gear.EndsWith("_On", StringComparison.Ordinal); }
+                else if (gear is "ScannerOn" or "ScannerOff") { state.Scanner = gear == "ScannerOn"; }
                 else { state.OpenMask = gear.EndsWith("_Open", StringComparison.Ordinal); }
             }
             if (range > 0 && guards.Count != 0)
@@ -530,6 +533,16 @@ internal static class GuardSystem
             foreach (var person in Character.CharacterList)
                 if (!person.Removed && person.HumanPrefab?.Identifier.Value == prefab && (int)person.TeamID == teamId)
                     DebugConsole.NewMessage($"DDACAST id={person.ID}");
+            return;
+        }
+        if (args is ["optics",var observerId,var subjectId] && Authority &&
+            ushort.TryParse(observerId,out ushort observer) && Entity.FindEntityByID(observer) is Character viewer &&
+            ushort.TryParse(subjectId,out ushort subject) && Entity.FindEntityByID(subject) is Character examined && GameMain.GameSession != null)
+        {
+            var scope = GuardOptics.HeldScope(viewer, powered: true);
+            float medicalRange = GuardSenses.ScannerRange(viewer);
+            var readout = GuardOptics.ReadScanner(viewer,medicalRange);
+            DebugConsole.NewMessage(FormattableString.Invariant($"DDAOPTICS medical={medicalRange:F0} scanned={readout?.ID ?? 0} bleeding={readout is { IsDead: false, Bleeding: > 0 }} scope={scope.Range:F0} scopeOnTarget={scope.Covers(viewer,examined.WorldPosition - viewer.WorldPosition)} beamRange={GuardOptics.FlashlightRangeAt(examined):F0} sight={GuardSenses.CanSee(viewer,examined)}"));
             return;
         }
         if (args.Length is >= 2 and <= 9 && args[0] == "raidstate" && Authority)

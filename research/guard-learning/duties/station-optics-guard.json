@@ -1,0 +1,616 @@
+{
+  "seed": 9902,
+  "viewer": 6543,
+  "subject": 6586,
+  "build": "4199c0afb501d0b03094e7cf466f646f785db4091d8a97cf758f9b66e040e3d4",
+  "magazine": {
+    "id": 6583,
+    "name": "5.56*45\u5f39\u5323(30)|STANAG",
+    "position": {
+      "x": 33877.496,
+      "y": 56011.633
+    },
+    "container": 6545,
+    "quality": 0,
+    "condition": 100
+  },
+  "trace": [
+    {
+      "t": 0,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=None estimateLocal=(392,444) projectiles=0 radio=0 thermalRange=0 scannerRange=0 scanBleeding=False",
+      "optics": "DDAOPTICS medical=0 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 6,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=None estimateLocal=(392,444) projectiles=0 radio=0 thermalRange=0 scannerRange=0 scanBleeding=False",
+      "optics": "DDAOPTICS medical=0 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 12,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=None estimateLocal=(392,444) projectiles=0 radio=0 thermalRange=0 scannerRange=0 scanBleeding=False",
+      "optics": "DDAOPTICS medical=0 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 18,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=None estimateLocal=(392,444) projectiles=0 radio=0 thermalRange=0 scannerRange=0 scanBleeding=False",
+      "optics": "DDAOPTICS medical=0 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 24,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=None estimateLocal=(392,444) projectiles=0 radio=0 thermalRange=0 scannerRange=0 scanBleeding=False",
+      "optics": "DDAOPTICS medical=0 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 30,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=None estimateLocal=(392,444) projectiles=0 radio=0 thermalRange=0 scannerRange=0 scanBleeding=False",
+      "optics": "DDAOPTICS medical=0 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 36,
+      "state": "DDA guards=1\nid=6543 N9 Listen visible=0 cue=Report estimateLocal=(-512,408) projectiles=0 radio=0 thermalRange=0 scannerRange=0 scanBleeding=False",
+      "optics": "DDAOPTICS medical=0 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 42,
+      "state": "DDA guards=1\nid=6543 N9 Listen visible=0 cue=Report estimateLocal=(-512,408) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 48,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Report estimateLocal=(-512,408) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 54,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Report estimateLocal=(-512,408) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 60,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Report estimateLocal=(-512,408) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 66,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Report estimateLocal=(-512,408) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 72,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Report estimateLocal=(-512,408) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 78,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Report estimateLocal=(-512,408) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 84,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Report estimateLocal=(-512,408) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 90,
+      "state": "DDA guards=1\nid=6543 N9 Listen visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 96,
+      "state": "DDA guards=1\nid=6543 N9 Listen visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 102,
+      "state": "DDA guards=1\nid=6543 N9 Listen visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 108,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 114,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 120,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 126,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 132,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 138,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 144,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 150,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 156,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 162,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 168,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 174,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 180,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 186,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 192,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 198,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 204,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 210,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 216,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 222,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 228,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 234,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 240,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 246,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 252,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 258,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 264,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 270,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 276,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 282,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 288,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 294,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 300,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 306,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 312,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 318,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 324,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 330,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 336,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 342,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 348,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 354,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 360,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 366,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 372,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 378,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 384,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 390,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 396,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 402,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 408,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    },
+    {
+      "t": 414,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=0 scopeOnTarget=False beamRange=320 sight=False"
+    },
+    {
+      "t": 420,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False",
+      "optics": "DDAOPTICS medical=3000 scanned=0 bleeding=False scope=1200 scopeOnTarget=True beamRange=320 sight=False"
+    }
+  ],
+  "exposed": [
+    {
+      "t": 3,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 6,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=Thermal estimateLocal=(-560,280) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 9,
+      "state": "DDA guards=1\nid=6543 N9 Notice visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 12,
+      "state": "DDA guards=1\nid=6543 N9 Notice visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 15,
+      "state": "DDA guards=1\nid=6543 N9 Notice visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=1200 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 18,
+      "state": "DDA guards=1\nid=6543 N9 Notice visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 21,
+      "state": "DDA guards=1\nid=6543 N9 Notice visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 24,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 27,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 30,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 33,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 36,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 39,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 42,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 45,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 48,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 51,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 54,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 57,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 60,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 63,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 66,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 69,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 72,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 75,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 78,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 81,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=0 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 84,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 87,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 90,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 93,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 96,
+      "state": "DDA guards=1\nid=6543 N9 Hold visible=0 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 99,
+      "state": "DDA guards=1\nid=6543 N9 Notice visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 102,
+      "state": "DDA guards=1\nid=6543 N9 Notice visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 105,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 108,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 111,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 114,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 117,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 120,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 123,
+      "state": "DDA guards=1\nid=6543 N9 Aim visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 126,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 129,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 132,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 135,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 138,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 141,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 144,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 147,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 150,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 153,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 156,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 159,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 162,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 165,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 168,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 171,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 174,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 177,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    },
+    {
+      "t": 180,
+      "state": "DDA guards=1\nid=6543 N9 Engage visible=6586 cue=LastSeen estimateLocal=(347,469) projectiles=1 radio=0 thermalRange=0 scannerRange=3000 scanBleeding=False"
+    }
+  ]
+}

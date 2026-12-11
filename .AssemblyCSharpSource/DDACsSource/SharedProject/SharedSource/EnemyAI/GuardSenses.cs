@@ -47,6 +47,7 @@ internal static class GuardSenses
                      target.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f;
         Item? head = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head);
         float range = smoke ? 140f : GuardSystem.HasNightVision(head) ? 2100f : VisibleRange(target);
+        if (!smoke && d2 > range * range) range = Math.Max(range,GuardOptics.FlashlightRangeAt(target));
         if (d2 > range * range) { return false; }
         if (d2 > 80 * 80)
         {
@@ -179,16 +180,32 @@ internal static class GuardSenses
         internal readonly float ThermalRange = prefab.Identifier.Value.EndsWith("_npc_thermalgoggles", StringComparison.Ordinal)
             ? prefab.ConfigElement.Element.Descendants().FirstOrDefault(e => e.Name.LocalName == "StatusHUD")?.GetAttributeFloat("range", 0f) ?? 0f
             : 0f;
+        internal readonly float ScannerRange = prefab.Identifier == "healthscanner" ? 500f :
+            prefab.ConfigElement.Element.Descendants().Any(e => e.Name.LocalName == "StatusEffect" &&
+                e.GetAttributeString("type","") == "OnUse" && e.GetAttributeBool("showtexts",false))
+            ? prefab.ConfigElement.Element.Descendants().FirstOrDefault(e => e.Name.LocalName == "StatusHUD")?.GetAttributeFloat("range",500f) ?? 0f : 0;
+        internal readonly bool IntegratedScanner = prefab.Identifier.Value.EndsWith("_npc_healthscan",StringComparison.Ordinal);
         internal readonly bool Night = prefab.Identifier.Value.EndsWith("_npc_night4", StringComparison.Ordinal);
     }
     private static readonly ConditionalWeakTable<ItemPrefab, HelmetOptics> optics = new();
+    internal static float ScannerRange(Character guard)
+    {
+        var head = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head);
+        if (head == null || head.Condition <= 0 || guard.CharacterHealth.GetAfflictionStrengthByIdentifier("blind_hard".ToIdentifier()) > 0.5f) return 0;
+        var helmet = optics.GetValue(head.Prefab,p => new HelmetOptics(p));
+        if (head.Prefab.Identifier == "healthscanner") return helmet.ScannerRange;
+        if (helmet.IntegratedScanner)
+            return head.GetComponent<CustomInterface>()?.customInterfaceElementList is { Count: 1 } controls && controls[0].State ? helmet.ScannerRange : 0;
+        return GuardSystem.ScannerEnabled(head) && head.OwnInventory?.GetItemAt(0)?.Prefab.Identifier == "deep_healthscan_helmet" ? helmet.ScannerRange : 0;
+    }
     internal static float PrepareOptics(Character guard, bool investigate)
     {
+        if (guard.CharacterHealth.GetAfflictionStrengthByIdentifier("blind_hard".ToIdentifier()) > 0.5f) return 0;
         Item? head = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head);
-        if (head == null || head.Condition <= 0) { return 0; }
+        if (head == null || head.Condition <= 0) return 0;
         var helmet = optics.GetValue(head.Prefab, p => new HelmetOptics(p));
-        if ((!helmet.Night && helmet.ThermalRange <= 0) || head.GetComponent<CustomInterface>() is not { } controls ||
-            controls.customInterfaceElementList.Count != 1) { return 0; }
+        if ((!helmet.Night && !helmet.IntegratedScanner && helmet.ThermalRange <= 0) || head.GetComponent<CustomInterface>() is not { } controls ||
+            controls.customInterfaceElementList.Count != 1) return 0;
         var toggle = controls.customInterfaceElementList[0];
         bool use = helmet.Night ? VisibleRange(guard) < 800 : investigate;
         if (toggle.State != use)
@@ -198,7 +215,8 @@ internal static class GuardSenses
             head.CreateServerEvent(controls);
 #endif
         }
-        return toggle.State && guard.CharacterHealth.GetAfflictionStrengthByIdentifier("blind_hard".ToIdentifier()) <= 0.5f ? helmet.ThermalRange : 0f;
+        if (!toggle.State) return 0;
+        return helmet.ThermalRange;
     }
-    internal static void Clear() { lightRanges.Clear(); steps.Clear(); heavySteps.Clear(); optics.Clear(); smokeClouds.Clear(); }
+    internal static void Clear() { GuardOptics.Clear(); lightRanges.Clear(); steps.Clear(); heavySteps.Clear(); optics.Clear(); smokeClouds.Clear(); }
 }

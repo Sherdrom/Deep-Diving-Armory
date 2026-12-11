@@ -38,7 +38,9 @@ internal sealed class GuardController
         Station = station;
     }
     internal bool DutyDisabled { get; set; }
-    private float lastMotion;
+    private float lastMotion, thermalRange, scannerRange;
+    private bool scannedBleeding;
+    private Item? surveyWeapon;
 
     internal GuardController(Character guard, HumanAIController ai, int tier, GuardRecording? recording)
     {
@@ -75,6 +77,10 @@ internal sealed class GuardController
     internal bool Tick(AIObjectiveManager manager, float deltaTime)
     {
         now += deltaTime;
+        // HumanAIController clears last frame's inputs before this decision. Only the same
+        // held, powered scope may contribute the observation from our previous survey input.
+        var previousAim = surveyWeapon;
+        surveyWeapon = null;
         if (Duty == null && Station?.Busy != true && Cue == CueKind.None && Visible == null) { post = GuardPlace.At(guard.Submarine, guard.WorldPosition); }
         // Check the tracked contact every tick, including ticks between wider scans.
         if (Visible != null && (!Visible.IsOnPlayerTeam || ai.IsFriendly(Visible) || !GuardSenses.CanSee(guard, Visible)))
@@ -95,7 +101,13 @@ internal sealed class GuardController
             anotherResponding = false;
             float best = float.MaxValue;
             Character? pendingContact = null;
-            float thermalRange = GuardSenses.PrepareOptics(guard, Cue != CueKind.None && now - clueTime < 5.5);
+            var scope = GuardOptics.HeldScope(guard, powered: true, previousAim);
+            float helmetRange = GuardSenses.PrepareOptics(guard, Cue != CueKind.None && now - clueTime < 5.5);
+            thermalRange = Math.Max(helmetRange,scope.Range);
+            scannerRange = GuardSenses.ScannerRange(guard);
+            var scanned = GuardOptics.ReadScanner(guard,scannerRange);
+            scannedBleeding = scanned is { IsDead: false, Bleeding: > 0 };
+            bool preferScanned = false;
             Character? heat = null;
             float nearestHeat = thermalRange * thermalRange;
             foreach (Character c in Character.CharacterList)
@@ -104,7 +116,8 @@ internal sealed class GuardController
                 float distance = Vector2.DistanceSquared(guard.WorldPosition, c.WorldPosition);
                 if (!GuardSenses.CanSee(guard, c))
                 {
-                    if (distance < nearestHeat && c.Enabled && !c.Params.HideInThermalGoggles)
+                    if (distance < nearestHeat && c.Enabled && !c.Params.HideInThermalGoggles &&
+                        (distance < helmetRange * helmetRange || scope.Covers(guard,c.WorldPosition - guard.WorldPosition)))
                     {
                         heat = c;
                         nearestHeat = distance;
@@ -115,8 +128,10 @@ internal sealed class GuardController
                 {
                     bool familiarDisguise = c.HideFace && c.Info != null && knownFaces.Contains(c.Info.DisplayName) &&
                         GameMain.NetworkMember?.ServerSettings.AllowDisguises != false && !c.IsKeyDown(InputType.Aim);
-                    if (distance < best && !ai.IsFriendly(c) && !familiarDisguise)
+                    bool priority = scannedBleeding && c == scanned;
+                    if ((priority || !preferScanned && distance < best) && !ai.IsFriendly(c) && !familiarDisguise)
                     {
+                        preferScanned = priority;
                         pendingContact = c;
                         best = distance;
                     }
@@ -239,6 +254,15 @@ internal sealed class GuardController
                 ? ((int)((now - actionSince) / 0.9) % 2 == 0 ? searchFacing : -searchFacing)
                 : destination.X - guard.WorldPosition.X;
             guard.AnimController.TargetDir = facing >= 0 ? Direction.Right : Direction.Left;
+            if (Action is GuardAction.Search or GuardAction.Hold && Cue != CueKind.None &&
+                now - clueTime < 5.5 && GuardOptics.HeldScope(guard, powered: false).Weapon is { } weapon)
+            {
+                var point = Action == GuardAction.Search
+                    ? guard.WorldPosition + new Vector2(Math.Sign(facing) * 500, 0) : destination;
+                surveyWeapon = weapon;
+                guard.CursorPosition = point - (guard.Submarine?.Position ?? Vector2.Zero);
+                guard.SetInput(InputType.Aim, hit: false, held: true);
+            }
         }
         return false;
     }
@@ -258,5 +282,5 @@ internal sealed class GuardController
     internal string Describe() =>
         $"id={guard.ID} N{Policy.Tier} {Action} visible={Visible?.ID ?? 0} cue={Cue} " +
         $"estimateLocal=({clue.Local.X:F0},{clue.Local.Y:F0}) projectiles={projectiles} " +
-        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} | {string.Join(" | ", history)}";
+        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} thermalRange={thermalRange:F0} scannerRange={scannerRange:F0} scanBleeding={scannedBleeding} | {string.Join(" | ", history)}";
 }
