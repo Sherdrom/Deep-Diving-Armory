@@ -29,6 +29,8 @@ def native_states(m, ids):
         result[int(fields["id"])] = {k: fields.get(k) == "True" for k in ("removed", "dead", "down", "captured")}
         result[int(fields["id"])]["lastattacker"] = int(fields.get("lastattacker", 0))
         result[int(fields["id"])]["hull"] = int(fields.get("hull", 0))
+        if "entrantVitalityLoss" in fields:
+            result[int(fields["id"])]["entrantVitalityLoss"] = float(fields["entrantVitalityLoss"])
     if set(result) != set(ids):
         raise RuntimeError(f"Incomplete native state: {log}")
     return result
