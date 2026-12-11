@@ -1,0 +1,194 @@
+using Barotrauma.Items.Components;
+
+namespace DDA.EnemyAI;
+
+internal static class GuardSenses
+{
+    private static readonly Dictionary<Hull, (double Until, float Range)> lightRanges = new();
+    private sealed class Footfall
+    {
+        internal int Phase, Emitted;
+        internal double Last;
+        internal Submarine? Sub;
+        internal float? LastX;
+        internal float Travel;
+    }
+    private static readonly ConditionalWeakTable<Character, Footfall> steps = new();
+
+    // Approximate recognition distance from shared simulation state. Client lightmaps and
+    // audio channels do not exist on a dedicated server.
+    private static float VisibleRange(Character target)
+    {
+        Hull? hull = target.CurrentHull;
+        if (hull == null) { return 700f; }
+        double time = GameMain.GameSession.RoundDuration;
+        if (lightRanges.TryGetValue(hull, out var cached) && cached.Until > time) { return cached.Range; }
+        Color ambient = hull.AmbientLight;
+        float brightness = Math.Max(ambient.R, Math.Max(ambient.G, ambient.B)) * (ambient.A / 65025f);
+        foreach (Powered component in Powered.PoweredList)
+        {
+            if (component is not LightComponent light || light.Item.CurrentHull != hull ||
+                !light.IsOn || light.Item.ParentInventory != null || light.Item.Condition <= 0 || light.Range <= 0) { continue; }
+            brightness = Math.Max(brightness, light.lightBrightness * light.LightColor.A / 255f);
+        }
+        float range = 320f + 1780f * Math.Clamp(brightness, 0f, 1f);
+        lightRanges[hull] = (time + 0.4, range);
+        return range;
+    }
+
+    internal static bool CanSee(Character guard, Character target)
+    {
+        if (target.Removed || !target.Enabled || target.IsIncapacitated || guard.IsIncapacitated) { return false; }
+        Vector2 delta = target.WorldPosition - guard.WorldPosition;
+        float d2 = delta.LengthSquared();
+        if (d2 > 2100 * 2100) { return false; }
+        if (guard.CharacterHealth.GetAfflictionStrengthByIdentifier("blind_hard".ToIdentifier()) > 0.5f) { return false; }
+        bool smoke = guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f ||
+                     target.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f;
+        Item? head = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head);
+        float range = smoke ? 140f : GuardSystem.HasNightVision(head) ? 2100f : VisibleRange(target);
+        if (d2 > range * range) { return false; }
+        if (d2 > 80 * 80)
+        {
+            float cosHalfAngle = 0.174f; // 160 degree forward sector.
+            if (HasObstruction(guard, head, "ObstructVision_30".ToIdentifier())) { cosHalfAngle = 0.966f; }
+            else if (HasObstruction(guard, head, "ObstructVision_45".ToIdentifier())) { cosHalfAngle = 0.924f; }
+            Vector2 facing = new(guard.AnimController.Dir, 0);
+            Vector2 aim = guard.CursorWorldPosition - guard.WorldPosition;
+            if (guard.IsKeyDown(InputType.Aim) && aim.LengthSquared() > 16) { facing = Vector2.Normalize(aim); }
+            if (Vector2.Dot(delta, facing) < MathF.Sqrt(d2) * cosHalfAngle) { return false; }
+        }
+        if (d2 > 140 * 140 && CrossesSmoke(guard.WorldPosition, delta, d2)) { return false; }
+        // Use the current sight ray. Character.CanSeeTarget caches answers across a closing door.
+        return ISpatialEntity.CheckVisibility(target.AnimController.MainLimb,
+            guard.AnimController.GetLimb(LimbType.Head) ?? guard.AnimController.MainLimb, seeThroughWindows: true);
+    }
+
+    private static bool HasObstruction(Character guard, Item? head, Identifier tag) =>
+        (head?.HasTag(tag) == true && !GuardSystem.HasOpenMask(head)) ||
+        guard.Inventory.GetItemInLimbSlot(InvSlotType.RightHand)?.HasTag(tag) == true ||
+        guard.Inventory.GetItemInLimbSlot(InvSlotType.LeftHand)?.HasTag(tag) == true;
+
+    private static readonly Dictionary<Item, float> smokeClouds = new();
+    internal static void Smoke(Item item, float effectRange) => smokeClouds[item] = effectRange * 0.5f;
+    internal static void PruneSmoke()
+    {
+        foreach (var (item, _) in smokeClouds)
+        {
+            if (item.Removed || item.ParentInventory != null) { smokeClouds.Remove(item); }
+        }
+    }
+    private static bool CrossesSmoke(Vector2 from, Vector2 delta, float lengthSquared)
+    {
+        foreach (var (item, radius) in smokeClouds)
+        {
+            if (item.Removed || item.ParentInventory != null) { continue; }
+            Vector2 offset = item.WorldPosition - from;
+            float t = Math.Clamp(Vector2.Dot(offset, delta) / lengthSquared, 0f, 1f);
+            if ((offset - t * delta).LengthSquared() < radius * radius) { return true; }
+        }
+        return false;
+    }
+
+    internal static void SampleSteps()
+    {
+        double now = GameMain.GameSession.RoundDuration;
+        foreach (Character c in Character.CharacterList)
+        {
+            if (!c.IsHuman || c.Removed || c.IsIncapacitated || !c.Enabled || c.AnimController is not HumanoidAnimController anim) { continue; }
+            int phase = Math.Sign(Math.Sin(anim.WalkPos));
+            var foot = steps.GetOrCreateValue(c);
+            bool walking = anim.OnGround && !anim.InWater && !anim.IsClimbing && Math.Abs(anim.TargetMovement.X) >= 0.08f;
+            bool landed = foot.Phase != 0 && phase != foot.Phase;
+            // UpdateStandingSimple moves the collider but omits the limb cycle. Only
+            // accumulate actual travel on the same sub; a teleport is not a stride.
+            float x = c.Position.X;
+            float dx = foot.Sub == c.Submarine && foot.LastX.HasValue ? Math.Abs(x - foot.LastX.Value) : 0f;
+            foot.Travel = anim.SimplePhysicsEnabled && walking && dx < 45f ? foot.Travel + dx : 0f;
+            if (anim.SimplePhysicsEnabled) { landed = foot.Travel >= 65f; }
+            foot.LastX = x;
+            foot.Sub = c.Submarine;
+            foot.Phase = phase;
+            if (!landed || !walking || now - foot.Last < 0.13) { continue; }
+            foot.Travel = 0;
+            foot.Emitted++;
+            foot.Last = now;
+            Item? outer = c.Inventory.GetItemInLimbSlot(InvSlotType.OuterClothes);
+            bool heavy = outer != null && heavySteps.GetValue(outer.Prefab, p => new HeavyStep(p)).Enabled;
+            GuardSystem.Emit(c, c.WorldPosition, c.CurrentHull, CueKind.Footstep, heavy ? 800f : 500f);
+        }
+    }
+    internal static string DescribeSteps(Character c) => c.AnimController is HumanoidAnimController a
+        ? $"id={c.ID} emitted={(steps.TryGetValue(c, out var foot) ? foot.Emitted : 0)} simple={a.SimplePhysicsEnabled} ground={a.OnGround} water={a.InWater} movement={a.TargetMovement.X:F2} x={c.Position.X:F0}"
+        : "No humanoid gait.";
+
+    private sealed class HeavyStep(ItemPrefab prefab)
+    {
+        internal readonly bool Enabled = prefab.ConfigElement.Element.Descendants().Any(e =>
+            e.Name.LocalName.Equals("sprite", StringComparison.OrdinalIgnoreCase) &&
+            e.GetAttributeString("sound", "").StartsWith("footstep_armor_heavy", StringComparison.OrdinalIgnoreCase));
+    }
+    private static readonly ConditionalWeakTable<ItemPrefab, HeavyStep> heavySteps = new();
+
+    internal static bool TryHear(Character guard, Vector2 position, Hull? sourceHull, CueKind kind, float range, out GuardPlace place)
+    {
+        place = default;
+        Vector2 delta = position - guard.WorldPosition;
+        float dist = delta.Length();
+        if (dist > range * (kind == CueKind.Footstep ? 3.5f : 1f)) { return false; }
+        (float multiplier, float clear) = kind == CueKind.Footstep ? FootstepHearing(guard) : (1f, 0f);
+        range *= multiplier;
+        if (dist > range) { return false; }
+        bool lowpass = guard.AnimController.HeadInWater || guard.LowPassMultiplier < 0.5f;
+        Hull? listenerHull = guard.CurrentHull;
+        bool behindDoor = sourceHull != listenerHull &&
+            (sourceHull == null || listenerHull == null ||
+             listenerHull.GetApproximateDistance(guard.WorldPosition, position, sourceHull, range) > range);
+        bool muffled = lowpass || (behindDoor && dist > clear * range);
+        // The client may still play a muffled channel. Treat faint signals as unrecognizable.
+        if (muffled && dist > range * 0.65f) { return false; }
+        float step = muffled ? 320 : 160;
+        Vector2 offset = new(MathF.Round(delta.X / step) * step, MathF.Round(delta.Y / step) * step);
+        place = GuardPlace.At(guard.Submarine, guard.WorldPosition + offset);
+        return true;
+    }
+
+    private static (float, float) FootstepHearing(Character guard)
+    {
+        if (guard.HasEquippedItem("gssh01_headset".ToIdentifier())) { return (3.5f, 0.2f); }
+        if (guard.HasEquippedItem("m32_headset".ToIdentifier())) { return (3f, 0.4f); }
+        if (guard.HasEquippedItem("walker_headset".ToIdentifier())) { return (3f, 0.5f); }
+        var id = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head)?.Prefab.Identifier.Value;
+        return id is "deep_fast_helmet_ghost_origin" or "deep_fast_helmet_ghost" ? (3.2f, 0.4f) : (1f, 0f);
+    }
+
+    // Integrated NPC T7 helmets have a single continuous equipment switch. Use its
+    // real state and range. Other optics can have different slots and activation rules.
+    private sealed class HelmetOptics(ItemPrefab prefab)
+    {
+        internal readonly float ThermalRange = prefab.Identifier.Value.EndsWith("_npc_thermalgoggles", StringComparison.Ordinal)
+            ? prefab.ConfigElement.Element.Descendants().FirstOrDefault(e => e.Name.LocalName == "StatusHUD")?.GetAttributeFloat("range", 0f) ?? 0f
+            : 0f;
+        internal readonly bool Night = prefab.Identifier.Value.EndsWith("_npc_night4", StringComparison.Ordinal);
+    }
+    private static readonly ConditionalWeakTable<ItemPrefab, HelmetOptics> optics = new();
+    internal static float PrepareOptics(Character guard, bool investigate)
+    {
+        Item? head = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head);
+        if (head == null || head.Condition <= 0) { return 0; }
+        var helmet = optics.GetValue(head.Prefab, p => new HelmetOptics(p));
+        if ((!helmet.Night && helmet.ThermalRange <= 0) || head.GetComponent<CustomInterface>() is not { } controls ||
+            controls.customInterfaceElementList.Count != 1) { return 0; }
+        var toggle = controls.customInterfaceElementList[0];
+        bool use = helmet.Night ? VisibleRange(guard) < 800 : investigate;
+        if (toggle.State != use)
+        {
+            controls.TickBoxToggled(toggle, use);
+#if SERVER
+            head.CreateServerEvent(controls);
+#endif
+        }
+        return toggle.State && guard.CharacterHealth.GetAfflictionStrengthByIdentifier("blind_hard".ToIdentifier()) <= 0.5f ? helmet.ThermalRange : 0f;
+    }
+    internal static void Clear() { lightRanges.Clear(); steps.Clear(); heavySteps.Clear(); optics.Clear(); smokeClouds.Clear(); }
+}

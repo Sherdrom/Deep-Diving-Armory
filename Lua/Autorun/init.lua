@@ -129,7 +129,7 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GateBeaconStation.lua")--�
 
 -- ==================== 服务端（AI模拟/物品生成/伤害权威均在服务端） ====================
 if SERVER or not Game.IsMultiplayer then
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua")--敌人脑子修改(含手雷逃离/后脑勺视野/随机换武器,服务端)
+    -- EnemyBattleBehavior.lua is retained as legacy source. DDA guards run the C# policy.
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GiveTalents.lua")--给予天赋(脚本内部自带服务端守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua")--压弹机和插板修理台(注册内部自带服务端守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DeepClaymoreAutoArm.lua")--敌我识别阔剑(注册内部自带服务端守卫)

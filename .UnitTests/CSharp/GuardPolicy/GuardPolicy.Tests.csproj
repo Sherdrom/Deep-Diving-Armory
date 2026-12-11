@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardPolicy.cs" Link="GuardPolicy.cs" />
+    <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSample.cs" Link="GuardSample.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,212 @@
+using Barotrauma.Items.Components;
+using FarseerPhysics;
+
+namespace DDA.EnemyAI;
+
+// A remembered place moves with its submarine. It never follows an unseen character.
+internal readonly record struct GuardPlace(Submarine? Sub, Vector2 Local)
+{
+    internal static GuardPlace At(Submarine? sub, Vector2 world) => new(sub, world - (sub?.WorldPosition ?? Vector2.Zero));
+    internal Vector2 World => Local + (Sub?.WorldPosition ?? Vector2.Zero);
+}
+
+internal sealed class GuardController
+{
+    private readonly Character guard;
+    private readonly HumanAIController ai;
+    private GuardPlace post;
+    internal readonly GuardPolicy Policy;
+    internal GuardAction Action { get; private set; }
+    internal Character? Visible { get; private set; }
+    internal CueKind Cue { get; private set; }
+    private GuardPlace clue, lastLoss;
+    private double now, clueTime = double.NegativeInfinity, clueSince, scanAt, reportAt, actionSince;
+    private float searchFacing;
+    private ushort lastSeenId;
+    private int contactNumber;
+    private bool hasLoss, sameDoorway, anotherResponding;
+    private AIObjectiveCombat? combat;
+    private readonly Queue<string> history = new();
+    private readonly HashSet<string> knownFaces = new(StringComparer.Ordinal);
+    private int projectiles;
+    private readonly GuardRecording? recording;
+
+    internal GuardController(Character guard, HumanAIController ai, int tier, GuardRecording? recording)
+    {
+        this.guard = guard;
+        this.ai = ai;
+        Policy = new GuardPolicy(tier);
+        this.recording = recording;
+        post = GuardPlace.At(guard.Submarine, guard.WorldPosition);
+        clue = post;
+    }
+
+    internal void Hear(CueKind kind, GuardPlace place)
+    {
+        if (Visible != null) { return; }
+        // A new faint step cannot erase a recent sighting or gunshot.
+        if (now - clueTime < 0.85 && kind < Cue) { return; }
+        if (kind != Cue || now - clueTime > 0.85) { clueSince = now; }
+        Cue = kind;
+        clue = place;
+        clueTime = now;
+        sameDoorway = hasLoss && Vector2.DistanceSquared(clue.World, lastLoss.World) < 220 * 220;
+    }
+
+    internal void Fired()
+    {
+        projectiles++;
+        if (projectiles == 1 || now - lastLoggedShot > 1) { Record(now, "shot"); lastLoggedShot = now; }
+    }
+    private double lastLoggedShot = double.NegativeInfinity;
+
+    internal bool Tick(AIObjectiveManager manager, float deltaTime)
+    {
+        now += deltaTime;
+        if (Cue == CueKind.None && Visible == null) { post = GuardPlace.At(guard.Submarine, guard.WorldPosition); }
+        // Check the tracked contact every tick, including ticks between wider scans.
+        if (Visible != null && (!Visible.IsOnPlayerTeam || ai.IsFriendly(Visible) || !GuardSenses.CanSee(guard, Visible)))
+        {
+            sameDoorway = hasLoss && Vector2.DistanceSquared(lastLoss.World, clue.World) < 220 * 220;
+            hasLoss = true;
+            lastLoss = clue;
+            Cue = CueKind.LastSeen;
+            clueSince = clueTime = now;
+            Visible = null;
+            combat = null;
+            guard.ClearInput(InputType.Shoot);
+            Record(now, "lost");
+        }
+        if (now >= scanAt)
+        {
+            scanAt = now + 0.12 + guard.ID % 7 * 0.009;
+            anotherResponding = false;
+            float best = float.MaxValue;
+            Character? pendingContact = null;
+            float thermalRange = GuardSenses.PrepareOptics(guard, Cue != CueKind.None && now - clueTime < 5.5);
+            Character? heat = null;
+            float nearestHeat = thermalRange * thermalRange;
+            foreach (Character c in Character.CharacterList)
+            {
+                if (c == guard || c.Removed || c.IsIncapacitated || !c.IsHuman) { continue; }
+                float distance = Vector2.DistanceSquared(guard.WorldPosition, c.WorldPosition);
+                if (!GuardSenses.CanSee(guard, c))
+                {
+                    if (distance < nearestHeat && c.Enabled && !c.Params.HideInThermalGoggles)
+                    {
+                        heat = c;
+                        nearestHeat = distance;
+                    }
+                    continue;
+                }
+                if (c.IsOnPlayerTeam && Visible == null)
+                {
+                    bool familiarDisguise = c.HideFace && c.Info != null && knownFaces.Contains(c.Info.DisplayName) &&
+                        GameMain.NetworkMember?.ServerSettings.AllowDisguises != false && !c.IsKeyDown(InputType.Aim);
+                    if (distance < best && !ai.IsFriendly(c) && !familiarDisguise)
+                    {
+                        pendingContact = c;
+                        best = distance;
+                    }
+                }
+                else if (GuardSystem.SameSquad(guard, c))
+                {
+                    if (!c.HideFace && c.Info != null) { knownFaces.Add(c.Info.DisplayName); }
+                    if (Policy.Tier >= 6 && Cue != CueKind.None && HeadingToClue(c)) { anotherResponding = true; }
+                }
+            }
+            if (Visible == null && pendingContact != null)
+            {
+                Visible = pendingContact;
+                if (lastSeenId != Visible.ID) { lastSeenId = Visible.ID; contactNumber++; }
+                Record(now, $"saw {Visible.ID}");
+            }
+            else if (Visible == null && heat != null)
+            {
+                var place = GuardPlace.At(heat.Submarine, heat.WorldPosition);
+                var cell = new Vector2(MathF.Round(place.Local.X / 280f), MathF.Round(place.Local.Y / 280f));
+                Hear(CueKind.Thermal, new GuardPlace(place.Sub, cell * 280f));
+            }
+        }
+        if (Visible != null)
+        {
+            clue = GuardPlace.At(Visible.Submarine, Visible.WorldPosition);
+            Cue = CueKind.LastSeen;
+            clueTime = now;
+        }
+        bool away = Vector2.DistanceSquared(guard.WorldPosition, post.World) > 140 * 140;
+        bool atCue = Vector2.DistanceSquared(guard.WorldPosition, clue.World) < 110 * 110;
+        var observation = new GuardObservation(now, Visible == null ? 0 : contactNumber, Cue, Math.Min(60, now - clueTime),
+            atCue, away, anotherResponding, sameDoorway, Math.Min(60, now - clueSince));
+        GuardAction next = Policy.Decide(observation);
+        recording?.Add(observation, next);
+        if (next != Action)
+        {
+            Action = next;
+            actionSince = now;
+            searchFacing = guard.AnimController.Dir;
+            Record(now, $"{Action} cue={Cue} losses={Policy.RecentLosses} ally={anotherResponding}");
+        }
+        if (Policy.Tier >= 6 && Action is GuardAction.Aim or GuardAction.Engage && now >= reportAt)
+        {
+            GuardSystem.Report(guard, clue);
+            reportAt = now + 1.25;
+        }
+        if (manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority)
+        {
+            combat = null;
+            return true;
+        }
+        if (Action == GuardAction.Guard)
+        {
+            Cue = CueKind.None;
+            // Retain native idle/patrol and life-support behavior, never its combat target selection.
+            return manager.CurrentObjective is AIObjectiveIdle or AIObjectiveFindSafety;
+        }
+        if (Action is GuardAction.Aim or GuardAction.Engage && Visible != null)
+        {
+            combat ??= new AIObjectiveCombat(guard, Visible, AIObjectiveCombat.CombatMode.Offensive, manager);
+            if (combat.Abandon || combat.IsCompleted) { combat = null; return false; }
+            combat.Update(deltaTime);
+            combat.TryComplete(deltaTime);
+            return false;
+        }
+        if (Action == GuardAction.Notice) { ai.SteeringManager.Reset(); return false; }
+        Vector2 destination = Action == GuardAction.Return ? post.World : clue.World;
+        if (Action is GuardAction.Return or GuardAction.Investigate)
+        {
+            Vector2 local = destination - (guard.Submarine?.WorldPosition ?? Vector2.Zero);
+            Vector2 sim = ConvertUnits.ToSimUnits(local);
+            if (ai.SteeringManager is IndoorsSteeringManager indoors) { indoors.SteeringSeek(sim, 1f, ai.MinGapSize); }
+            else { ai.SteeringManager.SteeringSeek(sim); }
+            return false;
+        }
+        ai.SteeringManager.Reset();
+        if (Action == GuardAction.Search || Math.Abs(destination.X - guard.WorldPosition.X) > 12)
+        {
+            ai.AutoFaceMovement = false;
+            float facing = Action == GuardAction.Search
+                ? ((int)((now - actionSince) / 0.9) % 2 == 0 ? searchFacing : -searchFacing)
+                : destination.X - guard.WorldPosition.X;
+            guard.AnimController.TargetDir = facing >= 0 ? Direction.Right : Direction.Left;
+        }
+        return false;
+    }
+    private bool HeadingToClue(Character ally)
+    {
+        Vector2 direction = clue.World - ally.WorldPosition;
+        return Vector2.DistanceSquared(clue.World, guard.WorldPosition) > direction.LengthSquared() &&
+            Vector2.Dot(ally.AnimController.Collider.LinearVelocity, direction) > 20;
+    }
+    internal bool CanFire => Action == GuardAction.Engage && Visible is { IsOnPlayerTeam: true } &&
+        !ai.IsFriendly(Visible) && GuardSenses.CanSee(guard, Visible);
+    private void Record(double now, string message)
+    {
+        if (history.Count == 20) { history.Dequeue(); }
+        history.Enqueue($"{now:F2} {message}");
+    }
+    internal string Describe() =>
+        $"id={guard.ID} N{Policy.Tier} {Action} visible={Visible?.ID ?? 0} cue={Cue} " +
+        $"estimateLocal=({clue.Local.X:F0},{clue.Local.Y:F0}) projectiles={projectiles} " +
+        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} | {string.Join(" | ", history)}";
+}

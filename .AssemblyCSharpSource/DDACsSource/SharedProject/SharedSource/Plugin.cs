@@ -20,6 +20,8 @@ public sealed class Plugin : IBarotraumaPlugin
         Network.RegisterNetworkHeaders<NetworkHeader>();
         DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
         hooks.RegisterHook<PluginRoundEndedDelegate>(RoundEnded);
+        DDA.EnemyAI.GuardSystem.Init();
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(DDA.EnemyAI.GuardSystem.Update);
         ProjectilePatches.Install(patches.GetHarmony());
         NoProjectileConsume.Install(patches.GetHarmony());
         DDA.AmmoLoading.Plugin.Init(patches.GetHarmony(), Package);
@@ -60,6 +62,7 @@ public sealed class Plugin : IBarotraumaPlugin
 
     private static void ClearRound()
     {
+        DDA.EnemyAI.GuardSystem.Clear();
         WeaponSyncFix.WeaponUseFeedback.ClearRound();
         ProjectileCollisions.ClearRound();
         NoProjectileConsume.ClearRound();
@@ -82,6 +85,7 @@ public sealed class Plugin : IBarotraumaPlugin
     public void Dispose()
     {
         ClearRound();
+        DDA.EnemyAI.GuardSystem.Dispose();
         DeepSlotExpanded.SlotRegistry.ClearForReload();
         DDA.AmmoLoading.Plugin.Dispose();
         DLCMobileBase.DLCMobileBasePlugin.Dispose();

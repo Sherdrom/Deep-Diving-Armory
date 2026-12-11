@@ -1,8 +1,14 @@
 Game = { IsMultiplayer = false }
 local strength = 0
-AfflictionHelper = { GetAffStrength = function() return strength end }
+local function silentLogger() return function() end end
+AfflictionHelper = {
+    GetAffStrength = function() return strength end,
+    CreateLogger = silentLogger,
+    CreateDebugLogger = silentLogger,
+    Static = { Identifier = function(value) return value end },
+}
 OrderPrefab = { Prefabs = {} }
-LuaUserData = { RegisterType = function() end, MakePropertyAccessible = function() end }
+LuaUserData = { RegisterType = function() end, MakePropertyAccessible = function() end, CreateEnumTable = function() return {} end }
 local update
 Hook = {
     HookMethodType = { Before = 0, After = 1 },

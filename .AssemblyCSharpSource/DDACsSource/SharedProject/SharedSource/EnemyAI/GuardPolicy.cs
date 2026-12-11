@@ -1,0 +1,62 @@
+namespace DDA.EnemyAI;
+
+internal enum GuardAction { Guard, Notice, Aim, Engage, Listen, Investigate, Search, Hold, Return }
+internal enum CueKind { None, Footstep, Thermal, Gunshot, Report, LastSeen }
+
+// These inputs can also be recorded and replayed without a game process.
+internal readonly record struct GuardObservation(double Time, int Contact, CueKind Cue, double CueAge,
+    bool AtCue, bool AwayFromPost, bool AnotherGuardResponding, bool SameDoorway, double CueDuration);
+
+internal sealed class GuardPolicy(int tier)
+{
+    internal int Tier { get; } = tier;
+    internal int RecentLosses { get; private set; }
+    internal double ContactSince { get; private set; }
+    private int contact;
+    private double lastLoss = double.NegativeInfinity;
+    private double lastContactSince;
+    private int previousContact;
+
+    internal GuardAction Decide(GuardObservation observation)
+    {
+        double now = observation.Time;
+        if (observation.Contact != 0)
+        {
+            if (contact != observation.Contact)
+            {
+                // A brief peek can preserve preparation, but every new sighting has a positive fire delay.
+                bool alreadyAiming = contact == 0 && previousContact == observation.Contact && now - lastLoss < 0.65;
+                double credit = alreadyAiming ? System.Math.Clamp(lastLoss - lastContactSince, 0, 0.15) : 0;
+                ContactSince = now - credit;
+                contact = observation.Contact;
+            }
+            double elapsed = now - ContactSince;
+            double notice = Tier < 6 ? 0.32 : 0.23;
+            double firstShot = Tier < 6 ? 0.85 : Tier < 8 ? 0.72 : 0.61;
+            if (elapsed < notice) { return GuardAction.Notice; }
+            return elapsed < firstShot ? GuardAction.Aim : GuardAction.Engage;
+        }
+
+        if (contact != 0)
+        {
+            RecentLosses = observation.SameDoorway && now - lastLoss < 12 ? RecentLosses + 1 : 1;
+            previousContact = contact;
+            lastContactSince = ContactSince;
+            contact = 0;
+            lastLoss = now;
+        }
+        double memory = Tier < 6 ? 3.5 : 5.5;
+        if (observation.Cue == CueKind.None || observation.CueAge >= memory)
+        {
+            return observation.AwayFromPost ? GuardAction.Return : GuardAction.Guard;
+        }
+        if (observation.CueDuration < 0.28 && observation.Cue != CueKind.LastSeen) { return GuardAction.Listen; }
+        bool protectPost = Tier >= 6 && observation.AnotherGuardResponding;
+        bool repeatedLure = Tier >= 8 && RecentLosses >= 2 && now - lastLoss < 12 && observation.SameDoorway;
+        if (protectPost || repeatedLure)
+        {
+            return observation.AwayFromPost ? GuardAction.Return : GuardAction.Hold;
+        }
+        return observation.AtCue ? GuardAction.Search : GuardAction.Investigate;
+    }
+}
