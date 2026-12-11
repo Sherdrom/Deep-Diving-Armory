@@ -55,7 +55,7 @@ def fixture(seed, base):
     name = list(ROOMS)[i%2]
     en, hn = bool(i & 2), bool(i & 4)
     # Disjoint triples for calibration, training and confirmation within each map/proximity stratum.
-    offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70}[base]
+    offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70, 8000: 85}[base]
     e, h, g = layouts(name)[en,hn][offset+i//8]
     return dict(layout=name, elite=e, hunter=h, goal=g, en=en, hn=hn)
 
@@ -92,10 +92,12 @@ def check_received(f, weights, initial):
         raise ValueError(f"Native handoff mismatch: {f}, {initial}, expected {expected}")
 
 
-def deploy_crew(server, f, arm, model, entrant_room=None, kit=0):
+def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None):
     cast=[("resident",RESIDENT,0,f["elite"],0),("hunter",HUNTER,0,f["hunter"],0)]
     if entrant_room is not None:
         cast.append(("entrant",ENTRANT,1,entrant_room,kit))
+    if "ordinary" in f:
+        cast.append(("ordinary","deep_grizzlies_political_commissar",0,f["ordinary"],0))
     for kind,_,team,room,item_set in [cast[1],cast[0],*cast[2:]]:
         dx=65 if team else 0
         if "DDAFIXTURE queued" not in server.command(f"ddaai fixture {kind} {item_set} {room} {dx}"):
@@ -113,6 +115,16 @@ def deploy_crew(server, f, arm, model, entrant_room=None, kit=0):
         raise RuntimeError(f"Initial positions differ from {f}")
     if any(s["down"] or s["dead"] or s["removed"] or s["lastattacker"] for s in state.values()):
         raise RuntimeError("Invalid starting roster")
+    if settings is not None:
+        for actor,(kind,*_) in zip(ids,cast):
+            if kind not in settings:
+                continue
+            command = settings[kind]
+            ack = server.command(f"ddaai duty {actor} {command}")
+            expected = "DDADUTY off" if command=="off" else f"role={command.split()[0]} "
+            if expected not in ack:
+                raise RuntimeError(ack)
+        return ids
     weights=policy(arm,model)
     for actor,role in zip(ids,("outpost","hunter")):
         setting = ("adaptive" if role=="hunter" else "on") if weights is None else "relay:"+",".join(map(str,weights))
@@ -156,7 +168,7 @@ def encounter_fixture(seed,f):
     return entrant_room,exit_room,random.Random(94163+seed).randrange(5)
 
 
-def encounter(server,seed,f,arm,model):
+def encounter(server,seed,f,arm,model,settings=None):
     room,exit_room,kit=encounter_fixture(seed,f)
     with gzip.open(MOD / "sub" / (f["layout"]+".sub")) as src:
         zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {exit_room}
@@ -164,8 +176,8 @@ def encounter(server,seed,f,arm,model):
     try:
         server.sim_time=server.call("pause_game",paused=True)["roundTime"]
         server.step_wall=0
-        ids=deploy_crew(server,f,arm,model,room,kit)
-        elite,hunter,entrant=ids
+        ids=deploy_crew(server,f,arm,model,room,kit,settings)
+        elite,hunter,entrant=ids[:3]
         judge=Judge([entrant],[elite],zone)
         prior=None
         trace=[]
@@ -183,7 +195,7 @@ def encounter(server,seed,f,arm,model):
             if end:
                 return dict(seed=seed,arm=arm,fixture=f,ids=ids,entrantRoom=room,exit=exit_room,kit=kit,
                             end=end,hunterCredit=hunter_credit,trace=trace,
-                            final=[server.command(f"ddaai duty {i}").strip() for i in ids[:2]])
+                            final=[server.command(f"ddaai duty {i}").strip() for i in ids if i!=entrant])
     finally:
         server.call("end_round")
 
@@ -337,33 +349,38 @@ def evaluate(rows, model):
     print("learned assignments", {k:sum(actions(model["weights"],g["learned"]["fixture"])==k for g in groups.values()) for k in FORCED})
 
 
+def verify_encounter(r,f):
+    seed = r["seed"]
+    if r["fixture"] != f or (r["entrantRoom"],r["exit"],r["kit"]) != encounter_fixture(seed,f):
+        raise ValueError("Invalid native encounter fixture")
+    elite,hunter,entrant = r["ids"][:3]
+    with gzip.open(MOD/"sub"/(f["layout"]+".sub")) as src:
+        zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {r["exit"]}
+    judge=Judge([entrant],[elite],zone)
+    snapshots={t:{int(k):v for k,v in state.items()} for t,state in r["trace"]}
+    last=r["trace"][-1][0]
+    if 0 not in snapshots or last>1800:
+        raise ValueError("Missing native starting state or invalid duration")
+    credit=False
+    for tick in range(0,last+1,30):
+        if tick in snapshots:
+            state=snapshots[tick]
+        p=state[entrant]
+        credit |= (p["down"] or p["dead"]) and p["lastattacker"]==hunter
+        end=judge.update(state,tick,last=tick==1800)
+        if end and tick!=last:
+            raise ValueError("Encounter continued past its terminal state")
+    if end!=r["end"] or credit!=r["hunterCredit"]:
+        raise ValueError("Recorded result differs from native trace")
+
+
 def evaluate_transfer(rows):
     groups=defaultdict(dict)
     for r in rows:
         seed,arm=r["seed"],r["arm"]
-        f=fixture(seed,TRANSFER.start)
-        if (r["fixture"]!=f or (r["entrantRoom"],r["exit"],r["kit"])!=encounter_fixture(seed,f)
-                or arm in groups[seed]):
-            raise ValueError("Invalid native encounter fixture")
-        elite,hunter,entrant=r["ids"]
-        with gzip.open(MOD/"sub"/(f["layout"]+".sub")) as src:
-            zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {r["exit"]}
-        judge=Judge([entrant],[elite],zone)
-        snapshots={t:{int(k):v for k,v in state.items()} for t,state in r["trace"]}
-        last=r["trace"][-1][0]
-        if 0 not in snapshots or last>1800:
-            raise ValueError("Missing native starting state or invalid duration")
-        credit=False
-        for tick in range(0,last+1,30):
-            if tick in snapshots:
-                state=snapshots[tick]
-            p=state[entrant]
-            credit |= (p["down"] or p["dead"]) and p["lastattacker"]==hunter
-            end=judge.update(state,tick,last=tick==1800)
-            if end and tick!=last:
-                raise ValueError("Encounter continued past its terminal state")
-        if end!=r["end"] or credit!=r["hunterCredit"]:
-            raise ValueError("Recorded result differs from native trace")
+        if arm in groups[seed]:
+            raise ValueError("Duplicate encounter")
+        verify_encounter(r,fixture(seed,TRANSFER.start))
         groups[seed][arm]=r
     if set(groups)!=set(TRANSFER) or any(set(g)!={"current","learned"} for g in groups.values()):
         raise ValueError("Incomplete mission-transfer pairs")

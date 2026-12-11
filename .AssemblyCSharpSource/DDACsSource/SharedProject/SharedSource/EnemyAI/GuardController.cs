@@ -31,6 +31,12 @@ internal sealed class GuardController
     private readonly GuardRecording? recording;
     internal GuardTrial? Trial { get; set; }
     internal GuardDutyController? Duty { get; set; }
+    internal StationDuty? Station { get; private set; }
+    internal void AssignStation(StationDuty? station)
+    {
+        Station?.Cancel("reassigned");
+        Station = station;
+    }
     internal bool DutyDisabled { get; set; }
     private float lastMotion;
 
@@ -68,7 +74,7 @@ internal sealed class GuardController
     internal bool Tick(AIObjectiveManager manager, float deltaTime)
     {
         now += deltaTime;
-        if (Duty == null && Cue == CueKind.None && Visible == null) { post = GuardPlace.At(guard.Submarine, guard.WorldPosition); }
+        if (Duty == null && Station?.Busy != true && Cue == CueKind.None && Visible == null) { post = GuardPlace.At(guard.Submarine, guard.WorldPosition); }
         // Check the tracked contact every tick, including ticks between wider scans.
         if (Visible != null && (!Visible.IsOnPlayerTeam || ai.IsFriendly(Visible) || !GuardSenses.CanSee(guard, Visible)))
         {
@@ -162,8 +168,12 @@ internal sealed class GuardController
             double time = GameMain.GameSession.RoundDuration;
             Duty.Route?.Observe(guard.CurrentHull, time);
             next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
-            Duty.Route?.Broadcast(next == GuardAction.Patrol && Duty.Relay?.Inspecting != true, time);
         }
+        bool urgent = manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
+        if (Trial == null && Station?.Step(observation,next,clue,urgent) is { } order) next = order;
+        if (Trial == null)
+            Duty?.Route?.Broadcast(next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&
+                Station?.Busy != true && Station?.Destination == null, GameMain.GameSession.RoundDuration);
         if (next != Action)
         {
             Action = next;
@@ -176,7 +186,7 @@ internal sealed class GuardController
             GuardSystem.Report(guard, clue);
             reportAt = now + 1.25;
         }
-        if (manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority)
+        if (urgent)
         {
             combat = null;
             return true;
@@ -199,12 +209,12 @@ internal sealed class GuardController
         Vector2 destination = Action switch
         {
             GuardAction.Return => Duty?.Post.World ?? post.World,
-            GuardAction.Patrol => Duty!.Destination,
+            GuardAction.Patrol => Station?.WaypointPosition ?? Duty!.Destination,
             _ => clue.World
         };
         if (Action is GuardAction.Return or GuardAction.Investigate or GuardAction.Patrol)
         {
-            if (Duty != null) { ai.AutoFaceMovement = true; }
+            if (Duty != null || Station?.Destination != null) { ai.AutoFaceMovement = true; }
             Submarine? targetSub = Action switch
             {
                 GuardAction.Return => Duty != null ? Duty.Post.Sub : post.Sub,

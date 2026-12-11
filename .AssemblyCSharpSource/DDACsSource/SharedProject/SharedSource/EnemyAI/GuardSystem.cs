@@ -15,6 +15,7 @@ internal static class GuardSystem
     private static DutyAction[]? missionTable;
     private static PatrolStyle missionPatrol;
     private static HandoffPolicy? missionHandoff;
+    private static bool useRoundDefaults, stationMode;
     private static bool recordNext;
     private static GuardRecording? recording;
     private static GameSession? session;
@@ -36,6 +37,8 @@ internal static class GuardSystem
         missionTable = null;
         missionPatrol = PatrolStyle.Original;
         missionHandoff = null;
+        useRoundDefaults = true;
+        stationMode = false;
         guards.Clear();
         equipment.Clear();
         GuardSenses.Clear();
@@ -51,6 +54,16 @@ internal static class GuardSystem
         if (GameMain.GameSession == null) { return; }
         if (GameMain.GameSession.RoundDuration >= nextPrune)
         {
+            if (useRoundDefaults && (GameMain.GameSession.Campaign != null || GameMain.GameSession.GameMode?.Preset == GameModePreset.Mission))
+            {
+                useRoundDefaults = false;
+                if (LoadDutyNetwork("adaptive") is { } network)
+                {
+                    missionTable = DutyObservation.Policy(network);
+                    missionPatrol = PatrolStyle.Learned;
+                    stationMode = true;
+                }
+            }
             foreach (var pair in guards)
             {
                 if (pair.Key.Removed || pair.Key.IsDead || !Eligible(pair.Key)) { guards.Remove(pair.Key); }
@@ -59,9 +72,18 @@ internal static class GuardSystem
             {
                 foreach (var (c, controller) in guards)
                 {
-                    if (!controller.DutyDisabled && controller.Duty == null && controller.Trial == null && c.CurrentHull != null &&
-                        MissionDuty(c) is bool hunter) controller.Duty = new(c, hunter, missionTable,
-                            controller.Policy.Tier >= 8 ? missionPatrol : PatrolStyle.Original,
+                    if (controller.DutyDisabled || controller.Duty != null || controller.Station != null ||
+                        controller.Trial != null || c.CurrentHull == null || MissionDuty(c) is not bool hunter) continue;
+                    StationRole role = hunter ? StationRole.Hunter : StationRole.Outpost;
+                    if (stationMode)
+                    {
+                        string id = c.HumanPrefab.Identifier.Value;
+                        if (!hunter && !id.EndsWith("_elite",StringComparison.Ordinal) && !id.EndsWith("_leader",StringComparison.Ordinal))
+                            role = StationRole.Ordinary;
+                        controller.AssignStation(new(c,role,SpawnMission(c)));
+                    }
+                    if (role != StationRole.Ordinary)
+                        controller.Duty = new(c, hunter, missionTable, controller.Policy.Tier >= 8 ? missionPatrol : PatrolStyle.Original,
                             controller.Policy.Tier >= 8 ? missionHandoff : null);
                 }
             }
@@ -155,6 +177,27 @@ internal static class GuardSystem
     }
     internal static WifiComponent? Radio(Character c) => ChatMessage.CanUseRadio(c, out var radio) &&
         radio.Item.Condition > 0 ? radio : null;
+    internal static StationDuty? FindStationPartner(StationDuty caller, Hull room)
+    {
+        StationDuty? best = null;
+        float lowest = float.MaxValue;
+        foreach (var (c,guard) in guards)
+        {
+            if (guard.Station is not { } peer || guard.Visible != null || guard.Trial != null ||
+                !peer.CanAnswer(caller,room)) continue;
+            // Each reachable volunteer bids with the room it currently occupies.
+            var here = c.CurrentHull!.WorldPosition;
+            float distance = Vector2.DistanceSquared(here,room.WorldPosition);
+            if (peer.Role == StationRole.Ordinary)
+                distance = Math.Min(distance,Vector2.DistanceSquared(here,caller.Actor.CurrentHull!.WorldPosition));
+            if (distance < lowest || distance == lowest && c.ID < best!.Actor.ID)
+            {
+                lowest = distance;
+                best = peer;
+            }
+        }
+        return best;
+    }
     internal static bool OfferHandoff(Character from, GuardHandoff origin, Hull room, bool near, int number)
     {
         if (Radio(from) is not { } sender) return false;
@@ -320,7 +363,7 @@ internal static class GuardSystem
     }
     private static GuardNetwork? LoadDutyNetwork(string setting)
     {
-        if (setting is not ("on" or "route" or "survey" or "adaptive") && HandoffPolicy.Parse(setting) == null)
+        if (setting is not ("on" or "route" or "survey" or "adaptive" or "station") && HandoffPolicy.Parse(setting) == null)
             return GuardNetwork.Load(setting, 8) ?? GuardNetwork.Load(setting, 7) ?? GuardNetwork.Load(setting);
         using var stream = typeof(GuardSystem).Assembly.GetManifestResourceStream("DDA.MissionDutyWeights");
         if (stream == null) return null;
@@ -335,23 +378,26 @@ internal static class GuardSystem
         {
             "route" => PatrolStyle.Coordinated,
             "survey" => PatrolStyle.Survey,
-            "adaptive" => PatrolStyle.Learned,
+            "adaptive" or "station" => PatrolStyle.Learned,
             _ when HandoffPolicy.Parse(setting) != null => PatrolStyle.Learned,
             _ => PatrolStyle.Original
         };
-        const string help = "ddaai duties on|off|route|survey|adaptive|relay:H0,H1,H2,E0,E1,E2|WEIGHTS / ddaai duty ID [off] or [hunter|outpost|auto POLICY]";
+        const string help = "ddaai duties station|on|off|route|survey|adaptive|relay:H0,H1,H2,E0,E1,E2|WEIGHTS / ddaai duty ID [off] or [hunter|outpost|ordinary|auto POLICY]";
         if (!Authority || GameMain.GameSession == null) { DebugConsole.NewMessage(help); return; }
         EnsureSession();
         if (args is ["duties", var setting])
         {
             var network = LoadDutyNetwork(setting);
             if (setting != "off" && network == null) { DebugConsole.NewMessage(help); return; }
+            useRoundDefaults = false;
+            stationMode = setting == "station";
             missionTable = network == null ? null : DutyObservation.Policy(network);
             missionPatrol = Style(setting);
             missionHandoff = HandoffPolicy.Parse(setting);
             foreach (var pair in guards.ToArray())
             {
                 pair.Value.Duty = null;
+                pair.Value.AssignStation(null);
                 pair.Value.DutyDisabled = false;
                 if (!Eligible(pair.Key) || (missionTable == null && Tier(pair.Key) == 0)) guards.Remove(pair.Key);
             }
@@ -362,13 +408,15 @@ internal static class GuardSystem
             Get(c) is not { } g) { DebugConsole.NewMessage(help); return; }
         if (args.Length == 2)
         {
-            DebugConsole.NewMessage(g.Duty is { } duty ? $"{duty.Describe()} mission={SpawnMission(c) ?? "none"}" : "DDADUTY off");
+            if (g.Duty == null && g.Station == null) { DebugConsole.NewMessage("DDADUTY off"); return; }
+            string status = g.Duty?.Describe() ?? "DDADUTY role=ordinary";
+            DebugConsole.NewMessage($"{status}{g.Station?.Describe()} mission={SpawnMission(c) ?? "none"}");
             return;
         }
-        if (args is [_, _, "off"]) { g.DutyDisabled = true; g.Duty = null; DebugConsole.NewMessage("DDADUTY off"); return; }
+        if (args is [_, _, "off"]) { g.DutyDisabled = true; g.Duty = null; g.AssignStation(null); DebugConsole.NewMessage("DDADUTY off"); return; }
         if (args is [_, _, var role, var policy] && c.CurrentHull != null)
         {
-            bool? hunter = role switch { "auto" => MissionDuty(c), "hunter" => true, "outpost" => false, _ => null };
+            bool? hunter = role switch { "auto" => MissionDuty(c), "hunter" => true, "outpost" => false, "ordinary" when policy == "station" => false, _ => null };
             DutyAction[]? table = policy switch
             {
                 "follow" => Enumerable.Repeat(DutyAction.Follow, 64).ToArray(),
@@ -380,9 +428,10 @@ internal static class GuardSystem
             {
                 g.Trial = null;
                 g.DutyDisabled = false;
-                g.Duty = new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
+                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c)) : null);
+                g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
                     g.Policy.Tier >= 8 ? HandoffPolicy.Parse(policy) : null);
-                DebugConsole.NewMessage(g.Duty.Describe());
+                DebugConsole.NewMessage((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());
                 return;
             }
         }
@@ -409,7 +458,7 @@ internal static class GuardSystem
         }
         // Paired dedicated trials spawn every participant in place with a specified stock item set
         // before the first update. A random lobby spawn can leak a sighting before the trial starts.
-        if (args is ["fixture", "hunter" or "entrant" or "resident", var kit, var hullId, var dx] &&
+        if (args is ["fixture", "hunter" or "entrant" or "resident" or "ordinary", var kit, var hullId, var dx] &&
             GameMain.Server is { } server && !server.ConnectedClients.Any() && GameMain.GameSession != null &&
             ushort.TryParse(hullId,out ushort fixtureId) && Entity.FindEntityByID(fixtureId) is Hull room &&
             int.TryParse(kit,out int set) && int.TryParse(dx,out int spawnOffset) && Math.Abs((long)spawnOffset) < room.Rect.Width/2)
@@ -419,6 +468,7 @@ internal static class GuardSystem
             {
                 "hunter" => NPCSet.Get("deep_grizzlies_elite".ToIdentifier(),"deep_grizzlies_hunter_elite".ToIdentifier()),
                 "resident" => NPCSet.Get("deep_grizzlies_elite".ToIdentifier(),"deep_grizzlies_political_commissar_elite".ToIdentifier()),
+                "ordinary" => NPCSet.Get("deep_grizzlies".ToIdentifier(),"deep_grizzlies_political_commissar".ToIdentifier()),
                 _ => NPCSet.Get("deep_pirate".ToIdentifier(),"deep_pirate_soldier".ToIdentifier())
             };
             if (fixturePrefab == null || (uint)set >= fixturePrefab.ItemSets.Count) return;

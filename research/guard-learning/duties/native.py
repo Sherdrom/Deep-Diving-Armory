@@ -256,15 +256,20 @@ def mission_smoke(m):
         for seed in range(6930, 6938):
             start(m, "deep_frozen_armory", seed, "mission")
             try:
-                if "DDADUTY enabled" not in m.command("ddaai duties on"):
-                    raise RuntimeError("Mission duties did not enable")
                 m.step(180)
                 candidates = re.findall(r"id=(\d+) N[89] ", m.command("ddaai"))
-                for actor in candidates:
-                    assignment = m.command(f"ddaai duty {actor}")
-                    if "role=outpost " in assignment and "mission=deep_destory_" in assignment:
-                        print("Native mission garrison", seed, actor, assignment, flush=True)
-                        return
+                assignments = [m.command(f"ddaai duty {actor}") for actor in candidates]
+                if any("mission=deep_destory_" in a for a in assignments):
+                    for role in ("outpost", "ordinary"):
+                        print("Default mission duty", seed, next(a for a in assignments if f"role={role} " in a), flush=True)
+                    # Spawn the actual contract template in this mission; the event's player condition is tested separately.
+                    hunter = spawn_prefab(m, "deep_ghost_elite", "deep_ghost_hunter_elite", 0)
+                    m.step(120)
+                    assignment = m.command(f"ddaai duty {hunter}")
+                    if "role=hunter " not in assignment or "station=Hunter" not in assignment:
+                        raise RuntimeError(assignment)
+                    print("Default contract template", assignment, flush=True)
+                    return
                 print("No high-tier garrison in mission fixture", seed, flush=True)
             finally:
                 m.call("end_round")

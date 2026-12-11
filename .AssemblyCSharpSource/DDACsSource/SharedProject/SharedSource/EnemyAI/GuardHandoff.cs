@@ -42,12 +42,14 @@ internal sealed class GuardHandoff(Character actor, bool hunter, HandoffPolicy p
         until = Now + 12;
         inspect = check;
         decision = check ? 1 : 0;
-        if (check)
-            waypoint = WayPoint.WayPointList.Where(w => w.CurrentHull == room && w.SpawnType == SpawnType.Path && !w.IsDisabled)
+        if (check) waypoint = CheckPoint(room)?.WorldPosition ?? room.WorldPosition;
+    }
+
+    internal static WayPoint? CheckPoint(Hull room) =>
+            WayPoint.WayPointList.Where(w => w.CurrentHull == room && w.SpawnType == SpawnType.Path && !w.IsDisabled)
                 .OrderBy(w => w.Ladders != null || w.ConnectedGap != null)
                 .ThenBy(w => Vector2.DistanceSquared(w.WorldPosition,room.WorldPosition))
-                .FirstOrDefault()?.WorldPosition ?? room.WorldPosition;
-    }
+                .FirstOrDefault();
 
     internal void Offer(GuardPlace area)
     {
