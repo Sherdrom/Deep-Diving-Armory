@@ -1,6 +1,6 @@
 namespace DeepDivingArmory;
 
-internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase }
+internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice }
 
 public sealed class Plugin : IBarotraumaPlugin
 {
@@ -27,12 +27,18 @@ public sealed class Plugin : IBarotraumaPlugin
 #if CLIENT
         hooks.RegisterHook<PluginRoundStartedDelegate>(_ => PatchOptionalMods());
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerUI.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerServer.Update);
+        hooks.RegisterHook<PluginHandleEscapeKeyDelegate>(RecyclerMerchant.RecyclerUI.HandleEscape);
+        RecyclerMerchant.RecyclerUI.Init();
         PluginSettings.Register(Package, PluginServiceProvider.GetService<ISettingsService>());
         DeepVisionPatch.DeepVisionPatch.RegisterActions(PluginServiceProvider.GetService<IStatusEffectService>());
         ThermalVisablePatch.ThermalVisablePatch.Register();
         WeaponSyncFix.WeaponUseFeedback.Register();
 #else
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(EntitySpawnerBudget.Plugin.OnUpdate);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerServer.Update);
+        RecyclerMerchant.RecyclerServer.Init();
         hooks.RegisterHook<PluginClientJoinedRoundDelegate>(ThermalVisablePatch.ThermalVisablePatch.SyncClient);
 #endif
     }
@@ -74,8 +80,11 @@ public sealed class Plugin : IBarotraumaPlugin
         DDA.AmmoLoading.ManualMagazineLoading.ResetClient();
         ThermalVisablePatch.ThermalVisablePatch.ClearRound();
         global::MissionEnemyRadar.EnemyRadar.Clear();
+        RecyclerMerchant.RecyclerUI.ClearRound();
+        RecyclerMerchant.RecyclerServer.ClearRound();
 #else
         EntitySpawnerBudget.Plugin.ClearRound();
+        RecyclerMerchant.RecyclerServer.Reset();
 #endif
     }
 

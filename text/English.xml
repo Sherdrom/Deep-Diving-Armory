@@ -6852,4 +6852,69 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
   <dda.ammoloader.dragorder>Drag the name to reorder</dda.ammoloader.dragorder>
   <deep-diving-armory.missionenemyradar.displayname>Show Last Remaining Enemies in Combat Zone</deep-diving-armory.missionenemyradar.displayname>
   <deep-diving-armory.missionenemyradar.tooltip>When 2 or fewer enemies remain in the combat zone, indicate their positions.</deep-diving-armory.missionenemyradar.tooltip>
+  <deep-recycler.title>Recycling Specialist</deep-recycler.title>
+  <deep-recycler.unlock.prompt>Spend 1 SSD to unlock the equipment recycling service?</deep-recycler.unlock.prompt>
+  <deep-recycler.unlock.denied>Sorry, you do not have enough SSDs.</deep-recycler.unlock.denied>
+  <deep-recycler.unlock.yes>Yes</deep-recycler.unlock.yes>
+  <deep-recycler.unlock.no>No</deep-recycler.unlock.no>
+  <deep-recycler.msg.collected>Collected [count] item(s).</deep-recycler.msg.collected>
+  <deep-recycler.msg.nothing>No collectable relic bags in the outpost.</deep-recycler.msg.nothing>
+  <deep-recycler.msg.sold>Sold all recycled items for [amount] marks.</deep-recycler.msg.sold>
+  <deep-recycler.msg.soldrow>Sold [count] items for [amount] marks.</deep-recycler.msg.soldrow>
+  <deep-recycler.msg.taken.immediate>Took [count] item(s).</deep-recycler.msg.taken.immediate>
+  <deep-recycler.msg.taken.toship>[count] item(s) crated and sent to the cargo hold.</deep-recycler.msg.taken.toship>
+  <deep-recycler.msg.taken.partial>Inventory full: took only [count]/[requested] item(s).</deep-recycler.msg.taken.partial>
+  <deep-recycler.msg.nooutpost>The recycling service can only be used at outposts.</deep-recycler.msg.nooutpost>
+  <deep-recycler.msg.notunlocked>The equipment recycling service is not unlocked.</deep-recycler.msg.notunlocked>
+  <deep-recycler.msg.cratefailed>No usable cargo spawn point found. Make sure your submarine is present.</deep-recycler.msg.cratefailed>
+  <deep-recycler.sell.confirm>Sell all recycled items? You will receive [amount] marks.</deep-recycler.sell.confirm>
+  <deep-recycler.msg.loading>Synchronizing recycling data...</deep-recycler.msg.loading>
+  <deep-recycler.msg.listempty>No recycled items here yet.</deep-recycler.msg.listempty>
+  <deep-recycler.side.title>Enemy Gear</deep-recycler.side.title>
+  <deep-recycler.side.title.player>Player Gear</deep-recycler.side.title.player>
+  <deep-recycler.side.info>[kinds] kind(s), [total] item(s).</deep-recycler.side.info>
+  <deep-recycler.side.hint>Automatically collects gear from deep enemy relic bags in the outpost (bags appear after the corpse despawns). Click a row to pick an amount and take, sell, or crate it.</deep-recycler.side.hint>
+  <deep-recycler.side.hint.player>Player gear is collected immediately on death and stored per player name. Player gear cannot be sold.</deep-recycler.side.hint.player>
+  <deep-recycler.mode.enemy>Enemy Gear</deep-recycler.mode.enemy>
+  <deep-recycler.mode.player>Player Gear</deep-recycler.mode.player>
+  <deep-recycler.player.title>Player</deep-recycler.player.title>
+  <deep-recycler.player.confirm>Pay [price] marks to unlock player gear recycling?</deep-recycler.player.confirm>
+  <deep-recycler.msg.playerunlocked>Player gear recycling unlocked.</deep-recycler.msg.playerunlocked>
+  <deep-recycler.msg.playerunlockdenied>Not enough marks to unlock player gear recycling.</deep-recycler.msg.playerunlockdenied>
+  <deep-recycler.msg.playernosell>Player gear cannot be sold.</deep-recycler.msg.playernosell>
+  <deep-recycler.btn.collect>Collect items on the ground</deep-recycler.btn.collect>
+  <deep-recycler.btn.sell>Sell all items</deep-recycler.btn.sell>
+  <deep-recycler.btn.auto>Auto collect</deep-recycler.btn.auto>
+  <deep-recycler.btn.close>Close</deep-recycler.btn.close>
+  <deep-recycler.state.on>On</deep-recycler.state.on>
+  <deep-recycler.state.off>Off</deep-recycler.state.off>
+  <deep-recycler.take.header>Take [item] (stored: [count])</deep-recycler.take.header>
+  <deep-recycler.take.amount>Amount</deep-recycler.take.amount>
+  <deep-recycler.take.max>Max</deep-recycler.take.max>
+  <deep-recycler.take.immediate>Take now</deep-recycler.take.immediate>
+  <deep-recycler.take.sell>Sell</deep-recycler.take.sell>
+  <deep-recycler.take.price>Sell price: [total] marks ([count] pcs)</deep-recycler.take.price>
+  <deep-recycler.row.condition>Cond. [value]%</deep-recycler.row.condition>
+  <deep-recycler.search.hint>Search item name</deep-recycler.search.hint>
+  <deep-recycler.sort.name>Name</deep-recycler.sort.name>
+  <deep-recycler.sort.count>Count</deep-recycler.sort.count>
+  <deep-recycler.sort.price>Price</deep-recycler.sort.price>
+  <deep-recycler.msg.soldzero>This item has no store price and cannot be sold.</deep-recycler.msg.soldzero>
+  <deep-recycler.msg.nothingsellable>Nothing in storage can be sold (items with a price of 0 are not sold).</deep-recycler.msg.nothingsellable>
+  <deep-recycler.take.toship>Send to ship</deep-recycler.take.toship>
+  <deep-recycler.take.cancel>Cancel</deep-recycler.take.cancel>
+  <deep-recycler.take.addcart>Add to Cart</deep-recycler.take.addcart>
+  <deep-recycler.cart.title>Cart: [kinds] type(s) / [count] item(s)</deep-recycler.cart.title>
+  <deep-recycler.cart.take>Take</deep-recycler.cart.take>
+  <deep-recycler.cart.ship>Ship</deep-recycler.cart.ship>
+  <deep-recycler.cart.clear>Clear</deep-recycler.cart.clear>
+  <deep-recycler.cart.take.confirm>Take [kinds] type(s) / [count] item(s) from the cart into your inventory?</deep-recycler.cart.take.confirm>
+  <deep-recycler.cart.ship.confirm>Send [kinds] type(s) / [count] item(s) from the cart to the ship?</deep-recycler.cart.ship.confirm>
+  <deep-recycler.msg.cartempty>The cart is empty. Click an item to add it to the cart first.</deep-recycler.msg.cartempty>
+  <deep-recycler.cat.all>All</deep-recycler.cat.all>
+  <deep-recycler.cat.weapon>Weapons</deep-recycler.cat.weapon>
+  <deep-recycler.cat.medical>Medical</deep-recycler.cat.medical>
+  <deep-recycler.cat.material>Materials</deep-recycler.cat.material>
+  <deep-recycler.cat.equipment>Equipment</deep-recycler.cat.equipment>
+  <deep-recycler.cat.other>Other</deep-recycler.cat.other>
 </infotexts>

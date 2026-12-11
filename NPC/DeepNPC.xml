@@ -12,5 +12,17 @@
         <Item identifier="deep_9x19_virtual_15_usp" amount="2" equip="false"/>
       </ItemSet>
     </npc>
+    <npc identifier="deep_recycler" job="watchman" spawnpointtags="shop" aimspeed="50" healthmultiplier="3" campaigninteractiontype="Store" behavior="StayInHull">
+      <ItemSet commonness="1">
+        <Item identifier="idcard" equip="true"/>
+        <Item identifier="baseballcap" equip="true"/>
+        <Item identifier="crewchiefclothes" equip="true"/>
+        <Item identifier="wrench" equip="true"/>
+        <Item identifier="screwdriver" equip="true"/>
+        <Item identifier="divingmask">
+          <Item identifier="oxygentank" />
+        </Item>
+      </ItemSet>
+    </npc>
   </npcset>
 </npcsets>

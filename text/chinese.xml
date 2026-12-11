@@ -4706,4 +4706,69 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
   <dda.ammoloader.dragorder>拖动名称调整顺序</dda.ammoloader.dragorder>
   <deep-diving-armory.missionenemyradar.displayname>交战区最后剩余敌人显示</deep-diving-armory.missionenemyradar.displayname>
   <deep-diving-armory.missionenemyradar.tooltip>当交战区敌人小于等于2时，提示其位置</deep-diving-armory.missionenemyradar.tooltip>
+  <deep-recycler.title>回收专员</deep-recycler.title>
+  <deep-recycler.unlock.prompt>是否消耗1个固态硬盘（SSD）解锁装备回收功能？</deep-recycler.unlock.prompt>
+  <deep-recycler.unlock.denied>抱歉，你没有足够的固态硬盘（SSD）</deep-recycler.unlock.denied>
+  <deep-recycler.unlock.yes>是</deep-recycler.unlock.yes>
+  <deep-recycler.unlock.no>否</deep-recycler.unlock.no>
+  <deep-recycler.msg.collected>已回收 [count] 件物品</deep-recycler.msg.collected>
+  <deep-recycler.msg.nothing>哨站内没有可回收的遗物袋</deep-recycler.msg.nothing>
+  <deep-recycler.msg.sold>已贩卖全部回收物品，获得 [amount] 马克</deep-recycler.msg.sold>
+  <deep-recycler.msg.soldrow>已贩卖 [count] 件物品，获得 [amount] 马克</deep-recycler.msg.soldrow>
+  <deep-recycler.msg.taken.immediate>已取出 [count] 件物品</deep-recycler.msg.taken.immediate>
+  <deep-recycler.msg.taken.toship>已将 [count] 件物品装箱送至货舱</deep-recycler.msg.taken.toship>
+  <deep-recycler.msg.taken.partial>背包已满，仅取出了 [count]/[requested] 件物品</deep-recycler.msg.taken.partial>
+  <deep-recycler.msg.nooutpost>只能在哨站内使用回收功能</deep-recycler.msg.nooutpost>
+  <deep-recycler.msg.notunlocked>装备回收功能尚未解锁</deep-recycler.msg.notunlocked>
+  <deep-recycler.msg.cratefailed>未找到可用的货物生成点，请确认你的潜艇在场</deep-recycler.msg.cratefailed>
+  <deep-recycler.sell.confirm>确定要贩卖全部回收物品吗？预计获得 [amount] 马克。</deep-recycler.sell.confirm>
+  <deep-recycler.msg.loading>正在同步回收数据...</deep-recycler.msg.loading>
+  <deep-recycler.msg.listempty>这里还没有回收的物品</deep-recycler.msg.listempty>
+  <deep-recycler.side.title>敌人装备</deep-recycler.side.title>
+  <deep-recycler.side.title.player>玩家装备</deep-recycler.side.title.player>
+  <deep-recycler.side.info>共 [kinds] 类，[total] 件物品</deep-recycler.side.info>
+  <deep-recycler.side.hint>自动回收哨站内深潜敌人遗物袋中的装备（尸体消失后才会产生遗物袋）。点击物品行可选择数量，立即获得、贩卖或装箱送回货舱。</deep-recycler.side.hint>
+  <deep-recycler.side.hint.player>玩家死亡后装备会被立即回收，按玩家名称分类存放。玩家装备禁止贩卖。</deep-recycler.side.hint.player>
+  <deep-recycler.mode.enemy>敌人装备</deep-recycler.mode.enemy>
+  <deep-recycler.mode.player>玩家装备</deep-recycler.mode.player>
+  <deep-recycler.player.title>玩家名称</deep-recycler.player.title>
+  <deep-recycler.player.confirm>支付 [price] 马克解锁玩家装备回收？</deep-recycler.player.confirm>
+  <deep-recycler.msg.playerunlocked>玩家装备回收已解锁</deep-recycler.msg.playerunlocked>
+  <deep-recycler.msg.playerunlockdenied>马克不足，无法解锁玩家装备回收</deep-recycler.msg.playerunlockdenied>
+  <deep-recycler.msg.playernosell>玩家装备禁止贩卖</deep-recycler.msg.playernosell>
+  <deep-recycler.btn.collect>回收地上物品</deep-recycler.btn.collect>
+  <deep-recycler.btn.sell>贩卖所有物品</deep-recycler.btn.sell>
+  <deep-recycler.btn.auto>周期回收</deep-recycler.btn.auto>
+  <deep-recycler.btn.close>关闭</deep-recycler.btn.close>
+  <deep-recycler.state.on>开启</deep-recycler.state.on>
+  <deep-recycler.state.off>关闭</deep-recycler.state.off>
+  <deep-recycler.take.header>取出 [item]（库存 [count] 件）</deep-recycler.take.header>
+  <deep-recycler.take.amount>数量</deep-recycler.take.amount>
+  <deep-recycler.take.max>最大</deep-recycler.take.max>
+  <deep-recycler.take.immediate>立即获得</deep-recycler.take.immediate>
+  <deep-recycler.take.sell>贩卖</deep-recycler.take.sell>
+  <deep-recycler.take.price>贩卖价格：[total] 马克（[count] 件）</deep-recycler.take.price>
+  <deep-recycler.row.condition>耐久 [value]%</deep-recycler.row.condition>
+  <deep-recycler.search.hint>搜索物品名称</deep-recycler.search.hint>
+  <deep-recycler.sort.name>名称</deep-recycler.sort.name>
+  <deep-recycler.sort.count>数量</deep-recycler.sort.count>
+  <deep-recycler.sort.price>价格</deep-recycler.sort.price>
+  <deep-recycler.msg.soldzero>该物品没有商店价格，无法贩卖</deep-recycler.msg.soldzero>
+  <deep-recycler.msg.nothingsellable>库存中没有可贩卖的物品（价格为 0 的物品不会被贩卖）</deep-recycler.msg.nothingsellable>
+  <deep-recycler.take.toship>送回至船</deep-recycler.take.toship>
+  <deep-recycler.take.cancel>取消</deep-recycler.take.cancel>
+  <deep-recycler.take.addcart>加入购物车</deep-recycler.take.addcart>
+  <deep-recycler.cart.title>购物车：[kinds] 类 / [count] 件</deep-recycler.cart.title>
+  <deep-recycler.cart.take>获得</deep-recycler.cart.take>
+  <deep-recycler.cart.ship>送回</deep-recycler.cart.ship>
+  <deep-recycler.cart.clear>清空</deep-recycler.cart.clear>
+  <deep-recycler.cart.take.confirm>确定要取出购物车中的 [kinds] 类 / [count] 件物品到背包吗？</deep-recycler.cart.take.confirm>
+  <deep-recycler.cart.ship.confirm>确定要把购物车中的 [kinds] 类 / [count] 件物品送回至船吗？</deep-recycler.cart.ship.confirm>
+  <deep-recycler.msg.cartempty>购物车是空的，请先点击物品加入购物车</deep-recycler.msg.cartempty>
+  <deep-recycler.cat.all>全部</deep-recycler.cat.all>
+  <deep-recycler.cat.weapon>武器</deep-recycler.cat.weapon>
+  <deep-recycler.cat.medical>医疗</deep-recycler.cat.medical>
+  <deep-recycler.cat.material>材料</deep-recycler.cat.material>
+  <deep-recycler.cat.equipment>装备</deep-recycler.cat.equipment>
+  <deep-recycler.cat.other>其他</deep-recycler.cat.other>
 </infotexts>
