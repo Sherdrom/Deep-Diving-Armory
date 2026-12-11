@@ -13,6 +13,26 @@ def count(sample, name):
     return int(re.search(rf"\b{name}=(\d+)", sample["state"])[1])
 
 
+def verify_authored(rows):
+    battleground = "deep_meet_on_the_battleground"
+    expected = {(battleground, i) for i in (55, 112, 131, 212)} | {("deep_close_combat_4", 189)}
+    assert len(rows) == len(expected) and {(r["layout"], r["id"]) for r in rows} == expected
+    for row in rows:
+        pane = row["id"]
+        fragile = row["layout"] == battleground
+        assert row["build"] == "6aac9bbacb18b699693e2dfc93ca71f9e1638022c1aaeabe5cb0210025652cb2"
+        assert row["receipt"].startswith(f"DDAMAPGLASS id={pane} ")
+        fields = dict(re.findall(r"(\w+)=([\w.-]+)", row["receipt"]))
+        assert fields["shadow"] == "False" and fields["solid"] == "True" and fields["god"] == "False"
+        assert fields["prefab"] == ("sshellaglassf" if fragile else "sshellaglasse")
+        assert fields["indestructible"] == str(not fragile) and fields["eligible"] == str(fragile)
+        assert float(fields["currentDamage"]) == 0 and float(fields["maxHealth"]) == (28 if fragile else 70)
+        assert int(fields["sections"]) > 0
+        # At pane 189 the authored ff_y_wall overlaps the midpoint of the sampled section.
+        assert (int(fields["hit"]), int(fields["visualBlock"])) == ((pane, 0) if fragile else (547, 547))
+    print("5 authored panes verified on the dedicated server maps")
+
+
 def verify(rows, cases=CASES):
     assert len(rows) == len(cases) and {r["case"] for r in rows} == cases
     assert len({r["build"] for r in rows}) == 1
@@ -171,6 +191,7 @@ def route_outcomes(rows, ticks, executor):
 
 if __name__ == "__main__":
     with ZipFile(HERE/"obstacle-dedicated.zip") as evidence:
+        verify_authored([json.loads(line) for line in evidence.read("authored/mapglass.jsonl").splitlines()])
         release, radio = ([json.loads(line) for line in evidence.read(file).splitlines()]
                           for file in ("release.jsonl", "radio.jsonl"))
         assert len({r["build"] for r in release + radio}) == 1
