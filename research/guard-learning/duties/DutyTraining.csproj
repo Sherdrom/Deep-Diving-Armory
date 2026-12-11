@@ -8,5 +8,6 @@
     <Compile Include="$(DutySource)/GuardNetwork.cs" Link="GuardNetwork.cs" />
     <Compile Include="$(DutySource)/GuardDuty.cs" Link="GuardDuty.cs" />
     <Compile Include="$(DutySource)/PatrolRoute.cs" Link="PatrolRoute.cs" />
+    <EmbeddedResource Include="route-v6.json" LogicalName="ShippedPatrol" />
   </ItemGroup>
 </Project>
