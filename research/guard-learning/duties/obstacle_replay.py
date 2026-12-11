@@ -13,8 +13,8 @@ def count(sample, name):
     return int(re.search(rf"\b{name}=(\d+)", sample["state"])[1])
 
 
-def verify(rows):
-    assert len(rows) == len(CASES) and {r["case"] for r in rows} == CASES
+def verify(rows, cases=CASES):
+    assert len(rows) == len(cases) and {r["case"] for r in rows} == cases
     assert len({r["build"] for r in rows}) == 1
     for r in rows:
         name, q = r["case"], r["trace"]
@@ -122,6 +122,53 @@ def verify_encounters(rows):
     print("4 paired free-moving encounters passed")
 
 
+def verify_continuity(rows, corrected):
+    assert len(rows) == 2 and {r["case"] for r in rows} == {"overlap", "vacant"}
+    for r in rows:
+        trace, shutter = r["trace"], r["shutter"]
+        assert [s["t"] for s in trace] == list(range(0, 241, 6))
+        before = next(s for s in trace if s["t"] == shutter)
+        assert before["ammo"] == 20 and count(before, "visible") == r["subject"]
+        ambiguous = [s for s in trace if shutter < s["t"] <= shutter + 24]
+        replaced = [s for s in trace if shutter + 24 < s["t"] <= shutter + 132]
+        assert all(s["shadow"] and count(s, "visible") == 0 for s in ambiguous + replaced)
+        if r["case"] == "overlap":
+            assert all(abs(s["ax"] - before["tx"]) < 35 and abs(s["tx"] - before["tx"]) < 35 for s in ambiguous)
+        else:
+            assert all(max(s["ax"], s["tx"]) < 0 for s in ambiguous)
+        assert all(s["tx"] < 0 and abs(s["ax"] - before["tx"]) < 35 for s in replaced)
+        assert all(s["ammo"] == 20 for s in ambiguous)
+        if corrected:
+            assert all(s["ammo"] == 20 and count(s, "heatShots") == 0 and s["ally"] == 100 for s in replaced)
+        else:
+            assert count(replaced[-1], "heatShots") > 0 and replaced[-1]["ammo"] < 20
+        restored = [s for s in trace if s["t"] > shutter + 132]
+        assert any(not s["shadow"] and count(s, "visible") == r["subject"] for s in restored)
+        assert count(restored[-1], "wallShots") > 0
+    print(f"2 anonymous contact replacements verified (corrected={corrected})")
+
+
+def route_outcomes(rows, ticks, executor):
+    assert len(rows) == 4
+    opened = acquired = hits = 0
+    for r in rows:
+        assert r["case"] == "routewall"
+        q = r["trace"]
+        assert [s["t"] for s in q] == list(range(0, ticks + 1, 6))
+        assert all(f"executor={executor} " in s["state"] and count(s, "heatShots") == 0 for s in q)
+        assert q[0]["shadow"] and q[0]["ammo"] == 20 and not q[0]["seen"]
+        hole = next((s for s in q if any(h["hole"] for h in s["hp"])), None)
+        visible = [s for s in q if count(s, "visible") == r["subject"]]
+        damaged = [s for s in q if s["attacker"] == r["observer"] and s["health"] < 100]
+        assert not visible or hole and visible[0]["t"] >= hole["t"]
+        assert not damaged or hole and damaged[0]["t"] >= hole["t"]
+        opened += hole is not None
+        acquired += bool(visible)
+        hits += bool(damaged)
+    print(f"Native route trial ({executor}, {ticks} ticks, 4 starts): {opened} opened, {acquired} identified, {hits} hit")
+    return opened, acquired, hits
+
+
 if __name__ == "__main__":
     with ZipFile(HERE/"obstacle-dedicated.zip") as evidence:
         release, radio = ([json.loads(line) for line in evidence.read(file).splitlines()]
@@ -132,3 +179,21 @@ if __name__ == "__main__":
         for file, executor in (("glass-checks.jsonl", "private"), ("glass-registered.jsonl", "registered")):
             verify_glass([json.loads(line) for line in evidence.read(file).splitlines()], executor, release[0]["build"])
         verify_encounters([json.loads(line) for line in evidence.read("free-rounds.jsonl").splitlines()])
+        before, after, shipping, controls, repeats, extended = (
+            [json.loads(line) for line in evidence.read("continuity/" + name).splitlines()]
+            for name in ("baseline.jsonl", "corrected.jsonl", "shipping.jsonl", "controls.jsonl",
+                         "routewall-repeat.jsonl", "routewall-registered.jsonl"))
+        assert all(r["build"] == release[0]["build"] for r in before)
+        builds = {r["build"] for r in after + shipping + controls + repeats + extended}
+        assert len(builds) == 1 and release[0]["build"] not in builds
+        verify_continuity(before, False)
+        verify_continuity(after, True)
+        verify_continuity(shipping, True)
+        assert len(controls) == 20
+        fixed_cases = CASES - {"routewall"}
+        verify([r for r in controls if r["case"] in fixed_cases], fixed_cases)
+        short = [r for r in controls if r["case"] == "routewall"] + repeats
+        assert route_outcomes(short, 240, "private") == (3, 3, 0)
+        assert route_outcomes(extended, 720, "registered") == (4, 4, 4)
+        verify_radio([r for r in controls if r["case"] in {"radio", "disconnected"}])
+        verify_glass([r for r in controls if r["case"].startswith("glass_")], "registered", after[0]["build"])

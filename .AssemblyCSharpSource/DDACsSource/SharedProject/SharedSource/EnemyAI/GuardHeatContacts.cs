@@ -48,7 +48,12 @@ internal sealed class GuardHeatContacts
             match = i;
             matches++;
         }
-        if (matches != 1) return false;
+        if (matches != 1)
+        {
+            // A later silhouette in this cell cannot inherit the identity of the lost contact.
+            seenAt = reportedAt = double.NegativeInfinity;
+            return false;
+        }
         var delta = aim - observer.WorldPosition;
         if (delta.LengthSquared() < 1) return false;
         var end = observer.WorldPosition + Vector2.Normalize(delta) * Math.Max(helmet,scope.Range);
