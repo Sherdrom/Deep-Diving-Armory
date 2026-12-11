@@ -1,4 +1,5 @@
 """Replay the dedicated-server receipts without a running game."""
+from hashlib import sha256
 import json
 import re
 from pathlib import Path
@@ -31,6 +32,61 @@ def verify_authored(rows):
         # At pane 189 the authored ff_y_wall overlaps the midpoint of the sampled section.
         assert (int(fields["hit"]), int(fields["visualBlock"])) == ((pane, 0) if fragile else (547, 547))
     print("5 authored panes verified on the dedicated server maps")
+
+
+def verify_authored_encounters(rows, build, probe, *, release=False):
+    expected = {(wall, relation, condition) for wall in (55, 112, 131, 212)
+                for relation in ("enemy", "friend") for condition in ("intact", "worn")}
+    if release:
+        expected = {(wall, "enemy", "worn") for wall in (55, 112, 131, 212)}
+    assert len(rows) == len(expected) and {(r["wall"], r["relation"], r["condition"]) for r in rows} == expected
+    opened = hits = 0
+    for row in rows:
+        wall, guard, subject = row["wall"], row["guard"], row["target"]
+        trace = row["trace"]
+        assert row["build"] == build and row["probe"] == probe and row["map"] == "deep_meet_on_the_battleground"
+        assert [v["t"] for v in trace] == list(range(0, trace[-1]["t"] + 1, 6))
+        first, last = trace[0], trace[-1]
+        assert first["first"] == wall and first["ammo"] == 20 and first["vitality"] == 100 and first["attacker"] == 0
+        worn = row["condition"] == "worn"
+        initial_damage = first["max"] - .2 if worn else 0
+        assert all(abs(s["damage"] - initial_damage) < .01 and not s["hole"] for s in first["sections"])
+        assert all(v["id"] == wall and v["prefab"] == "sshellaglassf" and v["max"] == 28
+                   and not v["CastShadow"] and not v["Indestructible"] for v in trace)
+        assert all(v["observer"] == guard and v["subject"] == subject and "executor=registered " in v["status"]
+                   and "thermalRange=0 " in v["status"] and "heatShots=0" in v["status"] for v in trace)
+        visible = [v for v in trace if f" visible={subject} " in v["status"]]
+        hole = next((v for v in trace if any(s["hole"] for s in v["sections"])), None)
+        hit = next((v for v in trace if v["attacker"] == guard and v["vitality"] < first["vitality"]), None)
+        if row["relation"] == "friend":
+            assert not visible and not hit and not hole and any(v["sight"] for v in trace)
+            assert all(v["team"] == 0 and v["ammo"] == 20 and v["attacker"] == 0 and v["vitality"] == 100
+                       and "projectiles=0 " in v["status"] and v["sections"] == first["sections"] for v in trace)
+            continue
+        assert all(v["team"] == 1 for v in trace)
+        assert any(v["sight"] and v["first"] == wall and v["observerY"] < 0 < v["subjectY"] for v in visible)
+        first_shot = next(v for v in trace if v["ammo"] < 20)
+        assert visible[0]["t"] < first_shot["t"] and first_shot["t"] >= 36
+        if not worn:
+            assert not hole and not hit and last["ammo"] == 3 and "wallShots=17 " in last["status"]
+            assert any(s["damage"] > 0 for s in last["sections"])
+            continue
+        if hole:
+            opened += 1
+            assert hole["attacker"] == 0 and hole["vitality"] == 100
+        if release:
+            released = next(v for v in trace if v["released"])
+            assert hole and hole["t"] <= released["t"] <= hole["t"] + 6
+            assert all(v["released"] == (v["t"] >= released["t"]) for v in trace)
+        if hit:
+            hits += 1
+            assert hole and hit["t"] > hole["t"]
+            at_hit = int(re.search(r"projectiles=(\d+)", hit["status"])[1])
+            at_hole = int(re.search(r"projectiles=(\d+)", hole["status"])[1])
+            assert at_hit > at_hole
+    setup = "free after opening" if release else "fixed actors and 8 friendly controls"
+    print(f"4 authored panes ({setup}), {opened}/4 worn panes opened, {hits}/4 subsequent hits")
+    return opened, hits
 
 
 def verify(rows, cases=CASES):
@@ -207,6 +263,12 @@ if __name__ == "__main__":
         assert all(r["build"] == release[0]["build"] for r in before)
         builds = {r["build"] for r in after + shipping + controls + repeats + extended}
         assert len(builds) == 1 and release[0]["build"] not in builds
+        pane_rows = [json.loads(line) for line in evidence.read("authored/encounters/paired.jsonl").splitlines()]
+        probe = sha256(evidence.read("authored/encounters/DdaDoorBallistics.dll")).hexdigest()
+        assert verify_authored_encounters(pane_rows, shipping[0]["build"], probe) == (4, 3)
+        free_rows = [json.loads(line) for line in evidence.read("authored/encounters/free.jsonl").splitlines()]
+        free_probe = sha256(evidence.read("authored/encounters/movement/DdaDoorBallistics.dll")).hexdigest()
+        assert verify_authored_encounters(free_rows, shipping[0]["build"], free_probe, release=True) == (4, 3)
         verify_continuity(before, False)
         verify_continuity(after, True)
         verify_continuity(shipping, True)
