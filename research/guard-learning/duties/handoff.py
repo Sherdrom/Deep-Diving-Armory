@@ -14,12 +14,13 @@ import re
 from xml.etree import ElementTree
 
 from maps import rooms
-from native import HERE, MOD, ROOMS, close, native_states, start
-from route_native import HUNTER, TrialServer, roster
+from native import MOD, ROOMS, Judge, close, native_states, start
+from route_native import ENTRANT, HUNTER, TrialServer, roster
 
 RESIDENT = "deep_grizzlies_political_commissar_elite"
 TRAIN = range(6200, 6224)
 TEST = range(6600, 6632)
+TRANSFER = range(7000, 7024)
 FORCED = ("00", "01", "10", "11")
 NEAREST = (1, 1, -1, 1, 0, -1)
 
@@ -53,7 +54,7 @@ def fixture(seed, base):
     name = list(ROOMS)[i%2]
     en, hn = bool(i & 2), bool(i & 4)
     # Disjoint triples for calibration, training and confirmation within each map/proximity stratum.
-    offset = {6000: 0, 6200: 12, 6600: 40}[base]
+    offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70}[base]
     e, h, g = layouts(name)[en,hn][offset+i//8]
     return dict(layout=name, elite=e, hunter=h, goal=g, en=en, hn=hn)
 
@@ -80,32 +81,43 @@ def reply_fields(reply, names):
     return {k:int(re.search(r"\b"+k+r"=(-?\d+)",reply)[1]) for k in names.split()}
 
 
+def deploy_crew(server, f, arm, model, entrant_room=None, kit=0):
+    cast=[("resident",RESIDENT,0,f["elite"],0),("hunter",HUNTER,0,f["hunter"],0)]
+    if entrant_room is not None:
+        cast.append(("entrant",ENTRANT,1,entrant_room,kit))
+    for kind,_,team,room,item_set in [cast[1],cast[0],*cast[2:]]:
+        dx=65 if team else 0
+        if "DDAFIXTURE queued" not in server.command(f"ddaai fixture {kind} {item_set} {room} {dx}"):
+            raise RuntimeError("Could not queue " + kind)
+    expected=[room for _,_,_,room,_ in cast]
+    for _ in range(18):
+        server.step(2)
+        members=[roster(server,prefab,team) for _,prefab,team,_,_ in cast]
+        if all(len(one)==1 for one in members):
+            ids=[one[0] for one in members]
+            state=native_states(server,ids)
+            if [state[i]["hull"] for i in ids]==expected:
+                break
+    else:
+        raise RuntimeError(f"Initial positions differ from {f}")
+    if any(s["down"] or s["dead"] or s["removed"] or s["lastattacker"] for s in state.values()):
+        raise RuntimeError("Invalid starting roster")
+    weights=policy(arm,model)
+    for actor,role in zip(ids,("outpost","hunter")):
+        setting = ("adaptive" if role=="hunter" else "on") if weights is None else "relay:"+",".join(map(str,weights))
+        ack=server.command(f"ddaai duty {actor} {role} {setting}")
+        if f"role={role} " not in ack or (weights is not None and "offers=0 " not in ack):
+            raise RuntimeError(ack)
+    return ids
+
+
 def episode(server, seed, f, arm, model):
     start(server, f["layout"], seed)
     try:
         server.sim_time=server.call("pause_game",paused=True)["roundTime"]
         server.step_wall=0
-        for kind in ("hunter","resident"):
-            room = f["hunter" if kind=="hunter" else "elite"]
-            if "DDAFIXTURE queued" not in server.command(f"ddaai fixture {kind} 0 {room} 0"):
-                raise RuntimeError("Could not queue " + kind)
-        for _ in range(18):
-            server.step(2)
-            hunters=roster(server,HUNTER,0)
-            elites=roster(server,RESIDENT,0)
-            if len(hunters)==len(elites)==1:
-                ids=[elites[0],hunters[0]]
-                state=native_states(server,ids)
-                if [state[i]["hull"] for i in ids]==[f["elite"],f["hunter"]]:
-                    break
-        else:
-            raise RuntimeError(f"Initial positions differ from {f}")
+        ids=deploy_crew(server,f,arm,model)
         weights=policy(arm,model)
-        for actor,role in zip(ids,("outpost","hunter")):
-            setting = ("adaptive" if role=="hunter" else "on") if weights is None else "relay:"+",".join(map(str,weights))
-            ack=server.command(f"ddaai duty {actor} {role} {setting}")
-            if f"role={role} " not in ack or (weights is not None and "offers=0 " not in ack):
-                raise RuntimeError(ack)
         if "DDAHANDOFF probe" not in server.command(f"ddaai handoffprobe {ids[0]} {f['goal']}"):
             raise RuntimeError("Controlled regional report failed")
         def duties():
@@ -129,6 +141,73 @@ def episode(server, seed, f, arm, model):
                     home=home,initial=initial,final=duties())
     finally:
         server.call("end_round")
+
+
+def encounter_fixture(seed,f):
+    index=(seed-TRANSFER.start)//2%4
+    entrant_room=[f["elite"],f["hunter"],f["goal"],f["goal"]][index]
+    exit_room=next(h for h in (ROOMS[f["layout"]][1],*ROOMS[f["layout"]]) if h!=entrant_room)
+    return entrant_room,exit_room,random.Random(94163+seed).randrange(5)
+
+
+def encounter(server,seed,f,arm,model):
+    room,exit_room,kit=encounter_fixture(seed,f)
+    with gzip.open(MOD / "sub" / (f["layout"]+".sub")) as src:
+        zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {exit_room}
+    start(server,f["layout"],seed)
+    try:
+        server.sim_time=server.call("pause_game",paused=True)["roundTime"]
+        server.step_wall=0
+        ids=deploy_crew(server,f,arm,model,room,kit)
+        elite,hunter,entrant=ids
+        judge=Judge([entrant],[elite],zone)
+        prior=None
+        trace=[]
+        hunter_credit=False
+        for tick in range(0,1801,30):
+            if tick:
+                server.step(30)
+            states=native_states(server,ids)
+            end=judge.update(states,tick,last=tick==1800)
+            victim=states[entrant]
+            hunter_credit |= (victim["dead"] or victim["down"]) and victim["lastattacker"]==hunter
+            if states!=prior or end:
+                trace.append([tick,states])
+                prior=states
+            if end:
+                return dict(seed=seed,arm=arm,fixture=f,ids=ids,entrantRoom=room,exit=exit_room,kit=kit,
+                            end=end,hunterCredit=hunter_credit,trace=trace,
+                            final=[server.command(f"ddaai duty {i}").strip() for i in ids[:2]])
+    finally:
+        server.call("end_round")
+
+
+def radio_smoke(server):
+    # Same two equipped actors, one artificial room report, no other updates between channel change and delivery.
+    f=fixture(6006,6000)
+    for isolate in (False,True):
+        start(server,f["layout"],6006)
+        try:
+            server.sim_time=server.call("pause_game",paused=True)["roundTime"]
+            server.step_wall=0
+            elite,hunter=deploy_crew(server,f,"10",None)
+            if isolate:
+                gear=server.call("inspect_entity", id=hunter, detail="full")[0]["details"]["inventory"]
+                headsets={entry["id"] for entry in gear if entry["identifier"]=="headset"}
+                if len(headsets)!=1:
+                    raise ValueError(f"Unexpected receiver headsets {headsets}")
+                changed=server.call("set_component_field",entityId=headsets.pop(),component="WifiComponent",field="Channel",value=3987)
+                if changed["newValue"]!=3987 or changed["oldValue"]==3987:
+                    raise ValueError(changed)
+            if "DDAHANDOFF probe" not in server.command(f"ddaai handoffprobe {elite} {f['goal']}"):
+                raise RuntimeError("No controlled observation")
+            e=reply_fields(server.command(f"ddaai duty {elite}"),"offers ack")
+            h=reply_fields(server.command(f"ddaai duty {hunter}"),"receipts")
+            if e["offers"]!=1 or e["ack"]!=int(not isolate) or h["receipts"]!=e["ack"]:
+                raise RuntimeError(f"Unexpected radio receipt: {e}, {h}")
+            print("different channels" if isolate else "matching channels", e, h, flush=True)
+        finally:
+            server.call("end_round")
 
 
 def score_run(f,movement):
@@ -195,13 +274,64 @@ def evaluate(rows, model):
     print("learned assignments", {k:sum(actions(model["weights"],g["learned"]["fixture"])==k for g in groups.values()) for k in FORCED})
 
 
+def evaluate_transfer(rows):
+    groups=defaultdict(dict)
+    for r in rows:
+        seed,arm=r["seed"],r["arm"]
+        f=fixture(seed,TRANSFER.start)
+        if (r["fixture"]!=f or (r["entrantRoom"],r["exit"],r["kit"])!=encounter_fixture(seed,f)
+                or arm in groups[seed]):
+            raise ValueError("Invalid native encounter fixture")
+        elite,hunter,entrant=r["ids"]
+        with gzip.open(MOD/"sub"/(f["layout"]+".sub")) as src:
+            zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {r["exit"]}
+        judge=Judge([entrant],[elite],zone)
+        snapshots={t:{int(k):v for k,v in state.items()} for t,state in r["trace"]}
+        last=r["trace"][-1][0]
+        if 0 not in snapshots or last>1800:
+            raise ValueError("Missing native starting state or invalid duration")
+        credit=False
+        for tick in range(0,last+1,30):
+            if tick in snapshots:
+                state=snapshots[tick]
+            p=state[entrant]
+            credit |= (p["down"] or p["dead"]) and p["lastattacker"]==hunter
+            end=judge.update(state,tick,last=tick==1800)
+            if end and tick!=last:
+                raise ValueError("Encounter continued past its terminal state")
+        if end!=r["end"] or credit!=r["hunterCredit"]:
+            raise ValueError("Recorded result differs from native trace")
+        groups[seed][arm]=r
+    if set(groups)!=set(TRANSFER) or any(set(g)!={"current","learned"} for g in groups.values()):
+        raise ValueError("Incomplete mission-transfer pairs")
+    for arm in ("current","learned"):
+        rr=[g[arm] for g in groups.values()]
+        print(arm,{k:sum(r["end"]==k for r in rr) for k in ("wipe","withdraw","cleared","draw")},
+              "hunter credited",sum(r["hunterCredit"] for r in rr))
+        if arm=="learned":
+            print("rounds with real offers, acknowledgements, completion",
+                  [sum(reply_fields(r["final"][0],k)[k]>0 for r in rr) for k in ("offers","ack","done")])
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("phase",choices=("pilot","train","fit","test","report"))
+    ap.add_argument("phase",choices=("pilot","train","fit","test","report","transfer","transfer-report","radio-smoke"))
     ap.add_argument("records",type=Path)
     ap.add_argument("--model",type=Path)
     args=ap.parse_args()
     rows=rows_at(args.records)
+    if args.phase=="radio-smoke":
+        m=TrialServer(MOD.parent/"BarotraumaMCP/MCPHost/BarotraumaMCPHost.dll")
+        owned=False
+        try:
+            if m.call("game_status").get("running"):
+                raise RuntimeError("Radio smoke requires its own server")
+            m.call("launch_game",wait_ready_seconds=60)
+            owned=True
+            radio_smoke(m)
+        finally:
+            close(m,owned)
+        return
     if args.phase=="fit":
         result=fit(rows)
         with args.model.open("x") as out:
@@ -210,15 +340,18 @@ def main():
         return
     model=json.loads(args.model.read_text()) if args.model else None
     model_hash=hashlib.sha256(args.model.read_bytes()).hexdigest() if args.model else None
-    if args.phase in ("test","report") and model is None:
+    if args.phase in ("test","report","transfer","transfer-report") and model is None:
         ap.error("Frozen model required")
-    if args.phase=="report":
+    if args.phase in ("report","transfer-report"):
         if any(r["model"]!=model_hash or r["build"]!=model["build"] for r in rows):
             raise ValueError("Confirmation model or build differs")
-        evaluate(rows,model)
+        if args.phase=="report":
+            evaluate(rows,model)
+        else:
+            evaluate_transfer(rows)
         return
     seeds,arms={"pilot":(range(6000,6002),("10","current")), "train":(TRAIN,FORCED),
-                "test":(TEST,("current","nearest","learned"))}[args.phase]
+                "transfer":(TRANSFER,("current","learned")), "test":(TEST,("current","nearest","learned"))}[args.phase]
     schedule=[]
     for seed in seeds:
         order=list(arms)
@@ -245,10 +378,11 @@ def main():
             for i,(seed,arm) in enumerate(todo):
                 if i and i%6==0:
                     m.recycle()
-                row=episode(m,seed,fixture(seed,seeds.start),arm,model)
+                run=encounter if args.phase=="transfer" else episode
+                row=run(m,seed,fixture(seed,seeds.start),arm,model)
                 row.update(build=build,model=model_hash)
                 print(json.dumps(row,separators=(",",":")),file=out)
-                print(seed,arm,row["score"],flush=True)
+                print(seed,arm,row.get("score",row.get("end")),flush=True)
     finally:
         close(m,owned)
 
