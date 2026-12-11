@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fit_squad import hull_widths
 from handoff import reply_fields, rows_at
-from station_benchmark import SETTINGS, collect, post_coverage, validate
+from station_benchmark import SETTINGS, branch_rooms, collect, fit_opening_gate, gate_outcome, post_coverage, validate
 
 TRAIN = range(8400, 8424)
 TEST = range(8600, 8624)
@@ -101,9 +101,47 @@ def report(rows, model, tag, seeds=TEST):
     print("Promotion gate passed:",passed)
 
 
+def screen(directory, model_path):
+    model = json.loads(model_path.read_text())
+    tag = hashlib.sha256(model_path.read_bytes()).hexdigest()
+    training_path = directory/"station-rounds-train.jsonl"
+    if hashlib.sha256(training_path.read_bytes()).hexdigest() != model["trainingSha256"]:
+        raise ValueError("Spacing model and training data do not match")
+    groups = []
+    for path,seeds in ((training_path,TRAIN),(directory/"station-rounds-holdout.jsonl",TEST),
+                       (directory/"station-rounds-replication.jsonl",REPLICATION)):
+        rows = rows_at(path)
+        training = seeds == TRAIN
+        verify(rows,seeds,settings(None if training else model["policy"]),"quiet-train" if training else tag)
+        if rows[0]["build"] != model["build"]:
+            raise ValueError("Opening screen requires the same binary in every cohort")
+        paired = {}
+        for r in rows:
+            f = r["fixture"]
+            broad = wide(f)
+            selected = "fast" if model["policy"][-2:][broad] == "1" else "slow"
+            on = selected if training else "candidate"
+            if r["arm"] not in ("station",on):
+                continue
+            features = (broad, f["elite"] in branch_rooms(f["layout"]))
+            sample = paired.setdefault(r["seed"], {"x":features})
+            sample["rounds" if r["arm"] == on else "station"] = r["end"] in WIN
+        groups.append(list(paired.values()))
+    training = groups[0] + groups[1]
+    def fit(ss):
+        return fit_opening_gate(ss,"rounds","station")
+    def score(w,s):
+        return gate_outcome(w,s,"rounds","station")
+    weights = fit(training)
+    print("weights",weights,"training wins",sum(score(weights,s) for s in training),
+          "fixed rounds",sum(s["rounds"] for s in training),
+          "leave-one-opening-out",sum(score(fit(training[:i]+training[i+1:]),s) for i,s in enumerate(training)))
+    print("retrospective replay",sum(score(weights,s) for s in groups[2]),"fixed rounds",sum(s["rounds"] for s in groups[2]))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("train","fit","confirm","report"))
+    parser.add_argument("phase", choices=("train","fit","confirm","report","screen"))
     parser.add_argument("records",type=Path)
     parser.add_argument("--model",type=Path)
     parser.add_argument("--block",type=int,choices=range(3))
@@ -113,14 +151,17 @@ def main():
     args = parser.parse_args()
     if args.phase != "train" and args.model is None:
         parser.error("--model is required for fitting, confirmation and reporting")
-    if args.phase in ("fit","report") and args.block is not None:
-        parser.error("Fitting and reporting require all three blocks")
+    if args.phase in ("fit","report","screen") and args.block is not None:
+        parser.error("Fitting, reporting and screening require complete cohorts")
     if args.part and args.block is None:
         parser.error("--part needs a collection block")
     if args.replication and (args.phase not in ("confirm","report") or args.block is not None):
         parser.error("The replication uses confirm/report and optional four-opening chunks")
     if args.chunk is not None and (not args.replication or args.phase != "confirm"):
         parser.error("--chunk requires confirm --replication")
+    if args.phase == "screen":
+        screen(args.records,args.model)
+        return
     if args.phase == "fit":
         rows = rows_at(args.records)
         model = fit(rows)

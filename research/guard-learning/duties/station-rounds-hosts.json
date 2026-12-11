@@ -23,7 +23,13 @@
         8607
       ],
       "inspection": "training",
-      "connectedClients": 0
+      "connectedClients": 0,
+      "replicationChunks": [
+        0,
+        4,
+        8,
+        12
+      ]
     },
     {
       "seeds": [
@@ -31,7 +37,13 @@
         8615
       ],
       "inspection": "training",
-      "connectedClients": 0
+      "connectedClients": 0,
+      "replicationChunks": [
+        1,
+        5,
+        9,
+        13
+      ]
     },
     {
       "seeds": [
@@ -39,7 +51,13 @@
         8619
       ],
       "inspection": "training",
-      "connectedClients": 0
+      "connectedClients": 0,
+      "replicationChunks": [
+        2,
+        6,
+        10,
+        14
+      ]
     },
     {
       "seeds": [
@@ -47,7 +65,17 @@
         8623
       ],
       "inspection": "holdout",
-      "connectedClients": 0
+      "connectedClients": 0,
+      "replicationChunks": [
+        3,
+        7,
+        11,
+        15
+      ]
     }
-  ]
+  ],
+  "replicationTiming": {
+    "wallSeconds": 1328.9,
+    "evaluatedSimulationSeconds": 5819.0
+  }
 }

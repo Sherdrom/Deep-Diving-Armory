@@ -77,6 +77,16 @@ def branch_rooms(layout):
     return {int(h.get("ID")) for h,neighbors in zip(hulls,rooms(layout)) if len(neighbors) >= 3}
 
 
+def gate_outcome(weights, sample, positive, negative):
+    a,b = sample["x"]
+    return sample[positive if weights[0]+weights[1]*a+weights[2]*b > 0 else negative]
+
+
+def fit_opening_gate(samples, positive, negative):
+    candidates = itertools.product(range(-2,3),repeat=3)
+    return min(candidates,key=lambda w: (-sum(gate_outcome(w,s,positive,negative) for s in samples),sum(map(abs,w)),w))
+
+
 def screen_opening_gate(rows):
     """Fit an opening-only selector using complete counterfactual pairs from the first cohort."""
     if len(validate(rows,FIRST)) != len(FIRST)*len(SETTINGS):
@@ -87,12 +97,10 @@ def screen_opening_gate(rows):
         sample = paired.setdefault(row["seed"], {"x": (f["ordinary"] == f["elite"], f["elite"] in branch_rooms(f["layout"]))})
         sample[row["arm"]] = row["end"] in ("wipe","withdraw")
     samples = list(paired.values())
-    candidates = list(itertools.product(range(-2,3),repeat=3))
     def score(weights, sample):
-        a,b = sample["x"]
-        return sample["station" if weights[0]+weights[1]*a+weights[2]*b > 0 else "current"]
+        return gate_outcome(weights,sample,"station","current")
     def fit(training):
-        return min(candidates,key=lambda w: (-sum(score(w,s) for s in training),sum(map(abs,w)),w))
+        return fit_opening_gate(training,"station","current")
     weights = fit(samples)
     held_out = sum(score(fit(samples[:i]+samples[i+1:]),s) for i,s in enumerate(samples))
     print("gate weights",weights,"training wins",sum(score(weights,s) for s in samples),
