@@ -1,0 +1,20 @@
+{
+  "policy": "rounds00",
+  "build": "a34e76f4e7baa48e21978b1c0d9848b093a43102449bd4c93607aa9b84b5f285",
+  "groups": [
+    {
+      "n": 20,
+      "slow": 14,
+      "fast": 11,
+      "station": 11
+    },
+    {
+      "n": 4,
+      "slow": 3,
+      "fast": 3,
+      "station": 3
+    }
+  ],
+  "leaveOneOutWins": 17,
+  "trainingSha256": "37b9d807272dd443f398a361ea74d477a5d84ffa86546372ada7c366d0b40954"
+}
