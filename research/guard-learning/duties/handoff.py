@@ -96,15 +96,16 @@ def check_received(f, weights, initial):
 
 def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None, receipts=None, preparation=None):
     cast=[("resident",RESIDENT,0,f["elite"],0),("hunter",HUNTER,0,f["hunter"],0)]
+    entrant_prefab = f.get("entrantPrefab", ENTRANT)
     if entrant_room is not None:
-        cast.append(("entrant",ENTRANT,1,entrant_room,kit))
+        cast.append(("entrant",entrant_prefab,1,entrant_room,kit))
     if "ordinary" in f:
         cast.append(("ordinary","deep_grizzlies_political_commissar",0,f["ordinary"],0))
     if "secondEntrant" in f:
         other = f["secondEntrant"]
         if entrant_room is None or other["room"] == entrant_room:
             raise ValueError("The two-entrant fixture requires two distinct starting rooms")
-        cast.append(("entrant",ENTRANT,1,other["room"],other["kit"]))
+        cast.append(("entrant",entrant_prefab,1,other["room"],other["kit"]))
     mission_cast = f.get("missionCast", {})
     cast = [(kind, mission_cast[kind]["prefab"] if kind in mission_cast else prefab, team, room, item_set)
             for kind, prefab, team, room, item_set in cast]
