@@ -82,6 +82,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_quick_move_contract_room" campaignonly="true" />
     <!-- 先辈 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
+    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
@@ -118,6 +119,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_quick_move_contract_room" campaignonly="true" />
     <!-- 先辈 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
+    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
@@ -153,6 +155,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_quick_move_contract_room" campaignonly="true" />
     <!-- 先辈 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
+    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
@@ -189,6 +192,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_quick_move_contract_room" campaignonly="true" />
     <!-- 先辈 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
+    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_separatist" campaignonly="true" />
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
@@ -225,6 +229,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_quick_move_contract_room" campaignonly="true" />
     <!-- 先辈 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
+    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_separatist" campaignonly="true" />
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
@@ -261,6 +266,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_quick_move_contract_room" campaignonly="true" />
     <!-- 先辈 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
+    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_coalition" campaignonly="true" />
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
@@ -297,6 +303,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_quick_move_contract_room" campaignonly="true" />
     <!-- 先辈 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
+    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_ghost" campaignonly="true" />
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
@@ -335,6 +342,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_quick_move_contract_room" campaignonly="true" />
     <!-- 先辈 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
+    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_grizzlies" campaignonly="true" />
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />

@@ -21,7 +21,6 @@
       <npc from="outpostnpcs1" identifier="merchantmedical"/>
       <npc from="outpostnpcs1" identifier="merchantengineering"/>
       <npc from="deep_npc" identifier="deep_mobile_city_typhoon_shop"/>
-      <npc from="deep_npc" identifier="deep_recycler"/>
       <!-- night club merchant is configured to only spawn if there's appropriate spawn points in the outpost -->
       <npc from="outpostnpcs1" identifier="outpostdoctor"/>
     </npcs>

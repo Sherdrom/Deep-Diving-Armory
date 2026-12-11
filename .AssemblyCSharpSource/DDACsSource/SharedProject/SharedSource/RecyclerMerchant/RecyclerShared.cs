@@ -59,12 +59,16 @@ internal struct RecyclerStateMessage : INetSerializableStruct
     [NetworkSerialize] public bool Unlocked;
     [NetworkSerialize] public bool AutoCollectEnabled;
     [NetworkSerialize] public bool PlayerUnlocked;
-    [NetworkSerialize(ArrayMaxSize = 256)] public string[] PrefabIds;
-    [NetworkSerialize(ArrayMaxSize = 256)] public int[] Counts;
-    [NetworkSerialize(ArrayMaxSize = 256)] public int[] UnitPrices;
-    [NetworkSerialize(ArrayMaxSize = 256)] public float[] Conditions;
+    [NetworkSerialize(ArrayMaxSize = 1024)] public string[] PrefabIds;
+    [NetworkSerialize(ArrayMaxSize = 1024)] public int[] Counts;
+    [NetworkSerialize(ArrayMaxSize = 1024)] public int[] UnitPrices;
+    [NetworkSerialize(ArrayMaxSize = 1024)] public float[] Conditions;
+    // 每行物品的品质等级（0-3，0 为普通品质，不显示品质标签）。
+    [NetworkSerialize(ArrayMaxSize = 1024)] public int[] Qualities;
     // 每行所属玩家名称；空字符串表示敌人装备池。
-    [NetworkSerialize(ArrayMaxSize = 256)] public string[] Owners;
+    [NetworkSerialize(ArrayMaxSize = 1024)] public string[] Owners;
+    // 服务端因行数超过上限而截断: 客户端提示用搜索/分类缩小范围.
+    [NetworkSerialize] public bool Truncated;
 }
 
 internal enum RecyclerCategory
@@ -81,7 +85,7 @@ internal static class RecyclerShared
 {
     internal const string NpcIdentifier = "deep_recycler";
     internal const string SsdIdentifier = "deep_ssd";
-    internal const string CrateIdentifier = "metalcrate";
+    internal const string CrateIdentifier = "deep_recycle_crate";
     internal const float AutoCollectInterval = 10f;
     internal const float InteractRange = 300f;
     // 玩家装备回收解锁费用（马克）。

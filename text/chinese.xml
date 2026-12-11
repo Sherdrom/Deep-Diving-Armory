@@ -4636,6 +4636,9 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
 <entityname.deep_12slug_du>12号独头弹（贫铀）</entityname.deep_12slug_du>
 <entitydescription.deep_12slug_du>单发贫铀弹丸，对目标造成严重的辐射病，让敌人慢性死亡</entitydescription.deep_12slug_du>
 <entityname.deep_button_call>呼叫按钮</entityname.deep_button_call>
+<entityname.deep_recycle_crate>深潜武装物资回收箱</entityname.deep_recycle_crate>
+<entitydescription.deep_recycle_crate>深潜武装巨大的物资回收箱，可以快速打包物资，节省整理时间</entitydescription.deep_recycle_crate>
+<charactername.deep_recycler>深潜武装战地回收者</charactername.deep_recycler>
   <dda.ammoloader.title>通用装弹机</dda.ammoloader.title>
   <dda.ammoloader.presets>预设管理</dda.ammoloader.presets>
   <dda.ammoloader.plan>编排</dda.ammoloader.plan>
@@ -4723,7 +4726,12 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
   <deep-recycler.msg.cratefailed>未找到可用的货物生成点，请确认你的潜艇在场</deep-recycler.msg.cratefailed>
   <deep-recycler.sell.confirm>确定要贩卖全部回收物品吗？预计获得 [amount] 马克。</deep-recycler.sell.confirm>
   <deep-recycler.msg.loading>正在同步回收数据...</deep-recycler.msg.loading>
+  <deep-recycler.msg.syncfail>同步超时：服务端没有响应。
+请确认服务端已加载本模组且客户端与服务端插件版本一致，然后点击重试。</deep-recycler.msg.syncfail>
+  <deep-recycler.sync.retry>重试</deep-recycler.sync.retry>
+  <deep-recycler.sync.close>关闭</deep-recycler.sync.close>
   <deep-recycler.msg.listempty>这里还没有回收的物品</deep-recycler.msg.listempty>
+  <deep-recycler.msg.truncated>库存条目过多，仅显示前 1000 条，请使用搜索或分类缩小范围</deep-recycler.msg.truncated>
   <deep-recycler.side.title>敌人装备</deep-recycler.side.title>
   <deep-recycler.side.title.player>玩家装备</deep-recycler.side.title.player>
   <deep-recycler.side.info>共 [kinds] 类，[total] 件物品</deep-recycler.side.info>
@@ -4762,6 +4770,8 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
   <deep-recycler.cart.take>获得</deep-recycler.cart.take>
   <deep-recycler.cart.ship>送回</deep-recycler.cart.ship>
   <deep-recycler.cart.clear>清空</deep-recycler.cart.clear>
+  <deep-recycler.cart.selectall>全选</deep-recycler.cart.selectall>
+  <deep-recycler.cart.selectall.tip>把当前列表中的所有物品按最大数量加入购物车</deep-recycler.cart.selectall.tip>
   <deep-recycler.cart.take.confirm>确定要取出购物车中的 [kinds] 类 / [count] 件物品到背包吗？</deep-recycler.cart.take.confirm>
   <deep-recycler.cart.ship.confirm>确定要把购物车中的 [kinds] 类 / [count] 件物品送回至船吗？</deep-recycler.cart.ship.confirm>
   <deep-recycler.msg.cartempty>购物车是空的，请先点击物品加入购物车</deep-recycler.msg.cartempty>

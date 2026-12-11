@@ -388,6 +388,10 @@
       </ConversationAction>
       <Goto name="deep_pigcat_contract_room_loop" />
     </ScriptedEvent>
+    <ScriptedEvent identifier="deep_contract_room_recycler" commonness="200">
+      <SpawnAction npcsetidentifier="deep_outpostnpcs" npcidentifier="deep_recycler" targettag="deep_recycler" spawnlocation="Outpost" spawnpointtag="deep_recycler" spawnpointtype="cargo" RequireSpawnPointTag="true" />
+      <GodModeAction targettag="deep_recycler" enabled="true" />
+    </ScriptedEvent>
     <ScriptedEvent identifier="deep_grizzlies_reinforce_start" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="5" />

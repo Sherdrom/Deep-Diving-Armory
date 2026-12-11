@@ -9,6 +9,11 @@ internal static class RecyclerUI
     private static GUIFrame? cartConfirm;
     private static bool pendingRebuild;
     private static bool hasState;
+    // 远程会话(快捷交互等途径在交互距离外打开): 不做距离自动关闭, 并让服务端放行回收请求.
+    private static bool remoteSession;
+    // 多人同步超时计时：服务端未响应时避免界面永久停在“正在同步回收数据”。
+    private static float syncTimer;
+    private static bool syncFailed;
     private static bool stateUnlocked;
     private static bool statePlayerUnlocked;
     private static bool stateAuto = true;
@@ -20,16 +25,28 @@ internal static class RecyclerUI
     private static readonly Dictionary<string, int> cart = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
     // 图标着色：橙色，避免在深色列表或浅色按钮上看不清。
     private static readonly Color iconTint = new Color(255, 166, 48);
-    // 已加入购物车的行背景色（亮橙色，直接铺色而不是给深色按钮贴图染色）。
-    private static readonly Color cartRowTint = new Color(255, 158, 46, 225);
+    // 已加入购物车的行背景色（调暗的橙色，直接铺色而不是给深色按钮贴图染色）。
+    private static readonly Color cartRowTint = new Color(168, 104, 30, 215);
     private static string[] prefabIds = Array.Empty<string>();
     private static int[] counts = Array.Empty<int>();
     private static int[] prices = Array.Empty<int>();
     private static float[] conditions = Array.Empty<float>();
+    // 每行品质等级（0-3，0 不显示品质标签）。
+    private static int[] qualities = Array.Empty<int>();
     private static RecyclerCategory category = RecyclerCategory.All;
     private static RecyclerSort sortMode = RecyclerSort.None;
     private static string searchText = string.Empty;
     private static GUIListBox? activeList;
+    // 服务端因行数超限截断了状态(仅多人大库存时), 界面提示用搜索/分类缩小范围.
+    private static bool stateTruncated;
+    // 列表虚拟化: 只构建视口内的行(上下各留 RowBuffer 行缓冲), 其余高度用占位撑起滚动条.
+    private static List<(int Index, ItemPrefab Prefab, int Count, int Price)> visibleRows;
+    private static int builtRowCount = -1;
+    private static int builtFirstRow = -1;
+    private static int builtLastRow = -1;
+    private static float lastScrollValue = float.NaN;
+    // 视口外缓冲行数: 越大滚动时重建频率越低, 快速拖动滚动条更顺滑.
+    private const int RowBuffer = 10;
     // 购物车侧栏的动态控件，加入购物车时只刷新它们，不重建整个窗口（避免列表滚动位置被重置）。
     private static GUITextBlock? cartTitleText;
     private static GUIButton? cartTakeButton;
@@ -65,7 +82,7 @@ internal static class RecyclerUI
 
         if (window == null) { return; }
 
-        if (Character.Controlled != null && !HasRecyclerNear())
+        if (!remoteSession && Character.Controlled != null && !HasRecyclerNear())
         {
             CloseWindow();
             return;
@@ -83,13 +100,28 @@ internal static class RecyclerUI
             return;
         }
 
+        // 多人：状态请求发出后 5 秒仍未收到回应时切换为超时提示，可重试或关闭。
+        if (!hasState && !syncFailed && GameMain.IsMultiplayer)
+        {
+            syncTimer += deltaTime;
+            if (syncTimer >= 5f)
+            {
+                syncFailed = true;
+                pendingRebuild = true;
+            }
+        }
+
         window.AddToGUIUpdateList();
 
         if (pendingRebuild)
         {
             pendingRebuild = false;
             Rebuild();
+            return;
         }
+
+        // 虚拟列表: 滚动位置变化时只重建视口内的行.
+        UpdateVirtualList();
     }
 
     /// <summary>ESC 键拦截（由插件钩子调用），窗口打开时优先关闭窗口。</summary>
@@ -121,6 +153,8 @@ internal static class RecyclerUI
     {
         CloseWindow();
         hasState = false;
+        syncTimer = 0f;
+        syncFailed = false;
         stateUnlocked = false;
         statePlayerUnlocked = false;
         stateAuto = true;
@@ -132,6 +166,7 @@ internal static class RecyclerUI
         counts = Array.Empty<int>();
         prices = Array.Empty<int>();
         conditions = Array.Empty<float>();
+        qualities = Array.Empty<int>();
         category = RecyclerCategory.All;
         sortMode = RecyclerSort.None;
         searchText = string.Empty;
@@ -140,14 +175,17 @@ internal static class RecyclerUI
         lastTakeAmount = 0;
     }
 
-    internal static void Open()
+    internal static void Open(bool remote = false)
     {
         CloseWindow();
+        remoteSession = remote;
         hasState = false;
+        syncTimer = 0f;
+        syncFailed = false;
         category = RecyclerCategory.All;
         window = new GUIFrame(new RectTransform(new Vector2(0.5f, 0.68f), GUI.Canvas, Anchor.Center), style: "GUIFrame");
         pendingRebuild = true;
-        Send(RecyclerRequestKind.RequestState);
+        Send(RecyclerRequestKind.RequestState, remoteFlag: remoteSession);
     }
 
     private static bool HasRecyclerNear()
@@ -165,17 +203,27 @@ internal static class RecyclerUI
         return false;
     }
 
-    private static void Send(RecyclerRequestKind kind, int rowIndex = -1, int amount = 0)
+    private static void Send(RecyclerRequestKind kind, int rowIndex = -1, int amount = 0, bool remoteFlag = false)
     {
         if (!GameMain.IsMultiplayer)
         {
             RecyclerServer.HandleLocalRequest(kind, rowIndex, amount);
             return;
         }
-        DeepDivingArmory.Plugin.Network.Send(NetworkHeader.RecyclerRequest, new RecyclerRequest { Kind = kind, RowIndex = rowIndex, Amount = amount });
+        // 数组字段必须非空，否则网络序列化 WriteArray 会抛 ArgumentNullException。
+        DeepDivingArmory.Plugin.Network.Send(NetworkHeader.RecyclerRequest, new RecyclerRequest
+        {
+            Kind = kind,
+            RowIndex = rowIndex,
+            Amount = amount,
+            RowIndices = Array.Empty<int>(),
+            Amounts = Array.Empty<int>(),
+            // 仅 RequestState 使用: 携带远程会话标记, 服务端据此放行交互距离外的回收请求
+            ToShip = remoteFlag
+        });
     }
 
-    /// <summary>购物车批量取出：一次请求处理所有已选物品，送回时只生成一个金属箱。</summary>
+    /// <summary>购物车批量取出：一次请求处理所有已选物品，送回时共用物资回收箱（装满自动续箱）。</summary>
     private static void SendCart(bool toShip)
     {
         int kinds = 0;
@@ -219,12 +267,13 @@ internal static class RecyclerUI
         DeepDivingArmory.Plugin.Network.Send(NetworkHeader.RecyclerRequest, request);
     }
 
-    /// <summary>购物车键：玩家归属 + 分隔符 + prefabId，避免不同玩家同名物品互相覆盖。</summary>
+    /// <summary>购物车键：玩家归属 + 分隔符 + prefabId + 分隔符 + 品质，避免不同玩家/品质的物品互相覆盖。</summary>
     private static string CartKey(int rowIndex)
     {
         string owner = rowIndex >= 0 && rowIndex < owners.Length ? owners[rowIndex] ?? string.Empty : string.Empty;
         string prefabId = rowIndex >= 0 && rowIndex < prefabIds.Length ? prefabIds[rowIndex] ?? string.Empty : string.Empty;
-        return owner + "\u0001" + prefabId;
+        int quality = rowIndex >= 0 && rowIndex < qualities.Length ? qualities[rowIndex] : 0;
+        return owner + "\u0001" + prefabId + "\u0001" + quality;
     }
 
     /// <summary>状态刷新后清掉已不存在的购物车项，并收敛数量。</summary>
@@ -251,6 +300,12 @@ internal static class RecyclerUI
 
     private static void CloseWindow()
     {
+        remoteSession = false;
+        visibleRows = null;
+        builtRowCount = -1;
+        builtFirstRow = -1;
+        builtLastRow = -1;
+        lastScrollValue = float.NaN;
         CloseSellConfirm();
         CloseUnlockConfirm();
         CloseCartConfirm();
@@ -381,10 +436,12 @@ internal static class RecyclerUI
         stateUnlocked = message.Unlocked;
         statePlayerUnlocked = message.PlayerUnlocked;
         stateAuto = message.AutoCollectEnabled;
+        stateTruncated = message.Truncated;
         prefabIds = message.PrefabIds;
         counts = message.Counts;
         prices = message.UnitPrices;
         conditions = message.Conditions ?? Array.Empty<float>();
+        qualities = message.Qualities ?? Array.Empty<int>();
         owners = message.Owners ?? Array.Empty<string>();
         if (playerMode)
         {
@@ -393,6 +450,8 @@ internal static class RecyclerUI
             else if (Array.IndexOf(names, selectedOwner) < 0) { selectedOwner = names[0]; }
         }
         hasState = true;
+        syncFailed = false;
+        syncTimer = 0f;
         PruneCart();
         pendingRebuild = true;
     }
@@ -420,6 +479,7 @@ internal static class RecyclerUI
                 break;
 
             case RecyclerNoticeKind.Unlocked:
+                SoundPlayer.PlaySound("deep_recycler_ssd", 0.8f);
                 pendingRebuild = true;
                 break;
 
@@ -479,6 +539,7 @@ internal static class RecyclerUI
                 break;
 
             case RecyclerNoticeKind.PlayerUnlocked:
+                SoundPlayer.PlaySound("deep_recycler_player_unlock", 0.8f);
                 playerMode = true;
                 selectedOwner = string.Empty;
                 pendingRebuild = true;
@@ -521,6 +582,11 @@ internal static class RecyclerUI
 
         if (!hasState)
         {
+            if (syncFailed)
+            {
+                BuildSyncFailed(body);
+                return;
+            }
             new GUITextBlock(new RectTransform(new Vector2(0.9f, 0.3f), body.RectTransform, Anchor.Center),
                 TextManager.Get("deep-recycler.msg.loading"), textAlignment: Alignment.Center);
             return;
@@ -557,6 +623,39 @@ internal static class RecyclerUI
             TextManager.Get("deep-recycler.unlock.yes"), style: "DeviceButton")
         {
             OnClicked = (_, _) => { Send(RecyclerRequestKind.Unlock); return true; }
+        };
+    }
+
+    /// <summary>同步超时：服务端未响应（插件未加载、版本不一致或被校验拒绝），提供重试与关闭。</summary>
+    private static void BuildSyncFailed(GUIFrame body)
+    {
+        new GUITextBlock(new RectTransform(new Vector2(0.9f, 0.4f), body.RectTransform, Anchor.TopCenter) { RelativeOffset = new Vector2(0f, 0.1f) },
+            TextManager.Get("deep-recycler.msg.syncfail"), textAlignment: Alignment.Center, wrap: true);
+
+        var buttons = new GUILayoutGroup(new RectTransform(new Vector2(0.5f, 0.1f), body.RectTransform, Anchor.Center),
+            isHorizontal: true, childAnchor: Anchor.Center)
+        {
+            RelativeSpacing = 0.05f,
+            Stretch = true
+        };
+
+        new GUIButton(new RectTransform(new Vector2(0.45f, 1f), buttons.RectTransform),
+            TextManager.Get("deep-recycler.sync.close"), style: "DeviceButton")
+        {
+            OnClicked = (_, _) => { CloseWindow(); return true; }
+        };
+
+        new GUIButton(new RectTransform(new Vector2(0.45f, 1f), buttons.RectTransform),
+            TextManager.Get("deep-recycler.sync.retry"), style: "DeviceButton")
+        {
+            OnClicked = (_, _) =>
+            {
+                syncTimer = 0f;
+                syncFailed = false;
+                pendingRebuild = true;
+                Send(RecyclerRequestKind.RequestState);
+                return true;
+            }
         };
     }
 
@@ -618,16 +717,26 @@ internal static class RecyclerUI
         searchBox.OnTextChanged += (_, text) =>
         {
             searchText = text ?? string.Empty;
+            // 搜索条件变化后回到列表顶部.
+            if (activeList != null) { activeList.BarScroll = 0f; }
             PopulateList();
             return true;
         };
 
-        var listBox = new GUIListBox(new RectTransform(new Vector2(0.60f, 0.76f), body.RectTransform, Anchor.TopLeft)
+        var listBox = new GUIListBox(new RectTransform(new Vector2(0.60f, stateTruncated ? 0.732f : 0.76f), body.RectTransform, Anchor.TopLeft)
         {
-            RelativeOffset = new Vector2(0.062f, 0.13f)
+            RelativeOffset = new Vector2(0.062f, stateTruncated ? 0.158f : 0.13f)
         });
         activeList = listBox;
         PopulateList();
+        if (stateTruncated)
+        {
+            new GUITextBlock(new RectTransform(new Vector2(0.60f, 0.028f), body.RectTransform, Anchor.TopLeft)
+            {
+                RelativeOffset = new Vector2(0.062f, 0.128f)
+            }, TextManager.Get("deep-recycler.msg.truncated"), font: GUIStyle.SmallFont,
+               textColor: new Color(255, 166, 48));
+        }
 
         var side = new GUIFrame(new RectTransform(new Vector2(0.31f, 0.85f), body.RectTransform, Anchor.TopRight)
         {
@@ -813,21 +922,24 @@ internal static class RecyclerUI
             TextManager.GetWithVariables("deep-recycler.cart.title", ("[kinds]", kinds.ToString()), ("[count]", total.ToString())),
             font: GUIStyle.SmallFont, wrap: true);
 
-        string[] labels = { "deep-recycler.cart.take", "deep-recycler.cart.ship", "deep-recycler.cart.clear" };
-        float[] offsets = { -0.34f, 0f, 0.34f };
+        // 四个等宽按钮：全选 / 获得 / 送回 / 清空。
+        string[] labels = { "deep-recycler.cart.selectall", "deep-recycler.cart.take", "deep-recycler.cart.ship", "deep-recycler.cart.clear" };
+        float[] offsets = { -0.345f, -0.115f, 0.115f, 0.345f };
         for (int i = 0; i < labels.Length; i++)
         {
             int index = i;
-            var cartButton = new GUIButton(new RectTransform(new Vector2(0.3f, 0.06f), side.RectTransform, Anchor.TopCenter)
+            var cartButton = new GUIButton(new RectTransform(new Vector2(0.22f, 0.06f), side.RectTransform, Anchor.TopCenter)
             {
                 RelativeOffset = new Vector2(offsets[i], buttonOffset)
             }, TextManager.Get(labels[i]), style: "DeviceButton")
             {
-                Enabled = !(index < 2 && total == 0),
+                // 获得/送回在购物车为空时不可用；全选与清空始终可用。
+                Enabled = !((index == 1 || index == 2) && total == 0),
                 OnClicked = (_, _) =>
                 {
-                    if (index == 0) { ConfirmCart(toShip: false); }
-                    else if (index == 1) { ConfirmCart(toShip: true); }
+                    if (index == 0) { SelectAllVisible(); }
+                    else if (index == 1) { ConfirmCart(toShip: false); }
+                    else if (index == 2) { ConfirmCart(toShip: true); }
                     else
                     {
                         cart.Clear();
@@ -836,8 +948,9 @@ internal static class RecyclerUI
                     return true;
                 }
             };
-            if (index == 0) { cartTakeButton = cartButton; }
-            else if (index == 1) { cartShipButton = cartButton; }
+            if (index == 0) { cartButton.ToolTip = TextManager.Get("deep-recycler.cart.selectall.tip"); }
+            else if (index == 1) { cartTakeButton = cartButton; }
+            else if (index == 2) { cartShipButton = cartButton; }
         }
     }
 
@@ -859,12 +972,155 @@ internal static class RecyclerUI
         if (cartShipButton != null) { cartShipButton.Enabled = total > 0; }
     }
 
-    /// <summary>按当前分类、搜索词与排序方式重建列表内容，不重建整个窗口（保持搜索框焦点）。</summary>
+    /// <summary>当前列表行高，与 AddRow 的最小高度一致。</summary>
+    private static int RowHeight => (int)(34 * GUI.Scale);
+
+    /// <summary>重新过滤/排序数据源，并按当前视口立即构建可见行。</summary>
     private static void PopulateList()
     {
         if (activeList == null) { return; }
-        activeList.ClearChildren();
 
+        List<(int Index, ItemPrefab Prefab, int Count, int Price)> visible = GetVisibleRows();
+
+        switch (sortMode)
+        {
+            case RecyclerSort.Name:
+                visible.Sort((a, b) => string.Compare(a.Prefab.Name.Value, b.Prefab.Name.Value, StringComparison.CurrentCultureIgnoreCase));
+                break;
+            case RecyclerSort.Count:
+                visible.Sort((a, b) => b.Count.CompareTo(a.Count));
+                break;
+            case RecyclerSort.Price:
+                visible.Sort((a, b) => b.Price.CompareTo(a.Price));
+                break;
+        }
+
+        visibleRows = visible;
+        RebuildVisibleRows(force: true);
+    }
+
+    /// <summary>
+    /// 列表虚拟化：只构建视口内的行（上下各多留 RowBuffer 行缓冲），
+    /// 其余高度用上下占位元素撑起滚动条。行数上千时避免创建上千个 GUI 元素，
+    /// 降低每帧 GUI 遍历与重建开销。
+    /// </summary>
+    private static void RebuildVisibleRows(bool force)
+    {
+        if (activeList == null || visibleRows == null) { return; }
+
+        int rowCount = visibleRows.Count;
+        if (rowCount == 0)
+        {
+            if (!force && builtRowCount == 0) { return; }
+            activeList.ClearChildren();
+            builtRowCount = 0;
+            builtFirstRow = -1;
+            builtLastRow = -1;
+            new GUITextBlock(new RectTransform(new Vector2(1f, 0f), activeList.Content.RectTransform, minSize: new Point(0, (int)(30 * GUI.Scale))),
+                TextManager.Get("deep-recycler.msg.listempty"), font: GUIStyle.SmallFont);
+            return;
+        }
+
+        int viewport = activeList.Content.Rect.Height;
+        if (viewport <= 0)
+        {
+            // 布局尚未计算（窗口刚创建），留到下一次 Update 重试。
+            activeList.ClearChildren();
+            builtRowCount = -1;
+            return;
+        }
+
+        int rowHeight = RowHeight;
+        int totalHeight = rowCount * rowHeight;
+        float scroll = Math.Clamp(activeList.BarScroll, 0f, 1f);
+        int topPixels = (int)Math.Round((totalHeight - viewport) * scroll);
+        int first = Math.Max(0, topPixels / rowHeight - RowBuffer);
+        int drawCount = viewport / rowHeight + RowBuffer * 2 + 2;
+        int last = Math.Min(rowCount - 1, first + drawCount - 1);
+
+        if (!force && builtRowCount == rowCount && first == builtFirstRow && last == builtLastRow) { return; }
+
+        activeList.ClearChildren();
+        builtRowCount = rowCount;
+        builtFirstRow = first;
+        builtLastRow = last;
+
+        // 重建发生在 GUI 更新之后，新行要等下一帧 GUIListBox 才会被排布。
+        // 这里按与 RepositionChildren 相同的公式立即手算每个子元素的偏移，
+        // 保证新行在本帧绘制前就位，快速拖动滚动条时不再出现错位/空白的一帧。
+        int rowOffset = -(int)Math.Round((totalHeight - viewport) * scroll);
+        if (first > 0)
+        {
+            var topSpacer = new GUIFrame(new RectTransform(new Vector2(1f, 0f), activeList.Content.RectTransform, minSize: new Point(0, first * rowHeight)), style: null)
+            {
+                CanBeFocused = false
+            };
+            topSpacer.RectTransform.AbsoluteOffset = new Point(0, rowOffset);
+            rowOffset += first * rowHeight;
+        }
+        for (int i = first; i <= last; i++)
+        {
+            (int Index, ItemPrefab Prefab, int Count, int Price) row = visibleRows[i];
+            GUIButton rowButton = AddRow(activeList, row.Index, row.Prefab, row.Count, row.Price);
+            rowButton.RectTransform.AbsoluteOffset = new Point(0, rowOffset);
+            rowOffset += rowHeight;
+        }
+        int bottomRows = rowCount - 1 - last;
+        if (bottomRows > 0)
+        {
+            var bottomSpacer = new GUIFrame(new RectTransform(new Vector2(1f, 0f), activeList.Content.RectTransform, minSize: new Point(0, bottomRows * rowHeight)), style: null)
+            {
+                CanBeFocused = false
+            };
+            bottomSpacer.RectTransform.AbsoluteOffset = new Point(0, rowOffset);
+        }
+
+        // 立即刷新滚动条尺寸，避免滑块在这一帧里仍按旧的内容高度计算而跳动。
+        activeList.UpdateScrollBarSize();
+    }
+
+    /// <summary>滚动位置变化时才重建视口内的行；布局未就绪时逐帧重试。</summary>
+    private static void UpdateVirtualList()
+    {
+        if (activeList == null || visibleRows == null) { return; }
+        if (builtRowCount >= 0 && !float.IsNaN(lastScrollValue) && Math.Abs(activeList.BarScroll - lastScrollValue) < 0.0005f) { return; }
+        lastScrollValue = activeList.BarScroll;
+        RebuildVisibleRows(force: false);
+    }
+
+    /// <summary>
+    /// 去掉原版富文本标记（‖color:xxx‖...‖end‖ 等），只保留纯文字。
+    /// 金条等物品的名称本身就带颜色标记，必须先过滤再显示。
+    /// </summary>
+    private static string StripMarkup(string text)
+    {
+        if (string.IsNullOrEmpty(text) || text.IndexOf('‖') < 0) { return text ?? string.Empty; }
+
+        List<string> kept = new List<string>();
+        foreach (string part in text.Split('‖'))
+        {
+            if (part.Length == 0) { continue; }
+            if (part.Equals("end", StringComparison.OrdinalIgnoreCase)) { continue; }
+            // 标记段形如 color:gui.itemqualitycolorxxx，全部丢弃。
+            if (part.Contains(':')) { continue; }
+            kept.Add(part);
+        }
+        return string.Concat(kept).Trim();
+    }
+
+    /// <summary>
+    /// 品质文字：取原版品质名称并去掉富文本标记，
+    /// 列表与标题只显示纯文字（如“（优质）”“（大师质量）”）。
+    /// </summary>
+    private static string GetQualityText(int quality)
+    {
+        if (quality <= 0) { return string.Empty; }
+        return StripMarkup(TextManager.GetWithVariable("itemname.quality" + quality, "[itemname]", "").Value);
+    }
+
+    /// <summary>当前界面可见的行：按模式/归属玩家/分类/搜索过滤，未排序。</summary>
+    private static List<(int Index, ItemPrefab Prefab, int Count, int Price)> GetVisibleRows()
+    {
         List<(int Index, ItemPrefab Prefab, int Count, int Price)> visible = new List<(int Index, ItemPrefab Prefab, int Count, int Price)>();
         for (int i = 0; i < prefabIds.Length; i++)
         {
@@ -883,36 +1139,27 @@ internal static class RecyclerUI
             int price = i < prices.Length ? prices[i] : 0;
             visible.Add((i, prefab, count, price));
         }
-
-        switch (sortMode)
-        {
-            case RecyclerSort.Name:
-                visible.Sort((a, b) => string.Compare(a.Prefab.Name.Value, b.Prefab.Name.Value, StringComparison.CurrentCultureIgnoreCase));
-                break;
-            case RecyclerSort.Count:
-                visible.Sort((a, b) => b.Count.CompareTo(a.Count));
-                break;
-            case RecyclerSort.Price:
-                visible.Sort((a, b) => b.Price.CompareTo(a.Price));
-                break;
-        }
-
-        foreach ((int Index, ItemPrefab Prefab, int Count, int Price) row in visible)
-        {
-            AddRow(activeList, row.Index, row.Prefab, row.Count, row.Price);
-        }
-
-        if (visible.Count == 0)
-        {
-            new GUITextBlock(new RectTransform(new Vector2(1f, 0f), activeList.Content.RectTransform, minSize: new Point(0, (int)(30 * GUI.Scale))),
-                TextManager.Get("deep-recycler.msg.listempty"), font: GUIStyle.SmallFont);
-        }
+        return visible;
     }
 
-    private static void AddRow(GUIListBox listBox, int rowIndex, ItemPrefab prefab, int count, int price)
+    /// <summary>全选：把当前界面（模式/归属/分类/搜索过滤后）的所有物品按最大数量加入购物车。</summary>
+    private static void SelectAllVisible()
+    {
+        if (activeList == null) { return; }
+        foreach ((int Index, ItemPrefab Prefab, int Count, int Price) row in GetVisibleRows())
+        {
+            if (row.Count <= 0) { continue; }
+            cart[CartKey(row.Index)] = row.Count;
+        }
+        // 只重建列表行与购物车计数，保持滚动位置。
+        PopulateList();
+        RefreshCart();
+    }
+
+    private static GUIButton AddRow(GUIListBox listBox, int rowIndex, ItemPrefab prefab, int count, int price)
     {
         var row = new GUIButton(new RectTransform(new Vector2(1f, 0f), listBox.Content.RectTransform,
-            minSize: new Point(0, (int)(34 * GUI.Scale))), "", style: "GUIButtonSmallFreeScale")
+            minSize: new Point(0, RowHeight)), "", style: "GUIButtonSmallFreeScale")
         {
             OnClicked = (_, _) => { OpenTakeDialog(rowIndex); return true; }
         };
@@ -939,11 +1186,17 @@ internal static class RecyclerUI
         }
 
         new GUITextBlock(new RectTransform(new Vector2(0.45f, 1f), row.RectTransform, Anchor.CenterLeft) { RelativeOffset = new Vector2(0.08f, 0f) },
-            prefab.Name, textAlignment: Alignment.CenterLeft, color: Color.Transparent) { CanBeFocused = false, HoverColor = Color.Transparent, SelectedColor = Color.Transparent, PressedColor = Color.Transparent };
+            StripMarkup(prefab.Name.Value), textAlignment: Alignment.CenterLeft, color: Color.Transparent) { CanBeFocused = false, HoverColor = Color.Transparent, SelectedColor = Color.Transparent, PressedColor = Color.Transparent };
 
-        // 右侧信息：数量 xN、平均耐久百分比（服务端按物品实际百分比记录）、有价格的显示单价。
+        // 右侧信息：数量 xN、品质（大于 0 才显示）、平均耐久百分比（服务端按物品实际百分比记录）、有价格的显示单价。
         // 已加入购物车的物品在行尾显示游戏自带的购物车图标。
         string info = "x" + count;
+        int quality = rowIndex >= 0 && rowIndex < qualities.Length ? qualities[rowIndex] : 0;
+        if (quality > 0)
+        {
+            // 只显示品质文字（如“（优质）”），不显示颜色标记。
+            info += "   " + GetQualityText(quality);
+        }
         float condition = rowIndex >= 0 && rowIndex < conditions.Length ? conditions[rowIndex] : 0f;
         if (prefab.Health > 0f)
         {
@@ -959,6 +1212,8 @@ internal static class RecyclerUI
 
         new GUITextBlock(new RectTransform(new Vector2(0.46f, 1f), row.RectTransform, Anchor.CenterRight) { RelativeOffset = new Vector2(-0.01f, 0f) },
             info, textAlignment: Alignment.CenterRight, color: Color.Transparent) { CanBeFocused = false, HoverColor = Color.Transparent, SelectedColor = Color.Transparent, PressedColor = Color.Transparent };
+
+        return row;
     }
 
     private static void OpenTakeDialog(int rowIndex)
@@ -975,9 +1230,11 @@ internal static class RecyclerUI
         var dialog = new GUIFrame(new RectTransform(new Vector2(0.44f, 0.40f), window.RectTransform, Anchor.Center), style: "GUIFrame");
         takeDialog = dialog;
 
+        int quality = rowIndex < qualities.Length ? qualities[rowIndex] : 0;
+        string itemName = StripMarkup(prefab.Name.Value) + GetQualityText(quality);
         new GUITextBlock(new RectTransform(new Vector2(0.92f, 0.11f), dialog.RectTransform, Anchor.TopCenter) { RelativeOffset = new Vector2(0f, 0.015f) },
             TextManager.GetWithVariables("deep-recycler.take.header",
-                ("[item]", prefab.Name.Value), ("[count]", maxCount.ToString())),
+                ("[item]", itemName), ("[count]", maxCount.ToString())),
             textAlignment: Alignment.Center, wrap: true);
 
         int unitPrice = rowIndex < prices.Length ? prices[rowIndex] : 0;
@@ -1090,13 +1347,48 @@ internal static class RecyclerUI
     }
 }
 
+/// <summary>
+/// 按 E 的调用链：Character.Update -> CampaignMode.NPCInteract -> NPCInteractProjSpecific -> ShowNPCMenuInteractionProjSpecific。
+/// deep_outpost_fight 等战斗场景下回收专员的当前 AI 目标会是战斗/避险(AIObjectiveCombat 等)，
+/// NPCInteract 中的 humanAi.AllowCampaignInteraction() 检查会直接 return，导致按 E 完全无反应。
+/// 因此在 NPCInteract 阶段直接接管：保持原版对昏迷/敌对阵营的限制，仅跳过 AI 目标检查。
+/// 快捷交互(Improved Quick Interactions)远程调用同一入口，超出本地交互距离时按远程会话打开。
+/// 其他模组(如 QuickInteractions 的 PreventShopUIFromClosing)也以默认优先级前缀补丁
+/// 替换 NPCInteract，需要 Priority.First 保证回收专员的接管先执行。
+/// </summary>
+[HarmonyPatch(typeof(CampaignMode), "NPCInteract")]
+internal static class RecyclerInteractPatch
+{
+    [HarmonyPriority(Priority.First)]
+    private static bool Prefix(Character npc)
+    {
+        if (npc == null || npc.Removed || !RecyclerShared.IsRecyclerNpc(npc)) { return true; }
+        if (!npc.AllowCustomInteract) { return true; }
+        RecyclerUI.Open(!IsRecyclerInLocalRange(npc));
+        return false;
+    }
+
+    /// <summary>玩家与回收专员的距离是否仍在本地交互范围内(与服务端距离校验一致)。</summary>
+    private static bool IsRecyclerInLocalRange(Character npc)
+    {
+        Character controlled = Character.Controlled;
+        if (controlled == null) { return true; }
+        return Vector2.DistanceSquared(npc.WorldPosition, controlled.WorldPosition)
+            <= RecyclerShared.InteractRange * RecyclerShared.InteractRange;
+    }
+}
+
+/// <summary>对话等其他途径打开商人菜单时同样替换为回收界面。</summary>
 [HarmonyPatch(typeof(CampaignMode), "ShowNPCMenuInteractionProjSpecific")]
 internal static class RecyclerInteractionPatch
 {
     private static bool Prefix(Character npc)
     {
         if (npc == null || !RecyclerShared.IsRecyclerNpc(npc)) { return true; }
-        RecyclerUI.Open();
+        Character controlled = Character.Controlled;
+        bool remote = controlled != null && Vector2.DistanceSquared(npc.WorldPosition, controlled.WorldPosition)
+            > RecyclerShared.InteractRange * RecyclerShared.InteractRange;
+        RecyclerUI.Open(remote);
         return false;
     }
 }

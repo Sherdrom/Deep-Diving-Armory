@@ -147,6 +147,46 @@
         <!--天赋-->
       </ItemSet>
     </npc>
+    <npc identifier="deep_recycler" job="captain" tags="deep_pigcat" aimspeed="100" aimaccuracy="1" skillmultiplier="10" healthmultiplier="1" campaigninteractiontype="Store" behavior="StayInHull" >
+      <ItemSet commonness="100">
+        <!--装备1-->
+        <Item identifier="idcard" equip="true" />
+        <Item identifier="deep_gp5_mask" equip="true" />
+        <Item identifier="gssh01_headset" equip="true" />
+        <Item identifier="green_combat_suit" equip="true" />
+        <Item identifier="6b47" equip="true">
+        </Item>
+        <Item identifier="deep_bb102" equip="true" />
+        <Item identifier="deep_6b23" equip="true" />
+        <Item identifier="deep_alpha" equip="true" />
+        <!--装备-->
 
+        <!--武器-->
+        <Item identifier="deep_ots12">
+          <Item identifier="deep_9x39_virtual_20_6l25" />
+        </Item>
+        <Item identifier="deep_pmm">
+          <Item identifier="deep_9x18_virtual_8_9093" />
+        </Item>
+        <!--武器-->
+
+        <!--弹药-->
+        <Item identifier="deep_9x39_virtual_20_6l25" amount="4" />
+        <Item identifier="deep_9x18_virtual_8_9093" amount="2" />
+        <!--弹药-->
+
+        <!--医疗品-->
+        <Item identifier="deep_medical_kit" amount="1" />
+        <!--医疗品-->
+
+        <!--近战武器-->
+        <Item identifier="deep_knife" equip="false" />
+        <!--近战武器-->
+
+        <!--天赋-->
+        <Item identifier="deep_talent_pigcat_contract_room" />
+        <!--天赋-->
+      </ItemSet>
+    </npc>
   </npcset>
 </npcsets>

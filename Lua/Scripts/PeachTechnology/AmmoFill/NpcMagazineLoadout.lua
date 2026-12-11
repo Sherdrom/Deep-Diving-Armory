@@ -25,8 +25,9 @@
 --   本脚本仅服务端/单机加载(见 init.lua 的服务端块),
 --   NPC仅由服务端生成, 弹匣状态经 VCE 服务器事件同步, 客户端只读.
 --   两条生成路径都只在角色首次创建时填充一次, 不做持续监控:
---   NPC路径(HumanPrefab.InitializeItem): Team1不入队不填充,
---     招募发生在延迟窗口内时, 处理时的队伍检查同样拦截.
+--   NPC路径(HumanPrefab.InitializeItem): Team1(玩家队伍)角色默认入队即拦截,
+--     仅Config.Team1Whitelist内的身份放行(先辈deep_pigcat_reinforce_easy由
+--     SpawnAction以TeamID=1生成、经GiveItems发装备, 需填充).
 --   Job路径(Job.GiveJobItems): 玩家初始角色/新招募船员/中途加入的玩家.
 --     巡回切换时船员物品栏由存档恢复, 不重发Job物品, 不会过巡回自动补满.
 --   盲盒路径(SpawnBlindBox 异步生成): 盲盒武器与虚拟弹匣经 EntitySpawner 异步生成,
@@ -128,6 +129,7 @@ local Config = {
         deep_pigcat_medium = { "545x39round_tit", "45acpround_lead" },
         deep_pigcat_reinforce_easy = { "545x39round", "9x18round_lead" },
         deep_pigcat_contract_room_pirate = { "9x39round_du", "9x18round_lead" },
+        deep_recycler = { "9x39round_du", "9x18round_lead" },
         deep_mobile_city_typhoon_shop = { "9x19round_lead" },
         deep_pigcat_team_2r4g = { "9x39round_ap" },
         deep_pigcat_team_39 = { "762x51round_M993" },
@@ -217,6 +219,12 @@ local Config = {
     },
     -- 未配置NPC的默认弹药优先级: nil表示未配置的NPC完全不处理
     DefaultAmmo = nil,
+    -- Team1(玩家队伍)生成的角色默认不填充(避免给玩家控制的角色配弹),
+    -- 白名单内的NPC身份除外: 事件支援NPC由SpawnAction以TeamID=1生成,
+    -- 身份取自HumanPrefab.Identifier, 命中后按NpcAmmo正常填充
+    Team1Whitelist = {
+        deep_pigcat_reinforce_easy = true,
+    },
     -- 弹匣标识符 -> 强制弹药: 优先级高于NpcAmmo/CrewAmmo, 不做兼容检查
     MagOverrides = {
         -- deep_556x45_virtual_30_stanag = "556x45round_tit",
@@ -351,9 +359,12 @@ Hook.Patch(
         local character = ptable["character"]
         if character == nil or character.Removed then return end
         if not character.IsHuman or character.IsBot == false then return end
-        if character.TeamID == CharacterTeamType.Team1 then return end
 
         local identity = GetNpcIdentifier(ptable) or tostring(character.Prefab.Identifier)
+        -- Team1默认为玩家队伍角色, 不填充; 事件支援NPC(先辈)以Team1生成,
+        -- 需在Config.Team1Whitelist中登记身份才放行
+        if character.TeamID == CharacterTeamType.Team1 and not Config.Team1Whitelist[identity] then return end
+
         local preference = Config.NpcAmmo[identity] or Config.DefaultAmmo
         if preference == nil and next(Config.MagOverrides) == nil then
             LogDebug(identity .. " not configured, skip character")

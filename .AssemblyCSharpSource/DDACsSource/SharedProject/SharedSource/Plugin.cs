@@ -20,12 +20,12 @@ public sealed class Plugin : IBarotraumaPlugin
         Network.RegisterNetworkHeaders<NetworkHeader>();
         DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
         hooks.RegisterHook<PluginRoundEndedDelegate>(RoundEnded);
+        hooks.RegisterHook<PluginRoundStartedDelegate>(RoundStarted);
         ProjectilePatches.Install(patches.GetHarmony());
         NoProjectileConsume.Install(patches.GetHarmony());
         DDA.AmmoLoading.Plugin.Init(patches.GetHarmony(), Package);
         DeepSlotExpanded.DeepSlotExpandedPlugin.Init(patches.GetHarmony());
 #if CLIENT
-        hooks.RegisterHook<PluginRoundStartedDelegate>(_ => PatchOptionalMods());
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerUI.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerServer.Update);
@@ -64,6 +64,15 @@ public sealed class Plugin : IBarotraumaPlugin
 
     private static void RoundEnded(GameSession session) => ClearRound();
 
+    private void RoundStarted(GameSession session)
+    {
+#if CLIENT
+        PatchOptionalMods();
+#endif
+        // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
+        RecyclerMerchant.RecyclerServer.OnRoundStarted();
+    }
+
     private static void ClearRound()
     {
         WeaponSyncFix.WeaponUseFeedback.ClearRound();
@@ -84,7 +93,7 @@ public sealed class Plugin : IBarotraumaPlugin
         RecyclerMerchant.RecyclerServer.ClearRound();
 #else
         EntitySpawnerBudget.Plugin.ClearRound();
-        RecyclerMerchant.RecyclerServer.Reset();
+        RecyclerMerchant.RecyclerServer.ClearRound();
 #endif
     }
 
