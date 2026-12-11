@@ -55,7 +55,7 @@ def fixture(seed, base):
     name = list(ROOMS)[i%2]
     en, hn = bool(i & 2), bool(i & 4)
     # Disjoint triples for calibration, training and confirmation within each map/proximity stratum.
-    offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70, 8000: 85, 8200: 93, 8400: 23, 8600: 55}[base]
+    offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70, 8000: 85, 8200: 93, 8400: 23, 8600: 55, 8800: 28}[base]
     e, h, g = layouts(name)[en,hn][offset+i//8]
     return dict(layout=name, elite=e, hunter=h, goal=g, en=en, hn=hn)
 

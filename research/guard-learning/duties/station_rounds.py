@@ -12,6 +12,7 @@ from station_benchmark import SETTINGS, collect, post_coverage, validate
 
 TRAIN = range(8400, 8424)
 TEST = range(8600, 8624)
+REPLICATION = range(8800, 8864)
 WIN = ("wipe", "withdraw")
 MASKS = {"rounds00", "rounds01", "rounds10", "rounds11"}
 
@@ -82,19 +83,19 @@ def summary(rows):
               [sum(reply_fields(s,key)[key]>0 for s in statuses) for key in ("rounds","roundsDone")])
 
 
-def report(rows, model, tag):
-    verify(rows, TEST, settings(model["policy"]), tag)
+def report(rows, model, tag, seeds=TEST):
+    verify(rows, seeds, settings(model["policy"]), tag)
     if rows[0]["build"] != model["build"]:
         raise ValueError("Training and confirmation used different binaries")
     summary(rows)
     paired = {arm:{r["seed"]:r["end"] in WIN for r in rows if r["arm"] == arm} for arm in settings(model["policy"])}
     passed = True
     for arm in SETTINGS:
-        diffs = Counter(int(paired["candidate"][s])-int(paired[arm][s]) for s in TEST)
+        diffs = Counter(int(paired["candidate"][s])-int(paired[arm][s]) for s in seeds)
         up,down = diffs[1],diffs[-1]
         n = up+down
         p = min(1,2*sum(comb(n,k) for k in range(min(up,down)+1))/2**n)
-        delta = (up-down)/len(TEST)
+        delta = (up-down)/len(seeds)
         passed &= delta > 0 if arm == "station" else delta >= .10 and p < .05/3
         print("candidate vs",arm,"discordant",up,down,"delta",delta,"p",p)
     print("Promotion gate passed:",passed)
@@ -107,6 +108,8 @@ def main():
     parser.add_argument("--model",type=Path)
     parser.add_argument("--block",type=int,choices=range(3))
     parser.add_argument("--part",choices=("first","last"),help="Collect four complete openings inside the assigned block")
+    parser.add_argument("--replication",action="store_true",help="Use the independent 64-opening cohort for confirmation or reporting")
+    parser.add_argument("--chunk",type=int,choices=range(16),help="Collect four consecutive replication openings")
     args = parser.parse_args()
     if args.phase != "train" and args.model is None:
         parser.error("--model is required for fitting, confirmation and reporting")
@@ -114,6 +117,10 @@ def main():
         parser.error("Fitting and reporting require all three blocks")
     if args.part and args.block is None:
         parser.error("--part needs a collection block")
+    if args.replication and (args.phase not in ("confirm","report") or args.block is not None):
+        parser.error("The replication uses confirm/report and optional four-opening chunks")
+    if args.chunk is not None and (not args.replication or args.phase != "confirm"):
+        parser.error("--chunk requires confirm --replication")
     if args.phase == "fit":
         rows = rows_at(args.records)
         model = fit(rows)
@@ -124,16 +131,18 @@ def main():
         print(model)
         return
     training = args.phase == "train"
-    seeds = TRAIN if training else TEST
+    seeds = TRAIN if training else REPLICATION if args.replication else TEST
     model = None if training else json.loads(args.model.read_text())
     tag = "quiet-train" if training else hashlib.sha256(args.model.read_bytes()).hexdigest()
     arms = settings(None if training else model["policy"])
     if args.phase == "report":
-        report(rows_at(args.records), model, tag)
+        report(rows_at(args.records), model, tag, seeds)
         return
     assigned = seeds if args.block is None else seeds[8*args.block:8*(args.block+1)]
     if args.part:
         assigned = assigned[:4] if args.part == "first" else assigned[4:]
+    if args.chunk is not None:
+        assigned = seeds[4*args.chunk:4*(args.chunk+1)]
     collect(args.records,seeds,assigned,arms,tag,model["build"] if model else None)
     verify(rows_at(args.records),seeds,arms,tag,assigned)
 
