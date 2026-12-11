@@ -1,12 +1,43 @@
+from contextlib import redirect_stdout
+import io
 import itertools
 from pathlib import Path
+import signal
+import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from handoff import (FORCED, NEAREST, TEST, TRAIN, actions, fit, fixture, joint_policies,
-                     replay, rows_at, score_run, training_groups)
+                     main, replay, rows_at, score_run, training_groups)
 
 
 class HandoffTests(unittest.TestCase):
+    def test_interrupted_collection_finishes_and_resumes(self):
+        def sample(server, seed, f, arm, model):
+            if interrupt:
+                signal.raise_signal(signal.SIGINT)
+            return dict(seed=seed, fixture=f, arm=arm)
+        with tempfile.TemporaryDirectory() as tmp:
+            records = Path(tmp)/"pilot.jsonl"
+            argv = ["handoff.py","pilot",str(records),"--recycle-every","2"]
+            with patch.object(sys,"argv",argv), patch("handoff.TrialServer") as factory, \
+                 patch("handoff.episode",side_effect=sample), patch("handoff.close") as close, redirect_stdout(io.StringIO()):
+                server = factory.return_value
+                server.call.return_value = {"running":False}
+                interrupt = True
+                with self.assertRaises(SystemExit) as exit_status:
+                    main()
+                self.assertEqual(exit_status.exception.code,130)
+                self.assertEqual(len(rows_at(records)),1)
+                close.assert_called_once_with(server,True)
+                interrupt = False
+                main()
+                rows = rows_at(records)
+                self.assertEqual(len({(r["seed"], r["arm"]) for r in rows}),4)
+                self.assertEqual(len(rows),4)
+                server.recycle.assert_called_once()
+
     def test_offline_screen_matches_explicit_decisions(self):
         f = [dict(hn=h, en=e) for h,e in itertools.product((0,1), repeat=2)]
         all_rules = {}

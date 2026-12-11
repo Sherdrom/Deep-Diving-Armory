@@ -11,6 +11,7 @@ from pathlib import Path
 import platform
 import random
 import re
+import signal
 from xml.etree import ElementTree
 
 from maps import rooms
@@ -382,7 +383,11 @@ def main():
     ap.add_argument("--model",type=Path)
     ap.add_argument("--check-percent", type=int, help="Offline replay only: weight of reaching the reported room (0..100).")
     ap.add_argument("--seconds", type=int, help="Offline replay only: screen using the first 1..12 seconds, also score on all 12.")
+    ap.add_argument("--recycle-every", type=int, metavar="ROUNDS",
+                    help="Native collection: start a fresh process after this many completed rounds (default 6, 0 keeps it running).")
     args=ap.parse_args()
+    if args.recycle_every is not None and (args.phase not in ("train","test","transfer","pilot") or args.recycle_every<0):
+        ap.error("--recycle-every requires a native collection phase and a nonnegative round count")
     if args.check_percent is not None and (args.phase!="replay" or not 0<=args.check_percent<=100):
         ap.error("--check-percent requires replay and an integer from 0 to 100")
     if args.seconds is not None and (args.phase!="replay" or not 1<=args.seconds<=12):
@@ -446,6 +451,13 @@ def main():
     if not todo:
         return
     m=TrialServer(MOD.parent/"BarotraumaMCP/MCPHost/BarotraumaMCPHost.dll")
+    recycle_every = 6 if args.recycle_every is None else args.recycle_every
+    stopping = False
+    def finish_round(signum, frame):
+        nonlocal stopping
+        stopping = True
+        print("Finishing the current operation before closing the dedicated server.", flush=True)
+    previous_handler = signal.signal(signal.SIGINT, finish_round)
     owned=False
     try:
         if m.call("game_status").get("running"):
@@ -454,15 +466,24 @@ def main():
         owned=True
         with args.records.open("a",buffering=1) as out:
             for i,(seed,arm) in enumerate(todo):
-                if i and i%6==0:
+                if stopping:
+                    break
+                if i and recycle_every and i%recycle_every==0:
                     m.recycle()
+                    if stopping:
+                        break
                 run=encounter if args.phase=="transfer" else episode
                 row=run(m,seed,fixture(seed,seeds.start),arm,model)
                 row.update(build=build,model=model_hash)
                 print(json.dumps(row,separators=(",",":")),file=out)
                 print(seed,arm,row.get("score",row.get("end")),flush=True)
     finally:
-        close(m,owned)
+        try:
+            close(m,owned)
+        finally:
+            signal.signal(signal.SIGINT, previous_handler)
+    if stopping:
+        raise SystemExit(130)
 
 
 if __name__=="__main__":
