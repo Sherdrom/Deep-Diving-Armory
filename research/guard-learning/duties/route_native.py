@@ -67,7 +67,7 @@ def roster(m, prefab, team):
     return sorted(map(int, re.findall(r"DDACAST id=(\d+)", reply)))
 
 
-def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None, configure=None):
+def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None, configure=None, preparation=None):
     fixture = opening(seed)
     assignment = select_arm(squad_model, wide_start(fixture)) if arm == "squad" else arm
     if assignment == "mixed" and fixture["hunters"] != 2:
@@ -77,6 +77,8 @@ def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None
         m.sim_time=m.call("pause_game",paused=True)["roundTime"]
         m.step_wall=0
         setup = prepare_fixture(m, fixture) if prepare_fixture else None
+        if preparation is not None:
+            preparation.begin(m)
 
         def queue(kind, kit, room, dx):
             if "DDAFIXTURE queued" not in m.command(f"ddaai fixture {kind} {kit} {room} {dx}"):
@@ -84,10 +86,12 @@ def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None
 
         for i in range(fixture["hunters"]):
             queue("hunter",fixture["hunterKit"],fixture["home"],-fixture["side"]*(70-i*40))
-        queue("entrant",fixture["entrantKit"],fixture["target"],fixture["side"]*100)
+        entrant_kind = preparation.entrant_fixture if preparation is not None else "entrant"
+        entrant_prefab = preparation.entrant_prefab if preparation is not None else ENTRANT
+        queue(entrant_kind,fixture["entrantKit"],fixture["target"],fixture["side"]*100)
         for _ in range(15):
             m.step(3)
-            hunters, players = roster(m,HUNTER,0), roster(m,ENTRANT,1)
+            hunters, players = roster(m,HUNTER,0), roster(m,entrant_prefab,1)
             if len(hunters) == fixture["hunters"] and len(players) == 1:
                 break
         else:
@@ -105,6 +109,10 @@ def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None
             raise RuntimeError(f"Fixture hulls did not settle: {initial} for {fixture}")
         if any(s["dead"] or s["down"] or s["lastattacker"] for s in initial.values()):
             raise RuntimeError(f"Encounter already started: {initial}")
+        if preparation is not None:
+            cast = [("hunter", HUNTER, 0, fixture["home"], fixture["hunterKit"])] * len(hunters)
+            cast.append(("entrant", entrant_prefab, 1, fixture["target"], fixture["entrantKit"]))
+            preparation.release(m, ids, cast)
         contexts=[]
         if arm != "rule":
             for seat, hunter in enumerate(hunters):
