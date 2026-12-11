@@ -242,7 +242,11 @@ def close(m, owned):
         m.close()
 
 
-def mission_smoke(m):
+def mission_smoke(m, require_support=False):
+    packages = {p["name"] for p in m.call("list_mods")["packages"]}
+    has_support = "Deep-Diving-Armory-Supporter-Pack" in packages
+    if require_support and not has_support:
+        raise RuntimeError("The supporter contract test requires the enabled supporter content package")
     m.command("enablecheats")
     def lobby():
         state = re.search(r"DDALOBBY difficulty=([0-9.eE+-]+) types=([^\s]*)", m.command("ddaai lobby"))
@@ -260,15 +264,34 @@ def mission_smoke(m):
                 candidates = re.findall(r"id=(\d+) N[89] ", m.command("ddaai"))
                 assignments = [m.command(f"ddaai duty {actor}") for actor in candidates]
                 if any("mission=deep_destory_" in a for a in assignments):
+                    garrison = {}
                     for role in ("outpost", "ordinary"):
-                        print("Default mission duty", seed, next(a for a in assignments if f"role={role} " in a), flush=True)
-                    # Spawn the actual contract template in this mission; the event's player condition is tested separately.
-                    hunter = spawn_prefab(m, "deep_ghost_elite", "deep_ghost_hunter_elite", 0)
-                    m.step(120)
-                    assignment = m.command(f"ddaai duty {hunter}")
-                    if "role=hunter " not in assignment or "station=Hunter" not in assignment:
-                        raise RuntimeError(assignment)
-                    print("Default contract template", assignment, flush=True)
+                        match = next((a for a in assignments if f"role={role} " in a and
+                                      f"station={role.title()} " in a and "mission=deep_destory_" in a), None)
+                        if match is None:
+                            raise RuntimeError(f"Mission did not assign {role}: {assignments}")
+                        print("Default mission duty", seed, match, flush=True)
+                        garrison[role] = candidates[assignments.index(match)]
+                    # Test the production templates after spawning, while the event itself still requires a player.
+                    events = ElementTree.parse(MOD / "Missions/deep_contract_event.xml")
+                    prefabs = sorted({(a.attrib["npcsetidentifier"], a.attrib["npcidentifier"])
+                                      for a in events.iter("SpawnAction") if a.get("targettag") == "deep_hunter"})
+                    if not prefabs:
+                        raise RuntimeError("No hunter templates found in the contract")
+                    for npcset, prefab in prefabs:
+                        if npcset == "deep_pigcat_team" and not has_support:
+                            print("Optional pack disabled", prefab, flush=True)
+                            continue
+                        hunter = spawn_prefab(m, npcset, prefab, 0)
+                        m.step(120)
+                        assignment = m.command(f"ddaai duty {hunter}")
+                        if "role=hunter " not in assignment or "station=Hunter" not in assignment:
+                            raise RuntimeError(f"{prefab}: {assignment}")
+                        print("Default contract template", prefab, assignment, flush=True)
+                    for role, actor in garrison.items():
+                        restored = m.command(f"ddaai duty {actor} auto station")
+                        if f"role={role} " not in restored or f"station={role.title()} " not in restored:
+                            raise RuntimeError(f"Manual auto assignment changed {role}: {restored}")
                     return
                 print("No high-tier garrison in mission fixture", seed, flush=True)
             finally:
@@ -289,9 +312,9 @@ def smoke(kind):
         if not m.call("game_status").get("running"):
             m.call("launch_game", wait_ready_seconds=60)
             owned = True
-        if kind == "mission-smoke":
+        if kind in ("mission-smoke", "mission-smoke-support"):
             if not owned: raise RuntimeError("Mission smoke requires its own temporary server")
-            mission_smoke(m)
+            mission_smoke(m, require_support=kind == "mission-smoke-support")
             return
         start(m, "deep_close_combat_4", 6910)
         try:
@@ -343,7 +366,7 @@ def smoke(kind):
 
 
 def main():
-    if sys.argv[1:] in (["smoke"], ["mission-smoke"], ["adaptive-smoke"]):
+    if sys.argv[1:] in (["smoke"], ["mission-smoke"], ["mission-smoke-support"], ["adaptive-smoke"]):
         smoke(sys.argv[1])
         return
     p = argparse.ArgumentParser(description=__doc__)

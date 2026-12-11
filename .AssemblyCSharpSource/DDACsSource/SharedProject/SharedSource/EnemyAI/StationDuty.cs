@@ -50,7 +50,13 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         internal readonly Hull Goal = room;
         internal readonly bool Relief = relief;
         internal double Until = now + 12, LastOwner = now, LastOther = now, ReportAt = now;
-        internal bool Covered, Returning;
+        internal bool Covered;
+        internal string? ReturnReason;
+        internal void ReturnToPost(string reason, double time)
+        {
+            ReturnReason = reason;
+            Until = time + 12;
+        }
     }
 
     private static double Now => GameMain.GameSession.RoundDuration;
@@ -137,22 +143,25 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         {
             bool owner = this == job.Owner;
             StationDuty peer = owner ? job.Other : job.Owner;
-            if (owner && !job.Returning && fresh && clue.Sub == home.Submarine && Hull.FindHull(clue.World,here) == job.Goal)
+            bool linked = peer.order == job && Linked(Actor,peer.Actor);
+            if (owner && job.ReturnReason == null && fresh && clue.Sub == home.Submarine && Hull.FindHull(clue.World,here) == job.Goal)
                 job.ReportAt = now - obs.CueAge;
-            if (owner && !job.Returning && now - job.ReportAt >= 5.5)
+            bool stale = owner && job.ReturnReason == null && now - job.ReportAt >= 5.5;
+            if (stale && job.Relief && job.Covered && here != home && linked)
+                job.ReturnToPost("stale", now);
+            if (stale && job.ReturnReason == null)
                 Cancel("stale");
             else if (now >= job.Until || now - (owner ? job.LastOther : job.LastOwner) > 1.5)
                 Cancel(now >= job.Until ? "expired" : "lost");
             else
             {
-                bool linked = peer.order == job && Linked(Actor,peer.Actor);
                 if (linked)
                 {
                     if (owner) job.LastOwner = now;
                     else job.LastOther = now;
                 }
                 Hull post = job.Owner.home;
-                bool inspecting = owner ? job.Relief && job.Covered && !job.Returning : !job.Relief;
+                bool inspecting = owner ? job.Relief && job.Covered && job.ReturnReason == null : !job.Relief;
                 Hull target = inspecting ? job.Goal : post;
                 if (here != target)
                 {
@@ -171,11 +180,10 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                 }
                 if (owner && inspecting && linked)
                 {
-                    job.Returning = true;
-                    job.Until = now + 12;
+                    job.ReturnToPost("checked", now);
                     return Go(post);
                 }
-                if ((inspecting || owner && job.Returning) && linked) Cancel("checked");
+                if ((inspecting || owner && job.ReturnReason != null) && linked) Cancel(job.ReturnReason ?? "checked");
                 else return GuardAction.Hold;
             }
         }
@@ -189,5 +197,5 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
 
     internal string Describe() => $" station={Role} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
         $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Relief ? "relief" : "check") : "none")}" +
-        $" stationHome={home.ID} stationDest={Destination?.ID ?? 0}";
+        $" stationHome={home.ID} stationDest={Destination?.ID ?? 0} returning={order?.ReturnReason ?? "none"}";
 }

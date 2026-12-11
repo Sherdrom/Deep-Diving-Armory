@@ -55,7 +55,7 @@ def fixture(seed, base):
     name = list(ROOMS)[i%2]
     en, hn = bool(i & 2), bool(i & 4)
     # Disjoint triples for calibration, training and confirmation within each map/proximity stratum.
-    offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70, 8000: 85}[base]
+    offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70, 8000: 85, 8200: 93}[base]
     e, h, g = layouts(name)[en,hn][offset+i//8]
     return dict(layout=name, elite=e, hunter=h, goal=g, en=en, hn=hn)
 
@@ -357,10 +357,14 @@ def verify_encounter(r,f):
     with gzip.open(MOD/"sub"/(f["layout"]+".sub")) as src:
         zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {r["exit"]}
     judge=Judge([entrant],[elite],zone)
+    ticks = [tick for tick,_ in r["trace"]]
+    if (not ticks or ticks[0] != 0 or ticks[-1] > 1800 or ticks != sorted(set(ticks))
+            or any(tick % 30 for tick in ticks) or r["end"] not in ("wipe","withdraw","cleared","draw")):
+        raise ValueError("Incomplete native encounter or invalid clock")
     snapshots={t:{int(k):v for k,v in state.items()} for t,state in r["trace"]}
-    last=r["trace"][-1][0]
-    if 0 not in snapshots or last>1800:
-        raise ValueError("Missing native starting state or invalid duration")
+    if any(set(state) != set(r["ids"]) for state in snapshots.values()):
+        raise ValueError("Native encounter roster changed")
+    last=ticks[-1]
     credit=False
     for tick in range(0,last+1,30):
         if tick in snapshots:

@@ -77,9 +77,7 @@ internal static class GuardSystem
                     StationRole role = hunter ? StationRole.Hunter : StationRole.Outpost;
                     if (stationMode)
                     {
-                        string id = c.HumanPrefab.Identifier.Value;
-                        if (!hunter && !id.EndsWith("_elite",StringComparison.Ordinal) && !id.EndsWith("_leader",StringComparison.Ordinal))
-                            role = StationRole.Ordinary;
+                        if (!hunter && OrdinaryGarrison(c)) role = StationRole.Ordinary;
                         controller.AssignStation(new(c,role,SpawnMission(c)));
                     }
                     if (role != StationRole.Ordinary)
@@ -128,6 +126,11 @@ internal static class GuardSystem
         (c.HumanPrefab.NpcSetIdentifier == "deep_pigcat_team" && c.HumanPrefab.Identifier.Value.EndsWith("_hunter", StringComparison.Ordinal));
     private static bool? MissionDuty(Character c) => HunterPrefab(c) ? true :
         Tier(c) >= 8 && SpawnMission(c)?.StartsWith("deep_destory_", StringComparison.Ordinal) == true ? false : null;
+    private static bool OrdinaryGarrison(Character c)
+    {
+        string id = c.HumanPrefab.Identifier.Value;
+        return !id.EndsWith("_elite", StringComparison.Ordinal) && !id.EndsWith("_leader", StringComparison.Ordinal);
+    }
 
     private static string? SpawnMission(Character c) =>
         GameMain.GameSession.Missions.FirstOrDefault(m => m.characters.Contains(c))?.Prefab.Identifier.Value;
@@ -426,6 +429,7 @@ internal static class GuardSystem
             };
             if (hunter.HasValue && table != null)
             {
+                if (policy == "station" && role == "auto" && !hunter.Value && OrdinaryGarrison(c)) role = "ordinary";
                 g.Trial = null;
                 g.DutyDisabled = false;
                 g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c)) : null);

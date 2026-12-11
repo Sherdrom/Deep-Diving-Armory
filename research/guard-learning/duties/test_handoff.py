@@ -9,10 +9,18 @@ import unittest
 from unittest.mock import patch
 
 from handoff import (FORCED, NEAREST, TEST, TRAIN, actions, fit, fixture, joint_policies,
-                     main, replay, rows_at, score_run, training_groups)
+                     main, replay, rows_at, score_run, training_groups, verify_encounter)
 
 
 class HandoffTests(unittest.TestCase):
+    def test_encounter_judge_rejects_truncated_and_duplicate_samples(self):
+        row = rows_at(Path(__file__).with_name("handoff-transfer.jsonl"))[0]
+        verify_encounter(row, row["fixture"])
+        with self.assertRaises(ValueError):
+            verify_encounter(dict(row, trace=row["trace"][:1], end=None), row["fixture"])
+        with self.assertRaises(ValueError):
+            verify_encounter(dict(row, trace=[row["trace"][0], *row["trace"]]), row["fixture"])
+
     def test_interrupted_collection_finishes_and_resumes(self):
         def sample(server, seed, f, arm, model):
             if interrupt:
