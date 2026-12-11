@@ -172,7 +172,7 @@ def encounter_fixture(seed,f):
     return entrant_room,exit_room,random.Random(94163+seed).randrange(5)
 
 
-def encounter(server,seed,f,arm,model,settings=None,combat_mode=None):
+def encounter(server,seed,f,arm,model,settings=None,combat_mode=None,configure=None):
     room,exit_room,kit=encounter_fixture(seed,f)
     with gzip.open(MOD / "sub" / (f["layout"]+".sub")) as src:
         zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {exit_room}
@@ -189,6 +189,8 @@ def encounter(server,seed,f,arm,model,settings=None,combat_mode=None):
         receipts = {}
         ids=deploy_crew(server,f,arm,model,room,kit,settings,receipts)
         elite,hunter,entrant=ids[:3]
+        if configure is not None:
+            combat["actors"] = configure(server,[elite,hunter])
         judge=Judge([entrant],[elite],zone)
         prior=None
         trace=[]

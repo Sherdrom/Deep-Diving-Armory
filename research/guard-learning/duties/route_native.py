@@ -67,7 +67,7 @@ def roster(m, prefab, team):
     return sorted(map(int, re.findall(r"DDACAST id=(\d+)", reply)))
 
 
-def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None):
+def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None, configure=None):
     fixture = opening(seed)
     assignment = select_arm(squad_model, wide_start(fixture)) if arm == "squad" else arm
     if assignment == "mixed" and fixture["hunters"] != 2:
@@ -132,6 +132,7 @@ def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None
             for hunter in hunters:
                 if "DDADUTY off" not in m.command(f"ddaai duty {hunter}"):
                     raise RuntimeError("Ordinary guard unexpectedly has an experimental duty")
+        actors = configure(m,hunters) if configure is not None else None
         ticks=0
         movement=[]
         last=None
@@ -162,6 +163,8 @@ def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None
             row["at90"] = dict(win=win, ticks=ticks, final=states)
         if arm in ("mixed", "squad"):
             row["assignment"] = assignment
+        if actors is not None:
+            row["actors"] = actors
         if setup is not None:
             row["setup"] = setup
         return row
