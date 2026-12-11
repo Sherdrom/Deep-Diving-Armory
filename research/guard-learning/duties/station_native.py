@@ -45,13 +45,59 @@ def assign(server, cast, commander="station"):
     else:
         raise RuntimeError("Invalid initial native rooms")
     for actor, (kind, _, _, role) in zip(ids, cast):
-        policy = commander if kind == "resident" else "station"
+        policy = commander if kind == "resident" or commander == "sweep2" else "station"
         if f"role={role} " not in server.command(f"ddaai duty {actor} {role} {policy}"):
             raise RuntimeError("Role assignment failed")
     return ids
 
 
 ROUND_CASES = ("round_fast", "round_slow", "round_cue")
+SWEEP_CASES = ("sweep_relief", "sweep_cue", "sweep_remote", "sweep_hunter", "sweep_alone")
+SQUAD_CASES = ("squad_relief", "squad_cue", "squad_remote", "squad_hunter", "squad_alone",
+               "squad_blocked", "squad_disconnected")
+
+
+def sweep_round(server, case, seed):
+    home = 157
+    variant, name = case.split("_")
+    cast = [("resident", RESIDENT, home, "outpost")]
+    if name not in ("alone","disconnected"):
+        origin = 155 if name == "blocked" or case == "sweep_remote" else 114 if name == "remote" else home
+        cast.append(("ordinary", ORDINARY, origin, "ordinary"))
+    if name in ("hunter", "alone", "disconnected"):
+        cast.append(("hunter", HUNTER, 142, "hunter"))
+    start(server, MAP, seed)
+    try:
+        ids = assign(server, cast, "sweep2" if variant == "squad" else "sweep")
+        if name == "disconnected":
+            disconnect_receiver(server,ids[-1])
+        trace, goal, probe = [], 0, False
+        for tick in range(6,1801,6):
+            server.step(6)
+            states = native_states(server,ids)
+            ack = server.command(f"ddaai duty {ids[0]}")
+            status = reply_fields(ack,"sweep rounds roundsDone roundGoal covered routeReports")
+            if variant == "squad":
+                status.update(reply_fields(ack,"squadSteps matchedSteps"))
+            if name == "disconnected":
+                status["cue"] = re.search(r" cue=(\w+)",server.command(f"ddaai {ids[0]}"))[1]
+            if not goal:
+                goal = status["roundGoal"]
+            rooms = [states[i]["hull"] for i in ids]
+            row = dict(tick=tick,rooms=rooms,probe=probe,reason=re.search(r" roundResult=(\w+)",ack)[1],
+                       returning=re.search(r" returning=(\w+)",ack)[1],**status)
+            trace.append(row)
+            if name == "cue" and rooms[0] != home and not probe:
+                if "DDAHANDOFF probe" not in server.command(f"ddaai handoffprobe {ids[0]} 155"):
+                    raise RuntimeError("Test report failed")
+                probe = True
+            if (status["rounds"] and not status["roundGoal"] and rooms[0] == home
+                    or name == "alone" and tick >= 720 or name == "disconnected" and status["cue"] == "Footstep"):
+                break
+        return dict(case=case,seed=seed,layout=MAP,home=home,goal=goal,trace=trace,
+                    passed=bool(check_trace(case,home,goal,trace)))
+    finally:
+        server.call("end_round")
 
 
 def quiet_round(server, case, seed):
@@ -91,6 +137,8 @@ def quiet_round(server, case, seed):
 
 
 def run(server, case, seed):
+    if case in SWEEP_CASES + SQUAD_CASES:
+        return sweep_round(server,case,seed)
     if case in ROUND_CASES:
         return quiet_round(server,case,seed)
     relief = case in ("relief", "hunter_relief", "recall", "stale", "lost_away")
@@ -144,6 +192,32 @@ def check_trace(case, home, goal, trace):
     if not trace:
         return False
     final = trace[-1]
+    if case in SWEEP_CASES + SQUAD_CASES:
+        variant, name = case.split("_")
+        if not all(r["sweep"] == 1 for r in trace):
+            return False
+        if variant == "squad" and not all(r["squadSteps"] for r in trace):
+            return False
+        if name == "blocked":
+            return (final["reason"] == "blocked" and final["rounds"] and not final["covered"] and
+                    all(r["rooms"] == [home,155] and not r["roundsDone"] for r in trace))
+        if name == "disconnected":
+            return (final["cue"] == "Footstep" and final["rooms"][0] != final["rooms"][1] and
+                    all(not r["routeReports"] and not r["matchedSteps"] for r in trace))
+        if name == "alone":
+            return (final["tick"] >= 720 and final["routeReports"] > 0 and
+                    (variant != "squad" or final["matchedSteps"] > 0) and
+                    all(r["rounds"] == 0 and r["rooms"][0] == home for r in trace))
+        away = [r for r in trace if r["rooms"][0] != home]
+        if (not away or not goal or final["rooms"][0] != home or final["roundGoal"] or
+                not any(r["rooms"][:2] == [home,home] and r["covered"] for r in trace if r["tick"] < away[0]["tick"])
+                or any(r["rooms"][1] != home or not r["roundGoal"] for r in away)):
+            return False
+        if name == "cue":
+            return final["probe"] and final["reason"] == "cue" and not final["roundsDone"]
+        if name == "hunter" and not any(r["routeReports"] for r in trace[:trace.index(away[0])+1]):
+            return False
+        return final["roundsDone"] == 1 and final["reason"] == "checked" and any(r["rooms"][0] == goal for r in away)
     if case in ROUND_CASES:
         cadence = 9 if case == "round_slow" else 3
         first = next((r for r in trace if r["rounds"]), None)
@@ -202,7 +276,8 @@ def replay(path, cases):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--cases", choices=CASES+ROUND_CASES, nargs="+", default=CASES)
+    cases = CASES + ROUND_CASES + SWEEP_CASES + SQUAD_CASES
+    parser.add_argument("--cases", choices=cases, nargs="+", default=CASES)
     parser.add_argument("--replay", action="store_true", help="Recheck recorded room traces without starting a server")
     args = parser.parse_args()
     if args.replay:
@@ -221,7 +296,7 @@ def main():
             server.wait_empty_lobby()
             failed = []
             for case in args.cases:
-                result = run(server, case, 7600+(CASES+ROUND_CASES).index(case))
+                result = run(server, case, 7600+cases.index(case))
                 print(json.dumps(dict(build=build, **result), separators=(",", ":")), file=out)
                 print(case, result["passed"], result["trace"][-1], flush=True)
                 if not result["passed"]:

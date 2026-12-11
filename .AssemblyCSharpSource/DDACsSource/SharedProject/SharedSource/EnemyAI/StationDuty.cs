@@ -3,7 +3,8 @@ namespace DDA.EnemyAI;
 internal enum StationRole { Outpost, Ordinary, Hunter }
 
 // Each order belongs to one pair. Progress is reported by the NPC standing in the room.
-internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0, bool sweep = false)
+internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0,
+    bool sweep = false, bool squadSteps = false)
 {
     internal readonly Character Actor = actor;
     internal readonly StationRole Role = role;
@@ -130,6 +131,11 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
 
     internal bool ConfirmFriendlyStep(GuardPlace heard)
     {
+        if (squadSteps && GuardSystem.AccountForSquadStep(this,heard))
+        {
+            matchedSteps++;
+            return true;
+        }
         StationDuty? peer;
         if (order is { Quiet:true } job)
             peer = job.Owner == this ? job.Other : job.Owner;
@@ -140,6 +146,9 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         matchedSteps++;
         return true;
     }
+
+    internal bool CanConfirmStep(StationDuty listener, GuardPlace heard) =>
+        this != listener && squadSteps && GuardSenses.CanAccountForStep(Actor,heard) && Linked(Actor,listener.Actor);
 
     internal void Cancel(string reason)
     {
@@ -178,7 +187,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         if (fresh && order is { Quiet: true } quiet)
         {
             // Keep the relief at the post while the commander recalls a covered patrol.
-            if (quiet.Relief && quiet.Covered && Linked(quiet.Owner.Actor,quiet.Other.Actor))
+            if (quiet.Relief && quiet.Covered && quiet.Owner.order == quiet.Other.order && Linked(quiet.Owner.Actor,quiet.Other.Actor))
             {
                 if (quiet.ReturnReason == null) quiet.ReturnToPost("cue", Now);
             }
@@ -192,8 +201,10 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         }
         if (obs.Contact != 0)
         {
-            if (sweep && order is { Quiet:true, Covered:true } active && here != home)
+            if (sweep && order is { Quiet:true, Covered:true } active && here != home &&
+                active.Other.order == active && Linked(Actor,active.Other.Actor) && Now < active.Until)
             {
+                active.LastOwner = Now;
                 if (active.ReturnReason == null) active.ReturnToPost("contact", Now);
             }
             else Cancel("contact");
@@ -278,13 +289,16 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             return Go(home);
         }
         returnUntil = 0;
-        if (roundAttempts != null && !fresh)
-            return here == home ? GuardAction.Hold : Go(home);
+        if (roundAttempts != null)
+        {
+            if (here != home) return Go(home);
+            return fresh ? GuardAction.Search : GuardAction.Hold;
+        }
         return null;
     }
 
     internal string Describe() => $" station={Role} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
         $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Quiet ? "round" : job.Relief ? "relief" : "check") : "none")}" +
         $" stationHome={home.ID} stationDest={Destination?.ID ?? 0} returning={order?.ReturnReason ?? "none"}" +
-        $" cadence={cadence} sweep={(sweep ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
+        $" cadence={cadence} sweep={(sweep ? 1 : 0)} squadSteps={(squadSteps ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
 }

@@ -58,3 +58,5 @@ dotnet run --project .UnitTests/CSharp/GuardPolicy/GuardPolicy.Tests.csproj -- 8
 用 `ddaai duty ID` 查看角色职责、接防次数、原岗位、目的舱和最近结果。用 `ddaai duties off` 关闭本回合的职责分配，`ddaai duties station` 可重新启用。沙盒默认使用分级规则，可以手动开启上述职责。接令本身只提供舱室级任务，角色仍要按照自己的感知、识别与反应计时处理视觉接触。
 
 两张实船地图共 96 对专服开局中，90 秒内击倒海盗陪练的比例由普通 N9 的 43/96 升至协同追猎的 71/96。在另有手写主动巡查对照的 32 个开局中，两者各赢 24 局。另用 N8 GHOST 追猎者做入口验证，启用后自动分配到协同模型，实际经过三个舱，关闭后解除了职责。[任务目标、原始记录与复现命令](../research/guard-learning/duties/README.md)
+
+要在单轮沙盒中试用接防巡舱，分别给三名 NPC 输入 `ddaai duty ID outpost sweep2`、`ddaai duty ID ordinary sweep2` 和 `ddaai duty ID hunter sweep2`。普通队员到岗确认后，精英才出发。精英根据收到的巡逻通报选择附近的舱室，抵达后短暂停留，再返回原岗。整队可在双向通信或同舱互见时核对脚步。失联后仍按角色自己的听觉处理。用 `ddaai duty ID` 可查看发出几次巡逻令（rounds）、完成几次巡舱并回岗（roundsDone）、收过几次巡逻通报（routeReports）以及核对过几次脚步（matchedSteps）。正式任务使用 `station`。[专服试验与启用条件](../research/guard-learning/duties/sweep-protocol.md)
