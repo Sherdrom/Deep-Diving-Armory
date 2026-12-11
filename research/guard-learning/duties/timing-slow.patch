@@ -1,0 +1,13 @@
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardPolicy.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardPolicy.cs
+@@ -31,8 +31,8 @@
+                 contact = observation.Contact;
+             }
+             double elapsed = now - ContactSince;
+-            double notice = Tier < 6 ? 0.32 : 0.23;
+-            double firstShot = Tier < 6 ? 0.85 : Tier < 8 ? 0.72 : 0.61;
++            double notice = Tier < 6 ? 0.44 : 0.35;
++            double firstShot = Tier < 6 ? 1.15 : Tier < 8 ? 1.02 : 0.91;
+             if (elapsed < notice) { return GuardAction.Notice; }
+             return elapsed < firstShot ? GuardAction.Aim : GuardAction.Engage;
+         }

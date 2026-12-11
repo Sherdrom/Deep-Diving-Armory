@@ -56,7 +56,8 @@ def fixture(seed, base):
     en, hn = bool(i & 2), bool(i & 4)
     # Disjoint triples for calibration, training and confirmation within each map/proximity stratum.
     offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70, 8000: 85, 8200: 93,
-              8400: 23, 8600: 55, 8800: 28, 9000: 45, 9200: 59, 9400: 48, 9600: 51}[base]
+              8400: 23, 8600: 55, 8800: 28, 9000: 45, 9200: 59, 9400: 48, 9600: 51,
+              9800: 16}[base]
     e, h, g = layouts(name)[en,hn][offset+i//8]
     return dict(layout=name, elite=e, hunter=h, goal=g, en=en, hn=hn)
 
@@ -171,7 +172,7 @@ def encounter_fixture(seed,f):
     return entrant_room,exit_room,random.Random(94163+seed).randrange(5)
 
 
-def encounter(server,seed,f,arm,model,settings=None):
+def encounter(server,seed,f,arm,model,settings=None,combat_mode=None):
     room,exit_room,kit=encounter_fixture(seed,f)
     with gzip.open(MOD / "sub" / (f["layout"]+".sub")) as src:
         zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {exit_room}
@@ -179,6 +180,12 @@ def encounter(server,seed,f,arm,model,settings=None):
     try:
         server.sim_time=server.call("pause_game",paused=True)["roundTime"]
         server.step_wall=0
+        combat = {}
+        if combat_mode is not None:
+            ack = server.command(f"ddaai combat {combat_mode}").strip()
+            if combat_mode not in ("registered","private") or f"DDACOMBAT {combat_mode}" not in ack:
+                raise RuntimeError("Native combat mode was not acknowledged")
+            combat["combatReceipt"] = ack
         receipts = {}
         ids=deploy_crew(server,f,arm,model,room,kit,settings,receipts)
         elite,hunter,entrant=ids[:3]
@@ -200,7 +207,7 @@ def encounter(server,seed,f,arm,model,settings=None):
                 return dict(seed=seed,arm=arm,fixture=f,ids=ids,entrantRoom=room,exit=exit_room,kit=kit,
                             end=end,hunterCredit=hunter_credit,trace=trace,
                             final=[server.command(f"ddaai duty {i}").strip() for i in ids if i!=entrant],
-                            **({"receipts":receipts} if receipts else {}))
+                            **combat, **({"receipts":receipts} if receipts else {}))
     finally:
         server.call("end_round")
 

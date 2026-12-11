@@ -136,7 +136,7 @@ def report(rows, seeds=FIRST):
     print("All predeclared win-rate thresholds passed:", promoted)
 
 
-def collect(records, seeds, assigned, settings, tag=None, expected_build=None):
+def collect(records, seeds, assigned, settings, tag=None, expected_build=None, combat_mode=None):
     rows = rows_at(records)
     if any(r.get("study") != tag for r in rows):
         raise ValueError("Mixed study or frozen models")
@@ -167,7 +167,7 @@ def collect(records, seeds, assigned, settings, tag=None, expected_build=None):
                 for i,(seed,arm) in enumerate(schedule):
                     if i and i%12 == 0:
                         server.recycle()
-                    row = encounter(server, seed, opening(seed, seeds), arm, None, settings[arm])
+                    row = encounter(server, seed, opening(seed, seeds), arm, None, settings[arm], combat_mode)
                     row["build"] = build
                     if tag is not None:
                         row["study"] = tag

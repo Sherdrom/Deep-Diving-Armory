@@ -174,7 +174,7 @@ def autonomous(server,build):
         server.call("end_round")
 
 
-def verify_autonomous(row):
+def verify_autonomous(row, notice=0.23, permission=0.61):
     samples = row["trace"]
     if [s["t"] for s in samples] != list(range(0,421,6)):
         raise ValueError("Incomplete autonomous replay")
@@ -191,14 +191,16 @@ def verify_autonomous(row):
     if not observed or " Notice " not in observed[0]["state"]:
         raise ValueError("Exposure must begin with a newly identified contact")
     engage = next((s["t"] for s in observed if " Engage " in s["state"]),None)
-    # Polling every three frames can round the measured interval down by two frames.
-    if engage is None or engage - observed[0]["t"] < 34:
-        raise ValueError("Stored heat bypassed the N9 visual contact delay")
+    aim = next((s["t"] for s in observed if " Aim " in s["state"]),None)
+    # Three-frame samples can round either visual transition in either direction.
+    for tick, delay in ((aim, notice), (engage, permission)):
+        if tick is None or abs(tick - observed[0]["t"] - 60 * delay) > 3:
+            raise ValueError(f"Unexpected visual transition at {tick} for delay {delay}")
     first_shot = next((s["t"] for s in row["exposed"] if re.search(r" projectiles=[1-9]",s["state"])),None)
     if first_shot is None or first_shot < engage:
         raise ValueError("Expected an actual projectile only after visual reaction and permission")
     print(len(active),"heat samples,",len(samples),"without sight or projectiles,",
-          engage-observed[0]["t"],"frames from sight to permission,",
+          aim-observed[0]["t"],"frames from sight to aim,", engage-observed[0]["t"],"frames from sight to permission,",
           first_shot-observed[0]["t"],"frames from sight to first projectile")
 
 

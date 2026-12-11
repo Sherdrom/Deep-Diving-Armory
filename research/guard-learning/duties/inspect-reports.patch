@@ -1,0 +1,70 @@
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSystem.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSystem.cs
+@@ -443,6 +443,8 @@
+         if (args is [_, _, "off"]) { g.DutyDisabled = true; g.Duty = null; g.AssignStation(null); DebugConsole.NewMessage("DDADUTY off"); return; }
+         if (args is [_, _, var role, var policy] && c.CurrentHull != null)
+         {
++            bool inspect = role == "outpost" && policy == "inspect";
++            if (inspect) policy = "station";
+             int cadence = 0;
+             bool squadSteps = policy == "sweep2" && role is "outpost" or "ordinary" or "hunter";
+             bool sweep = role == "outpost" && (policy == "sweep" || squadSteps);
+@@ -469,7 +471,7 @@
+                 if (policy == "station" && role == "auto" && !hunter.Value && OrdinaryGarrison(c)) role = "ordinary";
+                 g.Trial = null;
+                 g.DutyDisabled = false;
+-                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps) : null);
++                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps,inspect) : null);
+                 g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
+                     g.Policy.Tier >= 8 ? HandoffPolicy.Parse(policy) : null);
+                 DebugConsole.NewMessage((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/StationDuty.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/StationDuty.cs
+@@ -4,7 +4,7 @@
+
+ // Each order belongs to one pair. Progress is reported by the NPC standing in the room.
+ internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0,
+-    bool sweep = false, bool squadSteps = false)
++    bool sweep = false, bool squadSteps = false, bool inspect = false)
+ {
+     internal readonly Character Actor = actor;
+     internal readonly StationRole Role = role;
+@@ -18,7 +18,8 @@
+     private readonly Dictionary<Hull,double>? roundAttempts = cadence > 0 ? new() : null;
+     private double lastEvidence = Now, nextRound;
+     private int roundsIssued, roundsDone, matchedSteps;
+-    private int routeReports;
++    private int routeReports, looks;
++    private bool InspectReports => inspect;
+     internal bool UsesRouteReports => sweep;
+     internal void ReceivePatrol(Hull from, Hull? goal, double time)
+     {
+@@ -253,7 +254,7 @@
+                     }
+                     return Go(target);
+                 }
+-                if (inspecting && job.Quiet)
++                if (inspecting && (job.Quiet || job.Owner.InspectReports))
+                 {
+                     var moving = Go(target);
+                     if (order == null) return moving;
+@@ -265,7 +266,11 @@
+                     }
+                     Destination = null;
+                     progressAt = now;
+-                    if (double.IsNaN(job.SurveySince)) job.SurveySince = now;
++                    if (double.IsNaN(job.SurveySince))
++                    {
++                        job.SurveySince = now;
++                        if (!job.Quiet) looks++;
++                    }
+                     if (now - job.SurveySince < 1.2) return GuardAction.Search;
+                 }
+                 if (!owner && job.Relief && !job.Covered && linked)
+@@ -300,5 +305,5 @@
+     internal string Describe() => $" station={Role} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
+         $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Quiet ? "round" : job.Relief ? "relief" : "check") : "none")}" +
+         $" stationHome={home.ID} stationDest={Destination?.ID ?? 0} returning={order?.ReturnReason ?? "none"}" +
+-        $" cadence={cadence} sweep={(sweep ? 1 : 0)} squadSteps={(squadSteps ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
++        $" inspectReports={(inspect ? 1 : 0)} looks={looks} cadence={cadence} sweep={(sweep ? 1 : 0)} squadSteps={(squadSteps ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
+ }
