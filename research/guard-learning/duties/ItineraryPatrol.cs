@@ -66,9 +66,10 @@ internal sealed class ItineraryPatrol
         intentLength = Math.Min(count, plan.Length);
     }
 
+    internal void Visit(int here, int step) => lastVisit[here] = step;
+
     internal int[] Plan(int here, int step)
     {
-        lastVisit[here] = step;
         for (int room = 0; room < value.Length; room++)
         {
             double ownAge = Math.Min(1, (step - lastVisit[room]) / revisitTime);

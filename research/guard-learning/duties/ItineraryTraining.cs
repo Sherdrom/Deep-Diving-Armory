@@ -5,29 +5,62 @@ internal static partial class RouteTraining
 {
     private static readonly ConditionalWeakTable<int[][], ItineraryMap> ItinerariesByGraph = new();
 
-    private static int FindWithPlans(Case c, float[] weights, int reportLength)
+    private static readonly int[] OneStep = [1,1,1];
+    private readonly record struct PlanRun(int Found, int Announced, int Kept);
+
+    private static int FindWithPlans(Case c, float[] weights, int reportLength) =>
+        RunPlans(c, weights, reportLength, OneStep).Found;
+
+    private static PlanRun RunPlans(Case c, float[] weights, int reportLength, int[] duration, bool observeFullRun = false)
     {
         int count = c.Duo ? 2 : 1;
-        int[] rooms = [c.Start, c.Start];
+        int[] rooms = [c.Start, c.Start], cursor = [0,0], remaining = [0,0], promised = [-1,-1];
+        bool[] heard = [false,false];
         int[][] plans = [[], []];
         var map = ItinerariesByGraph.GetValue(c.Map.Links, links => new ItineraryMap(links));
         var patrols = new ItineraryPatrol[count];
         for (int i = 0; i < count; i++)
             patrols[i] = new(map, c.Map.Distance, c.Start, unchecked(c.Salt + i * 1009), weights);
 
+        int found = c.Token.Length, announced = 0, kept = 0;
         for (int step = 0; step < c.Token.Length; step++)
         {
             for (int i = 0; i < count; i++)
             {
-                if (rooms[i] == c.Token[step]) return step;
-                plans[i] = patrols[i].Plan(rooms[i], step);
+                if (rooms[i] == c.Token[step] && found == c.Token.Length)
+                {
+                    found = step;
+                    if (!observeFullRun) return new(found, announced, kept);
+                }
+                patrols[i].Visit(rooms[i], step);
+                if (remaining[i] == 0)
+                {
+                    plans[i] = patrols[i].Plan(rooms[i], step);
+                    cursor[i] = 0;
+                    remaining[i] = Math.Min(plans[i].Length, duration[heard[i] ? i+1 : 0]);
+                }
+                if (promised[i] >= 0)
+                {
+                    announced++;
+                    if (remaining[i] > 0 && plans[i][cursor[i]] == promised[i]) kept++;
+                }
+                promised[i] = -1;
                 if (count == 2 && c.Radio && reportLength > 0)
-                    patrols[1-i].Receive(rooms[i], plans[i], reportLength, step);
+                {
+                    var message = cursor[i] == 0 ? plans[i] : plans[i][cursor[i]..];
+                    patrols[1-i].Receive(rooms[i], message, reportLength, step);
+                    heard[1-i] = true;
+                    if (reportLength >= 2 && message.Length >= 2) promised[i] = message[1];
+                }
             }
             for (int i = 0; i < count; i++)
-                if (plans[i].Length > 0) rooms[i] = plans[i][0];
+            {
+                if (remaining[i] == 0) continue;
+                rooms[i] = plans[i][cursor[i]++];
+                remaining[i]--;
+            }
         }
-        return c.Token.Length;
+        return new(found, announced, kept);
     }
 
     private static double Discovery(Case[] cases, float[] weights) =>
