@@ -25,7 +25,7 @@
 --- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/StationDuty.cs
 +++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/StationDuty.cs
 @@ -4,7 +4,7 @@
- 
+
  // Each order belongs to one pair. Progress is reported by the NPC standing in the room.
  internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0,
 -    bool sweep = false, bool squadSteps = false, bool timeBids = false)
@@ -82,7 +82,7 @@
 @@ -319,7 +333,7 @@
          return null;
      }
- 
+
 -    internal string Describe() => $" station={Role} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
 +    internal string Describe() => $" station={Role} postContext={initialContext} shift={(shift ? 1 : 0)} secondRooms={secondRooms} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
          $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Quiet ? "round" : job.Relief ? "relief" : "check") : "none")}" +

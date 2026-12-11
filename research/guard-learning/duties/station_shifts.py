@@ -36,7 +36,7 @@ def opening(seed):
 
 
 def arms(seed):
-    return ("station", "shift") if seed in TRAIN else ("gate", "station", "patrol")
+    return ("station", "shift") if seed in TRAIN else ("gate", "station", "patrol", "shift")
 
 
 def won(row):
@@ -162,11 +162,11 @@ def report(rows, seeds, mask):
                         creditedWipes=credited, separateStarts=len(distinct), separateWins=sum(map(won,distinct)),
                         enabled=enabled, secondRoomOrders=second))
     if seeds == TEST:
-        for control in ("station", "patrol"):
-            delta = [int(won(pairs[s,"gate"])) - int(won(pairs[s,control])) for s in seeds]
+        for candidate, control in (("gate", "station"), ("gate", "patrol"), ("shift", "station"), ("shift", "patrol")):
+            delta = [int(won(pairs[s,candidate])) - int(won(pairs[s,control])) for s in seeds]
             up, down = delta.count(1), delta.count(-1)
             p = min(1, 2 * sum(comb(up+down,i) for i in range(min(up,down)+1)) / 2**(up+down))
-            print("gate vs", control, dict(up=up, down=down, difference=sum(delta)/len(seeds), p=p))
+            print(candidate, "vs", control, dict(up=up, down=down, difference=sum(delta)/len(seeds), p=p))
 
 
 if __name__ == "__main__":
