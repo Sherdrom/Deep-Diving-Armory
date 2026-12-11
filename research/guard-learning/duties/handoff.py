@@ -81,6 +81,16 @@ def reply_fields(reply, names):
     return {k:int(re.search(r"\b"+k+r"=(-?\d+)",reply)[1]) for k in names.split()}
 
 
+def check_received(f, weights, initial):
+    if weights is None:
+        return
+    elite,hunter=(reply_fields(s,"hn other assign") for s in initial)
+    expected=actions(weights,f)
+    if ([elite["hn"],hunter["hn"],hunter["other"]]!=[f["en"],f["hn"],f["en"]] or
+            str(hunter["assign"])+str(elite["assign"])!=expected or elite["other"]!=int(expected[0])):
+        raise ValueError(f"Native handoff mismatch: {f}, {initial}, expected {expected}")
+
+
 def deploy_crew(server, f, arm, model, entrant_room=None, kit=0):
     cast=[("resident",RESIDENT,0,f["elite"],0),("hunter",HUNTER,0,f["hunter"],0)]
     if entrant_room is not None:
@@ -123,12 +133,7 @@ def episode(server, seed, f, arm, model):
         def duties():
             return [server.command(f"ddaai duty {i}").strip() for i in ids]
         initial=duties()
-        if weights is not None:
-            elite,hunter=(reply_fields(s,"hn other assign") for s in initial)
-            expected=actions(weights,f)
-            if [elite["hn"],hunter["hn"],hunter["other"]]!=[f["en"],f["hn"],f["en"]] or (
-                    str(hunter["assign"])+str(elite["assign"])!=expected or elite["other"]!=int(expected[0])):
-                raise RuntimeError(f"Native handoff mismatch: {f}, {initial}, expected {expected}")
+        check_received(f,weights,initial)
         movement=[]
         for sample in range(24):
             server.step(30)
@@ -238,6 +243,8 @@ def grouped(rows, seeds, arms):
 
 def fit(rows):
     groups=grouped(rows,TRAIN,FORCED)
+    for row in rows:
+        check_received(row["fixture"],policy(row["arm"],None),row["initial"])
     units={}
     for w in itertools.product(range(-2,3),repeat=3):
         key=tuple(bit(w,a,b) for a,b in itertools.product((0,1),repeat=2))
@@ -255,6 +262,8 @@ def fit(rows):
 
 def evaluate(rows, model):
     groups=grouped(rows,TEST,("current","nearest","learned"))
+    for row in rows:
+        check_received(row["fixture"],policy(row["arm"],model),row["initial"])
     for arm in ("current","nearest","learned"):
         rr=[g[arm] for g in groups.values()]
         print(arm, "checked",sum(r["found"] for r in rr),"/",len(rr),
@@ -316,10 +325,9 @@ def evaluate_transfer(rows):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("phase",choices=("pilot","train","fit","test","report","transfer","transfer-report","radio-smoke"))
-    ap.add_argument("records",type=Path)
+    ap.add_argument("records",type=Path,nargs="?")
     ap.add_argument("--model",type=Path)
     args=ap.parse_args()
-    rows=rows_at(args.records)
     if args.phase=="radio-smoke":
         m=TrialServer(MOD.parent/"BarotraumaMCP/MCPHost/BarotraumaMCPHost.dll")
         owned=False
@@ -332,6 +340,11 @@ def main():
         finally:
             close(m,owned)
         return
+    if args.records is None:
+        ap.error("This phase requires a records path")
+    if args.phase=="fit" and args.model is None:
+        ap.error("Specify the candidate output file with --model")
+    rows=rows_at(args.records)
     if args.phase=="fit":
         result=fit(rows)
         with args.model.open("x") as out:

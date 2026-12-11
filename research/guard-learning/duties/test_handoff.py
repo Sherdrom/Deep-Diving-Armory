@@ -23,10 +23,15 @@ class HandoffTests(unittest.TestCase):
                 wanted="01" if f["en"] and not f["hn"] else "10"
                 trace=[[f["elite"], f["goal"] if arm==wanted else f["hunter"]]]*24
                 score,found,home=score_run(f,trace)
-                rows.append(dict(seed=s,arm=arm,fixture=f,build="sample",movement=trace,score=score,found=found,home=home))
+                initial=[f"hn={int(f['en'])} other={arm[0]} assign={arm[1]}",
+                         f"hn={int(f['hn'])} other={int(f['en'])} assign={arm[0]}"]
+                rows.append(dict(seed=s,arm=arm,fixture=f,build="sample",movement=trace,score=score,
+                                 found=found,home=home,initial=initial))
         w=fit(rows)["weights"]
         self.assertTrue(all(actions(w,r["fixture"])==actions(NEAREST,r["fixture"]) for r in rows))
         with self.assertRaises(ValueError):
             fit(rows[:-1])
         with self.assertRaises(ValueError):
             fit([*rows[:-1],{**rows[-1],"home":-1}])
+        with self.assertRaises(ValueError):
+            fit([*rows[:-1],{**rows[-1],"initial":rows[-4]["initial"]}])
