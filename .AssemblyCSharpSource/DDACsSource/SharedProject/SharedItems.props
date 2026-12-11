@@ -4,6 +4,11 @@
     <Company>Deep-Diving-Armory</Company>
     <Version>0.5.197</Version>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../../research/guard-learning/duties/arrival-v5.b64" LogicalName="DDA.MissionDutyWeights" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../../research/guard-learning/duties/route-v6.json" LogicalName="DDA.HunterPatrolWeights" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../../research/guard-learning/duties/traversal-v7.json" LogicalName="DDA.HunterTraversalWeights" />
+  </ItemGroup>
   <Target Name="ReadGameVersion" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="ResolveReferences">
     <GetAssemblyIdentity AssemblyFiles="$(GameReference)">
       <Output TaskParameter="Assemblies" ItemName="GameAssemblyIdentity" />

@@ -78,3 +78,70 @@ if (recording.Samples.Count != GuardRecording.Limit || recording.Samples[0].Inpu
     throw new Exception("A full recording must preserve the beginning of the episode");
 }
 Console.WriteLine("N3–N9 passed reaction, reacquisition, hearing, thermal, radio, coordination, repeated lure and expiry scenarios.");
+
+// A known float32 network chooses hold unless distance to the clue exceeds half the input range.
+byte[] bytes = new byte[63 * sizeof(float)];
+void Weight(int i, float value) =>
+    System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * sizeof(float)), value);
+Weight(0, -0.5f); Weight(1, 1); Weight(43, 1); Weight(56, -1);
+string model = Convert.ToBase64String(bytes);
+foreach (float distance in new[] { 100f, 300f })
+{
+    var trial = GuardTrial.Create("net", model) ?? throw new Exception("Model load failed");
+    GuardAction Decide(GuardObservation o, GuardAction rule) => trial.Decide(o, rule, 1, distance, 0, 0, 0);
+    Equal(GuardAction.Guard, Decide(Lost(0), GuardAction.Guard), "unseen target");
+    Equal(GuardAction.Notice, Decide(See(1), GuardAction.Notice), "visible targets use native reaction time");
+    var chosen = distance < 200 ? GuardAction.Hold : GuardAction.Investigate;
+    Equal(chosen, Decide(Lost(2), GuardAction.Investigate), "packed network inference");
+    Equal(GuardAction.Listen, Decide(Lost(3) with { Cue = CueKind.Report }, GuardAction.Listen), "new evidence ends intervention");
+    Equal(GuardAction.Search, Decide(Lost(4), GuardAction.Search), "expired experiment cannot resume");
+    Equal(GuardAction.Notice, Decide(See(5), GuardAction.Notice), "reacquisition never grants an instant attack");
+    if (!trial.Describe().Contains("reacquired=3")) { throw new Exception("Missing reacquisition time"); }
+}
+var baseline = GuardTrial.Create("rule", null)!;
+baseline.Decide(See(0), GuardAction.Notice, 1, 0, 0, 0, 0);
+Equal(GuardAction.Return, baseline.Decide(Lost(1), GuardAction.Return, 1, 0, 0, 0, 0), "experimental rule baseline");
+Weight(0, float.NaN);
+if (GuardTrial.Create("net", Convert.ToBase64String(bytes)) != null || GuardTrial.Create("net", "bad") != null ||
+    GuardTrial.Create("hold", model) != null) { throw new Exception("Invalid model accepted"); }
+Console.WriteLine("Post-contact experiment passed model, observation, reaction and release checks.");
+
+byte[] squadWire = new byte[69 * sizeof(float)];
+void SquadWeight(int i, float v) =>
+    System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(squadWire.AsSpan(i * sizeof(float)), v);
+SquadWeight(0, -0.5f);
+SquadWeight(7, 1); // First hidden neuron reads the legitimate radio-report input.
+SquadWeight(48 + 1, 1);
+SquadWeight(48 + 14, -1);
+string squadPacked = Convert.ToBase64String(squadWire);
+var squadTable = DutyObservation.Policy(GuardNetwork.Load(squadPacked, 7)!);
+var plainClue = new DutyObservation(false, true, false, true, false, false);
+var radioClue = plainClue with { SquadReport = true };
+if (squadTable[plainClue.Key] != DutyAction.Anchor || squadTable[radioClue.Key] != DutyAction.Follow ||
+    (radioClue with { Fresh = false }).Key != (plainClue with { Fresh = false }).Key ||
+    squadTable.Length != 128 || GuardTrial.Create("net", squadPacked) != null)
+    throw new Exception("Mission observation schema or original trial compatibility changed.");
+Console.WriteLine("Mission radio input, stale evidence and model schema checks passed.");
+
+var arrivalBytes = new byte[75 * sizeof(float)];
+var arrivalNet = GuardNetwork.Load(Convert.ToBase64String(arrivalBytes), 8);
+var enRoute = plainClue with { AtPost = false };
+var arrived = enRoute with { AtClueRoom = true };
+if (arrivalNet == null || DutyObservation.Policy(arrivalNet).Length != 256 ||
+    arrived.Key != (enRoute.Key | 128) ||
+    (arrived with { Fresh = false }).Key != (enRoute with { Fresh = false }).Key ||
+    GuardTrial.Create("net", Convert.ToBase64String(arrivalBytes)) != null)
+    throw new Exception("Arrival observation leaked stale information or changed the original schema.");
+
+int[][] rooms = [[1, 2], [0], [0], []];
+var routes = PatrolRoute.Distances(rooms);
+if (routes[1, 2] != 2 || routes[0, 3] != 0) throw new Exception("Incorrect patrol connectivity");
+var memory = new PatrolRoute(rooms.Length);
+float[] claimOnly = [0, 0, 1, 0, 0, 0];
+int firstRoom = memory.Choose(0, rooms, routes, 2, 19, claimOnly);
+memory.Receive(0, firstRoom, 2);
+if (memory.Choose(0, rooms, routes, 3, 19, claimOnly) == firstRoom ||
+    memory.Choose(0, rooms, routes, 7, 19, claimOnly) != firstRoom ||
+    memory.Choose(3, rooms, routes, 3, 19, claimOnly) != -1)
+    throw new Exception("Patrol reservations must expire and must respect disconnected rooms");
+Console.WriteLine("Patrol reachability, reservations and expiry passed.");

@@ -1,6 +1,6 @@
 namespace DDA.EnemyAI;
 
-internal enum GuardAction { Guard, Notice, Aim, Engage, Listen, Investigate, Search, Hold, Return }
+internal enum GuardAction { Guard, Notice, Aim, Engage, Listen, Investigate, Search, Hold, Return, Patrol }
 internal enum CueKind { None, Footstep, Thermal, Gunshot, Report, LastSeen }
 
 // These inputs can also be recorded and replayed without a game process.

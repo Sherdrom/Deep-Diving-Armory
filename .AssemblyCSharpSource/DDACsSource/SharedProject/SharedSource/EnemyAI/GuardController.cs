@@ -1,5 +1,4 @@
 using Barotrauma.Items.Components;
-using FarseerPhysics;
 
 namespace DDA.EnemyAI;
 
@@ -30,6 +29,10 @@ internal sealed class GuardController
     private readonly HashSet<string> knownFaces = new(StringComparer.Ordinal);
     private int projectiles;
     private readonly GuardRecording? recording;
+    internal GuardTrial? Trial { get; set; }
+    internal GuardDutyController? Duty { get; set; }
+    internal bool DutyDisabled { get; set; }
+    private float lastMotion;
 
     internal GuardController(Character guard, HumanAIController ai, int tier, GuardRecording? recording)
     {
@@ -63,7 +66,7 @@ internal sealed class GuardController
     internal bool Tick(AIObjectiveManager manager, float deltaTime)
     {
         now += deltaTime;
-        if (Cue == CueKind.None && Visible == null) { post = GuardPlace.At(guard.Submarine, guard.WorldPosition); }
+        if (Duty == null && Cue == CueKind.None && Visible == null) { post = GuardPlace.At(guard.Submarine, guard.WorldPosition); }
         // Check the tracked contact every tick, including ticks between wider scans.
         if (Visible != null && (!Visible.IsOnPlayerTeam || ai.IsFriendly(Visible) || !GuardSenses.CanSee(guard, Visible)))
         {
@@ -111,6 +114,7 @@ internal sealed class GuardController
                 }
                 else if (GuardSystem.SameSquad(guard, c))
                 {
+                    if (Duty?.HomeContains(c) == true) { Duty.SeeCover(now); }
                     if (!c.HideFace && c.Info != null) { knownFaces.Add(c.Info.DisplayName); }
                     if (Policy.Tier >= 6 && Cue != CueKind.None && HeadingToClue(c)) { anotherResponding = true; }
                 }
@@ -133,6 +137,12 @@ internal sealed class GuardController
             clue = GuardPlace.At(Visible.Submarine, Visible.WorldPosition);
             Cue = CueKind.LastSeen;
             clueTime = now;
+            if (Trial != null)
+            {
+                Vector2 home = post.World - clue.World;
+                lastMotion = home.LengthSquared() > 1
+                    ? Vector2.Dot(Visible.AnimController.Collider.LinearVelocity, Vector2.Normalize(home)) / 2f : 0f;
+            }
         }
         bool away = Vector2.DistanceSquared(guard.WorldPosition, post.World) > 140 * 140;
         bool atCue = Vector2.DistanceSquared(guard.WorldPosition, clue.World) < 110 * 110;
@@ -140,6 +150,18 @@ internal sealed class GuardController
             atCue, away, anotherResponding, sameDoorway, Math.Min(60, now - clueSince));
         GuardAction next = Policy.Decide(observation);
         recording?.Add(observation, next);
+        if (Trial != null)
+        {
+            next = Trial.Decide(observation, next, Policy.RecentLosses, Vector2.Distance(guard.WorldPosition, clue.World),
+                Vector2.Distance(guard.WorldPosition, post.World), Vector2.Distance(clue.World, post.World), lastMotion);
+        }
+        else if (Duty != null)
+        {
+            double time = GameMain.GameSession.RoundDuration;
+            Duty.Route?.Observe(guard.CurrentHull, time);
+            next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
+            Duty.Route?.Broadcast(next == GuardAction.Patrol, time);
+        }
         if (next != Action)
         {
             Action = next;
@@ -172,12 +194,27 @@ internal sealed class GuardController
             return false;
         }
         if (Action == GuardAction.Notice) { ai.SteeringManager.Reset(); return false; }
-        Vector2 destination = Action == GuardAction.Return ? post.World : clue.World;
-        if (Action is GuardAction.Return or GuardAction.Investigate)
+        Vector2 destination = Action switch
         {
-            Vector2 local = destination - (guard.Submarine?.WorldPosition ?? Vector2.Zero);
-            Vector2 sim = ConvertUnits.ToSimUnits(local);
-            if (ai.SteeringManager is IndoorsSteeringManager indoors) { indoors.SteeringSeek(sim, 1f, ai.MinGapSize); }
+            GuardAction.Return => Duty?.Post.World ?? post.World,
+            GuardAction.Patrol => Duty!.Destination,
+            _ => clue.World
+        };
+        if (Action is GuardAction.Return or GuardAction.Investigate or GuardAction.Patrol)
+        {
+            if (Duty != null) { ai.AutoFaceMovement = true; }
+            Submarine? targetSub = Action switch
+            {
+                GuardAction.Return => Duty != null ? Duty.Post.Sub : post.Sub,
+                GuardAction.Patrol => guard.Submarine,
+                _ => clue.Sub
+            };
+            Vector2 sim = Submarine.GetRelativeSimPositionFromWorldPosition(destination, guard.Submarine, targetSub);
+            if (ai.SteeringManager is IndoorsSteeringManager indoors)
+            {
+                indoors.SteeringSeek(sim, 1f, startNodeFilter: indoors.IsStartNodeOnCharactersSide,
+                    checkVisiblity: false);
+            }
             else { ai.SteeringManager.SteeringSeek(sim); }
             return false;
         }

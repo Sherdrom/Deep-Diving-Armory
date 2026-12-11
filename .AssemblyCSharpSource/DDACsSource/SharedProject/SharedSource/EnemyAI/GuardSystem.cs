@@ -10,8 +10,10 @@ internal static class GuardSystem
     internal static bool HasNightVision(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.NightVision;
     internal static bool HasOpenMask(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.OpenMask;
     private static readonly ConditionalWeakTable<StatusEffect, object> observedEffects = new();
-    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID";
+    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | raidstate IDs";
     private static readonly DebugConsole.Command command = new("ddaai", Usage, Inspect, isCheat: true);
+    private static DutyAction[]? missionTable;
+    private static PatrolStyle missionPatrol;
     private static bool recordNext;
     private static GuardRecording? recording;
     private static GameSession? session;
@@ -30,6 +32,8 @@ internal static class GuardSystem
     }
     internal static void Clear()
     {
+        missionTable = null;
+        missionPatrol = PatrolStyle.Original;
         guards.Clear();
         equipment.Clear();
         GuardSenses.Clear();
@@ -48,6 +52,15 @@ internal static class GuardSystem
             foreach (var pair in guards)
             {
                 if (pair.Key.Removed || pair.Key.IsDead || !Eligible(pair.Key)) { guards.Remove(pair.Key); }
+            }
+            if (missionTable != null)
+            {
+                foreach (var (c, controller) in guards)
+                {
+                    if (!controller.DutyDisabled && controller.Duty == null && controller.Trial == null && c.CurrentHull != null &&
+                        MissionDuty(c) is bool hunter) controller.Duty = new(c, hunter, missionTable,
+                            controller.Policy.Tier >= 8 ? missionPatrol : PatrolStyle.Original);
+                }
             }
             GuardSenses.PruneSmoke();
             nextPrune = GameMain.GameSession.RoundDuration + 1;
@@ -86,6 +99,11 @@ internal static class GuardSystem
             _ => 0
         };
     }
+    private static bool HunterPrefab(Character c) => c.HumanPrefab.Identifier.Value.EndsWith("_hunter_elite", StringComparison.Ordinal) ||
+        (c.HumanPrefab.NpcSetIdentifier == "deep_pigcat_team" && c.HumanPrefab.Identifier.Value.EndsWith("_hunter", StringComparison.Ordinal));
+    private static bool? MissionDuty(Character c) => HunterPrefab(c) ? true :
+        Tier(c) >= 8 && SpawnMission(c)?.StartsWith("deep_destory_", StringComparison.Ordinal) == true ? false : null;
+
     private static string? SpawnMission(Character c) =>
         GameMain.GameSession.Missions.FirstOrDefault(m => m.characters.Contains(c))?.Prefab.Identifier.Value;
     private static GuardController? Get(Character c)
@@ -94,6 +112,7 @@ internal static class GuardSystem
         EnsureSession();
         if (guards.TryGetValue(c, out var guard)) { return guard; }
         int tier = Tier(c);
+        if (tier == 0 && missionTable != null && HunterPrefab(c)) { tier = 8; }
         if (tier == 0) { return null; }
         if (recordNext) { recording = new GuardRecording(c.ID, tier); }
         var controller = new GuardController(c, ai, tier, recordNext ? recording : null);
@@ -131,6 +150,21 @@ internal static class GuardSystem
     }
     internal static WifiComponent? Radio(Character c) => ChatMessage.CanUseRadio(c, out var radio) &&
         radio.Item.Condition > 0 ? radio : null;
+    internal static int ReportPatrol(Character from, Hull room, Hull? destination, double time)
+    {
+        var sender = Radio(from);
+        int delivered = 0;
+        foreach (var (c, guard) in guards)
+        {
+            if (guard.Duty?.Route is not { } route || c == from || c.Removed || c.IsIncapacitated ||
+                c.Submarine != from.Submarine || !SameSquad(from,c)) continue;
+            bool inSight = c.CurrentHull == room && GuardSenses.CanSee(c,from);
+            if (!inSight && (sender == null || Radio(c)?.CanReceive(sender) != true)) continue;
+            route.Receive(room,destination,time);
+            delivered++;
+        }
+        return delivered;
+    }
     internal static bool SameSquad(Character a, Character b) => a.TeamID == b.TeamID && b.HumanPrefab != null &&
         Faction(a.HumanPrefab.NpcSetIdentifier.Value).SequenceEqual(Faction(b.HumanPrefab.NpcSetIdentifier.Value));
 
@@ -162,6 +196,18 @@ internal static class GuardSystem
         {
             var guard = Get(__instance.character);
             return guard == null || (guard.Visible == __instance.Enemy && guard.CanFire);
+        }
+    }
+
+    // Let the normal idle objective request the game's run gait only during a survey transit.
+    // HumanAIController still applies ForceWalk, CanRun, equipment and movement constraints.
+    [HarmonyPatch(typeof(AIObjective), nameof(AIObjective.ForceRun), MethodType.Getter)]
+    private static class PatrolGait
+    {
+        private static void Postfix(AIObjective __instance, ref bool __result)
+        {
+            if (!__result && __instance is AIObjectiveIdle && guards.TryGetValue(__instance.character,out var guard) &&
+                guard.Action == GuardAction.Patrol && guard.Duty?.Route?.RunInTransit == true) __result = true;
         }
     }
 
@@ -249,9 +295,153 @@ internal static class GuardSystem
             if (user != null && guards.TryGetValue(user, out var guard)) { guard.Fired(); }
         }
     }
+    private static GuardNetwork? LoadDutyNetwork(string setting)
+    {
+        if (setting is not ("on" or "route" or "survey" or "adaptive")) return GuardNetwork.Load(setting, 8) ?? GuardNetwork.Load(setting, 7) ?? GuardNetwork.Load(setting);
+        using var stream = typeof(GuardSystem).Assembly.GetManifestResourceStream("DDA.MissionDutyWeights");
+        if (stream == null) return null;
+        using var reader = new System.IO.StreamReader(stream);
+        string packed = reader.ReadToEnd().Trim();
+        return GuardNetwork.Load(packed, 8) ?? GuardNetwork.Load(packed, 7);
+    }
+
+    private static void InspectDuty(string[] args)
+    {
+        static PatrolStyle Style(string setting) => setting switch
+        {
+            "route" => PatrolStyle.Coordinated,
+            "survey" => PatrolStyle.Survey,
+            "adaptive" => PatrolStyle.Learned,
+            _ => PatrolStyle.Original
+        };
+        const string help = "ddaai duties on|off|route|survey|adaptive|WEIGHTS / ddaai duty ID [off] or [hunter|outpost|auto on|route|survey|adaptive|follow|anchor|patrol|WEIGHTS]";
+        if (!Authority || GameMain.GameSession == null) { DebugConsole.NewMessage(help); return; }
+        EnsureSession();
+        if (args is ["duties", var setting])
+        {
+            var network = LoadDutyNetwork(setting);
+            if (setting != "off" && network == null) { DebugConsole.NewMessage(help); return; }
+            missionTable = network == null ? null : DutyObservation.Policy(network);
+            missionPatrol = Style(setting);
+            foreach (var pair in guards.ToArray())
+            {
+                pair.Value.Duty = null;
+                pair.Value.DutyDisabled = false;
+                if (!Eligible(pair.Key) || (missionTable == null && Tier(pair.Key) == 0)) guards.Remove(pair.Key);
+            }
+            DebugConsole.NewMessage(missionTable == null ? "DDADUTY disabled" : "DDADUTY enabled");
+            return;
+        }
+        if (args.Length < 2 || !ushort.TryParse(args[1], out ushort id) || Entity.FindEntityByID(id) is not Character c ||
+            Get(c) is not { } g) { DebugConsole.NewMessage(help); return; }
+        if (args.Length == 2)
+        {
+            DebugConsole.NewMessage(g.Duty is { } duty ? $"{duty.Describe()} mission={SpawnMission(c) ?? "none"}" : "DDADUTY off");
+            return;
+        }
+        if (args is [_, _, "off"]) { g.DutyDisabled = true; g.Duty = null; DebugConsole.NewMessage("DDADUTY off"); return; }
+        if (args is [_, _, var role, var policy] && c.CurrentHull != null)
+        {
+            bool? hunter = role switch { "auto" => MissionDuty(c), "hunter" => true, "outpost" => false, _ => null };
+            DutyAction[]? table = policy switch
+            {
+                "follow" => Enumerable.Repeat(DutyAction.Follow, 64).ToArray(),
+                "anchor" => Enumerable.Repeat(DutyAction.Anchor, 64).ToArray(),
+                "patrol" => Enumerable.Repeat(DutyAction.Patrol, 64).ToArray(),
+                _ => LoadDutyNetwork(policy) is { } net ? DutyObservation.Policy(net) : null
+            };
+            if (hunter.HasValue && table != null)
+            {
+                g.Trial = null;
+                g.DutyDisabled = false;
+                g.Duty = new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original);
+                DebugConsole.NewMessage(g.Duty.Describe());
+                return;
+            }
+        }
+        DebugConsole.NewMessage(help);
+    }
+
     private static void Inspect(string[] args)
     {
         ushort id = 0;
+#if SERVER
+        // Paired dedicated trials spawn every participant in place with a specified stock item set
+        // before the first update. A random lobby spawn can leak a sighting before the trial starts.
+        if (args is ["fixture", "hunter" or "entrant", var kit, var hullId, var dx] &&
+            GameMain.Server is { } server && !server.ConnectedClients.Any() && GameMain.GameSession != null &&
+            ushort.TryParse(hullId,out ushort fixtureId) && Entity.FindEntityByID(fixtureId) is Hull room &&
+            int.TryParse(kit,out int set) && int.TryParse(dx,out int spawnOffset) && Math.Abs((long)spawnOffset) < room.Rect.Width/2)
+        {
+            bool hunter = args[1] == "hunter";
+            var fixturePrefab = hunter ? NPCSet.Get("deep_grizzlies_elite".ToIdentifier(),"deep_grizzlies_hunter_elite".ToIdentifier()) :
+                NPCSet.Get("deep_pirate".ToIdentifier(),"deep_pirate_soldier".ToIdentifier());
+            if (fixturePrefab == null || (uint)set >= fixturePrefab.ItemSets.Count) return;
+            var position = room.WorldPosition + new Vector2(spawnOffset, 72 - room.Rect.Height / 2);
+            var node = WayPoint.WayPointList.Where(w => w.CurrentHull == room && w.SpawnType == SpawnType.Path && !w.IsDisabled)
+                .OrderBy(w => w.Ladders != null || w.ConnectedGap != null)
+                .ThenBy(w => Vector2.DistanceSquared(position,w.WorldPosition)).FirstOrDefault();
+            if (node == null) return;
+            position = node.WorldPosition + new Vector2(Math.Clamp(position.X-node.WorldPosition.X,-22,22),10);
+            Entity.Spawner.AddCharacterToSpawnQueue(CharacterPrefab.HumanSpeciesName,position,fixturePrefab.CreateCharacterInfo(),onSpawn: actor =>
+            {
+                actor.HumanPrefab = fixturePrefab;
+                actor.TeamID = hunter ? CharacterTeamType.None : CharacterTeamType.Team1;
+                foreach (var item in fixturePrefab.ItemSets[set].element.GetChildElements("item"))
+                    for (int i = 0; i < item.GetAttributeInt("amount",1); i++)
+                        HumanPrefab.InitializeItem(actor,item,room.Submarine,fixturePrefab);
+                fixturePrefab.InitializeCharacter(actor);
+                actor.LoadTalents();
+                GameMain.NetworkMember.CreateEntityEvent(actor,new Character.UpdateTalentsEventData());
+            });
+            DebugConsole.NewMessage("DDAFIXTURE queued");
+            return;
+        }
+        if (args is ["lobby"] && GameMain.Server != null)
+        {
+            var settings = GameMain.Server.ServerSettings;
+            DebugConsole.NewMessage(FormattableString.Invariant($"DDALOBBY difficulty={settings.SelectedLevelDifficulty:R} types={string.Join(",", GameMain.NetLobbyScreen.MissionTypes)}"));
+            return;
+        }
+#endif
+        if (args is ["roster", var prefab, var team] && Authority && int.TryParse(team, out int teamId))
+        {
+            foreach (var person in Character.CharacterList)
+                if (!person.Removed && person.HumanPrefab?.Identifier.Value == prefab && (int)person.TeamID == teamId)
+                    DebugConsole.NewMessage($"DDACAST id={person.ID}");
+            return;
+        }
+        if (args.Length is >= 2 and <= 9 && args[0] == "raidstate" && Authority)
+        {
+            foreach (string input in args.Skip(1))
+            {
+                if (!ushort.TryParse(input, out ushort actorId) || Entity.FindEntityByID(actorId) is not Character actor)
+                { DebugConsole.NewMessage($"DDARAID id={input} removed=True"); continue; }
+                DebugConsole.NewMessage($"DDARAID id={actor.ID} removed={actor.Removed} dead={actor.IsDead} down={actor.IsIncapacitated} " +
+                    $"captured={actor.LockHands && actor.Submarine == Submarine.MainSub} lastattacker={actor.LastAttacker?.ID ?? 0} hull={actor.CurrentHull?.ID ?? 0}");
+            }
+            return;
+        }
+        if (args.Length > 0 && args[0] is "duty" or "duties")
+        {
+            InspectDuty(args);
+            return;
+        }
+        if (args.Length >= 2 && args[0] == "trial")
+        {
+            if (!Authority || !ushort.TryParse(args[1], out id) || Entity.FindEntityByID(id) is not Character c ||
+                Get(c) is not { Policy.Tier: >= 8 } guard) { DebugConsole.NewMessage("Trial requires a live N8/N9 guard."); return; }
+            if (args.Length == 2) { DebugConsole.NewMessage(guard.Trial?.Describe() ?? "DDAEXP1 off"); return; }
+            if (args is [_, _, "off"]) { guard.Trial = null; DebugConsole.NewMessage("DDAEXP1 off"); return; }
+            if (args.Length <= 4 && GuardTrial.Create(args[2], args.Length == 4 ? args[3] : null) is { } trial)
+            {
+                guard.Trial = trial;
+                DebugConsole.NewMessage(trial.Describe());
+                return;
+            }
+            DebugConsole.NewMessage(Usage);
+            return;
+        }
         if (args is ["steps", var source] && ushort.TryParse(source, out id) && Entity.FindEntityByID(id) is Character walker)
         {
             DebugConsole.NewMessage(GuardSenses.DescribeSteps(walker));

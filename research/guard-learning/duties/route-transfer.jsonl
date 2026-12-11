@@ -1,0 +1,12 @@
+{"name":"Kastrull","duo":false,"n":1024,"model":337,"v5":319,"muted":337,"better":174,"worse":156}
+{"name":"Kastrull","duo":true,"n":1024,"model":554,"v5":327,"muted":435,"better":301,"worse":74}
+{"name":"Orca","duo":false,"n":1024,"model":451,"v5":415,"muted":451,"better":189,"worse":153}
+{"name":"Orca","duo":true,"n":1024,"model":677,"v5":398,"muted":607,"better":341,"worse":62}
+{"name":"R-29","duo":false,"n":1024,"model":376,"v5":408,"muted":376,"better":168,"worse":200}
+{"name":"R-29","duo":true,"n":1024,"model":653,"v5":385,"muted":480,"better":357,"worse":89}
+{"name":"Typhon2","duo":false,"n":1024,"model":468,"v5":415,"muted":468,"better":223,"worse":170}
+{"name":"Typhon2","duo":true,"n":1024,"model":661,"v5":390,"muted":543,"better":365,"worse":94}
+{"name":"Venture","duo":false,"n":1024,"model":613,"v5":537,"muted":613,"better":224,"worse":148}
+{"name":"Venture","duo":true,"n":1024,"model":845,"v5":531,"muted":704,"better":368,"worse":54}
+{"name":"Typhon","duo":false,"n":1024,"model":335,"v5":299,"muted":335,"better":177,"worse":141}
+{"name":"Typhon","duo":true,"n":1024,"model":472,"v5":315,"muted":398,"better":275,"worse":118}
