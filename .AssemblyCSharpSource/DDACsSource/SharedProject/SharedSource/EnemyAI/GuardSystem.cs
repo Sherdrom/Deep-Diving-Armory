@@ -16,7 +16,7 @@ internal static class GuardSystem
     private static DutyAction[]? missionTable;
     private static PatrolStyle missionPatrol;
     private static HandoffPolicy? missionHandoff;
-    private static bool useRoundDefaults, stationMode;
+    private static bool useRoundDefaults, stationMode, missionTimeBids;
     internal static bool RegisterCombat { get; private set; }
     private static bool recordNext;
     private static GuardRecording? recording;
@@ -41,6 +41,7 @@ internal static class GuardSystem
         missionHandoff = null;
         useRoundDefaults = true;
         stationMode = false;
+        missionTimeBids = false;
         RegisterCombat = false;
         foreach (var controller in guards.Values) controller.ReleaseCombat();
         guards.Clear();
@@ -86,7 +87,7 @@ internal static class GuardSystem
                     if (stationMode)
                     {
                         if (!hunter && OrdinaryGarrison(c)) role = StationRole.Ordinary;
-                        controller.AssignStation(new(c,role,SpawnMission(c)));
+                        controller.AssignStation(new(c,role,SpawnMission(c),timeBids:missionTimeBids && role == StationRole.Outpost));
                     }
                     if (role != StationRole.Ordinary)
                         controller.Duty = new(c, hunter, missionTable, controller.Policy.Tier >= 8 ? missionPatrol : PatrolStyle.Original,
@@ -207,10 +208,19 @@ internal static class GuardSystem
             if (guard.Station is not { } peer || guard.Visible != null || guard.Trial != null ||
                 !peer.CanAnswer(caller,room,quiet)) continue;
             // Each reachable volunteer bids with the room it currently occupies.
-            var here = c.CurrentHull!.WorldPosition;
-            float distance = Vector2.DistanceSquared(here,room.WorldPosition);
-            if (peer.Role == StationRole.Ordinary)
-                distance = Math.Min(distance,Vector2.DistanceSquared(here,caller.Actor.CurrentHull!.WorldPosition));
+            float distance;
+            if (caller.UsesTravelBids && !quiet)
+            {
+                distance = caller.EstimateResponse(peer,room,out _);
+                if (!float.IsFinite(distance)) continue;
+            }
+            else
+            {
+                var here = c.CurrentHull!.WorldPosition;
+                distance = Vector2.DistanceSquared(here,room.WorldPosition);
+                if (peer.Role == StationRole.Ordinary)
+                    distance = Math.Min(distance,Vector2.DistanceSquared(here,caller.Actor.CurrentHull!.WorldPosition));
+            }
             if (distance < lowest || distance == lowest && c.ID < best!.Actor.ID)
             {
                 lowest = distance;
@@ -409,15 +419,18 @@ internal static class GuardSystem
             _ when HandoffPolicy.Parse(setting) != null => PatrolStyle.Learned,
             _ => PatrolStyle.Original
         };
-        const string help = "ddaai duties station|on|off|route|survey|adaptive|relay:H0,H1,H2,E0,E1,E2|WEIGHTS / ddaai duty ID [off] or [hunter|outpost|ordinary|auto POLICY]";
+        const string help = "ddaai duties station|eta|on|off|route|survey|adaptive|relay:H0,H1,H2,E0,E1,E2|WEIGHTS / ddaai duty ID [off] or [hunter|outpost|ordinary|auto POLICY]";
         if (!Authority || GameMain.GameSession == null) { DebugConsole.NewMessage(help); return; }
         EnsureSession();
         if (args is ["duties", var setting])
         {
+            bool useTimeBids = setting == "eta";
+            if (useTimeBids) setting = "station";
             var network = LoadDutyNetwork(setting);
             if (setting != "off" && network == null) { DebugConsole.NewMessage(help); return; }
             useRoundDefaults = false;
             stationMode = setting == "station";
+            missionTimeBids = useTimeBids;
             missionTable = network == null ? null : DutyObservation.Policy(network);
             missionPatrol = Style(setting);
             missionHandoff = HandoffPolicy.Parse(setting);
@@ -447,6 +460,8 @@ internal static class GuardSystem
         if (args is [_, _, "off"]) { g.DutyDisabled = true; g.Duty = null; g.AssignStation(null); DebugConsole.NewMessage("DDADUTY off"); return; }
         if (args is [_, _, var role, var policy] && c.CurrentHull != null)
         {
+            bool timeBids = role == "outpost" && policy == "eta";
+            if (timeBids) policy = "station";
             int cadence = 0;
             bool squadSteps = policy == "sweep2" && role is "outpost" or "ordinary" or "hunter";
             bool sweep = role == "outpost" && (policy == "sweep" || squadSteps);
@@ -473,7 +488,7 @@ internal static class GuardSystem
                 if (policy == "station" && role == "auto" && !hunter.Value && OrdinaryGarrison(c)) role = "ordinary";
                 g.Trial = null;
                 g.DutyDisabled = false;
-                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps) : null);
+                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps,timeBids) : null);
                 g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
                     g.Policy.Tier >= 8 ? HandoffPolicy.Parse(policy) : null);
                 DebugConsole.NewMessage((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());

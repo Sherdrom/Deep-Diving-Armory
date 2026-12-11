@@ -276,7 +276,7 @@ def contract_stage(m, mission):
           waveAfterSeconds=20,action=step)),flush=True)
 
 
-def mission_smoke(m, require_support=False, check_contract=False):
+def mission_smoke(m, require_support=False, check_contract=False, on_garrison=None):
     packages = {p["name"] for p in m.call("list_mods")["packages"]}
     has_support = "Deep-Diving-Armory-Supporter-Pack" in packages
     if require_support and not has_support:
@@ -325,6 +325,8 @@ def mission_smoke(m, require_support=False, check_contract=False):
                         if "role=hunter " not in assignment or "station=Hunter" not in assignment:
                             raise RuntimeError(f"{prefab}: {assignment}")
                         print("Default contract template", prefab, assignment, flush=True)
+                    if on_garrison is not None:
+                        on_garrison(m, seed, mission[1], garrison)
                     for role, actor in garrison.items():
                         restored = m.command(f"ddaai duty {actor} auto station")
                         if f"role={role} " not in restored or f"station={role.title()} " not in restored:

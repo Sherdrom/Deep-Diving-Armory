@@ -57,6 +57,17 @@ internal sealed class HunterPatrol
     }
 
     private static readonly ConditionalWeakTable<Submarine,Map> maps = new();
+    internal static float ArrivalSeconds(Hull from, Hull to)
+    {
+        if (from == to) return 0;
+        if (from.Submarine == null || from.Submarine != to.Submarine) return float.PositiveInfinity;
+        var layout = maps.GetValue(from.Submarine, s => new Map(s));
+        if (!layout.Index.TryGetValue(from,out int a) || !layout.Index.TryGetValue(to,out int b)) return float.PositiveInfinity;
+        int hops = layout.Distance[a,b];
+        // Fitted to first sampled arrivals, with a 12-second observation window.
+        return hops == 0 ? float.PositiveInfinity : Math.Min(12f,5.30615567f + 1.92549571f * hops);
+    }
+
     internal static Hull? NextSweepRoom(Hull post, Dictionary<Hull,double> attempts)
     {
         var layout = maps.GetValue(post.Submarine, s => new Map(s));

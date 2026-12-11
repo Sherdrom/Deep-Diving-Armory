@@ -1,0 +1,32 @@
+{
+  "build": "576ec1e852ed6ab347c0aa409c3196141bc468abb74326f65962eff34ce359ca",
+  "seed": 6930,
+  "mission": "deep_destory_ghost_base_hard",
+  "actors": {
+    "outpost": "8031",
+    "ordinary": "7960"
+  },
+  "stages": [
+    {
+      "setting": "initial",
+      "duties": {
+        "outpost": "DDADUTY role=outpost key=2 choice=Follow decisions=52 post=5034 dest=0 station=Outpost orders=1 covered=1 checkedRooms=0 interrupted=1 result=expired order=none stationHome=5034 stationDest=5034 returning=none timeBids=0 timedChecks=0 timedReliefs=0 cadence=0 sweep=0 squadSteps=0 routeReports=0 rounds=0 roundsDone=0 matchedSteps=0 roundResult=none roundGoal=0 mission=deep_destory_ghost_base_hard",
+        "ordinary": "DDADUTY role=ordinary station=Ordinary orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=5043 stationDest=0 returning=none timeBids=0 timedChecks=0 timedReliefs=0 cadence=0 sweep=0 squadSteps=0 routeReports=0 rounds=0 roundsDone=0 matchedSteps=0 roundResult=none roundGoal=0 mission=deep_destory_ghost_base_hard"
+      }
+    },
+    {
+      "setting": "eta",
+      "duties": {
+        "outpost": "DDADUTY role=outpost key=10 choice=Follow decisions=6 post=3896 dest=0 station=Outpost orders=1 covered=0 checkedRooms=0 interrupted=0 result=none order=check stationHome=3896 stationDest=0 returning=none timeBids=1 timedChecks=1 timedReliefs=0 cadence=0 sweep=0 squadSteps=0 routeReports=0 rounds=0 roundsDone=0 matchedSteps=0 roundResult=none roundGoal=0 mission=deep_destory_ghost_base_hard",
+        "ordinary": "DDADUTY role=ordinary station=Ordinary orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=5047 stationDest=0 returning=none timeBids=0 timedChecks=0 timedReliefs=0 cadence=0 sweep=0 squadSteps=0 routeReports=0 rounds=0 roundsDone=0 matchedSteps=0 roundResult=none roundGoal=0 mission=deep_destory_ghost_base_hard"
+      }
+    },
+    {
+      "setting": "station",
+      "duties": {
+        "outpost": "DDADUTY role=outpost key=10 choice=Follow decisions=4 post=3896 dest=0 station=Outpost orders=1 covered=0 checkedRooms=0 interrupted=0 result=none order=check stationHome=3896 stationDest=0 returning=none timeBids=0 timedChecks=0 timedReliefs=0 cadence=0 sweep=0 squadSteps=0 routeReports=0 rounds=0 roundsDone=0 matchedSteps=0 roundResult=none roundGoal=0 mission=deep_destory_ghost_base_hard",
+        "ordinary": "DDADUTY role=ordinary station=Ordinary orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=5047 stationDest=0 returning=none timeBids=0 timedChecks=0 timedReliefs=0 cadence=0 sweep=0 squadSteps=0 routeReports=0 rounds=0 roundsDone=0 matchedSteps=0 roundResult=none roundGoal=0 mission=deep_destory_ghost_base_hard"
+      }
+    }
+  ]
+}

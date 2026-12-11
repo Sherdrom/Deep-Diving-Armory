@@ -4,7 +4,7 @@ internal enum StationRole { Outpost, Ordinary, Hunter }
 
 // Each order belongs to one pair. Progress is reported by the NPC standing in the room.
 internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0,
-    bool sweep = false, bool squadSteps = false)
+    bool sweep = false, bool squadSteps = false, bool timeBids = false)
 {
     internal readonly Character Actor = actor;
     internal readonly StationRole Role = role;
@@ -92,6 +92,17 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         return a.CurrentHull == b.CurrentHull && GuardSenses.CanSee(a,b) && GuardSenses.CanSee(b,a);
     }
 
+    internal bool UsesTravelBids => timeBids;
+    private int timedChecks, timedReliefs;
+    internal float EstimateResponse(StationDuty peer, Hull goal, out bool relief)
+    {
+        Hull from = peer.Actor.CurrentHull!;
+        float direct = HunterPatrol.ArrivalSeconds(from,goal);
+        float covered = HunterPatrol.ArrivalSeconds(from,home) + HunterPatrol.ArrivalSeconds(home,goal);
+        relief = (peer.Role == StationRole.Ordinary || from == home) && covered <= direct;
+        return relief ? covered : direct;
+    }
+
     internal void Offer(Hull goal)
     {
         double now = Now;
@@ -100,11 +111,20 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         retryAt = now + 1;
         var peer = GuardSystem.FindStationPartner(this,goal);
         if (peer == null) return;
-        Hull volunteer = peer.Actor.CurrentHull!;
-        bool relief = peer.Role == StationRole.Hunter
-            ? volunteer == home && Vector2.DistanceSquared(home.WorldPosition,goal.WorldPosition) <= 600 * 600
-            : volunteer == home || volunteer != goal && Vector2.DistanceSquared(volunteer.WorldPosition,home.WorldPosition) <
-                Vector2.DistanceSquared(volunteer.WorldPosition,goal.WorldPosition);
+        bool relief;
+        if (timeBids)
+        {
+            EstimateResponse(peer,goal,out relief);
+            if (relief) timedReliefs++; else timedChecks++;
+        }
+        else
+        {
+            Hull volunteer = peer.Actor.CurrentHull!;
+            relief = peer.Role == StationRole.Hunter
+                ? volunteer == home && Vector2.DistanceSquared(home.WorldPosition,goal.WorldPosition) <= 600 * 600
+                : volunteer == home || volunteer != goal && Vector2.DistanceSquared(volunteer.WorldPosition,home.WorldPosition) <
+                    Vector2.DistanceSquared(volunteer.WorldPosition,goal.WorldPosition);
+        }
         lastReport = goal;
         order = peer.order = new(this,peer,goal,relief,now);
         cachedRoom = peer.cachedRoom = null;
@@ -300,5 +320,5 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     internal string Describe() => $" station={Role} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
         $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Quiet ? "round" : job.Relief ? "relief" : "check") : "none")}" +
         $" stationHome={home.ID} stationDest={Destination?.ID ?? 0} returning={order?.ReturnReason ?? "none"}" +
-        $" cadence={cadence} sweep={(sweep ? 1 : 0)} squadSteps={(squadSteps ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
+        $" timeBids={(timeBids ? 1 : 0)} timedChecks={timedChecks} timedReliefs={timedReliefs} cadence={cadence} sweep={(sweep ? 1 : 0)} squadSteps={(squadSteps ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
 }
