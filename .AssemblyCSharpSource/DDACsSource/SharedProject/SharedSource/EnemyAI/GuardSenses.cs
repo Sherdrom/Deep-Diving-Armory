@@ -118,6 +118,16 @@ internal static class GuardSenses
             GuardSystem.Emit(c, c.WorldPosition, c.CurrentHull, CueKind.Footstep, heavy ? 800f : 500f);
         }
     }
+    internal static bool CanAccountForStep(Character walker, GuardPlace heard)
+    {
+        if (walker.Submarine != heard.Sub || !steps.TryGetValue(walker,out var foot) || foot.Emitted == 0 ||
+            GameMain.GameSession.RoundDuration - foot.Last > 0.35) return false;
+        // The walker reports a coarse position. Another sound in the same time and cell can be mistaken for it.
+        Vector2 local = GuardPlace.At(walker.Submarine,walker.WorldPosition).Local;
+        Vector2 cell = new(MathF.Round(local.X / 160) * 160,MathF.Round(local.Y / 160) * 160);
+        return Math.Abs(heard.Local.X - cell.X) <= 240 && Math.Abs(heard.Local.Y - cell.Y) <= 240;
+    }
+
     internal static string DescribeSteps(Character c) => c.AnimController is HumanoidAnimController a
         ? $"id={c.ID} emitted={(steps.TryGetValue(c, out var foot) ? foot.Emitted : 0)} simple={a.SimplePhysicsEnabled} ground={a.OnGround} water={a.InWater} movement={a.TargetMovement.X:F2} x={c.Position.X:F0}"
         : "No humanoid gait.";

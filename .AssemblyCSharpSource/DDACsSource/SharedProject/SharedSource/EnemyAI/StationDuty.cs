@@ -3,7 +3,7 @@ namespace DDA.EnemyAI;
 internal enum StationRole { Outpost, Ordinary, Hunter }
 
 // Each order belongs to one pair. Progress is reported by the NPC standing in the room.
-internal sealed class StationDuty(Character actor, StationRole role, string? mission)
+internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0)
 {
     internal readonly Character Actor = actor;
     internal readonly StationRole Role = role;
@@ -14,6 +14,10 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     private double retryAt, returnUntil;
     private int accepted, covered, checkedRooms, failures;
     private string lastResult = "none";
+    private readonly Dictionary<Hull,double>? roundAttempts = cadence > 0 ? new() : null;
+    private double lastEvidence = Now, nextRound;
+    private int roundsIssued, roundsDone, matchedSteps;
+    private string roundResult = "none";
     internal Hull? Destination { get; private set; }
     private Hull? cachedRoom;
     private WayPoint? waypoint;
@@ -44,11 +48,13 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     }
     internal bool Busy => order != null;
 
-    private sealed class Order(StationDuty owner, StationDuty other, Hull room, bool relief, double now)
+    private sealed class Order(StationDuty owner, StationDuty other, Hull room, bool relief, double now, bool quiet = false)
     {
         internal readonly StationDuty Owner = owner, Other = other;
         internal readonly Hull Goal = room;
         internal readonly bool Relief = relief;
+        internal readonly bool Quiet = quiet;
+        internal double SurveySince = double.NaN;
         internal double Until = now + 12, LastOwner = now, LastOther = now, ReportAt = now;
         internal bool Covered;
         internal string? ReturnReason;
@@ -60,8 +66,9 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     }
 
     private static double Now => GameMain.GameSession.RoundDuration;
-    internal bool CanAnswer(StationDuty caller, Hull goal) =>
+    internal bool CanAnswer(StationDuty caller, Hull goal, bool quiet) =>
         Role != StationRole.Outpost && (Role == StationRole.Hunter || missionId == caller.missionId) &&
+        (!quiet || Role == StationRole.Ordinary && Now - lastEvidence >= 1) &&
         order == null && Now >= retryAt && Actor.CurrentHull?.Submarine == goal.Submarine &&
         !Actor.LockHands && Linked(Actor,caller.Actor);
 
@@ -95,6 +102,34 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         peer.accepted++;
     }
 
+    private void OfferRound(double now)
+    {
+        if (roundAttempts == null || Actor.CurrentHull != home || now < retryAt || now < nextRound ||
+            now - lastEvidence < cadence) return;
+        nextRound = now + 1;
+        var peer = GuardSystem.FindStationPartner(this,home,quiet:true);
+        if (peer?.Actor.CurrentHull is not { } from ||
+            HunterPatrol.NextRoundRoom(from,home,roundAttempts) is not { } room) return;
+        roundAttempts[room] = now;
+        order = peer.order = new(this,peer,room,false,now,quiet:true);
+        cachedRoom = peer.cachedRoom = null;
+        roundsIssued++;
+        peer.roundsIssued++;
+    }
+
+    internal bool ConfirmFriendlyStep(GuardPlace heard)
+    {
+        StationDuty? peer;
+        if (order is { Quiet:true } job)
+            peer = job.Owner == this ? job.Other : job.Owner;
+        else if (roundAttempts != null && order == null && Actor.CurrentHull == home)
+            peer = GuardSystem.FindStationPartner(this,home,quiet:true);
+        else return false;
+        if (peer == null || !Linked(Actor,peer.Actor) || !GuardSenses.CanAccountForStep(peer.Actor,heard)) return false;
+        matchedSteps++;
+        return true;
+    }
+
     internal void Cancel(string reason)
     {
         if (order is not { } job) return;
@@ -108,6 +143,13 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     {
         order = null;
         Destination = null;
+        if (job.Quiet)
+        {
+            roundResult = reason;
+            if (reason == "checked") roundsDone++;
+            nextRound = Now + cadence;
+            return;
+        }
         lastResult = reason;
         if (reason == "checked") checkedRooms++;
         else failures++;
@@ -120,6 +162,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         Destination = null;
         var here = Actor.CurrentHull;
         bool fresh = obs.Cue != CueKind.None && obs.CueAge < 4;
+        if (fresh || obs.Contact != 0 || urgent) lastEvidence = Now;
+        if (fresh && order is { Quiet: true }) Cancel("cue");
         if (!fresh) lastReport = null;
         if (urgent || here == null || Actor.LockHands || Actor.IsOnPlayerTeam || here.Submarine != home.Submarine)
         {
@@ -139,6 +183,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             Offer(room);
             if (order == null) return here == home ? GuardAction.Hold : Go(home);
         }
+        if (!fresh && order == null && roundAttempts != null) OfferRound(now);
         if (order is { } job)
         {
             bool owner = this == job.Owner;
@@ -146,7 +191,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             bool linked = peer.order == job && Linked(Actor,peer.Actor);
             if (owner && job.ReturnReason == null && fresh && clue.Sub == home.Submarine && Hull.FindHull(clue.World,here) == job.Goal)
                 job.ReportAt = now - obs.CueAge;
-            bool stale = owner && job.ReturnReason == null && now - job.ReportAt >= 5.5;
+            bool stale = !job.Quiet && owner && job.ReturnReason == null && now - job.ReportAt >= 5.5;
             if (stale && job.Relief && job.Covered && here != home && linked)
                 job.ReturnToPost("stale", now);
             if (stale && job.ReturnReason == null)
@@ -165,12 +210,28 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                 Hull target = inspecting ? job.Goal : post;
                 if (here != target)
                 {
+                    if (!owner) job.SurveySince = double.NaN;
                     if (!owner && job.Relief && job.Covered && linked)
                     {
                         Cancel("vacated");
                         return null;
                     }
                     return Go(target);
+                }
+                if (!owner && job.Quiet)
+                {
+                    var moving = Go(target);
+                    if (order == null) return moving;
+                    Vector2 delta = WaypointPosition!.Value - Actor.WorldPosition;
+                    if (Math.Abs(delta.X) > 110 || Math.Abs(delta.Y) > 160)
+                    {
+                        job.SurveySince = double.NaN;
+                        return moving;
+                    }
+                    Destination = null;
+                    progressAt = now;
+                    if (double.IsNaN(job.SurveySince)) job.SurveySince = now;
+                    if (now - job.SurveySince < 1.2) return GuardAction.Search;
                 }
                 if (!owner && job.Relief && !job.Covered && linked)
                 {
@@ -192,10 +253,13 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             return Go(home);
         }
         returnUntil = 0;
+        if (roundAttempts != null && !fresh)
+            return here == home ? GuardAction.Hold : Go(home);
         return null;
     }
 
     internal string Describe() => $" station={Role} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
-        $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Relief ? "relief" : "check") : "none")}" +
-        $" stationHome={home.ID} stationDest={Destination?.ID ?? 0} returning={order?.ReturnReason ?? "none"}";
+        $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Quiet ? "round" : job.Relief ? "relief" : "check") : "none")}" +
+        $" stationHome={home.ID} stationDest={Destination?.ID ?? 0} returning={order?.ReturnReason ?? "none"}" +
+        $" cadence={cadence} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
 }

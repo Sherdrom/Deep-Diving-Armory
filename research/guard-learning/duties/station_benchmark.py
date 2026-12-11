@@ -32,11 +32,11 @@ def opening(seed, seeds=FIRST):
     return rooms
 
 
-def validate(rows, seeds=FIRST):
+def validate(rows, seeds=FIRST, arms=SETTINGS):
     keys = set()
     for row in rows:
         key = (row["seed"], row["arm"])
-        if key in keys or key[0] not in seeds or key[1] not in SETTINGS:
+        if key in keys or key[0] not in seeds or key[1] not in arms:
             raise ValueError(f"Unexpected or duplicate encounter {key}")
         if len(set(row["ids"])) != 4 or len(row["ids"]) != 4:
             raise ValueError("Expected three team members and one entrant")
@@ -128,6 +128,47 @@ def report(rows, seeds=FIRST):
     print("All predeclared win-rate thresholds passed:", promoted)
 
 
+def collect(records, seeds, assigned, settings, tag=None, expected_build=None):
+    rows = rows_at(records)
+    if any(r.get("study") != tag for r in rows):
+        raise ValueError("Mixed study or frozen models")
+    completed = validate(rows, seeds, settings)
+    if any(seed not in assigned for seed,_ in completed):
+        raise ValueError("A collection file must belong to a single assigned block")
+    target = {"Darwin":"Mac","Linux":"Linux","Windows":"Windows"}[platform.system()]
+    build = hashlib.sha256((MOD/"bin"/target/"Server"/"Deep-Diving-ArmoryServer.dll").read_bytes()).hexdigest()
+    if expected_build is not None and build != expected_build:
+        raise ValueError("Installed binary differs from the frozen training build")
+    if rows and rows[0]["build"] != build:
+        raise ValueError("Installed server differs from the recorded binary")
+    schedule = []
+    for seed in assigned:
+        arms = list(settings)
+        random.Random(seed+5123).shuffle(arms)
+        schedule.extend((seed,arm) for arm in arms if (seed,arm) not in completed)
+    if schedule:
+        server = TrialServer(MOD.parent/"BarotraumaMCP/MCPHost/BarotraumaMCPHost.dll")
+        owned = False
+        try:
+            if server.call("game_status").get("running"):
+                raise RuntimeError("An empty dedicated server is required")
+            server.call("launch_game")
+            owned = True
+            server.wait_empty_lobby()
+            with records.open("a",buffering=1) as out:
+                for i,(seed,arm) in enumerate(schedule):
+                    if i and i%12 == 0:
+                        server.recycle()
+                    row = encounter(server, seed, opening(seed, seeds), arm, None, settings[arm])
+                    row["build"] = build
+                    if tag is not None:
+                        row["study"] = tag
+                    print(json.dumps(row,separators=(",",":")),file=out)
+                    print(seed,arm,row["end"],flush=True)
+        finally:
+            close(server, owned)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("run", "report", "screen"))
@@ -148,37 +189,8 @@ def main():
             parser.error("Reporting requires the complete cohort")
         report(rows, seeds)
         return
-    completed = validate(rows, seeds)
     assigned = seeds[:12] if args.half == "first" else seeds[12:] if args.half == "second" else seeds
-    if any(seed not in assigned for seed,_ in completed):
-        raise ValueError("A collection file must belong to a single assigned block")
-    target = {"Darwin":"Mac","Linux":"Linux","Windows":"Windows"}[platform.system()]
-    build = hashlib.sha256((MOD/"bin"/target/"Server"/"Deep-Diving-ArmoryServer.dll").read_bytes()).hexdigest()
-    if rows and rows[0]["build"] != build:
-        raise ValueError("Installed server differs from the recorded binary")
-    schedule = []
-    for seed in assigned:
-        arms = list(SETTINGS)
-        random.Random(seed+5123).shuffle(arms)
-        schedule.extend((seed,arm) for arm in arms if (seed,arm) not in completed)
-    if schedule:
-        server = TrialServer(MOD.parent/"BarotraumaMCP/MCPHost/BarotraumaMCPHost.dll")
-        owned = False
-        try:
-            if server.call("game_status").get("running"):
-                raise RuntimeError("An empty dedicated server is required")
-            server.call("launch_game",wait_ready_seconds=60)
-            owned = True
-            with args.records.open("a",buffering=1) as out:
-                for i,(seed,arm) in enumerate(schedule):
-                    if i and i%12 == 0:
-                        server.recycle()
-                    row = encounter(server, seed, opening(seed, seeds), arm, None, SETTINGS[arm])
-                    row["build"] = build
-                    print(json.dumps(row,separators=(",",":")),file=out)
-                    print(seed,arm,row["end"],flush=True)
-        finally:
-            close(server, owned)
+    collect(args.records, seeds, assigned, SETTINGS)
     rows = rows_at(args.records)
     if args.half:
         if len(validate(rows,seeds)) != len(assigned)*len(SETTINGS):

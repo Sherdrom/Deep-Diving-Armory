@@ -28,7 +28,71 @@ def disconnect_receiver(server, actor):
         raise RuntimeError(f"Could not isolate receiver: {changed}")
 
 
+def assign(server, cast, commander="station"):
+    server.sim_time = server.call("pause_game", paused=True)["roundTime"]
+    server.step_wall = 0
+    for kind, _, room, _ in cast:
+        if "DDAFIXTURE queued" not in server.command(f"ddaai fixture {kind} 0 {room} 0"):
+            raise RuntimeError("Spawn failed")
+    for _ in range(18):
+        server.step(2)
+        groups = [roster(server, prefab, 0) for _, prefab, _, _ in cast]
+        if all(len(g) == 1 for g in groups):
+            ids = [g[0] for g in groups]
+            states = native_states(server, ids)
+            if [states[i]["hull"] for i in ids] == [r for _, _, r, _ in cast]:
+                break
+    else:
+        raise RuntimeError("Invalid initial native rooms")
+    for actor, (kind, _, _, role) in zip(ids, cast):
+        policy = commander if kind == "resident" else "station"
+        if f"role={role} " not in server.command(f"ddaai duty {actor} {role} {policy}"):
+            raise RuntimeError("Role assignment failed")
+    return ids
+
+
+ROUND_CASES = ("round_fast", "round_slow", "round_cue")
+
+
+def quiet_round(server, case, seed):
+    home = 157
+    cadence = 9 if case == "round_slow" else 3
+    start(server, MAP, seed)
+    try:
+        ids = assign(server, [("resident", RESIDENT, home, "outpost"), ("ordinary", ORDINARY, home, "ordinary")],
+                     "rounds00" if cadence == 9 else "rounds11")
+        trace = []
+        probe = False
+        for tick in range(6, 1801, 6):
+            server.step(6)
+            states = native_states(server, ids)
+            rooms = [states[i]["hull"] for i in ids]
+            ack = server.command(f"ddaai duty {ids[0]}")
+            status = reply_fields(ack, "rounds roundsDone roundGoal orders cadence matchedSteps")
+            reason = re.search(r" roundResult=(\w+)", ack)[1]
+            cues = []
+            for actor in ids:
+                observed = server.command(f"ddaai {actor}")
+                cues.append(list(re.search(r" N\d+ (\w+) visible=\d+ cue=(\w+) estimateLocal=\(([^)]+)\)",observed).groups()))
+            trace.append(dict(tick=tick, rooms=rooms, cues=cues, probe=probe, reason=reason, **status))
+            if case == "round_cue":
+                if status["rounds"] and not probe:
+                    if "DDAHANDOFF probe" not in server.command(f"ddaai handoffprobe {ids[0]} 155"):
+                        raise RuntimeError("Could not deliver the separate test report")
+                    probe = True
+                if status["orders"] and reason == "cue":
+                    break
+            elif status["roundsDone"]:
+                break
+        return dict(case=case, seed=seed, layout=MAP, home=home, goal=114, trace=trace,
+                    passed=bool(check_trace(case,home,114,trace)))
+    finally:
+        server.call("end_round")
+
+
 def run(server, case, seed):
+    if case in ROUND_CASES:
+        return quiet_round(server,case,seed)
     relief = case in ("relief", "hunter_relief", "recall", "stale", "lost_away")
     home, other, goal = (157, 157, 114) if relief else (486, 157, 114)
     layout = MAP
@@ -44,24 +108,7 @@ def run(server, case, seed):
         cast.append((support, HUNTER if hunter else ORDINARY, other, support))
     start(server, layout, seed)
     try:
-        server.sim_time = server.call("pause_game", paused=True)["roundTime"]
-        server.step_wall = 0
-        for kind, _, room, _ in cast:
-            if "DDAFIXTURE queued" not in server.command(f"ddaai fixture {kind} 0 {room} 0"):
-                raise RuntimeError("Spawn failed")
-        for _ in range(18):
-            server.step(2)
-            groups = [roster(server, prefab, 0) for _, prefab, _, _ in cast]
-            if all(len(g) == 1 for g in groups):
-                ids = [g[0] for g in groups]
-                states = native_states(server, ids)
-                if [states[i]["hull"] for i in ids] == [r for _, _, r, _ in cast]:
-                    break
-        else:
-            raise RuntimeError("Invalid initial native rooms")
-        for actor, (_, _, _, role) in zip(ids, cast):
-            if f"role={role} " not in server.command(f"ddaai duty {actor} {role} station"):
-                raise RuntimeError("Role assignment failed")
+        ids = assign(server, cast)
         if "DDAHANDOFF probe" not in server.command(f"ddaai handoffprobe {ids[0]} {goal}"):
             raise RuntimeError("Report failed")
         trace = []
@@ -97,6 +144,25 @@ def check_trace(case, home, goal, trace):
     if not trace:
         return False
     final = trace[-1]
+    if case in ROUND_CASES:
+        cadence = 9 if case == "round_slow" else 3
+        first = next((r for r in trace if r["rounds"]), None)
+        if not first or first["tick"] < cadence*60 or first["roundGoal"] != goal:
+            return False
+        if any(r["cadence"] != cadence or r["rooms"][0] != home for r in trace):
+            return False
+        if case == "round_cue":
+            return final["probe"] and final["reason"] == "cue" and final["orders"] > 0 and not final["roundsDone"]
+        if not final["roundsDone"] or final["reason"] != "checked" or final["rooms"][1] != goal:
+            return False
+        since = final["tick"]
+        for row in reversed(trace[:-1]):
+            if (row["tick"] != since - 6 or row["rooms"][1] != goal or row["roundGoal"] != goal
+                    or row["cues"][1][0] != "Search"):
+                break
+            since = row["tick"]
+        # Observations land every six ticks. Allow that sampling interval at the leading edge.
+        return final["tick"] - since >= 72 - 6
     if case == "alone":
         return final["tick"] >= 210 and all(r["rooms"] == [home] and r["orders"] == 0 for r in trace)
     if case in ("lost", "blocked"):
@@ -130,13 +196,13 @@ def replay(path, cases):
         row = next((r for r in rows if r["case"] == case), None)
         if row is None or not check_trace(case, row["home"], row["goal"], row["trace"]):
             raise ValueError(f"Missing or failed native room trace: {case}")
-        print(case, row["trace"][-1]["result"])
+        print(case, row["trace"][-1].get("result",row["trace"][-1].get("reason")))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
+    parser.add_argument("--cases", choices=CASES+ROUND_CASES, nargs="+", default=CASES)
     parser.add_argument("--replay", action="store_true", help="Recheck recorded room traces without starting a server")
     args = parser.parse_args()
     if args.replay:
@@ -150,11 +216,12 @@ def main():
         if server.call("game_status").get("running"):
             raise RuntimeError("Station checks require their own server")
         with args.output.open("x", buffering=1) as out:
-            server.call("launch_game", wait_ready_seconds=60)
+            server.call("launch_game")
             owned = True
+            server.wait_empty_lobby()
             failed = []
             for case in args.cases:
-                result = run(server, case, 7600+CASES.index(case))
+                result = run(server, case, 7600+(CASES+ROUND_CASES).index(case))
                 print(json.dumps(dict(build=build, **result), separators=(",", ":")), file=out)
                 print(case, result["passed"], result["trace"][-1], flush=True)
                 if not result["passed"]:

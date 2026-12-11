@@ -84,12 +84,28 @@ class MCP:
         self.proc.stdin.close()
         self.proc.wait(timeout=10)
 
+    def wait_empty_lobby(self):
+        # Simultaneous cold starts can outlast the host's synchronous 60-second startup call.
+        deadline = time.monotonic() + 120
+        while time.monotonic() < deadline:
+            status = self.call("game_status")
+            health = status.get("health")
+            if health:
+                if health.get("pid") not in status.get("pids", []):
+                    raise RuntimeError("Plugin and dedicated executable belong to different instances")
+                if health.get("inRound") or health.get("clientCount") != 0:
+                    raise RuntimeError("Dedicated test lobby is in use")
+                return
+            time.sleep(0.5)
+        raise RuntimeError(f"Isolated server did not reach its lobby: {status.get('reason')}")
+
     def recycle(self):
         health = self.health()
         if health.get("inRound") or health.get("clientCount") != 0:
             raise RuntimeError("Can only recycle an empty test server in its lobby.")
         self.call("stop_game")
-        self.call("launch_game", wait_ready_seconds=60)
+        self.call("launch_game")
+        self.wait_empty_lobby()
 
 
 def trial(m, seed, arm, model):

@@ -57,6 +57,14 @@ internal sealed class HunterPatrol
     }
 
     private static readonly ConditionalWeakTable<Submarine,Map> maps = new();
+    internal static Hull? NextRoundRoom(Hull start, Hull post, Dictionary<Hull,double> attempts)
+    {
+        var layout = maps.GetValue(start.Submarine, s => new Map(s));
+        if (!layout.Index.TryGetValue(start,out int here)) return null;
+        return layout.Links[here].Select(i => layout.Rooms[i]).Where(h => h != post && !h.Removed)
+            .OrderBy(h => attempts.GetValueOrDefault(h,double.NegativeInfinity))
+            .ThenBy(h => Vector2.DistanceSquared(h.WorldPosition,start.WorldPosition)).FirstOrDefault();
+    }
     private static readonly float[] weights = LoadWeights("DDA.HunterPatrolWeights",6);
     private static readonly Lazy<float[]> traversal = new(() => LoadWeights("DDA.HunterTraversalWeights",4));
     private static float[] LoadWeights(string name,int length)

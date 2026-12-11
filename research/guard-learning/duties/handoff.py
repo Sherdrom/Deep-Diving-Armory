@@ -55,7 +55,7 @@ def fixture(seed, base):
     name = list(ROOMS)[i%2]
     en, hn = bool(i & 2), bool(i & 4)
     # Disjoint triples for calibration, training and confirmation within each map/proximity stratum.
-    offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70, 8000: 85, 8200: 93}[base]
+    offset = {6000: 0, 6200: 12, 6600: 40, 7000: 70, 8000: 85, 8200: 93, 8400: 23, 8600: 55}[base]
     e, h, g = layouts(name)[en,hn][offset+i//8]
     return dict(layout=name, elite=e, hunter=h, goal=g, en=en, hn=hn)
 
@@ -92,7 +92,7 @@ def check_received(f, weights, initial):
         raise ValueError(f"Native handoff mismatch: {f}, {initial}, expected {expected}")
 
 
-def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None):
+def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None, receipts=None):
     cast=[("resident",RESIDENT,0,f["elite"],0),("hunter",HUNTER,0,f["hunter"],0)]
     if entrant_room is not None:
         cast.append(("entrant",ENTRANT,1,entrant_room,kit))
@@ -124,6 +124,8 @@ def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None):
             expected = "DDADUTY off" if command=="off" else f"role={command.split()[0]} "
             if expected not in ack:
                 raise RuntimeError(ack)
+            if receipts is not None:
+                receipts[kind] = ack.strip()
         return ids
     weights=policy(arm,model)
     for actor,role in zip(ids,("outpost","hunter")):
@@ -176,7 +178,8 @@ def encounter(server,seed,f,arm,model,settings=None):
     try:
         server.sim_time=server.call("pause_game",paused=True)["roundTime"]
         server.step_wall=0
-        ids=deploy_crew(server,f,arm,model,room,kit,settings)
+        receipts = {}
+        ids=deploy_crew(server,f,arm,model,room,kit,settings,receipts)
         elite,hunter,entrant=ids[:3]
         judge=Judge([entrant],[elite],zone)
         prior=None
@@ -195,7 +198,8 @@ def encounter(server,seed,f,arm,model,settings=None):
             if end:
                 return dict(seed=seed,arm=arm,fixture=f,ids=ids,entrantRoom=room,exit=exit_room,kit=kit,
                             end=end,hunterCredit=hunter_credit,trace=trace,
-                            final=[server.command(f"ddaai duty {i}").strip() for i in ids if i!=entrant])
+                            final=[server.command(f"ddaai duty {i}").strip() for i in ids if i!=entrant],
+                            **({"receipts":receipts} if receipts else {}))
     finally:
         server.call("end_round")
 

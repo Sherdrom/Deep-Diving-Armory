@@ -53,6 +53,7 @@ internal sealed class GuardController
     internal void Hear(CueKind kind, GuardPlace place)
     {
         if (Visible != null) { return; }
+        if (kind == CueKind.Footstep && Station?.ConfirmFriendlyStep(place) == true) return;
         // A new faint step cannot erase a recent sighting or gunshot.
         if (now - clueTime < 0.85 && kind < Cue) { return; }
         if (kind != Cue || now - clueTime > 0.85) { clueSince = now; }
