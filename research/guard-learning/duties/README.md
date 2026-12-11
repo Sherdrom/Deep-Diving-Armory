@@ -110,6 +110,25 @@
 
 服务端回合输入 `ddaai duties adaptive` 启用这组权重。`ddaai duty ID` 可查看所选职责、目的舱和收发消息数。`ddaai duties on` 使用第五版，`ddaai duties off` 关闭实验。最终复验的专服在推进固定帧时平均约为实时时钟的 9.3 倍，未计入开服、换图和记录开销。
 
+### 第八版双人追猎分工
+
+两名追猎者同时出生时，第一名使用第七版协同搜索。第二名可以使用同一模型，也可以用手写主动巡查。训练时为两种分工分别估计窄舱、宽舱的回报，输入只有出生舱宽度。双主动巡查作为独立对照。此次分工由专服实验脚本分配，游戏插件使用上一版已验证的构建。[运行前方案](squad-v8-protocol.md)
+
+在 32 个训练开局的 96 局中，90 秒内双主动巡查赢 24 局、双协同赢 26 局、混编赢 27 局。窄舱的 14 个开局里，混编比双协同多赢一局。宽舱的 18 个开局里，两种分工在 90 秒各赢 14 局，双协同在 30 秒多赢一局。按预定公式，冻结的选择器对窄舱选混编、宽舱选双协同。[逐局训练记录](squad-train.jsonl) · [冻结权重](squad-v8.json)
+
+64 个新开局各跑两局。窄舱的 23 局分配混编，宽舱的 41 局分配双协同。表内区间按地图分层，对开局成对重采样。只有 90 秒是预设主要终点。[128 局独立复验记录](squad-confirmation.jsonl)
+
+| 时限 | 双主动巡查 | 冻结分工模型 | 差值（百分点） | 95% 区间（百分点） | 双侧精确 p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 30 秒 | 39/64 | 47/64 | +12.50 | 0.00 至 +25.00 | 0.0963 |
+| 90 秒 | 52/64 | 53/64 | +1.56 | −3.12 至 +6.25 | 1.000 |
+
+90 秒时有 2 个开局只有分工模型获胜、1 个只有手写策略获胜，61 个结果一致。按地图看，`deep_close_combat_4` 由 22/32 变为 23/32，`deep_meet_on_the_battleground` 两组各 30/32。30 秒时多出的 8 胜都在宽舱，窄舱两组各赢 16/23。冻结分工未达到相对手写主动巡查提升至少 10 个百分点且 p < 0.05 的采用条件，第八版仅保留为研究候选。
+
+11 个候选未胜局和 12 个对照未胜局均没有采样到追猎者与陪练同舱。两组分别有 17 和 13 个有效击倒同样没有采样到同舱，同舱不能作为真实目视或胜负判据。候选的 11 个未胜局中有 9 个集中在 `deep_close_combat_4` 的 158、486 和 114 号舱开局。地图上 158 与 486 间有导航连边，边上的 122 号门初始关闭，地图文件中该门的 `toggle` 与 `set_state` 均无接线。该图独立复验的 64 局里，按半秒采样观察到追猎者在 158 与 179 之间换舱 130 次，158 与 486 之间为 0 次。这能定位需要检查的通路，不能单凭采样认定每次超时的原因。
+
+复验后只针对 158 对 486 的布局取 4 个新开局。用冻结的分工模型各运行两次，唯一人为差异是出生前在临时专服场景将 122 号门设为开或闭。门闭时 4 局均超时，门开时 4 局均在 2.5 至 3.0 秒内取得有效击倒。开门组在结算前同样没有采样到追猎者进入 486 号舱，因此这组记录能说明门状态影响此次遭遇，无法单独量出门对通行与视线各自的影响。原图和游戏内策略未改动，这 8 局单独归档。[门状态诊断记录](squad-door-probe.jsonl)
+
 ## 复现
 
 在此目录运行以下命令。训练输出须使用新目录。第四版从该目录中的第一版候选出发。
@@ -160,3 +179,15 @@ python3 native.py adaptive-smoke
 ```
 
 第一条 `fit_traversal.py` 命令从随仓库保存的训练局复算已发布的权重。第二条使用新跑的专服记录。固定种子决定测试布局和出场顺序，游戏内角色和物理仍有随机性，重新实测时胜负可能变化。
+
+第八版可按下列命令复算。给 `fit_squad.py` 的输出路径应为新文件。独立复验明确指定使用的模型，每条候选记录均保存模型的 SHA-256。
+
+```sh
+python3 -m unittest test_squad test_judge
+python3 fit_squad.py squad-train.jsonl "$run_dir/squad-v8.json"
+cmp "$run_dir/squad-v8.json" squad-v8.json
+python3 route_native.py --duos --contract --start 4608 --count 32 --arms follow adaptive mixed --out "$run_dir/squad-train.jsonl"
+python3 route_native.py --duos --contract --start 4800 --count 64 --arms follow squad --squad-model squad-v8.json --out "$run_dir/squad-confirmation.jsonl"
+python3 route_native.py --report --duos --contract --start 4800 --count 64 --arms follow squad --squad-model squad-v8.json --out squad-confirmation.jsonl
+python3 door_probe.py "$run_dir/squad-door-probe.jsonl"
+```

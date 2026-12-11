@@ -67,7 +67,7 @@ def roster(m, prefab, team):
     return sorted(map(int, re.findall(r"DDACAST id=(\d+)", reply)))
 
 
-def episode(m, seed, arm, contract=False, squad_model=None):
+def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None):
     fixture = opening(seed)
     assignment = select_arm(squad_model, wide_start(fixture)) if arm == "squad" else arm
     if assignment == "mixed" and fixture["hunters"] != 2:
@@ -76,6 +76,7 @@ def episode(m, seed, arm, contract=False, squad_model=None):
     try:
         m.sim_time=m.call("pause_game",paused=True)["roundTime"]
         m.step_wall=0
+        setup = prepare_fixture(m, fixture) if prepare_fixture else None
 
         def queue(kind, kit, room, dx):
             if "DDAFIXTURE queued" not in m.command(f"ddaai fixture {kind} {kit} {room} {dx}"):
@@ -161,6 +162,8 @@ def episode(m, seed, arm, contract=False, squad_model=None):
             row["at90"] = dict(win=win, ticks=ticks, final=states)
         if arm in ("mixed", "squad"):
             row["assignment"] = assignment
+        if setup is not None:
+            row["setup"] = setup
         return row
     finally:
         m.call("end_round")
