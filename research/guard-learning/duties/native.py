@@ -242,7 +242,41 @@ def close(m, owned):
         m.close()
 
 
-def mission_smoke(m, require_support=False):
+def contract_stage(m, mission):
+    missions = ElementTree.parse(MOD / "Missions/Missions.xml")
+    entry = next(e for e in missions.iter() if e.get("identifier") == mission)
+    parent = next(e.get("eventidentifier") for e in entry.findall("TriggerEvent")
+                  if e.get("campaignonly") == "true" and e.get("eventidentifier","").startswith("deep_contract_eternal_hunt_"))
+    events = ElementTree.parse(MOD / "Missions/deep_contract_event.xml")
+    definition = next(e for e in events.iter("ScriptedEvent") if e.get("identifier") == parent)
+    spawn = definition.find("SpawnAction")
+    terminal, item = spawn.attrib["targetinventory"], spawn.attrib["itemidentifier"]
+    wave = next(definition.iter("TriggerEventAction")).attrib["Identifier"]
+    # These two campaign-only stages are activated explicitly in this cooperative fixture.
+    def trigger(name):
+        if f"Initialized event {name}" not in m.command("triggerevent "+name):
+            raise RuntimeError(f"Could not activate {name}")
+    def inspect(identifier):
+        return [e for e in m.call("inspect_entity",query=identifier,detail="full",limit=20)
+                if e["identifier"] == identifier]
+    trigger(parent)
+    m.step(180)
+    terminals = {e["id"] for e in inspect(terminal)}
+    offers = [e for e in inspect(item) if e["details"]["container"] in terminals]
+    state = m.command("debugevent "+parent)
+    if not any(f"ID: {e['id']})" in state for e in offers) or 'CountTargetsAction' not in state:
+        raise RuntimeError("Contract event did not create its tracked item inside the actual terminal")
+    trigger(wave)
+    m.step(1200)
+    step = next((s for s in m.command("debugevent "+wave).splitlines() if s.startswith("Current action:")), "")
+    if 'TagAction' not in step or 'Criteria: "player"' not in step or m.health()["clientCount"] != 0:
+        raise RuntimeError("Unexpected contract wave state in the empty outpost")
+    print("Contract stage",json.dumps(dict(parent=parent,wave=wave,terminal=terminal,item=item,
+          offers=[dict(id=e["id"],container=e["details"]["container"]) for e in offers],
+          waveAfterSeconds=20,action=step)),flush=True)
+
+
+def mission_smoke(m, require_support=False, check_contract=False):
     packages = {p["name"] for p in m.call("list_mods")["packages"]}
     has_support = "Deep-Diving-Armory-Supporter-Pack" in packages
     if require_support and not has_support:
@@ -263,7 +297,8 @@ def mission_smoke(m, require_support=False):
                 m.step(180)
                 candidates = re.findall(r"id=(\d+) N[89] ", m.command("ddaai"))
                 assignments = [m.command(f"ddaai duty {actor}") for actor in candidates]
-                if any("mission=deep_destory_" in a for a in assignments):
+                mission = re.search(r"\bmission=(deep_destory_\w+)", " ".join(assignments))
+                if mission:
                     garrison = {}
                     for role in ("outpost", "ordinary"):
                         match = next((a for a in assignments if f"role={role} " in a and
@@ -272,6 +307,8 @@ def mission_smoke(m, require_support=False):
                             raise RuntimeError(f"Mission did not assign {role}: {assignments}")
                         print("Default mission duty", seed, match, flush=True)
                         garrison[role] = candidates[assignments.index(match)]
+                    if check_contract:
+                        contract_stage(m,mission[1])
                     # Test the production templates after spawning, while the event itself still requires a player.
                     events = ElementTree.parse(MOD / "Missions/deep_contract_event.xml")
                     prefabs = sorted({(a.attrib["npcsetidentifier"], a.attrib["npcidentifier"])
@@ -310,11 +347,12 @@ def smoke(kind):
     owned = False
     try:
         if not m.call("game_status").get("running"):
-            m.call("launch_game", wait_ready_seconds=60)
+            m.call("launch_game")
             owned = True
-        if kind in ("mission-smoke", "mission-smoke-support"):
+            m.wait_empty_lobby()
+        if kind in ("mission-smoke", "mission-smoke-support", "mission-smoke-contract"):
             if not owned: raise RuntimeError("Mission smoke requires its own temporary server")
-            mission_smoke(m, require_support=kind == "mission-smoke-support")
+            mission_smoke(m, require_support=kind != "mission-smoke", check_contract=kind == "mission-smoke-contract")
             return
         start(m, "deep_close_combat_4", 6910)
         try:
@@ -371,7 +409,7 @@ def smoke(kind):
 
 
 def main():
-    if sys.argv[1:] in (["smoke"], ["mission-smoke"], ["mission-smoke-support"], ["adaptive-smoke"]):
+    if sys.argv[1:] in (["smoke"], ["mission-smoke"], ["mission-smoke-support"], ["mission-smoke-contract"], ["adaptive-smoke"]):
         smoke(sys.argv[1])
         return
     p = argparse.ArgumentParser(description=__doc__)

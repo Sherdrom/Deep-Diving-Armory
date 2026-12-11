@@ -1,0 +1,53 @@
+{
+  "loadedOrder": [
+    "Vanilla",
+    "LuaCsForBarotrauma",
+    "Deep-Diving-Armory",
+    "GunsmithFramework",
+    "Press-R-to-Reload",
+    "BarotraumaMCP",
+    "Vanilla_Components_Expanded"
+  ],
+  "sha256": {
+    "DedicatedServer.dll": "75b302925372d358d38a4a52ef24df9058bbcf590e54138a8d078ff3789c3a62",
+    "LocalMods/Deep-Diving-Armory/sub/deep_close_combat_4.sub": "132426d7e5d75f2aa53de00a8a93b21bc76682da880c71791a35a2c47934bcf0",
+    "LocalMods/Deep-Diving-Armory/sub/deep_meet_on_the_battleground.sub": "5b55f2705c9aa28e77a5f9b5fe53b943c487fb5412a9a5d1397f55ece17336e8",
+    "LocalMods/Deep-Diving-Armory/bin/Mac/Server/Deep-Diving-ArmoryServer.dll": "a34e76f4e7baa48e21978b1c0d9848b093a43102449bd4c93607aa9b84b5f285",
+    "LocalMods/Vanilla-Components-Expanded/bin/Mac/Server/VanillaComponentsExpandedServer.dll": "c854bda62a3b17241e30d78a37061545a6068007a10c53fbd58deea1fee401d2",
+    "LocalMods/BarotraumaMCP/bin/Mac/Server/BarotraumaMCPServer.dll": "ffae5799141b84ad824cdd2e9117df3fe20f977b21221de86d4d983b90f53f49"
+  },
+  "instances": [
+    {
+      "seeds": [
+        8600,
+        8607
+      ],
+      "inspection": "training",
+      "connectedClients": 0
+    },
+    {
+      "seeds": [
+        8608,
+        8615
+      ],
+      "inspection": "training",
+      "connectedClients": 0
+    },
+    {
+      "seeds": [
+        8616,
+        8619
+      ],
+      "inspection": "training",
+      "connectedClients": 0
+    },
+    {
+      "seeds": [
+        8620,
+        8623
+      ],
+      "inspection": "holdout",
+      "connectedClients": 0
+    }
+  ]
+}

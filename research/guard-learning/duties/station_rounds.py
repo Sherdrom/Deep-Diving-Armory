@@ -106,11 +106,14 @@ def main():
     parser.add_argument("records",type=Path)
     parser.add_argument("--model",type=Path)
     parser.add_argument("--block",type=int,choices=range(3))
+    parser.add_argument("--part",choices=("first","last"),help="Collect four complete openings inside the assigned block")
     args = parser.parse_args()
     if args.phase != "train" and args.model is None:
         parser.error("--model is required for fitting, confirmation and reporting")
     if args.phase in ("fit","report") and args.block is not None:
         parser.error("Fitting and reporting require all three blocks")
+    if args.part and args.block is None:
+        parser.error("--part needs a collection block")
     if args.phase == "fit":
         rows = rows_at(args.records)
         model = fit(rows)
@@ -129,6 +132,8 @@ def main():
         report(rows_at(args.records), model, tag)
         return
     assigned = seeds if args.block is None else seeds[8*args.block:8*(args.block+1)]
+    if args.part:
+        assigned = assigned[:4] if args.part == "first" else assigned[4:]
     collect(args.records,seeds,assigned,arms,tag,model["build"] if model else None)
     verify(rows_at(args.records),seeds,arms,tag,assigned)
 
