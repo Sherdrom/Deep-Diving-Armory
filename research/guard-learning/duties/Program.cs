@@ -2,12 +2,12 @@ using System.Buffers.Binary;
 using System.Text.Json;
 using DDA.EnemyAI;
 
-if (args.Length != 3 || args[0] is not ("train" or "refine" or "evaluate" or "confirm" or "squad" or "audit" or "mission" or "final" or "paired" or "replicate" or "arrival" or "transfer" or "route-train" or "route-test" or "search-train" or "search-test"))
-    throw new ArgumentException("Choose train|refine|squad|mission|arrival|evaluate|confirm|audit|final|paired|replicate|transfer|route-train|route-test|search-train|search-test and provide ROOM_GRAPHS.json MODEL.");
+if (args.Length != 3 || args[0] is not ("train" or "refine" or "evaluate" or "confirm" or "squad" or "audit" or "mission" or "final" or "paired" or "replicate" or "arrival" or "transfer" or "route-train" or "route-test" or "search-train" or "search-test" or "room-train" or "room-test"))
+    throw new ArgumentException("Choose train|refine|squad|mission|arrival|evaluate|confirm|audit|final|paired|replicate|transfer|route-train|route-test|search-train|search-test|room-train|room-test and provide ROOM_GRAPHS.json MODEL.");
 var maps = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, int[][]>>>(File.ReadAllText(args[1]))!;
 if (maps.Values.SelectMany(x => x.Keys).Distinct().Count() != maps.Sum(x => x.Value.Count))
     throw new InvalidDataException("Layout splits overlap.");
-if (args[0] is "route-train" or "route-test" or "search-train" or "search-test")
+if (args[0] is "route-train" or "route-test" or "search-train" or "search-test" or "room-train" or "room-test")
 {
     RouteTraining.Run(args[0], maps, args[2]);
     return;

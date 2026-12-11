@@ -5,6 +5,7 @@ internal static class RouteTraining
 {
     private sealed record Layout(int[][] Links, int[,] Distance);
     private sealed record Case(Layout Map, int Start, int[] Token, bool Duo, bool Radio, int Salt, bool Broad);
+    private enum Search { Route, Branch, Rooms }
     private static int[] Reachable(int[][] links, int start)
     {
         var seen = new HashSet<int> { start };
@@ -43,13 +44,15 @@ internal static class RouteTraining
         return result.ToArray();
     }
 
-    private static int Find(Case c, float[]? w, bool mute = false, bool branch = false)
+    private static int Find(Case c, float[]? w, bool mute = false, Search policy = Search.Route)
     {
         var links = c.Map.Links;
         int n = links.Length, count = c.Duo ? 2 : 1;
         int[] rooms = [c.Start, c.Start], dest = [-1,-1];
         var memory = new[] { new PatrolRoute(n), new PatrolRoute(n) };
-        var search = branch ? new[] { new BranchSearch(n,c.Start), new BranchSearch(n,c.Start) } : null;
+        var search = policy == Search.Branch ? new[] { new BranchSearch(n,c.Start), new BranchSearch(n,c.Start) } : null;
+        var sweep = policy == Search.Rooms ? Enumerable.Range(0,count)
+            .Select(_ => new RoomSearch(links,c.Map.Distance,c.Start,w!)).ToArray() : null;
         var visited = new int[2,n];
         for (int t = 0; t < c.Token.Length; t++)
         {
@@ -60,10 +63,12 @@ internal static class RouteTraining
                 int salt = unchecked(c.Salt + i * 1009);
                 memory[i].Visit(here,t*2);
                 search?[i].Visit(here,t*2);
+                sweep?[i].Visit(here,t);
                 visited[i,here] = t+1;
                 if (dest[i] < 0 || dest[i] == here)
                 {
-                    if (search != null) dest[i] = search[i].Choose(here,links,c.Map.Distance,t*2,salt,w!);
+                    if (sweep != null) dest[i] = sweep[i].Choose(here,salt);
+                    else if (search != null) dest[i] = search[i].Choose(here,links,c.Map.Distance,t*2,salt,w!);
                     else if (w != null) dest[i] = memory[i].Choose(here, links, c.Map.Distance, t*2,salt,w);
                     else
                     {
@@ -77,6 +82,7 @@ internal static class RouteTraining
                 {
                     memory[other].Receive(here,dest[i],t*2);
                     search?[other].Receive(here,dest[i],t*2);
+                    sweep?[other].Receive(here,dest[i],t);
                 }
             }
             for (int i = 0; i < count; i++)
@@ -92,20 +98,24 @@ internal static class RouteTraining
         return c.Token.Length;
     }
 
-    private static double Score(Case[] cases, float[] weights, bool branch) =>
-        cases.Average(c => { int time = Find(c,weights,branch:branch); return time == c.Token.Length ? 0 : 1 - .04*time; });
+    private static double Score(Case[] cases, float[] weights, Search policy) =>
+        cases.Average(c => { int time = Find(c,weights,policy:policy); return time == c.Token.Length ? 0 : 1 - .04*time; });
 
     internal static void Run(string command, Dictionary<string,Dictionary<string,int[][]>> maps, string path)
     {
-        bool branch = command.StartsWith("search-",StringComparison.Ordinal);
-        if (command == "search-test")
+        var policy = command.StartsWith("room-",StringComparison.Ordinal) ? Search.Rooms :
+            command.StartsWith("search-",StringComparison.Ordinal) ? Search.Branch : Search.Route;
+        bool rooms = policy == Search.Rooms;
+        if (command is "search-test" or "room-test")
         {
             using var resource = typeof(RouteTraining).Assembly.GetManifestResourceStream("ShippedPatrol")!;
             var shipped = JsonSerializer.Deserialize<float[]>(resource)!;
             var candidate = JsonSerializer.Deserialize<float[]>(File.ReadAllText(path))!;
-            foreach (var (name,graph) in maps["transfer"])
+            var layouts = maps["transfer"].AsEnumerable();
+            if (rooms) layouts = layouts.Concat(maps["small"]);
+            foreach (var (name,graph) in layouts)
             {
-                var cases = Cases(new() { [name] = graph }, 1911043, 2048, mixRanges:true);
+                var cases = Cases(new() { [name] = graph }, rooms ? 7301449 : 1911043, 2048, mixRanges:true);
                 foreach (var group in cases.GroupBy(c => (c.Duo,c.Broad)))
                 {
                     var counts = new int[8];
@@ -113,7 +123,7 @@ internal static class RouteTraining
                     {
                         int mask = (Find(c,null) < c.Token.Length ? 1 : 0)
                             | (Find(c,shipped) < c.Token.Length ? 2 : 0)
-                            | (Find(c,candidate,branch:true) < c.Token.Length ? 4 : 0);
+                            | (Find(c,candidate,policy:policy) < c.Token.Length ? 4 : 0);
                         counts[mask]++;
                     }
                     Console.WriteLine(JsonSerializer.Serialize(new {name,duo=group.Key.Duo,broad=group.Key.Broad,counts}));
@@ -146,27 +156,28 @@ internal static class RouteTraining
             return;
         }
         if (File.Exists(path)) throw new IOException("Use a new candidate model path.");
-        var valid = Cases(maps["validation"], 256122, 240,branch);
-        var rng = new Random(99407);
+        var valid = Cases(maps["validation"], rooms ? 667122 : 256122, rooms ? 144 : 240,policy != Search.Route);
+        var rng = new Random(rooms ? 32279 : 99407);
         var elite = new List<float[]>();
         double bestScore = -1;
         float[] best = [];
-        for (int gen = 0; gen < 12; gen++)
+        int generations = rooms ? 8 : 12, population = rooms ? 20 : 36, retained = rooms ? 4 : 6;
+        for (int gen = 0; gen < generations; gen++)
         {
-            var train = Cases(maps["train"], 148900+gen*37, 64,branch);
+            var train = Cases(maps["train"], (rooms ? 741097 : 148900)+gen*37, rooms ? 40 : 64,policy != Search.Route);
             var candidates = new List<(float[] W,double Merit)>();
-            for (int k = 0; k < 36; k++)
+            for (int k = 0; k < population; k++)
             {
                 var w = new float[6];
                 for (int j = 0; j < w.Length; j++)
-                    w[j] = (elite.Count != 0 && k < 30 ? elite[k%elite.Count][j] : 0) +
-                        (float)((rng.NextDouble()*2-1)*(gen == 0 || k >= 30 ? 3 : .75));
-                candidates.Add((w,Score(train,w,branch)));
+                    w[j] = (elite.Count != 0 && k < population-retained ? elite[k%elite.Count][j] : 0) +
+                        (float)((rng.NextDouble()*2-1)*(gen == 0 || k >= population-retained ? 3 : .75));
+                candidates.Add((w,Score(train,w,policy)));
             }
-            elite = candidates.OrderByDescending(x=>x.Merit).Take(6).Select(x=>x.W).ToList();
+            elite = candidates.OrderByDescending(x=>x.Merit).Take(retained).Select(x=>x.W).ToList();
             foreach (var w in elite)
             {
-                double score = Score(valid,w,branch);
+                double score = Score(valid,w,policy);
                 if (score > bestScore) { bestScore = score; best = w; }
             }
         }

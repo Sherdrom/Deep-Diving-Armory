@@ -12,6 +12,7 @@ SPLITS = {
     "final": ["Humpback", "Orca2", "Azimuth", "'Typhoon'"],
     "replication": ["Berilia", "Remora", "Barsuk", "Camel", "Herja", "Winterhalter"],
     "transfer": ["Kastrull", "Orca", "R-29", "Typhon2", "Venture", "Typhon"],
+    "small": ["Hemulen", "Mule"],
     "audit": ["deep_contract_room", "xianbei", "Dugong"],
     "confirmation": ["deep_farport_shipyard-fl", "xiaohua", "deep_meet_on_the_battleground"],
     "test": ["deep_close_combat_4", "deep_redsun_mining", "deep_typhoon_fight"],
