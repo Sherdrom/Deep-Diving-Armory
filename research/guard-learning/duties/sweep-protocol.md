@@ -55,8 +55,14 @@
 
 原默认与实验混编拥有相同战术配置，显著的 16 局净增包含原生战斗接管的修正。同构建普通对照超过预定的十个百分点，但没有越过多重比较后的 p < 0.05/3；另外两个同构建对照在两个条件上都未达标。本次候选没有通过默认晋级验收。可在本目录运行下列命令重新检查每局开局、原生职责回执与胜负。
 
+把同构建四组赢过的开局按种子取并集，只有 58/64。即使事后按胜负替每个开局选一次策略，也只能比手写主动巡逻多赢 6 局（9.38 个百分点），比 V5/V7 多赢 5 局（7.81 个百分点）。这个上限只针对这批已经观察到的结果。继续研究小队分工需要产生新的对局行为。
+
 ```sh
 python3 registered_benchmark.py judge station-registered-holdout.jsonl --development station-registered-development.jsonl --previous station-registered-shipping.jsonl --build 18f67bd552f1c7c9cfa35980669cfa0ec3e3690fb721c4cc1f2687011ffd7a4d
 ```
 
 支持者包的合约追猎者在关闭任务职责时会失去临时 N8 分级。修正前在其已经登记交战目标时输入 `ddaai duties off`，DDA 守卫数降为零，原生仍执行 combat。修正后同帧变为 idle，三帧后仍为 idle。最终 Mac 专服构建又通过同舱开火、战中切换、丢失视线、火灾中止和关闭合约职责五项专项。[修正前后](station-contract-release.jsonl) · [最终构建回执](station-combat-release.jsonl)
+
+## 正式构建的交战接管对照
+
+冻结 `9f5ced55` 的 Mac 专服构建。在两张地图的四个距离组合内各抽取第 73–80 号开局三元组（10200–10263），只比较 `ddaai combat private` 和 `ddaai combat registered`。所有 NPC、模型、职责、地图、装备和模拟帧数在同一开局内配对，仅改变已被目视确认的交战目标是否交给原生目标管理器。胜率比原执行方式高至少 10 个百分点、双侧配对精确 p 小于 0.05，且岗位占用均值下降不超过 5 个百分点，才对正式高难度混编采用新执行方式。这个试验不更改战术模型的晋级条件。

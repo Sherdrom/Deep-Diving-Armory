@@ -167,7 +167,8 @@ def collect(records, seeds, assigned, settings, tag=None, expected_build=None, c
                 for i,(seed,arm) in enumerate(schedule):
                     if i and i%12 == 0:
                         server.recycle()
-                    row = encounter(server, seed, opening(seed, seeds), arm, None, settings[arm], combat_mode)
+                    mode = combat_mode[arm] if isinstance(combat_mode,dict) else combat_mode
+                    row = encounter(server, seed, opening(seed, seeds), arm, None, settings[arm], mode)
                     row["build"] = build
                     if tag is not None:
                         row["study"] = tag

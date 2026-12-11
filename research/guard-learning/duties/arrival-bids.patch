@@ -1,0 +1,113 @@
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSystem.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSystem.cs
+@@ -198,7 +198,7 @@
+             if (guard.Station?.CanConfirmStep(listener,heard) == true) return true;
+         return false;
+     }
+-    internal static StationDuty? FindStationPartner(StationDuty caller, Hull room, bool quiet = false)
++    internal static StationDuty? FindStationPartner(StationDuty caller, Hull room, bool quiet = false, bool geometryOnly = false)
+     {
+         StationDuty? best = null;
+         float lowest = float.MaxValue;
+@@ -211,6 +211,11 @@
+             float distance = Vector2.DistanceSquared(here,room.WorldPosition);
+             if (peer.Role == StationRole.Ordinary)
+                 distance = Math.Min(distance,Vector2.DistanceSquared(here,caller.Actor.CurrentHull!.WorldPosition));
++            if (caller.UsesTravelBids && !quiet && !geometryOnly)
++            {
++                distance = caller.EstimateResponse(peer,room,out _);
++                if (!float.IsFinite(distance)) continue;
++            }
+             if (distance < lowest || distance == lowest && c.ID < best!.Actor.ID)
+             {
+                 lowest = distance;
+@@ -447,6 +452,8 @@
+         if (args is [_, _, "off"]) { g.DutyDisabled = true; g.Duty = null; g.AssignStation(null); DebugConsole.NewMessage("DDADUTY off"); return; }
+         if (args is [_, _, var role, var policy] && c.CurrentHull != null)
+         {
++            bool timeBids = role == "outpost" && policy == "eta";
++            if (timeBids) policy = "station";
+             int cadence = 0;
+             bool squadSteps = policy == "sweep2" && role is "outpost" or "ordinary" or "hunter";
+             bool sweep = role == "outpost" && (policy == "sweep" || squadSteps);
+@@ -473,7 +480,7 @@
+                 if (policy == "station" && role == "auto" && !hunter.Value && OrdinaryGarrison(c)) role = "ordinary";
+                 g.Trial = null;
+                 g.DutyDisabled = false;
+-                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps) : null);
++                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps,timeBids) : null);
+                 g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
+                     g.Policy.Tier >= 8 ? HandoffPolicy.Parse(policy) : null);
+                 DebugConsole.NewMessage((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/StationDuty.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/StationDuty.cs
+@@ -4,7 +4,7 @@
+
+ // Each order belongs to one pair. Progress is reported by the NPC standing in the room.
+ internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0,
+-    bool sweep = false, bool squadSteps = false)
++    bool sweep = false, bool squadSteps = false, bool timeBids = false)
+ {
+     internal readonly Character Actor = actor;
+     internal readonly StationRole Role = role;
+@@ -92,6 +92,17 @@
+         return a.CurrentHull == b.CurrentHull && GuardSenses.CanSee(a,b) && GuardSenses.CanSee(b,a);
+     }
+
++    internal bool UsesTravelBids => timeBids;
++    private int timedChecks, timedReliefs, changedPeer, changedOrder;
++    internal float EstimateResponse(StationDuty peer, Hull goal, out bool relief)
++    {
++        Hull from = peer.Actor.CurrentHull!;
++        float direct = HunterPatrol.ArrivalSeconds(from,goal);
++        float covered = HunterPatrol.ArrivalSeconds(from,home) + HunterPatrol.ArrivalSeconds(home,goal);
++        relief = (peer.Role == StationRole.Ordinary || from == home) && covered <= direct;
++        return relief ? covered : direct;
++    }
++
+     internal void Offer(Hull goal)
+     {
+         double now = Now;
+@@ -105,6 +116,15 @@
+             ? volunteer == home && Vector2.DistanceSquared(home.WorldPosition,goal.WorldPosition) <= 600 * 600
+             : volunteer == home || volunteer != goal && Vector2.DistanceSquared(volunteer.WorldPosition,home.WorldPosition) <
+                 Vector2.DistanceSquared(volunteer.WorldPosition,goal.WorldPosition);
++        if (timeBids)
++        {
++            var ordinaryBid = GuardSystem.FindStationPartner(this,goal,geometryOnly:true);
++            bool originalRelief = relief;
++            EstimateResponse(peer,goal,out relief);
++            if (ordinaryBid != peer) changedPeer++;
++            else if (relief != originalRelief) changedOrder++;
++            if (relief) timedReliefs++; else timedChecks++;
++        }
+         lastReport = goal;
+         order = peer.order = new(this,peer,goal,relief,now);
+         cachedRoom = peer.cachedRoom = null;
+@@ -300,5 +320,5 @@
+     internal string Describe() => $" station={Role} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
+         $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Quiet ? "round" : job.Relief ? "relief" : "check") : "none")}" +
+         $" stationHome={home.ID} stationDest={Destination?.ID ?? 0} returning={order?.ReturnReason ?? "none"}" +
+-        $" cadence={cadence} sweep={(sweep ? 1 : 0)} squadSteps={(squadSteps ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
++        $" timeBids={(timeBids ? 1 : 0)} timedChecks={timedChecks} timedReliefs={timedReliefs} changedPeer={changedPeer} changedOrder={changedOrder} cadence={cadence} sweep={(sweep ? 1 : 0)} squadSteps={(squadSteps ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
+ }
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/HunterPatrol.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/HunterPatrol.cs
+@@ -57,6 +57,17 @@
+     }
+
+     private static readonly ConditionalWeakTable<Submarine,Map> maps = new();
++    internal static float ArrivalSeconds(Hull from, Hull to)
++    {
++        if (from == to) return 0;
++        if (from.Submarine == null || from.Submarine != to.Submarine) return float.PositiveInfinity;
++        var layout = maps.GetValue(from.Submarine, s => new Map(s));
++        if (!layout.Index.TryGetValue(from,out int a) || !layout.Index.TryGetValue(to,out int b)) return float.PositiveInfinity;
++        int hops = layout.Distance[a,b];
++        // Fitted to first sampled arrivals, with a 12-second observation window.
++        return hops == 0 ? float.PositiveInfinity : Math.Min(12f,5.30615567f + 1.92549571f * hops);
++    }
++
+     internal static Hull? NextSweepRoom(Hull post, Dictionary<Hull,double> attempts)
+     {
+         var layout = maps.GetValue(post.Submarine, s => new Map(s));
