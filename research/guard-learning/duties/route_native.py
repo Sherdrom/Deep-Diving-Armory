@@ -14,6 +14,7 @@ from xml.etree import ElementTree
 
 from native import HERE, MCP, MOD, ROOMS, close, native_states, start
 from maps import rooms
+from fit_squad import duo_seeds, select_arm, wide_start
 
 HORIZON = 1800
 HUNTER = "deep_grizzlies_hunter_elite"
@@ -66,8 +67,11 @@ def roster(m, prefab, team):
     return sorted(map(int, re.findall(r"DDACAST id=(\d+)", reply)))
 
 
-def episode(m, seed, arm, contract=False):
+def episode(m, seed, arm, contract=False, squad_model=None):
     fixture = opening(seed)
+    assignment = select_arm(squad_model, wide_start(fixture)) if arm == "squad" else arm
+    if assignment == "mixed" and fixture["hunters"] != 2:
+        raise ValueError("Mixed assignments need two hunters")
     start(m, fixture["layout"], seed)
     try:
         m.sim_time=m.call("pause_game",paused=True)["roundTime"]
@@ -102,9 +106,10 @@ def episode(m, seed, arm, contract=False):
             raise RuntimeError(f"Encounter already started: {initial}")
         contexts=[]
         if arm != "rule":
-            setting = (HERE / "arrival-v5.b64").read_text().strip() if arm == "v5" else arm
-            values = json.loads((HERE/"traversal-v7.json").read_text()) if arm == "adaptive" else None
-            for hunter in hunters:
+            for seat, hunter in enumerate(hunters):
+                policy = ("adaptive" if seat == 0 else "follow") if assignment == "mixed" else assignment
+                setting = (HERE / "arrival-v5.b64").read_text().strip() if policy == "v5" else policy
+                values = json.loads((HERE/"traversal-v7.json").read_text()) if policy == "adaptive" else None
                 reply=m.command(f"ddaai duty {hunter} auto {setting}")
                 if arm == "route" and "role=hunter" not in reply:
                     reply=m.command(f"ddaai duty {hunter} auto on")
@@ -116,7 +121,11 @@ def episode(m, seed, arm, contract=False):
                     expected_route = 7 if values[int(context[1])] > 0 else 6
                 if "role=hunter" not in reply or (expected_route and f"route={expected_route} " not in reply):
                     raise RuntimeError(reply)
+                if policy == "follow" and " route=" in reply:
+                    raise RuntimeError(f"Scripted patrol unexpectedly has a learned route: {reply}")
                 if context:
+                    if arm in ("mixed", "squad") and bool(int(context[1]) & 1) != wide_start(fixture):
+                        raise RuntimeError("Native hull width differs from the selector input")
                     contexts.append(int(context[1]))
         else:
             for hunter in hunters:
@@ -150,19 +159,22 @@ def episode(m, seed, arm, contract=False):
                  stepWall=round(m.step_wall,3),hunters=hunters,entrant=entrant,final=first_states,route=route,contexts=contexts)
         if contract:
             row["at90"] = dict(win=win, ticks=ticks, final=states)
+        if arm in ("mixed", "squad"):
+            row["assignment"] = assignment
         return row
     finally:
         m.call("end_round")
 
 
-def report(rows, first, count, arms, stride=1):
+def report(rows, first, count, arms, stride=1, seeds=None):
     groups={}
     for r in rows:
         g=groups.setdefault(r["seed"],{})
         if r["arm"] in g:
             raise ValueError("Duplicate arm")
         g[r["arm"]]=r
-    if set(groups)!=set(range(first,first+count*stride,stride)) or any(set(g)!=set(arms) for g in groups.values()):
+    expected = range(first,first+count*stride,stride) if seeds is None else seeds
+    if set(groups)!=set(expected) or any(set(g)!=set(arms) for g in groups.values()):
         raise ValueError("Incomplete paired data")
     if len({r["build"] for r in rows})!=1:
         raise ValueError("Cannot compare different builds")
@@ -203,23 +215,38 @@ def main():
     ap.add_argument("--start",type=int,required=True)
     ap.add_argument("--count",type=int,required=True)
     ap.add_argument("--out",type=Path,required=True)
-    ap.add_argument("--arms",nargs="+",choices=["route","survey","adaptive","v5","rule","follow"],default=["rule","route"])
+    ap.add_argument("--arms",nargs="+",choices=["route","survey","adaptive","v5","rule","follow","mixed","squad"],default=["rule","route"])
+    ap.add_argument("--duos", action="store_true", help="Sample only balanced two-hunter openings.")
+    ap.add_argument("--squad-model", type=Path, help="Frozen second-hunter assignment values for the squad arm.")
     ap.add_argument("--report",action="store_true")
     ap.add_argument("--contract",action="store_true",help="Record both 30s and 90s endpoints of the same encounter.")
     ap.add_argument("--active-control",action="store_true",help="Include scripted clue-following patrol on every third confirmation seed.")
     args=ap.parse_args()
-    if args.active_control and (args.start!=3600 or args.count!=96 or args.arms!=["rule","adaptive"]):
+    if args.active_control and (args.duos or args.start!=3600 or args.count!=96 or args.arms!=["rule","adaptive"]):
         ap.error("The additional active control uses the frozen 96-pair confirmation schedule")
+    if bool(args.squad_model) != ("squad" in args.arms) or ({"mixed", "squad"} & set(args.arms) and not args.duos):
+        ap.error("Squad arms require --duos, and the squad arm requires --squad-model")
+    model_bytes = args.squad_model.read_bytes() if args.squad_model else None
+    squad_model = json.loads(model_bytes) if model_bytes else None
+    model_hash = hashlib.sha256(model_bytes).hexdigest() if model_bytes else None
     rows=[json.loads(l) for l in args.out.read_text().splitlines()] if args.out.exists() else []
     if any(("at90" in r) != args.contract for r in rows):
         raise ValueError("Encounter duration differs")
     schedule=[]
-    for seed in range(args.start,args.start+args.count):
+    seeds = duo_seeds(args.start,args.count) if args.duos else range(args.start,args.start+args.count)
+    for seed in seeds:
         arms=list(args.arms)
         if args.active_control and seed % 3 == 0:
             arms.append("follow")
         random.Random(7102+seed).shuffle(arms)
         schedule.extend((seed,arm) for arm in arms)
+    for r in rows:
+        if r.get("squadModel") != (model_hash if r["arm"] == "squad" else None):
+            raise ValueError("Frozen selector differs from existing records")
+        if r["arm"] in ("mixed", "squad"):
+            expected = "mixed" if r["arm"] == "mixed" else select_arm(squad_model, wide_start(r["fixture"]))
+            if r.get("assignment") != expected:
+                raise ValueError("Recorded squad assignment disagrees with the selected arm")
     if args.report:
         recorded = [(row["seed"], row["arm"]) for row in rows]
         if len(recorded) != len(schedule) or set(recorded) != set(schedule):
@@ -233,7 +260,7 @@ def main():
         for when in ([30,90] if args.contract else [30]):
             print(f"{when} simulated seconds")
             sample=rows if when==30 else [{**r,**r["at90"]} for r in rows]
-            report([r for r in sample if r["arm"] in args.arms],args.start,args.count,args.arms)
+            report([r for r in sample if r["arm"] in args.arms],args.start,args.count,args.arms,seeds=seeds)
             if args.active_control:
                 print("Active scripted patrol")
                 report([r for r in sample if r["seed"]%3==0 and r["arm"]!="rule"],
@@ -259,8 +286,10 @@ def main():
             for i,(seed,arm) in enumerate(todo):
                 if i and i % 6 == 0:
                     m.recycle()
-                row=episode(m,seed,arm,args.contract)
+                row=episode(m,seed,arm,args.contract,squad_model)
                 row["build"]=digest
+                if arm == "squad":
+                    row["squadModel"] = model_hash
                 print(json.dumps(row,separators=(",",":")),file=f)
                 print(seed,arm,row["win"],row["ticks"],len(row["movement"]),flush=True)
     finally:
