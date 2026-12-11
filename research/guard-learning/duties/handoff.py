@@ -241,23 +241,76 @@ def grouped(rows, seeds, arms):
     return groups
 
 
-def fit(rows):
+def training_groups(rows):
     groups=grouped(rows,TRAIN,FORCED)
     for row in rows:
         check_received(row["fixture"],policy(row["arm"],None),row["initial"])
+    return groups
+
+
+@lru_cache(None)
+def joint_policies():
+    # Only the four observable input combinations can distinguish two policies.
+    observations = [dict(hn=h, en=e) for h,e in itertools.product((0,1), repeat=2)]
     units={}
     for w in itertools.product(range(-2,3),repeat=3):
         key=tuple(bit(w,a,b) for a,b in itertools.product((0,1),repeat=2))
         if key not in units or (sum(map(abs,w)),w)<(sum(map(abs,units[key])),units[key]):
             units[key]=w
-    winner=None
+    policies = {}
     for h,e in itertools.product(units.values(),repeat=2):
         w=h+e
-        merit=sum(round(480*g[actions(w,g["00"]["fixture"])]["score"]) for g in groups.values())
-        rank=(-merit,sum(map(abs,w)),w)
-        if winner is None or rank<winner:
-            winner=rank
-    return dict(weights=list(winner[2]),build=rows[0]["build"],trainingScore=-winner[0]/(480*len(groups)))
+        choices = tuple(FORCED.index(actions(w, f)) for f in observations)
+        rank = sum(map(abs, w)), w
+        if choices not in policies or rank < policies[choices]:
+            policies[choices] = rank
+    return policies
+
+
+def replay(groups, check_percent, *, seconds=12, cross_validate=False):
+    # All four actions were collected at each opening. Never invent a missing action's outcome.
+    samples = 2*seconds
+    totals = [[0]*4 for _ in range(4)]
+    openings = []
+    for g in groups.values():
+        f = g["00"]["fixture"]
+        context = 2*int(f["hn"]) + int(f["en"])
+        full = [24*check_percent*g[a]["found"] + (100-check_percent)*g[a]["home"] for a in FORCED]
+        scores = full
+        if samples < 24:
+            scores = []
+            for arm in FORCED:
+                trace = g[arm]["movement"][:samples]
+                found = any(f["goal"] in pair for pair in trace)
+                home = sum(pair[0]==f["elite"] for pair in trace)
+                scores.append(samples*check_percent*found + (100-check_percent)*home)
+        for arm, score in enumerate(scores):
+            totals[context][arm] += score
+        openings.append((context, scores, full))
+
+    candidates = []
+    for choices, (size, weights) in joint_policies().items():
+        total = sum(totals[c][a] for c, a in enumerate(choices))
+        candidates.append((-total, size, weights, choices))
+    loss, _, weights, _ = min(candidates)
+    scale = 100*samples*len(openings)
+    result = dict(weights=list(weights), trainingScore=-loss/scale)
+    if cross_validate:
+        held_out = full_held_out = 0
+        for context, scores, full in openings:
+            # Refit without any of this opening's four arms, then score the held-out choice.
+            _, _, _, choices = min(candidates, key=lambda c: (c[0]+scores[c[3][context]], c[1], c[2]))
+            held_out += scores[choices[context]]
+            full_held_out += full[choices[context]]
+        result.update(openings=len(openings), policies=len(candidates),
+                      checkPercent=check_percent, seconds=seconds, leaveOneOpeningOut=held_out/scale,
+                      fullHorizonLeaveOneOpeningOut=full_held_out/(2400*len(openings)))
+    return result
+
+
+def fit(rows):
+    result = replay(training_groups(rows), 65)
+    return dict(weights=result["weights"],build=rows[0]["build"],trainingScore=result["trainingScore"])
 
 
 def evaluate(rows, model):
@@ -324,10 +377,18 @@ def evaluate_transfer(rows):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("phase",choices=("pilot","train","fit","test","report","transfer","transfer-report","radio-smoke"))
+    ap.add_argument("phase",choices=("pilot","train","fit","replay","test","report","transfer","transfer-report","radio-smoke"))
     ap.add_argument("records",type=Path,nargs="?")
     ap.add_argument("--model",type=Path)
+    ap.add_argument("--check-percent", type=int, help="Offline replay only: weight of reaching the reported room (0..100).")
+    ap.add_argument("--seconds", type=int, help="Offline replay only: screen using the first 1..12 seconds, also score on all 12.")
     args=ap.parse_args()
+    if args.check_percent is not None and (args.phase!="replay" or not 0<=args.check_percent<=100):
+        ap.error("--check-percent requires replay and an integer from 0 to 100")
+    if args.seconds is not None and (args.phase!="replay" or not 1<=args.seconds<=12):
+        ap.error("--seconds requires replay and an integer from 1 to 12")
+    if args.phase=="replay" and args.model:
+        ap.error("Replay uses only the recorded training arms")
     if args.phase=="radio-smoke":
         m=TrialServer(MOD.parent/"BarotraumaMCP/MCPHost/BarotraumaMCPHost.dll")
         owned=False
@@ -345,6 +406,10 @@ def main():
     if args.phase=="fit" and args.model is None:
         ap.error("Specify the candidate output file with --model")
     rows=rows_at(args.records)
+    if args.phase=="replay":
+        share = 65 if args.check_percent is None else args.check_percent
+        print(json.dumps(replay(training_groups(rows), share, seconds=args.seconds or 12, cross_validate=True)))
+        return
     if args.phase=="fit":
         result=fit(rows)
         with args.model.open("x") as out:

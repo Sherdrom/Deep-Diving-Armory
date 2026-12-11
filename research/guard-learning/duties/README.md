@@ -129,6 +129,18 @@
 
 复验后只针对 158 对 486 的布局取 4 个新开局。用冻结的分工模型各运行两次，唯一人为差异是出生前在临时专服场景将 122 号门设为开或闭。门闭时 4 局均超时，门开时 4 局均在 2.5 至 3.0 秒内取得有效击倒。开门组在结算前同样没有采样到追猎者进入 486 号舱，因此这组记录能说明门状态影响此次遭遇，无法单独量出门对通行与视线各自的影响。原图和游戏内策略未改动，这 8 局单独归档。[门状态诊断记录](squad-door-probe.jsonl)
 
+### 第九版驻军与追猎者的无线电交接
+
+哨站精英发出自己目击或听到的线索。追猎者收到报告后决定是否接手，精英根据自己离报告舱的距离和实际收到的确认，决定留守还是自己去查。接手的追猎者抵达报告舱后会回报查完，这只证明到过该舱。双向电台可用时才能确认接手，完成时须重新检验返程通信。超过 12 个模拟秒后，两人的任务交回原有职责模型。直接目视与战斗计时仍由原有规则处理。普通追查、同伴自主巡查也可能使角色进入报告舱，计分只认实际位置。[预设判据与试验条件](handoff-protocol.md)
+
+24 个训练开局各执行了四种分工。原定查舱占 65%、守岗占 35%，选出的两个神经元权重都为零。收到报告时，追猎者继续第七版自主职责，精英留岗。两人仍可通过平时的巡查或追查抵达线索舱。训练均分为 0.675，逐次留出一个完整开局、由其余 23 个开局重新选权后，留出均分为 0.533。[训练原始轨迹](handoff-train.jsonl) · [冻结权重](handoff-v9.json)
+
+### 快速筛选高层决策
+
+对巡逻选舱，先用地图自带的舱室连接图运行 `route-train`。对一次无线电交接，使用 `handoff.py replay` 复用四种分工的原生轨迹。每个候选只读取它在该开局会选的分工，重新计算到舱和守岗得分。两个神经元的 15,625 组整数权重在四种观测下产生 108 种不同策略，回放把每种行为只评一次。每个开局的四条记录一起留出，避免同一个场景同时出现在拟合和复查中。新增动作、连续二次决策、改变装备或难度后的行为需要新的对应轨迹。
+
+本机一次路线训练约 0.51 秒，在六张留出地图上评估 12,288 个开局约 0.22 秒，权重与逐图报告均与归档逐字节相同。交接回放连同启动 Python、校验 96 条记录和逐开局留出，11 次冷启动中位约 0.08 秒。可以用 `--check-percent` 或 `--seconds` 快速比较不同目标和截断时长。以本批训练数据为例，6 秒时已有 40 局到达报告舱，9 秒和 12 秒都是 44 局。6 秒选出的分工与 12 秒不同。采集新任务或作独立验收时应保留预设的完整窗口。跨舱移动、通信和真实任务胜负由专服检验。
+
 ## 复现
 
 在此目录运行以下命令。训练输出须使用新目录。第四版从该目录中的第一版候选出发。
@@ -190,4 +202,20 @@ python3 route_native.py --duos --contract --start 4608 --count 32 --arms follow 
 python3 route_native.py --duos --contract --start 4800 --count 64 --arms follow squad --squad-model squad-v8.json --out "$run_dir/squad-confirmation.jsonl"
 python3 route_native.py --report --duos --contract --start 4800 --count 64 --arms follow squad --squad-model squad-v8.json --out squad-confirmation.jsonl
 python3 door_probe.py "$run_dir/squad-door-probe.jsonl"
+```
+
+第九版在本目录复现。训练器先核对配置、原生 C# 决策与 24 次位置采样，再从四种配对分工的全部回报拟合两个阈值神经元。报告命令复核已保存的原始数据，重新运行原生回合时物理结果仍有波动。
+
+```sh
+python3 -m unittest test_handoff test_squad test_judge
+python3 handoff.py replay handoff-train.jsonl
+python3 handoff.py replay handoff-train.jsonl --check-percent 65 --seconds 6
+python3 handoff.py fit handoff-train.jsonl --model "$run_dir/handoff-v9.json"
+cmp "$run_dir/handoff-v9.json" handoff-v9.json
+python3 handoff.py report handoff-test.jsonl --model handoff-v9.json
+python3 handoff.py transfer-report handoff-transfer.jsonl --model handoff-v9.json
+python3 handoff.py radio-smoke
+python3 handoff.py train "$run_dir/handoff-train.jsonl"
+python3 handoff.py test "$run_dir/handoff-test.jsonl" --model handoff-v9.json
+python3 handoff.py transfer "$run_dir/handoff-transfer.jsonl" --model handoff-v9.json
 ```
