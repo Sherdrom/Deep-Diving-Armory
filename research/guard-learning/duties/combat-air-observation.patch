@@ -1,0 +1,23 @@
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardController.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardController.cs
+@@ -280,14 +280,18 @@
+     }
+     private string NativeTrace()
+     {
++        var room = guard.CurrentHull;
++        float air = AIObjectiveFindDivingGear.GetMinOxygen(guard);
++        bool needsGear = ai.NeedsDivingGear(room,out bool suit);
++        string airState = FormattableString.Invariant($"needsAir={guard.NeedsAir} resistance={guard.CharacterHealth.OxygenLowResistance:F2} needsGear={needsGear} needsSuit={suit} gear={HumanAIController.HasDivingGear(guard,air)} suited={HumanAIController.HasDivingSuit(guard,air)} emergency={environmentalEmergency} headWet={guard.AnimController.HeadInWater}");
+         if (combat == null)
+         {
+             var h = guard.CurrentHull;
+             var safety = ai.ObjectiveManager.CurrentObjective as AIObjectiveFindSafety;
+-            return FormattableString.Invariant($"native=none safety={safety?.Priority:F1} lowO2={guard.IsLowInOxygen} hullO2={h?.OxygenPercentage:F1} water={h?.WaterPercentage:F1} fires={h?.FireCount} pressure={h?.LethalPressure:F1} hullSafety={ai.CurrentHullSafety:F1}");
++            return FormattableString.Invariant($"native=none {airState} safety={safety?.Priority:F1} lowO2={guard.IsLowInOxygen} hullO2={h?.OxygenPercentage:F1} water={h?.WaterPercentage:F1} fires={h?.FireCount} pressure={h?.LethalPressure:F1} hullSafety={ai.CurrentHullSafety:F1}");
+         }
+         object? Read(string name) => HarmonyLib.AccessTools.Field(typeof(AIObjectiveCombat),name)?.GetValue(combat);
+-        return FormattableString.Invariant($"native={combat.Mode} weapon={combat.Weapon?.Prefab.Identifier.ToString() ?? "none"} gate={CanFire} sight={Read("canSeeTarget")} blocked={Read("isAimBlocked")} aimed={Read("hasAimed")} aimTime={Read("aimTimer"):F2} holdFire={Read("holdFireTimer"):F2} reload={Read("reloadTimer"):F2} aimInput={guard.IsKeyDown(InputType.Aim)} shootInput={guard.IsKeyDown(InputType.Shoot)}");
++        return FormattableString.Invariant($"native={combat.Mode} {airState} weapon={combat.Weapon?.Prefab.Identifier.ToString() ?? "none"} gate={CanFire} sight={Read("canSeeTarget")} blocked={Read("isAimBlocked")} aimed={Read("hasAimed")} aimTime={Read("aimTimer"):F2} holdFire={Read("holdFireTimer"):F2} reload={Read("reloadTimer"):F2} aimInput={guard.IsKeyDown(InputType.Aim)} shootInput={guard.IsKeyDown(InputType.Shoot)}");
+     }
+     internal string Describe() =>
+         $"id={guard.ID} N{Policy.Tier} {Action} visible={Visible?.ID ?? 0} cue={Cue} " +

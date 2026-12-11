@@ -47,6 +47,9 @@ def run(server,seed,variant):
                 entry = dict(pos=item["position"],hull=states[actor]["hull"],vitality=fields["vitality"],
                              held=[w["identifier"] for w in fields["heldItems"]],ai=fields.get("ai"),
                              guard=guard.groups() if guard else None)
+                native = re.search(r" (native=[^|]+)",status)
+                if native:
+                    entry["native"] = dict(pair.split("=",1) for pair in native[1].split())
                 if not tick:
                     entry["inventory"] = [(it["slotType"],it["identifier"]) for it in fields["inventory"]]
                 actors.append(entry)

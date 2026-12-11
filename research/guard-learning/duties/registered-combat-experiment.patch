@@ -1,0 +1,49 @@
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardController.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardController.cs
+@@ -85,6 +85,7 @@
+             Cue = CueKind.LastSeen;
+             clueSince = clueTime = now;
+             Visible = null;
++            if (combat != null) manager.Objectives.Remove(combat);
+             combat = null;
+             guard.ClearInput(InputType.Shoot);
+             Record(now, "lost");
+@@ -170,6 +171,13 @@
+             Duty.Route?.Observe(guard.CurrentHull, time);
+             next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
+         }
++        if (next is GuardAction.Aim or GuardAction.Engage && Visible != null &&
++            (combat == null || combat.Abandon || combat.IsCompleted || !manager.Objectives.Contains(combat)))
++        {
++            if (combat != null) manager.Objectives.Remove(combat);
++            combat = new AIObjectiveCombat(guard,Visible,AIObjectiveCombat.CombatMode.Offensive,manager);
++            manager.AddObjective(combat);
++        }
+         bool urgent = manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
+         if (Trial == null && Station?.Step(observation,next,clue,urgent) is { } order) next = order;
+         if (Trial == null)
+@@ -187,11 +195,7 @@
+             GuardSystem.Report(guard, clue);
+             reportAt = now + 1.25;
+         }
+-        if (urgent)
+-        {
+-            combat = null;
+-            return true;
+-        }
++        if (urgent) return true;
+         if (Action == GuardAction.Guard)
+         {
+             Cue = CueKind.None;
+@@ -200,10 +204,7 @@
+         }
+         if (Action is GuardAction.Aim or GuardAction.Engage && Visible != null)
+         {
+-            combat ??= new AIObjectiveCombat(guard, Visible, AIObjectiveCombat.CombatMode.Offensive, manager);
+-            if (combat.Abandon || combat.IsCompleted) { combat = null; return false; }
+-            combat.Update(deltaTime);
+-            combat.TryComplete(deltaTime);
++            combat?.TryComplete(deltaTime);
+             return false;
+         }
+         if (Action == GuardAction.Notice) { ai.SteeringManager.Reset(); return false; }

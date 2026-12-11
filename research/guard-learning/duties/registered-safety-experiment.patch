@@ -1,0 +1,69 @@
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardController.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardController.cs
+@@ -25,6 +25,18 @@
+     private int contactNumber;
+     private bool hasLoss, sameDoorway, anotherResponding;
+     private AIObjectiveCombat? combat;
++    private bool environmentalEmergency;
++
++    private void ReleaseCombat(AIObjectiveManager manager)
++    {
++        if (combat == null) return;
++        var old = combat;
++        combat = null;
++        manager.Objectives.Remove(old);
++        old.Abandon = true;
++        if (manager.CurrentObjective == old) manager.SortObjectives();
++        guard.ClearInput(InputType.Shoot);
++    }
+     private readonly Queue<string> history = new();
+     private readonly HashSet<string> knownFaces = new(StringComparer.Ordinal);
+     private int projectiles;
+@@ -85,8 +97,7 @@
+             Cue = CueKind.LastSeen;
+             clueSince = clueTime = now;
+             Visible = null;
+-            if (combat != null) manager.Objectives.Remove(combat);
+-            combat = null;
++            ReleaseCombat(manager);
+             guard.ClearInput(InputType.Shoot);
+             Record(now, "lost");
+         }
+@@ -171,14 +182,25 @@
+             Duty.Route?.Observe(guard.CurrentHull, time);
+             next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
+         }
+-        if (next is GuardAction.Aim or GuardAction.Engage && Visible != null &&
++        var hull = guard.CurrentHull;
++        bool missingGear = false;
++        if (Visible != null && ai.NeedsDivingGear(hull,out bool suit))
++        {
++            float air = AIObjectiveFindDivingGear.GetMinOxygen(guard);
++            missingGear = suit ? !HumanAIController.HasDivingSuit(guard,air) : !HumanAIController.HasDivingGear(guard,air);
++        }
++        environmentalEmergency = Visible != null && (guard.IsLowInOxygen || missingGear ||
++            hull != null && (hull.FireCount > 0 || hull.LethalPressure > 0 && !guard.IsProtectedFromPressure ||
++                hull.linkedTo.Any(e => e is Hull neighbor && neighbor.FireCount > 0)));
++        if (environmentalEmergency) ReleaseCombat(manager);
++        if (next is GuardAction.Aim or GuardAction.Engage && Visible != null && !environmentalEmergency &&
+             (combat == null || combat.Abandon || combat.IsCompleted || !manager.Objectives.Contains(combat)))
+         {
+-            if (combat != null) manager.Objectives.Remove(combat);
++            ReleaseCombat(manager);
+             combat = new AIObjectiveCombat(guard,Visible,AIObjectiveCombat.CombatMode.Offensive,manager);
+             manager.AddObjective(combat);
+         }
+-        bool urgent = manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
++        bool urgent = environmentalEmergency || manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
+         if (Trial == null && Station?.Step(observation,next,clue,urgent) is { } order) next = order;
+         if (Trial == null)
+             Duty?.Route?.Broadcast(next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&
+@@ -249,7 +271,7 @@
+         return Vector2.DistanceSquared(clue.World, guard.WorldPosition) > direction.LengthSquared() &&
+             Vector2.Dot(ally.AnimController.Collider.LinearVelocity, direction) > 20;
+     }
+-    internal bool CanFire => Action == GuardAction.Engage && Visible is { IsOnPlayerTeam: true } &&
++    internal bool CanFire => !environmentalEmergency && Action == GuardAction.Engage && Visible is { IsOnPlayerTeam: true } &&
+         !ai.IsFriendly(Visible) && GuardSenses.CanSee(guard, Visible);
+     private void Record(double now, string message)
+     {

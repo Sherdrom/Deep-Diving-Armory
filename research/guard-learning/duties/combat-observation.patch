@@ -1,0 +1,23 @@
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardController.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardController.cs
+@@ -255,8 +255,19 @@
+         if (history.Count == 20) { history.Dequeue(); }
+         history.Enqueue($"{now:F2} {message}");
+     }
++    private string NativeTrace()
++    {
++        if (combat == null)
++        {
++            var h = guard.CurrentHull;
++            var safety = ai.ObjectiveManager.CurrentObjective as AIObjectiveFindSafety;
++            return FormattableString.Invariant($"native=none safety={safety?.Priority:F1} lowO2={guard.IsLowInOxygen} hullO2={h?.OxygenPercentage:F1} water={h?.WaterPercentage:F1} fires={h?.FireCount} pressure={h?.LethalPressure:F1} hullSafety={ai.CurrentHullSafety:F1}");
++        }
++        object? Read(string name) => HarmonyLib.AccessTools.Field(typeof(AIObjectiveCombat),name)?.GetValue(combat);
++        return FormattableString.Invariant($"native={combat.Mode} weapon={combat.Weapon?.Prefab.Identifier.ToString() ?? "none"} gate={CanFire} sight={Read("canSeeTarget")} blocked={Read("isAimBlocked")} aimed={Read("hasAimed")} aimTime={Read("aimTimer"):F2} holdFire={Read("holdFireTimer"):F2} reload={Read("reloadTimer"):F2} aimInput={guard.IsKeyDown(InputType.Aim)} shootInput={guard.IsKeyDown(InputType.Shoot)}");
++    }
+     internal string Describe() =>
+         $"id={guard.ID} N{Policy.Tier} {Action} visible={Visible?.ID ?? 0} cue={Cue} " +
+         $"estimateLocal=({clue.Local.X:F0},{clue.Local.Y:F0}) projectiles={projectiles} " +
+-        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} | {string.Join(" | ", history)}";
++        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} {NativeTrace()} | {string.Join(" | ", history)}";
+ }
