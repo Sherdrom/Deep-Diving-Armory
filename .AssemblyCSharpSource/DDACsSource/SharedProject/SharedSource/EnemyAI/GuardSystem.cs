@@ -426,7 +426,11 @@ internal static class GuardSystem
                 pair.Value.Duty = null;
                 pair.Value.AssignStation(null);
                 pair.Value.DutyDisabled = false;
-                if (!Eligible(pair.Key) || (missionTable == null && Tier(pair.Key) == 0)) guards.Remove(pair.Key);
+                if (!Eligible(pair.Key) || (missionTable == null && Tier(pair.Key) == 0))
+                {
+                    guards.Remove(pair.Key);
+                    pair.Value.ReleaseCombat();
+                }
             }
             DebugConsole.NewMessage(missionTable == null ? "DDADUTY disabled" : "DDADUTY enabled");
             return;

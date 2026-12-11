@@ -10,8 +10,50 @@ from handoff import deploy_crew, encounter_fixture
 from native import MOD, close, start
 from route_native import TrialServer
 from station_benchmark import SETTINGS, opening
+from station_native import MAP
 
 CASES = ("engage","toggle","loss","fire")
+
+
+def contract_off(server):
+    """This Supporter Pack hunter receives its DDA tier only while mission duties are enabled."""
+    start(server, MAP, 9917)
+    try:
+        server.sim_time = server.call("pause_game",paused=True)["roundTime"]
+        server.step_wall = 0
+        if "DDADUTY enabled" not in server.command("ddaai duties station") or "registered" not in server.command("ddaai combat registered"):
+            raise ValueError("Could not activate mission roles and registered combat")
+        server.command("spawnnpc deep_pigcat_team deep_pigcat_team_douzi_hunter inside 0 false")
+        for _ in range(20):
+            server.step(6)
+            match = re.search(r"id=(\d+) N8 ",server.command("ddaai"))
+            if match:
+                break
+        else:
+            raise ValueError("The dedicated server requires the enabled DDA Supporter Pack")
+        actor = int(match[1])
+        server.place(actor,157,0)
+        server.step(12)
+        point = server.position(actor)
+        point["x"] += 40
+        target = server.call("spawn_character",species="human",team="Team1",**point)["id"]
+        server.call("control_character",action="aim",characterId=target,targetEntityId=actor,duration_ms=5000)
+        def sample():
+            return dict(dda=server.command(f"ddaai {actor}").split(" | ")[0],
+                        native=server.call("inspect_entity",id=actor,detail="full")[0]["details"]["ai"]["objective"])
+        for at in range(3,300,3):
+            server.step(3)
+            before = sample()
+            if before["native"] == "combat" and "registered=True" in before["dda"]:
+                break
+        else:
+            raise ValueError("The hunter never registered its visual contact")
+        receipt = server.command("ddaai duties off")
+        after = sample()
+        server.step(3)
+        return dict(case="contract_off",actor=actor,target=target,at=at,before=before,receipt=receipt,after=after,later=sample())
+    finally:
+        server.call("end_round")
 
 
 def run(server,case):
@@ -56,6 +98,13 @@ def run(server,case):
 
 
 def check(row):
+    if row["case"] == "contract_off":
+        if ("DDADUTY disabled" not in row["receipt"] or row["before"]["native"] != "combat"
+                or "registered=True" not in row["before"]["dda"] or row["after"]["native"] == "combat"
+                or "DDA guards=0" not in row["after"]["dda"]):
+            raise ValueError("Mission role disable left the hunter's registered objective active")
+        print("contract_off passed at frame",row["at"])
+        return
     case, trace, at = row["case"], row["trace"], row["intervention"]
     if at is None or not any(s["registered"] for s in trace):
         raise ValueError(f"{case}: no native visual engagement")
@@ -82,10 +131,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out",type=Path)
     parser.add_argument("--report",action="store_true")
+    parser.add_argument("--contract-off",action="store_true",help="Run only the optional Supporter Pack regression")
     args = parser.parse_args()
+    cases = ("contract_off",) if args.contract_off else CASES
     if args.report:
         rows = [json.loads(line) for line in args.out.read_text().splitlines()]
-        if [r["case"] for r in rows] != list(CASES) or len({r["build"] for r in rows}) != 1:
+        layouts = (cases,) if args.contract_off else (CASES, (*CASES, "contract_off"))
+        if tuple(r["case"] for r in rows) not in layouts or len({r["build"] for r in rows}) != 1:
             raise ValueError("Incomplete native regression")
         for row in rows:
             check(row)
@@ -101,8 +153,8 @@ def main():
             server.call("launch_game")
             owned = True
             server.wait_empty_lobby()
-            for case in CASES:
-                row = run(server,case)
+            for case in cases:
+                row = contract_off(server) if case == "contract_off" else run(server,case)
                 print(json.dumps(dict(build=build,**row),separators=(",",":")),file=out)
                 check(row)
     finally:

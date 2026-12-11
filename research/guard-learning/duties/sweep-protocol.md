@@ -58,3 +58,5 @@
 ```sh
 python3 registered_benchmark.py judge station-registered-holdout.jsonl --development station-registered-development.jsonl --previous station-registered-shipping.jsonl --build 18f67bd552f1c7c9cfa35980669cfa0ec3e3690fb721c4cc1f2687011ffd7a4d
 ```
+
+支持者包的合约追猎者在关闭任务职责时会失去临时 N8 分级。修正前在其已经登记交战目标时输入 `ddaai duties off`，DDA 守卫数降为零，原生仍执行 combat。修正后同帧变为 idle，三帧后仍为 idle。最终 Mac 专服构建又通过同舱开火、战中切换、丢失视线、火灾中止和关闭合约职责五项专项。[修正前后](station-contract-release.jsonl) · [最终构建回执](station-combat-release.jsonl)
