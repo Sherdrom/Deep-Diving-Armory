@@ -105,10 +105,20 @@ def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None, 
         if entrant_room is None or other["room"] == entrant_room:
             raise ValueError("The two-entrant fixture requires two distinct starting rooms")
         cast.append(("entrant",ENTRANT,1,other["room"],other["kit"]))
-    for kind,_,team,room,item_set in [cast[1],cast[0],*cast[2:]]:
+    mission_cast = f.get("missionCast", {})
+    cast = [(kind, mission_cast[kind]["prefab"] if kind in mission_cast else prefab, team, room, item_set)
+            for kind, prefab, team, room, item_set in cast]
+    for kind,prefab,team,room,item_set in [cast[1],cast[0],*cast[2:]]:
         dx=65 if team else 0
-        if "DDAFIXTURE queued" not in server.command(f"ddaai fixture {kind} {item_set} {room} {dx}"):
-            raise RuntimeError("Could not queue " + kind)
+        command = mission_cast[kind]["fixture"] if kind in mission_cast else kind
+        ack = server.command(f"ddaai fixture {command} {item_set} {room} {dx}").strip()
+        expected = "DDAFIXTURE queued"
+        if kind in mission_cast:
+            expected += f" required={prefab} mission={f['mission']}"
+        if expected not in ack:
+            raise RuntimeError(f"Could not queue {kind}: {ack}")
+        if kind in mission_cast and receipts is not None:
+            receipts["spawn-" + kind] = ack
     groups = defaultdict(list)
     for index, (_, prefab, team, room, _) in enumerate(cast):
         groups[prefab,team].append((index,room))
@@ -206,7 +216,8 @@ def encounter(server,seed,f,arm,model,settings=None,combat_mode=None,configure=N
         if configure is not None:
             combat["actors"] = configure(server,[elite,hunter])
         entrants = [entrant, ids[-1]] if "secondEntrant" in f else [entrant]
-        judge=Judge(entrants,[elite],zone)
+        required = required_defenders(f, ids)
+        judge=Judge(entrants,required,zone)
         prior=None
         trace=[]
         hunter_credit=False
@@ -225,6 +236,7 @@ def encounter(server,seed,f,arm,model,settings=None,combat_mode=None,configure=N
                             end=end,hunterCredit=hunter_credit,trace=trace,
                             final=[server.command(f"ddaai duty {i}").strip() for i in ids if i not in entrants],
                             **({"entrants":entrants} if len(entrants) > 1 else {}),
+                            **({"requiredIds":required} if "missionCast" in f else {}),
                             **combat, **({"receipts":receipts} if receipts else {}))
     finally:
         server.call("end_round")
@@ -379,6 +391,18 @@ def evaluate(rows, model):
     print("learned assignments", {k:sum(actions(model["weights"],g["learned"]["fixture"])==k for g in groups.values()) for k in FORCED})
 
 
+def required_defenders(f, ids):
+    if "missionCast" not in f:
+        return [ids[0]]
+    seats = dict(resident=0, hunter=1)
+    if "ordinary" in f:
+        seats["ordinary"] = 3
+    cast = f["missionCast"]
+    if not cast or not cast.keys() <= seats.keys():
+        raise ValueError("Invalid required garrison roles")
+    return [ids[index] for role, index in seats.items() if role in cast]
+
+
 def verify_encounter(r,f):
     seed = r["seed"]
     if r["fixture"] != f or (r["entrantRoom"],r["exit"],r["kit"]) != encounter_fixture(seed,f):
@@ -394,7 +418,10 @@ def verify_encounter(r,f):
             raise ValueError("Two-entrant roster mismatch")
         if f["secondEntrant"]["room"] == r["entrantRoom"] or f["secondEntrant"]["room"] not in zone:
             raise ValueError("Invalid second entrant's starting room")
-    judge=Judge(entrants,[elite],zone)
+    required = required_defenders(f, r["ids"])
+    if ("missionCast" in f or "requiredIds" in r) and r.get("requiredIds") != required:
+        raise ValueError("Required garrison differs from the mission fixture")
+    judge=Judge(entrants,required,zone)
     ticks = [tick for tick,_ in r["trace"]]
     if (not ticks or ticks[0] != 0 or ticks[-1] > 1800 or ticks != sorted(set(ticks))
             or any(tick % 30 for tick in ticks) or r["end"] not in ("wipe","withdraw","cleared","draw")):

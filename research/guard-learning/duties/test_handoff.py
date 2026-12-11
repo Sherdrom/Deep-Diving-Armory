@@ -9,10 +9,20 @@ import unittest
 from unittest.mock import patch
 
 from handoff import (FORCED, NEAREST, TEST, TRAIN, actions, fit, fixture, joint_policies,
-                     main, replay, rows_at, score_run, training_groups, verify_encounter)
+                     main, replay, required_defenders, rows_at, score_run, training_groups, verify_encounter)
 
 
 class HandoffTests(unittest.TestCase):
+    def test_only_required_mission_roles_count_toward_clearance(self):
+        ids = [10, 11, 12, 13, 14]
+        self.assertEqual(required_defenders({"ordinary": 105}, ids), [10])
+        f = {"ordinary": 105, "missionCast": {"ordinary": {}, "resident": {}}}
+        self.assertEqual(required_defenders(f, ids), [10, 13])
+        with self.assertRaises(ValueError):
+            required_defenders({"missionCast": {"ordinary": {}}}, ids)
+        with self.assertRaises(ValueError):
+            required_defenders({"missionCast": {"entrant": {}}}, ids)
+
     def test_encounter_judge_rejects_truncated_and_duplicate_samples(self):
         row = rows_at(Path(__file__).with_name("handoff-transfer.jsonl"))[0]
         verify_encounter(row, row["fixture"])
