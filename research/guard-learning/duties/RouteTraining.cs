@@ -1,7 +1,7 @@
 using System.Text.Json;
 using DDA.EnemyAI;
 
-internal static class RouteTraining
+internal static partial class RouteTraining
 {
     private sealed record Layout(int[][] Links, int[,] Distance);
     private sealed record Case(Layout Map, int Start, int[] Token, bool Duo, bool Radio, int Salt, bool Broad);
