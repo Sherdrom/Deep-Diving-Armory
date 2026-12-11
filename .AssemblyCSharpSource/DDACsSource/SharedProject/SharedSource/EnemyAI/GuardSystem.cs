@@ -11,13 +11,16 @@ internal static class GuardSystem
     internal static bool ScannerEnabled(Item item) => equipment.TryGetValue(item,out var state) && state.Scanner;
     internal static bool HasOpenMask(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.OpenMask;
     private static readonly ConditionalWeakTable<StatusEffect, object> observedEffects = new();
-    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | combat [registered|private] | optics observer subject | raidstate IDs";
+    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | combat [auto|registered|private] | optics observer subject | raidstate IDs";
     private static readonly DebugConsole.Command command = new("ddaai", Usage, Inspect, isCheat: true);
     private static DutyAction[]? missionTable;
     private static PatrolStyle missionPatrol;
     private static HandoffPolicy? missionHandoff;
     private static bool useRoundDefaults, stationMode, missionTimeBids;
-    internal static bool RegisterCombat { get; private set; }
+    private static bool? combatOverride;
+    private static bool MissionCombat => GameMain.GameSession?.Campaign != null || GameMain.GameSession?.GameMode?.Preset == GameModePreset.Mission;
+    internal static bool RegisterCombat(GuardController guard) => combatOverride ??
+        (MissionCombat && guard.Policy.Tier >= 8 && guard.Station?.MissionCombat == true);
     private static bool recordNext;
     private static GuardRecording? recording;
     private static GameSession? session;
@@ -42,7 +45,7 @@ internal static class GuardSystem
         useRoundDefaults = true;
         stationMode = false;
         missionTimeBids = false;
-        RegisterCombat = false;
+        combatOverride = null;
         foreach (var controller in guards.Values) controller.ReleaseCombat();
         guards.Clear();
         equipment.Clear();
@@ -131,7 +134,7 @@ internal static class GuardSystem
             _ => 0
         };
     }
-    private static bool HunterPrefab(Character c) => c.HumanPrefab.Identifier.Value.EndsWith("_hunter_elite", StringComparison.Ordinal) ||
+    internal static bool HunterPrefab(Character c) => c.HumanPrefab.Identifier.Value.EndsWith("_hunter_elite", StringComparison.Ordinal) ||
         (c.HumanPrefab.NpcSetIdentifier == "deep_pigcat_team" && c.HumanPrefab.Identifier.Value.EndsWith("_hunter", StringComparison.Ordinal));
     private static bool? MissionDuty(Character c) => HunterPrefab(c) ? true :
         Tier(c) >= 8 && SpawnMission(c)?.StartsWith("deep_destory_", StringComparison.Ordinal) == true ? false : null;
@@ -506,15 +509,16 @@ internal static class GuardSystem
             EnsureSession();
             if (args.Length == 2)
             {
-                if (args[1] is not ("registered" or "private")) { DebugConsole.NewMessage(Usage); return; }
-                bool enable = args[1] == "registered";
-                if (RegisterCombat != enable)
+                if (args[1] is not ("registered" or "private" or "auto")) { DebugConsole.NewMessage(Usage); return; }
+                bool? enable = args[1] == "auto" ? null : args[1] == "registered";
+                if (combatOverride != enable)
                 {
                     foreach (var controller in guards.Values) controller.ReleaseCombat();
-                    RegisterCombat = enable;
+                    combatOverride = enable;
                 }
             }
-            DebugConsole.NewMessage(RegisterCombat ? "DDACOMBAT registered" : "DDACOMBAT private");
+            string mode = combatOverride switch { true => "registered", false => "private", null when MissionCombat => "auto", _ => "private (auto)" };
+            DebugConsole.NewMessage("DDACOMBAT " + mode);
             return;
         }
 #if SERVER

@@ -82,8 +82,10 @@ internal sealed class GuardController
     internal StationDuty? Station { get; private set; }
     internal void AssignStation(StationDuty? station)
     {
+        bool previous = GuardSystem.RegisterCombat(this);
         Station?.Cancel("reassigned");
         Station = station;
+        if (previous != GuardSystem.RegisterCombat(this)) ReleaseCombat();
     }
     internal bool DutyDisabled { get; set; }
     private float lastMotion, thermalRange, scannerRange;
@@ -233,7 +235,8 @@ internal sealed class GuardController
             Duty.Route?.Observe(guard.CurrentHull, time);
             next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
         }
-        if (GuardSystem.RegisterCombat) UpdateRegisteredCombat(manager,next);
+        bool registerCombat = GuardSystem.RegisterCombat(this);
+        if (registerCombat) UpdateRegisteredCombat(manager,next);
         bool urgent = environmentalEmergency || manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
         if (Trial == null && Station?.Step(observation,next,clue,urgent) is { } order) next = order;
         if (Trial == null)
@@ -253,7 +256,7 @@ internal sealed class GuardController
         }
         if (urgent)
         {
-            if (!GuardSystem.RegisterCombat) combat = null;
+            if (!registerCombat) combat = null;
             return true;
         }
         if (Action == GuardAction.Guard)
@@ -264,7 +267,7 @@ internal sealed class GuardController
         }
         if (Action is GuardAction.Aim or GuardAction.Engage && Visible != null)
         {
-            if (GuardSystem.RegisterCombat)
+            if (registerCombat)
             {
                 combat?.TryComplete(deltaTime);
                 return false;
@@ -336,5 +339,5 @@ internal sealed class GuardController
     internal string Describe() =>
         $"id={guard.ID} N{Policy.Tier} {Action} visible={Visible?.ID ?? 0} cue={Cue} " +
         $"estimateLocal=({clue.Local.X:F0},{clue.Local.Y:F0}) projectiles={projectiles} " +
-        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} thermalRange={thermalRange:F0} scannerRange={scannerRange:F0} scanBleeding={scannedBleeding} registered={registered} hazard={environmentalEmergency} | {string.Join(" | ", history)}";
+        $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} thermalRange={thermalRange:F0} scannerRange={scannerRange:F0} scanBleeding={scannedBleeding} executor={(GuardSystem.RegisterCombat(this) ? "registered" : "private")} registered={registered} hazard={environmentalEmergency} | {string.Join(" | ", history)}";
 }

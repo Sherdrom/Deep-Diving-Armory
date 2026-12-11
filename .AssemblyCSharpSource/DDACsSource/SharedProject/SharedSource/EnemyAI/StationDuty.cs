@@ -8,6 +8,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
 {
     internal readonly Character Actor = actor;
     internal readonly StationRole Role = role;
+    internal bool MissionCombat { get; } = role == StationRole.Hunter
+        ? GuardSystem.HunterPrefab(actor) : mission?.StartsWith("deep_destory_",StringComparison.Ordinal) == true;
     private readonly string? missionId = mission;
     private readonly Hull home = actor.CurrentHull!;
     private Order? order;

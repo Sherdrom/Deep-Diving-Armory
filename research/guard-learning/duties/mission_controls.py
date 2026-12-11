@@ -75,6 +75,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out",type=Path)
     parser.add_argument("--auto",action="store_true",help="Also verify mission-specific combat selection")
+    parser.add_argument("--contract",action="store_true",help="Verify all contract templates and the empty-server event boundary")
     args = parser.parse_args()
     target = {"Darwin":"Mac","Linux":"Linux","Windows":"Windows"}[platform.system()]
     build = hashlib.sha256((MOD/"bin"/target/"Server"/"Deep-Diving-ArmoryServer.dll").read_bytes()).hexdigest()
@@ -88,10 +89,11 @@ def main():
             owned = True
             server.wait_empty_lobby()
             rows = []
-            mission_smoke(server,on_garrison=lambda *fixture:rows.append(run(*fixture,automatic=args.auto)))
+            mission = mission_smoke(server,require_support=args.contract,check_contract=args.contract,
+                                    on_garrison=lambda *fixture:rows.append(run(*fixture,automatic=args.auto)))
             if len(rows) != 1:
                 raise ValueError("Missing formal garrison")
-            print(json.dumps(dict(build=build,**rows[0]),indent=2),file=out)
+            print(json.dumps(dict(build=build,**mission,**rows[0]),indent=2),file=out)
     finally:
         close(server,owned)
 

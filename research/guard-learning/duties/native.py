@@ -271,9 +271,11 @@ def contract_stage(m, mission):
     step = next((s for s in m.command("debugevent "+wave).splitlines() if s.startswith("Current action:")), "")
     if 'TagAction' not in step or 'Criteria: "player"' not in step or m.health()["clientCount"] != 0:
         raise RuntimeError("Unexpected contract wave state in the empty outpost")
-    print("Contract stage",json.dumps(dict(parent=parent,wave=wave,terminal=terminal,item=item,
-          offers=[dict(id=e["id"],container=e["details"]["container"]) for e in offers],
-          waveAfterSeconds=20,action=step)),flush=True)
+    receipt = dict(parent=parent,wave=wave,terminal=terminal,item=item,
+                   offers=[dict(id=e["id"],container=e["details"]["container"]) for e in offers],
+                   waveAfterSeconds=20,action=step)
+    print("Contract stage",json.dumps(receipt),flush=True)
+    return receipt
 
 
 def mission_smoke(m, require_support=False, check_contract=False, on_garrison=None):
@@ -307,14 +309,14 @@ def mission_smoke(m, require_support=False, check_contract=False, on_garrison=No
                             raise RuntimeError(f"Mission did not assign {role}: {assignments}")
                         print("Default mission duty", seed, match, flush=True)
                         garrison[role] = candidates[assignments.index(match)]
-                    if check_contract:
-                        contract_stage(m,mission[1])
+                    stage = contract_stage(m,mission[1]) if check_contract else None
                     # Test the production templates after spawning, while the event itself still requires a player.
                     events = ElementTree.parse(MOD / "Missions/deep_contract_event.xml")
                     prefabs = sorted({(a.attrib["npcsetidentifier"], a.attrib["npcidentifier"])
                                       for a in events.iter("SpawnAction") if a.get("targettag") == "deep_hunter"})
                     if not prefabs:
                         raise RuntimeError("No hunter templates found in the contract")
+                    templates = []
                     for npcset, prefab in prefabs:
                         if npcset == "deep_pigcat_team" and not has_support:
                             print("Optional pack disabled", prefab, flush=True)
@@ -324,6 +326,7 @@ def mission_smoke(m, require_support=False, check_contract=False, on_garrison=No
                         assignment = m.command(f"ddaai duty {hunter}")
                         if "role=hunter " not in assignment or "station=Hunter" not in assignment:
                             raise RuntimeError(f"{prefab}: {assignment}")
+                        templates.append(dict(prefab=prefab,assignment=assignment))
                         print("Default contract template", prefab, assignment, flush=True)
                     if on_garrison is not None:
                         on_garrison(m, seed, mission[1], garrison)
@@ -331,7 +334,7 @@ def mission_smoke(m, require_support=False, check_contract=False, on_garrison=No
                         restored = m.command(f"ddaai duty {actor} auto station")
                         if f"role={role} " not in restored or f"station={role.title()} " not in restored:
                             raise RuntimeError(f"Manual auto assignment changed {role}: {restored}")
-                    return
+                    return dict(templates=templates,contractStage=stage,packages=sorted(packages))
                 print("No high-tier garrison in mission fixture", seed, flush=True)
             finally:
                 m.call("end_round")
