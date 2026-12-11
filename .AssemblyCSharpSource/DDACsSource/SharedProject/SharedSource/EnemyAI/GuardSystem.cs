@@ -225,11 +225,14 @@ internal static class GuardSystem
         int delivered = 0;
         foreach (var (c, guard) in guards)
         {
-            if (guard.Duty?.Route is not { } route || c == from || c.Removed || c.IsIncapacitated ||
+            var route = guard.Duty?.Route;
+            bool stationListener = guard.Station?.UsesRouteReports == true;
+            if ((route == null && !stationListener) || c == from || c.Removed || c.IsIncapacitated ||
                 c.Submarine != from.Submarine || !SameSquad(from,c)) continue;
             bool inSight = c.CurrentHull == room && GuardSenses.CanSee(c,from);
             if (!inSight && (sender == null || Radio(c)?.CanReceive(sender) != true)) continue;
-            route.Receive(room,destination,time);
+            route?.Receive(room,destination,time);
+            if (stationListener) guard.Station!.ReceivePatrol(room,destination,time);
             delivered++;
         }
         return delivered;
@@ -420,7 +423,13 @@ internal static class GuardSystem
         if (args is [_, _, var role, var policy] && c.CurrentHull != null)
         {
             int cadence = 0;
-            if (role == "outpost" && policy is "rounds00" or "rounds01" or "rounds10" or "rounds11")
+            bool sweep = role == "outpost" && policy == "sweep";
+            if (sweep)
+            {
+                cadence = 1;
+                policy = "station";
+            }
+            else if (role == "outpost" && policy is "rounds00" or "rounds01" or "rounds10" or "rounds11")
             {
                 cadence = policy[c.CurrentHull.Rect.Width < 700 ? 6 : 7] == '1' ? 3 : 9;
                 policy = "station";
@@ -438,7 +447,7 @@ internal static class GuardSystem
                 if (policy == "station" && role == "auto" && !hunter.Value && OrdinaryGarrison(c)) role = "ordinary";
                 g.Trial = null;
                 g.DutyDisabled = false;
-                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence) : null);
+                g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep) : null);
                 g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
                     g.Policy.Tier >= 8 ? HandoffPolicy.Parse(policy) : null);
                 DebugConsole.NewMessage((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());

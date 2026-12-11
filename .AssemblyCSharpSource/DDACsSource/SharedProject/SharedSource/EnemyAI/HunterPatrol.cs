@@ -57,6 +57,16 @@ internal sealed class HunterPatrol
     }
 
     private static readonly ConditionalWeakTable<Submarine,Map> maps = new();
+    internal static Hull? NextSweepRoom(Hull post, Dictionary<Hull,double> attempts)
+    {
+        var layout = maps.GetValue(post.Submarine, s => new Map(s));
+        if (!layout.Index.TryGetValue(post,out int start)) return null;
+        return Enumerable.Range(0, layout.Rooms.Length)
+            .Where(i => layout.Distance[start,i] is 1 or 2 && !layout.Rooms[i].Removed)
+            .OrderBy(i => attempts.GetValueOrDefault(layout.Rooms[i],double.NegativeInfinity))
+            .ThenByDescending(i => layout.Distance[start,i]).ThenBy(i => layout.Rooms[i].ID)
+            .Select(i => layout.Rooms[i]).FirstOrDefault();
+    }
     internal static Hull? NextRoundRoom(Hull start, Hull post, Dictionary<Hull,double> attempts)
     {
         var layout = maps.GetValue(start.Submarine, s => new Map(s));

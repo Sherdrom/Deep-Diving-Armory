@@ -3,7 +3,7 @@ namespace DDA.EnemyAI;
 internal enum StationRole { Outpost, Ordinary, Hunter }
 
 // Each order belongs to one pair. Progress is reported by the NPC standing in the room.
-internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0)
+internal sealed class StationDuty(Character actor, StationRole role, string? mission, int cadence = 0, bool sweep = false)
 {
     internal readonly Character Actor = actor;
     internal readonly StationRole Role = role;
@@ -17,6 +17,15 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     private readonly Dictionary<Hull,double>? roundAttempts = cadence > 0 ? new() : null;
     private double lastEvidence = Now, nextRound;
     private int roundsIssued, roundsDone, matchedSteps;
+    private int routeReports;
+    internal bool UsesRouteReports => sweep;
+    internal void ReceivePatrol(Hull from, Hull? goal, double time)
+    {
+        if (!sweep || roundAttempts == null) return;
+        roundAttempts[from] = time;
+        if (goal != null) roundAttempts[goal] = time;
+        routeReports++;
+    }
     private string roundResult = "none";
     internal Hull? Destination { get; private set; }
     private Hull? cachedRoom;
@@ -108,10 +117,12 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             now - lastEvidence < cadence) return;
         nextRound = now + 1;
         var peer = GuardSystem.FindStationPartner(this,home,quiet:true);
-        if (peer?.Actor.CurrentHull is not { } from ||
-            HunterPatrol.NextRoundRoom(from,home,roundAttempts) is not { } room) return;
+        if (peer?.Actor.CurrentHull is not { } from) return;
+        Hull? room = sweep ? HunterPatrol.NextSweepRoom(home,roundAttempts) :
+            HunterPatrol.NextRoundRoom(from,home,roundAttempts);
+        if (room == null) return;
         roundAttempts[room] = now;
-        order = peer.order = new(this,peer,room,false,now,quiet:true);
+        order = peer.order = new(this,peer,room,sweep,now,quiet:true);
         cachedRoom = peer.cachedRoom = null;
         roundsIssued++;
         peer.roundsIssued++;
@@ -147,6 +158,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         {
             roundResult = reason;
             if (reason == "checked") roundsDone++;
+            if (job.Relief && this == job.Owner && Actor.CurrentHull != home) returnUntil = Now + 12;
             nextRound = Now + cadence;
             return;
         }
@@ -163,7 +175,15 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         var here = Actor.CurrentHull;
         bool fresh = obs.Cue != CueKind.None && obs.CueAge < 4;
         if (fresh || obs.Contact != 0 || urgent) lastEvidence = Now;
-        if (fresh && order is { Quiet: true }) Cancel("cue");
+        if (fresh && order is { Quiet: true } quiet)
+        {
+            // Keep the relief at the post while the commander recalls a covered patrol.
+            if (quiet.Relief && quiet.Covered && Linked(quiet.Owner.Actor,quiet.Other.Actor))
+            {
+                if (quiet.ReturnReason == null) quiet.ReturnToPost("cue", Now);
+            }
+            else Cancel("cue");
+        }
         if (!fresh) lastReport = null;
         if (urgent || here == null || Actor.LockHands || Actor.IsOnPlayerTeam || here.Submarine != home.Submarine)
         {
@@ -172,7 +192,11 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         }
         if (obs.Contact != 0)
         {
-            Cancel("contact");
+            if (sweep && order is { Quiet:true, Covered:true } active && here != home)
+            {
+                if (active.ReturnReason == null) active.ReturnToPost("contact", Now);
+            }
+            else Cancel("contact");
             return null;
         }
         double now = Now;
@@ -210,7 +234,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                 Hull target = inspecting ? job.Goal : post;
                 if (here != target)
                 {
-                    if (!owner) job.SurveySince = double.NaN;
+                    if (inspecting) job.SurveySince = double.NaN;
                     if (!owner && job.Relief && job.Covered && linked)
                     {
                         Cancel("vacated");
@@ -218,7 +242,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                     }
                     return Go(target);
                 }
-                if (!owner && job.Quiet)
+                if (inspecting && job.Quiet)
                 {
                     var moving = Go(target);
                     if (order == null) return moving;
@@ -238,6 +262,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                     job.Covered = true;
                     covered++;
                     peer.covered++;
+                    if (job.Quiet) GuardSystem.ReportPatrol(peer.Actor,post,job.Goal,now);
                 }
                 if (owner && inspecting && linked)
                 {
@@ -261,5 +286,5 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     internal string Describe() => $" station={Role} orders={accepted} covered={covered} checkedRooms={checkedRooms}" +
         $" interrupted={failures} result={lastResult} order={(order is { } job ? (job.Quiet ? "round" : job.Relief ? "relief" : "check") : "none")}" +
         $" stationHome={home.ID} stationDest={Destination?.ID ?? 0} returning={order?.ReturnReason ?? "none"}" +
-        $" cadence={cadence} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
+        $" cadence={cadence} sweep={(sweep ? 1 : 0)} routeReports={routeReports} rounds={roundsIssued} roundsDone={roundsDone} matchedSteps={matchedSteps} roundResult={roundResult} roundGoal={(order is { Quiet:true } jobRound ? jobRound.Goal.ID : 0)}";
 }
