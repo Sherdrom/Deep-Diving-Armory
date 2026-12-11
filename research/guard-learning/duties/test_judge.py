@@ -41,5 +41,18 @@ class RaidOutcomeTests(unittest.TestCase):
             self.states[3] = actor(100,**{flag:True})
             self.assertEqual(self.judge.update(self.states,901),"cleared")
 
+    def test_two_entrants_in_zone_need_a_simultaneous_wipe(self):
+        self.states[2] = actor(100)
+        self.assertIsNone(self.judge.update(self.states,30))
+        self.states[1] = actor(100,down=True)
+        self.assertIsNone(self.judge.update(self.states,180))
+        self.states[2] = actor(100,down=True)
+        self.assertIsNone(self.judge.update(self.states,210))
+        self.states[1] = actor(100)
+        self.assertIsNone(self.judge.update(self.states,300))
+        self.states[1] = actor(100,down=True)
+        self.assertIsNone(self.judge.update(self.states,330))
+        self.assertEqual(self.judge.update(self.states,450),"wipe")
+
 
 if __name__ == "__main__": unittest.main()

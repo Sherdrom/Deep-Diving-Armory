@@ -57,7 +57,7 @@ def validate(rows, seeds=FIRST, arms=SETTINGS):
 def post_coverage(row):
     # Changes in native state are recorded sparsely at half-second intervals.
     snapshots = dict(row["trace"])
-    resident, hunter, _, ordinary = map(str, row["ids"])
+    resident, hunter, ordinary = (str(row["ids"][i]) for i in (0, 1, 3))
     home = row["fixture"]["elite"]
     last = row["trace"][-1][0]
     state = snapshots[0]

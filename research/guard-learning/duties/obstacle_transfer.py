@@ -10,7 +10,7 @@ from pathlib import Path
 import random
 
 from fit_squad import duo_seeds
-from handoff import ROOMS, encounter, layouts, verify_encounter
+from handoff import ROOMS, encounter, encounter_fixture, layouts, verify_encounter
 from native import MOD, close
 from route_native import TrialServer, episode, opening as hunter_fixture
 from station_benchmark import SETTINGS, post_coverage
@@ -18,18 +18,26 @@ from station_benchmark import SETTINGS, post_coverage
 
 BUILD = "f9f49c338d52943f874910f5a83607ef29fc82eff97af51d8d341ae87f06034a"
 STATION = range(11400, 11464)
+TEAM_STATION = range(13328, 13344)
+TEAM_BUILD = "261d5f318b4e1162a8ab65b0bc16d0adaef3071b0a1768d54717fbbf5f475cc4"
 HUNT = duo_seeds(11520, 64)
 ARMS = ("station", "patrol")
 
 
-def opening(seed):
-    i = seed - STATION.start
+def opening(seed, *, team=False):
+    i = seed - (TEAM_STATION.start if team else STATION.start)
     layout = list(ROOMS)[i % 2]
     near_elite, near_hunter = bool(i & 2), bool(i & 4)
-    index = (36, 37, 38, 39, 81, 82, 83, 84)[i // 8]
+    offsets = (69, 90) if team else (36, 37, 38, 39, 81, 82, 83, 84)
+    index = offsets[i // 8]
     elite, hunter, goal = layouts(layout)[near_elite, near_hunter][index]
-    return dict(layout=layout, elite=elite, hunter=hunter, goal=goal, en=near_elite, hn=near_hunter,
-                ordinary=elite if i // 2 % 2 == 0 else hunter)
+    f = dict(layout=layout, elite=elite, hunter=hunter, goal=goal, en=near_elite, hn=near_hunter,
+             ordinary=elite if i // 2 % 2 == 0 else hunter)
+    if team:
+        room, exit_room, kit = encounter_fixture(seed, f)
+        other = next(h for h in (goal, hunter, elite) if h not in (room, exit_room))
+        f["secondEntrant"] = dict(room=other, kit=(kit + 1) % 5)
+    return f
 
 
 def configure(server, actors, *, mission, arm):
@@ -48,31 +56,36 @@ def configure(server, actors, *, mission, arm):
 
 def collect(server, mission, seed, arm):
     setup = partial(configure, mission=mission, arm=arm)
-    if mission == "station":
-        row = encounter(server, seed, opening(seed), arm, None, SETTINGS[arm], "registered", configure=setup)
+    if mission in ("station", "team-station"):
+        row = encounter(server, seed, opening(seed, team=mission == "team-station"), arm, None,
+                        SETTINGS[arm], "registered", configure=setup)
     else:
         policy = "adaptive" if arm == "station" else "follow"
         row = episode(server, seed, policy, contract=True, configure=setup)
         row["arm"] = arm
-    row.update(build=BUILD, mission=mission)
+    row.update(build=TEAM_BUILD if mission == "team-station" else BUILD, mission=mission)
     return row
 
 
 def validate(row, mission):
     seed, arm = row["seed"], row["arm"]
-    if row["build"] != BUILD or row["mission"] != mission or arm not in ARMS:
+    expected_build = TEAM_BUILD if mission == "team-station" else BUILD
+    if row["build"] != expected_build or row["mission"] != mission or arm not in ARMS:
         raise ValueError("Unexpected build or assignment")
     if len(row["actors"]) != 2 or any("executor=registered " not in s or " barrier=None " not in s for s in row["actors"]):
         raise ValueError("Actors must start with equal native combat and obstacle permissions")
-    ids = row["ids"][:2] if mission == "station" else row["hunters"]
+    ids = row["hunters"] if mission == "hunt" else row["ids"][:2]
     if len(ids) != 2 or len(set(ids)) != 2 or any(f"id={actor} " not in status for actor, status in zip(ids, row["actors"])):
         raise ValueError("Role receipts do not match the deployed actors")
-    if mission == "station":
-        verify_encounter(row, opening(seed))
+    if mission in ("station", "team-station"):
+        verify_encounter(row, opening(seed, team=mission == "team-station"))
         ids = row["ids"]
         f = row["fixture"]
         initial = row["trace"][0][1]
-        if [initial[str(i)]["hull"] for i in ids] != [f["elite"], f["hunter"], row["entrantRoom"], f["ordinary"]]:
+        expected = [f["elite"], f["hunter"], row["entrantRoom"], f["ordinary"]]
+        if mission == "team-station":
+            expected.append(f["secondEntrant"]["room"])
+        if [initial[str(i)]["hull"] for i in ids] != expected:
             raise ValueError("Failed to reproduce initial station positions")
         roles = row["receipts"]
         if arm == "station":
@@ -113,7 +126,7 @@ def read(path):
 
 def run(mission, path, seeds):
     binary = MOD/"bin/Mac/Server/Deep-Diving-ArmoryServer.dll"
-    if hashlib.sha256(binary.read_bytes()).hexdigest() != BUILD:
+    if hashlib.sha256(binary.read_bytes()).hexdigest() != (TEAM_BUILD if mission == "team-station" else BUILD):
         raise ValueError("The installed DLL is not the frozen build")
     previous = read(path)
     done = {(r["seed"], r["arm"]) for r in previous}
@@ -160,7 +173,7 @@ def report(mission, rows, seeds):
     n = up + down
     p = min(1, 2 * sum(comb(n, k) for k in range(min(up, down) + 1)) / 2**n)
     delta = (up - down) / len(seeds)
-    threshold = 0.05 / 3 if mission == "station" else 0.0125
+    threshold = 0.0125 if mission == "hunt" else 0.05 / 3
     decision = (delta >= .10 and p < threshold) if len(seeds) == 64 else "partial cohort"
     print(mission, len(seeds), "pairs", *[len(w) for w in wins], "wins", up, down, "discordant",
           "p", p, "delta", f"{delta:+.2%}", "passed", decision)
@@ -170,8 +183,27 @@ def report(mission, rows, seeds):
     for layout in ROOMS:
         selected = [r for r in rows if r["fixture"]["layout"] == layout]
         print(layout, {a: sum(outcomes[r["seed"], a] for r in selected if r["arm"] == a) for a in ARMS})
-    if mission == "station":
+    if mission in ("station", "team-station"):
         print("post coverage", {a: sum(post_coverage(r) for r in rows if r["arm"] == a) / len(seeds) for a in ARMS})
+        if mission == "team-station":
+            for a in ARMS:
+                group = [r for r in rows if r["arm"] == a]
+                partials = credited = 0
+                mobile_at_timeout = Counter()
+                removed_at_timeout = 0
+                for r in group:
+                    defenders = {r["ids"][i] for i in (0,1,3)}
+                    snapshots = [[state[str(i)] for i in r["entrants"]] for _, state in r["trace"]]
+                    partials += any(sum(actor["down"] or actor["dead"] for actor in pair) == 1 for pair in snapshots)
+                    if r["end"] == "draw":
+                        mobile = sum(not (a["down"] or a["dead"] or a["removed"]) for a in snapshots[-1])
+                        mobile_at_timeout[mobile] += 1
+                        removed_at_timeout += any(a["removed"] for a in snapshots[-1])
+                    last = r["trace"][-1][1]
+                    credited += r["end"] == "wipe" and all(last[str(i)]["lastattacker"] in defenders for i in r["entrants"])
+                print(a, "team outcomes", dict(Counter(r["end"] for r in group)), "observed one down", partials,
+                      "mobile at timeout", dict(sorted(mobile_at_timeout.items())), "any removed at timeout",
+                      removed_at_timeout, "both attributed to defenders", credited)
     else:
         print("wins at 30s", {arm: sum(r["win"] for r in rows if r["arm"] == arm) for arm in ARMS})
         common = [r for r in rows if r["seed"] in missed]
@@ -185,13 +217,14 @@ def report(mission, rows, seeds):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("collect", "report"))
-    parser.add_argument("mission", choices=("station", "hunt"))
+    parser.add_argument("mission", choices=("station", "team-station", "hunt"))
     parser.add_argument("path", type=Path)
     parser.add_argument("--block", type=int, choices=range(4))
     args = parser.parse_args()
-    seeds = STATION if args.mission == "station" else HUNT
+    seeds = {"station": STATION, "team-station": TEAM_STATION, "hunt": HUNT}[args.mission]
     if args.block is not None:
-        seeds = seeds[16 * args.block:16 * (args.block + 1)]
+        width = len(seeds) // 4
+        seeds = seeds[width * args.block:width * (args.block + 1)]
     if args.mode == "collect":
         run(args.mission, args.path, seeds)
     else:

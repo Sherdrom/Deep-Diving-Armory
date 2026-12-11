@@ -100,19 +100,31 @@ def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None, 
         cast.append(("entrant",ENTRANT,1,entrant_room,kit))
     if "ordinary" in f:
         cast.append(("ordinary","deep_grizzlies_political_commissar",0,f["ordinary"],0))
+    if "secondEntrant" in f:
+        other = f["secondEntrant"]
+        if entrant_room is None or other["room"] == entrant_room:
+            raise ValueError("The two-entrant fixture requires two distinct starting rooms")
+        cast.append(("entrant",ENTRANT,1,other["room"],other["kit"]))
     for kind,_,team,room,item_set in [cast[1],cast[0],*cast[2:]]:
         dx=65 if team else 0
         if "DDAFIXTURE queued" not in server.command(f"ddaai fixture {kind} {item_set} {room} {dx}"):
             raise RuntimeError("Could not queue " + kind)
-    expected=[room for _,_,_,room,_ in cast]
+    groups = defaultdict(list)
+    for index, (_, prefab, team, room, _) in enumerate(cast):
+        groups[prefab,team].append((index,room))
     for _ in range(18):
         server.step(2)
-        members=[roster(server,prefab,team) for _,prefab,team,_,_ in cast]
-        if all(len(one)==1 for one in members):
-            ids=[one[0] for one in members]
-            state=native_states(server,ids)
-            if [state[i]["hull"] for i in ids]==expected:
-                break
+        members = {group: roster(server,*group) for group in groups}
+        if any(len(members[g]) != len(groups[g]) for g in groups):
+            continue
+        state = native_states(server,[actor for group_ids in members.values() for actor in group_ids])
+        ids = [None] * len(cast)
+        for group, slots in groups.items():
+            by_room = {state[i]["hull"]: i for i in members[group]}
+            for index, room in slots:
+                ids[index] = by_room.get(room)
+        if None not in ids and len(set(ids)) == len(cast):
+            break
     else:
         raise RuntimeError(f"Initial positions differ from {f}")
     if any(s["down"] or s["dead"] or s["removed"] or s["lastattacker"] for s in state.values()):
@@ -176,6 +188,8 @@ def encounter(server,seed,f,arm,model,settings=None,combat_mode=None,configure=N
     room,exit_room,kit=encounter_fixture(seed,f)
     with gzip.open(MOD / "sub" / (f["layout"]+".sub")) as src:
         zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {exit_room}
+    if "secondEntrant" in f and (room not in zone or f["secondEntrant"]["room"] not in zone):
+        raise ValueError("Both entrants must start inside the encounter zone")
     start(server,f["layout"],seed)
     try:
         server.sim_time=server.call("pause_game",paused=True)["roundTime"]
@@ -191,7 +205,8 @@ def encounter(server,seed,f,arm,model,settings=None,combat_mode=None,configure=N
         elite,hunter,entrant=ids[:3]
         if configure is not None:
             combat["actors"] = configure(server,[elite,hunter])
-        judge=Judge([entrant],[elite],zone)
+        entrants = [entrant, ids[-1]] if "secondEntrant" in f else [entrant]
+        judge=Judge(entrants,[elite],zone)
         prior=None
         trace=[]
         hunter_credit=False
@@ -200,15 +215,16 @@ def encounter(server,seed,f,arm,model,settings=None,combat_mode=None,configure=N
                 server.step(30)
             states=native_states(server,ids)
             end=judge.update(states,tick,last=tick==1800)
-            victim=states[entrant]
-            hunter_credit |= (victim["dead"] or victim["down"]) and victim["lastattacker"]==hunter
+            hunter_credit |= any((states[i]["dead"] or states[i]["down"]) and states[i]["lastattacker"] == hunter
+                                 for i in entrants)
             if states!=prior or end:
                 trace.append([tick,states])
                 prior=states
             if end:
                 return dict(seed=seed,arm=arm,fixture=f,ids=ids,entrantRoom=room,exit=exit_room,kit=kit,
                             end=end,hunterCredit=hunter_credit,trace=trace,
-                            final=[server.command(f"ddaai duty {i}").strip() for i in ids if i!=entrant],
+                            final=[server.command(f"ddaai duty {i}").strip() for i in ids if i not in entrants],
+                            **({"entrants":entrants} if len(entrants) > 1 else {}),
                             **combat, **({"receipts":receipts} if receipts else {}))
     finally:
         server.call("end_round")
@@ -370,7 +386,15 @@ def verify_encounter(r,f):
     elite,hunter,entrant = r["ids"][:3]
     with gzip.open(MOD/"sub"/(f["layout"]+".sub")) as src:
         zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {r["exit"]}
-    judge=Judge([entrant],[elite],zone)
+    entrants = [entrant]
+    if "secondEntrant" in f:
+        entrants.append(r["ids"][-1])
+        roster_size = 4 + int("ordinary" in f)
+        if r.get("entrants") != entrants or len(r["ids"]) != roster_size or len(set(r["ids"])) != roster_size:
+            raise ValueError("Two-entrant roster mismatch")
+        if f["secondEntrant"]["room"] == r["entrantRoom"] or f["secondEntrant"]["room"] not in zone:
+            raise ValueError("Invalid second entrant's starting room")
+    judge=Judge(entrants,[elite],zone)
     ticks = [tick for tick,_ in r["trace"]]
     if (not ticks or ticks[0] != 0 or ticks[-1] > 1800 or ticks != sorted(set(ticks))
             or any(tick % 30 for tick in ticks) or r["end"] not in ("wipe","withdraw","cleared","draw")):
@@ -378,13 +402,16 @@ def verify_encounter(r,f):
     snapshots={t:{int(k):v for k,v in state.items()} for t,state in r["trace"]}
     if any(set(state) != set(r["ids"]) for state in snapshots.values()):
         raise ValueError("Native encounter roster changed")
+    if len(entrants) > 1:
+        expected = [r["entrantRoom"], f["secondEntrant"]["room"]]
+        if [snapshots[0][i]["hull"] for i in entrants] != expected or any(room not in zone for room in expected):
+            raise ValueError("Both entrants must begin in the encounter zone")
     last=ticks[-1]
     credit=False
     for tick in range(0,last+1,30):
         if tick in snapshots:
             state=snapshots[tick]
-        p=state[entrant]
-        credit |= (p["down"] or p["dead"]) and p["lastattacker"]==hunter
+        credit |= any((state[i]["down"] or state[i]["dead"]) and state[i]["lastattacker"] == hunter for i in entrants)
         end=judge.update(state,tick,last=tick==1800)
         if end and tick!=last:
             raise ValueError("Encounter continued past its terminal state")
