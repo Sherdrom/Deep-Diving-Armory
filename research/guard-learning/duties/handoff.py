@@ -94,7 +94,7 @@ def check_received(f, weights, initial):
         raise ValueError(f"Native handoff mismatch: {f}, {initial}, expected {expected}")
 
 
-def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None, receipts=None):
+def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None, receipts=None, preparation=None):
     cast=[("resident",RESIDENT,0,f["elite"],0),("hunter",HUNTER,0,f["hunter"],0)]
     if entrant_room is not None:
         cast.append(("entrant",ENTRANT,1,entrant_room,kit))
@@ -108,9 +108,13 @@ def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None, 
     mission_cast = f.get("missionCast", {})
     cast = [(kind, mission_cast[kind]["prefab"] if kind in mission_cast else prefab, team, room, item_set)
             for kind, prefab, team, room, item_set in cast]
+    if preparation is not None:
+        preparation.begin(server)
     for kind,prefab,team,room,item_set in [cast[1],cast[0],*cast[2:]]:
         dx=65 if team else 0
         command = mission_cast[kind]["fixture"] if kind in mission_cast else kind
+        if preparation is not None and kind == "entrant":
+            command = preparation.entrant_fixture
         ack = server.command(f"ddaai fixture {command} {item_set} {room} {dx}").strip()
         expected = "DDAFIXTURE queued"
         if kind in mission_cast:
@@ -139,6 +143,8 @@ def deploy_crew(server, f, arm, model, entrant_room=None, kit=0, settings=None, 
         raise RuntimeError(f"Initial positions differ from {f}")
     if any(s["down"] or s["dead"] or s["removed"] or s["lastattacker"] for s in state.values()):
         raise RuntimeError("Invalid starting roster")
+    if preparation is not None:
+        preparation.release(server, ids, cast)
     if settings is not None:
         for actor,(kind,*_) in zip(ids,cast):
             if kind not in settings:
@@ -194,7 +200,7 @@ def encounter_fixture(seed,f):
     return entrant_room,exit_room,random.Random(94163+seed).randrange(5)
 
 
-def encounter(server,seed,f,arm,model,settings=None,combat_mode=None,configure=None):
+def encounter(server,seed,f,arm,model,settings=None,combat_mode=None,configure=None,preparation=None):
     room,exit_room,kit=encounter_fixture(seed,f)
     with gzip.open(MOD / "sub" / (f["layout"]+".sub")) as src:
         zone={int(h.get("ID")) for h in ElementTree.parse(src).getroot().findall("Hull")} - {exit_room}
@@ -211,7 +217,7 @@ def encounter(server,seed,f,arm,model,settings=None,combat_mode=None,configure=N
                 raise RuntimeError("Native combat mode was not acknowledged")
             combat["combatReceipt"] = ack
         receipts = {}
-        ids=deploy_crew(server,f,arm,model,room,kit,settings,receipts)
+        ids=deploy_crew(server,f,arm,model,room,kit,settings,receipts,preparation)
         elite,hunter,entrant=ids[:3]
         if configure is not None:
             combat["actors"] = configure(server,[elite,hunter])
