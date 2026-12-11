@@ -82,6 +82,31 @@ def verify_radio(rows):
     print("2 native radio identification cases passed")
 
 
+def verify_glass(rows, executor, build):
+    assert len(rows) == 3 and {r["case"] for r in rows} == {"glass_shutter", "glass_bystander", "glass_friend"}
+    for r in rows:
+        name, q = r["case"], r["trace"]
+        assert r["build"] == build and [s["t"] for s in q] == list(range(0, 241, 6)), name
+        assert all(f"executor={executor} " in s["state"] and count(s,"thermalRange") == 0 for s in q), name
+        assert q[0]["ammo"] == 20 and any(s["seen"] and not s["shadow"] for s in q), name
+        assert all(s["health"] == 100 and s["attacker"] is None for s in q), name
+        confirmed = [s for s in q if count(s,"visible") == r["subject"]]
+        if name == "glass_shutter":
+            shutter = next(s for s in q if s["t"] == r["shutter"])
+            assert confirmed and 0 < shutter["ammo"] < 20 and count(shutter,"wallShots") > 0, name
+            assert shutter["t"] >= 36 and not shutter["shadow"], name
+            for s in q[q.index(shutter)+1:]:
+                assert s["shadow"] and not s["seen"] and count(s,"visible") == 0, name
+                assert s["ammo"] == shutter["ammo"] and count(s,"wallShots") == count(shutter,"wallShots"), name
+        else:
+            assert all(s["ammo"] == 20 and count(s,"projectiles") == 0 for s in q), name
+            if name == "glass_bystander":
+                assert confirmed and all(s["ally"] == 100 and s["allyAttacker"] is None for s in q), name
+            else:
+                assert not confirmed, name
+    print(f"3 glass identification and cancellation cases passed ({executor})")
+
+
 def verify_encounters(rows):
     pairs = {(r["seed"],r["breach"]):r for r in rows}
     assert len(rows) == len(pairs) == 8
@@ -104,4 +129,6 @@ if __name__ == "__main__":
         assert len({r["build"] for r in release + radio}) == 1
         verify(release)
         verify_radio(radio)
+        for file, executor in (("glass-checks.jsonl", "private"), ("glass-registered.jsonl", "registered")):
+            verify_glass([json.loads(line) for line in evidence.read(file).splitlines()], executor, release[0]["build"])
         verify_encounters([json.loads(line) for line in evidence.read("free-rounds.jsonl").splitlines()])
