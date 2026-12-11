@@ -357,8 +357,13 @@ def smoke(kind):
             expect(f"ddaai duty {hunter} off", "DDADUTY off")
             m.step(120)
             expect(f"ddaai duty {hunter}", "DDADUTY off")
+            # Use a known live assignment to verify global off independently of the other NPC's survival.
+            expect(f"ddaai duty {hunter} hunter on", "role=hunter ")
+            guard_state = native_states(m, [guard])[guard]
             expect("ddaai duties off", "DDADUTY disabled")
-            expect(f"ddaai duty {guard}", "DDADUTY off")
+            expect(f"ddaai duty {hunter}", "DDADUTY off")
+            if not (guard_state["removed"] or guard_state["dead"]):
+                expect(f"ddaai duty {guard}", "DDADUTY off")
         finally:
             m.call("end_round")
     finally:

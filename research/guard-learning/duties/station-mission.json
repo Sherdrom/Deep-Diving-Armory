@@ -1,0 +1,56 @@
+{
+  "build": "5f5c89838ac21463ee8d9a29cf008c214657ae917ac598c58e90b7e497c6c724",
+  "command": "native.py mission-smoke-support",
+  "seed": 6930,
+  "missionGarrison": [
+    "DDADUTY role=outpost key=10 choice=Follow decisions=8 post=5034 dest=5038 station=Outpost orders=1 covered=0 checkedRooms=1 interrupted=0 result=checked order=none stationHome=5034 stationDest=0 returning=none mission=deep_destory_ghost_base_hard",
+    "DDADUTY role=ordinary station=Ordinary orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=427 stationDest=0 returning=none mission=deep_destory_ghost_base_hard"
+  ],
+  "spawnedContractTemplates": [
+    {
+      "prefab": "deep_co_hunter_elite",
+      "status": "DDADUTY role=hunter key=11 choice=Follow decisions=5 post=428 dest=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=428 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_ghost_hunter_elite",
+      "status": "DDADUTY role=hunter key=9 choice=Patrol decisions=6 post=983 dest=442 route=6 context=1 received=0 sent=0 surveys=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=983 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_grizzlies_hunter_elite",
+      "status": "DDADUTY role=hunter key=1 choice=Follow decisions=7 post=422 dest=424 route=6 context=1 received=0 sent=0 surveys=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=422 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_pigcat_team_baidi_hunter",
+      "status": "DDADUTY role=hunter key=9 choice=Patrol decisions=7 post=426 dest=422 route=6 context=1 received=0 sent=0 surveys=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=426 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_pigcat_team_douzi_hunter",
+      "status": "DDADUTY role=hunter key=25 choice=Patrol decisions=7 post=426 dest=422 route=6 context=1 received=2 sent=2 surveys=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=426 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_pigcat_team_fl_hunter",
+      "status": "DDADUTY role=hunter key=9 choice=Patrol decisions=8 post=438 dest=436 route=6 context=1 received=6 sent=4 surveys=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=438 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_pigcat_team_paidaxing_hunter",
+      "status": "DDADUTY role=hunter key=9 choice=Patrol decisions=8 post=983 dest=441 route=6 context=1 received=0 sent=0 surveys=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=983 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_pigcat_team_renhan_hunter",
+      "status": "DDADUTY role=hunter key=1 choice=Follow decisions=8 post=423 dest=1496 route=6 context=0 received=0 sent=0 surveys=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=423 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_pigcat_team_thesun_hunter",
+      "status": "DDADUTY role=hunter key=1 choice=Follow decisions=8 post=440 dest=441 route=6 context=1 received=13 sent=9 surveys=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=440 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_pirate_hunter_elite",
+      "status": "DDADUTY role=hunter key=143 choice=Patrol decisions=8 post=438 dest=432 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=438 stationDest=0 returning=none mission=none"
+    },
+    {
+      "prefab": "deep_separatist_hunter_elite",
+      "status": "DDADUTY role=hunter key=3 choice=Follow decisions=5 post=420 dest=0 station=Hunter orders=0 covered=0 checkedRooms=0 interrupted=0 result=none order=none stationHome=420 stationDest=0 returning=none mission=none"
+    }
+  ],
+  "lobbyRestored": true
+}

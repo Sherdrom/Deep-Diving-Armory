@@ -1,14 +1,19 @@
 """Run or independently score the paired dedicated-server station benchmark."""
 import argparse
 from collections import Counter
+from functools import lru_cache
+import gzip
 import hashlib
+import itertools
 import json
 from math import comb
 from pathlib import Path
 import platform
 import random
+from xml.etree import ElementTree
 
 from handoff import encounter, fixture, reply_fields, rows_at, verify_encounter
+from maps import rooms
 from native import MOD, close
 from route_native import TrialServer
 
@@ -65,6 +70,36 @@ def post_coverage(row):
     return occupied/(last//30)
 
 
+@lru_cache(None)
+def branch_rooms(layout):
+    with gzip.open(MOD/"sub"/(layout+".sub")) as src:
+        hulls = ElementTree.parse(src).getroot().findall("Hull")
+    return {int(h.get("ID")) for h,neighbors in zip(hulls,rooms(layout)) if len(neighbors) >= 3}
+
+
+def screen_opening_gate(rows):
+    """Fit an opening-only selector using complete counterfactual pairs from the first cohort."""
+    if len(validate(rows,FIRST)) != len(FIRST)*len(SETTINGS):
+        raise ValueError("Opening screening uses the complete first cohort")
+    paired = {}
+    for row in rows:
+        f = row["fixture"]
+        sample = paired.setdefault(row["seed"], {"x": (f["ordinary"] == f["elite"], f["elite"] in branch_rooms(f["layout"]))})
+        sample[row["arm"]] = row["end"] in ("wipe","withdraw")
+    samples = list(paired.values())
+    candidates = list(itertools.product(range(-2,3),repeat=3))
+    def score(weights, sample):
+        a,b = sample["x"]
+        return sample["station" if weights[0]+weights[1]*a+weights[2]*b > 0 else "current"]
+    def fit(training):
+        return min(candidates,key=lambda w: (-sum(score(w,s) for s in training),sum(map(abs,w)),w))
+    weights = fit(samples)
+    held_out = sum(score(fit(samples[:i]+samples[i+1:]),s) for i,s in enumerate(samples))
+    print("gate weights",weights,"training wins",sum(score(weights,s) for s in samples),
+          "leave-one-opening-out wins",held_out,"fixed previous",sum(s["current"] for s in samples),
+          "fixed station",sum(s["station"] for s in samples))
+
+
 def report(rows, seeds=FIRST):
     if len(validate(rows, seeds)) != len(seeds)*len(SETTINGS):
         raise ValueError("Incomplete comparison")
@@ -95,7 +130,7 @@ def report(rows, seeds=FIRST):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("run", "report"))
+    parser.add_argument("phase", choices=("run", "report", "screen"))
     parser.add_argument("records", type=Path)
     parser.add_argument("--start", type=int, choices=(8000, 8200), default=8000)
     parser.add_argument("--half", choices=("first", "second"),
@@ -103,6 +138,11 @@ def main():
     args = parser.parse_args()
     seeds = range(args.start, args.start+24)
     rows = rows_at(args.records)
+    if args.phase == "screen":
+        if args.half or args.start != FIRST.start:
+            parser.error("Screening takes the complete first cohort")
+        screen_opening_gate(rows)
+        return
     if args.phase == "report":
         if args.half:
             parser.error("Reporting requires the complete cohort")
