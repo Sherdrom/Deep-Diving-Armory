@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/HeadShotMultiplier/ (HeadShotMultiplierPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 local CONFIG = {
 	bypassResistance = false,  -- 是否绕过抗性：当抗性极高(divisor<=0.001)时，启用则直接无视抗性，关闭则正常受抗性影响
 }

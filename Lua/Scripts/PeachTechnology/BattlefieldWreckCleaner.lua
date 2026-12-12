@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/BattlefieldWreckCleaner/ (BattlefieldWreckCleanerPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- 战场残骸清理: 兵戎相见系列任务的残骸不生成尸体与敌人
 --
 -- 原版机制 (源码依据):

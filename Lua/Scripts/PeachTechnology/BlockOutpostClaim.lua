@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/BlockOutpostClaim/ (BlockOutpostClaimPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- =====================================================================
 -- 禁止占领指定前哨 (Block Outpost Claim) - 桃子科技
 --

@@ -123,22 +123,24 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/SpawnBlindBox.lua")--随�
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/CarriedItemSyncThrottle.lua")--穿戴时移动实体优化(刚体同步双端)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/BlockContainerInsertion.lua")--强制禁止放入物品栏(客户端本地拒绝+服务端权威拦截)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadsetTeamAutoSwitch.lua")--耳机阵营切换(已转为C#插件)
-dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ChipBodyshotPenetration.lua")--碎甲芯片额外穿甲(伤害计算双端)
-dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotMultiplier.lua")--爆头倍率(伤害计算双端)
-dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GateBeaconStation.lua")--信标站按选中门控(双端,需与服务器同版本)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ChipBodyshotPenetration.lua")--碎甲芯片额外穿甲(已转为C#插件)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotMultiplier.lua")--爆头倍率(已转为C#插件)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GateBeaconStation.lua")--信标站按选中门控(已转为C#插件)
 
 -- ==================== 服务端（AI模拟/物品生成/伤害权威均在服务端） ====================
 if SERVER or not Game.IsMultiplayer then
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua")--敌人脑子修改(含手雷逃离/后脑勺视野/随机换武器,服务端)
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GiveTalents.lua")--给予天赋(脚本内部自带服务端守卫)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GiveTalents.lua")--给予天赋(已转为C#插件)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua")--压弹机和插板修理台(注册内部自带服务端守卫)
     dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DeepClaymoreAutoArm.lua")--敌我识别阔剑(注册内部自带服务端守卫)
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/LimbDamageMultiplier.lua")--武器对指定肢体的枪伤倍率
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AmmoFill/NpcMagazineLoadout.lua")--NPC虚拟弹匣按身份填充弹药
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AvoidMissionConflicts.lua")--任务冲突自动取消
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/WreckEnemyPatrol.lua")--残骸内敌对NPC巡逻与索敌恢复
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/BattlefieldWreckCleaner.lua")--战场残骸不生成尸体/装死husk/残骸核心
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/BlockOutpostClaim.lua")--禁止占领交战区前哨(DLC占领提示拦截,内部自带权威端守卫)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/LimbDamageMultiplier.lua")--武器对指定肢体的枪伤倍率(已转为C#插件)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AmmoFill/NpcMagazineLoadout.lua")--NPC虚拟弹匣按身份填充弹药(已转为C#插件)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AvoidMissionConflicts.lua")--任务冲突自动取消(已转为C#插件)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/WreckEnemyPatrol.lua")--残骸内敌对NPC巡逻与索敌恢复(已转为C#插件)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/BattlefieldWreckCleaner.lua")--战场残骸不生成尸体/装死husk/残骸核心(已转为C#插件)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/BlockOutpostClaim.lua")--禁止占领交战区前哨(DLC占领提示拦截,内部自带权威端守卫)(已转为C#插件)
+    -- 注意: SpawnBlindBox 里的 NpcMagazineLoadout.RequeueCharacter 通知已失效（LuaCs 不允许 Lua 注册
+    -- 非 Barotrauma.* 类型）。C# 版在角色入队后 0.5s / 2s / 5s 各处理一次，覆盖异步生成延迟。
 end
 -- ==================== 客户端（UI/音效/本地渲染表现） ====================
 if CLIENT or not Game.IsMultiplayer then

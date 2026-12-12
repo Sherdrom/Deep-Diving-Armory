@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/WreckEnemyPatrol/ (WreckEnemyPatrolPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- 残骸内敌对NPC的巡逻与索敌恢复
 -- 背景: 原版 HumanAIController.Update 在潜艇为残骸(IsWreck)时跳过 ReportProblems,
 --       且 AIObjectiveIdle.FindTargetHulls 排除残骸/废墟船体,

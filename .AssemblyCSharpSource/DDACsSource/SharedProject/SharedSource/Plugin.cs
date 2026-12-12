@@ -32,6 +32,19 @@ public sealed class Plugin : IBarotraumaPlugin
         Hs3000ExoskeletonLock.Hs3000ExoskeletonLockPatch.Install(patches.GetHarmony());
         ResistanceLimit.ResistanceLimitPatch.Install(patches.GetHarmony());
         HeadsetTeamAutoSwitch.HeadsetTeamAutoSwitchPatch.Install(patches.GetHarmony());
+        ChipBodyshotPenetration.ChipBodyshotPenetrationPatch.Install(patches.GetHarmony());
+        HeadShotMultiplier.HeadShotMultiplierPatch.Install(patches.GetHarmony());
+        LimbDamageMultiplier.LimbDamageMultiplierPatch.Install(patches.GetHarmony());
+        GiveTalents.GiveTalentsPatch.Install(patches.GetHarmony());
+        GateBeaconStation.GateBeaconStationPatch.Install(patches.GetHarmony());
+        NpcMagazineLoadout.NpcMagazineLoadoutPatch.Install(patches.GetHarmony());
+        AvoidMissionConflicts.AvoidMissionConflictsPatch.Install(patches.GetHarmony());
+        WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(patches.GetHarmony());
+        BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(patches.GetHarmony());
+        BlockOutpostClaim.BlockOutpostClaimPatch.Install(patches.GetHarmony());
+        // Both modules poll a delayed queue / a 1 s report tick, like the Lua think hooks they replace.
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(NpcMagazineLoadout.NpcMagazineLoadoutPatch.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(WreckEnemyPatrol.WreckEnemyPatrolPatch.Update);
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerUI.Update);
@@ -59,6 +72,7 @@ public sealed class Plugin : IBarotraumaPlugin
         patches.PatchAll();
         // 内容（重新）加载完成后刷新 HeadshotOnly 的 Prefab 缓存，热路径只剩整数比较。
         HeadshotOnly.HeadshotOnlyPatch.Warm();
+        GiveTalents.GiveTalentsPatch.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -93,6 +107,10 @@ public sealed class Plugin : IBarotraumaPlugin
         DeepSlotExpanded.DeepSlotExpandedPlugin.ClearRound();
         // Attack windows are keyed by Character.ID; clear them so ids cannot go stale.
         ResistanceLimit.ResistanceLimitPatch.Clear();
+        HeadShotMultiplier.HeadShotMultiplierPatch.Clear();
+        LimbDamageMultiplier.LimbDamageMultiplierPatch.Clear();
+        NpcMagazineLoadout.NpcMagazineLoadoutPatch.Clear();
+        WreckEnemyPatrol.WreckEnemyPatrolPatch.Clear();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();
 #if CLIENT

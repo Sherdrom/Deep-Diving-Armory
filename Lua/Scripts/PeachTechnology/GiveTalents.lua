@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/GiveTalents/ (GiveTalentsPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 if not SERVER and Game.IsMultiplayer then return end
 
 local TALENT_ID = "deep_talent_all"

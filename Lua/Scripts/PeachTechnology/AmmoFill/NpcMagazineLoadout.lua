@@ -1,3 +1,9 @@
+-- Moved to C#: SharedProject/SharedSource/NpcMagazineLoadout/ (NpcMagazineLoadoutPatch).
+-- Kept as a fallback reference; do not execute twice.
+-- SpawnBlindBox's NpcMagazineLoadout.RequeueCharacter call no longer resolves (LuaCs cannot register
+-- our assembly's types); the C# module re-processes a queued character at 0.5 s / 2 s / 5 s instead.
+do return end
+
 -- NpcMagazineLoadout: NPC与船员(玩家初始角色/新招募)生成时为虚拟弹匣填充配置弹药
 --
 -- 实现原理:

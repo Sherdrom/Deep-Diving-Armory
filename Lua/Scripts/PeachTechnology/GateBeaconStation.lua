@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/GateBeaconStation/ (GateBeaconStationPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- =====================================================================
 -- 信标站按选中门控 (Gate Beacon Station) - 桃子科技
 --
