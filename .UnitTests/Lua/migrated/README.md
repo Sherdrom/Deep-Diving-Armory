@@ -1,0 +1,15 @@
+# Migrated Lua tests
+
+These Lua tests cover scripts whose behaviour now lives in the C# plugin under
+`SharedProject/SharedSource/<Feature>/`. The Lua implementations were disabled with a
+`do return end` header, so they no longer register the hooks these tests stub out and the
+tests cannot pass any more. They are kept for reference only.
+
+CI runs `lua5.4 .UnitTests/Lua/*.test.lua`, which does not recurse, so nothing in this
+directory is executed. Restore a test to the parent directory if the Lua script is ever
+re-enabled.
+
+| Test | Former Lua script | C# replacement |
+| --- | --- | --- |
+| `GiveTalents.test.lua` | `Lua/Scripts/PeachTechnology/GiveTalents.lua` | `SharedSource/GiveTalents/` |
+| `HeadShotMultiplier.test.lua` | `Lua/Scripts/PeachTechnology/HeadShotMultiplier.lua` | `SharedSource/HeadShotMultiplier/` |

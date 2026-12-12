@@ -1,8 +1,25 @@
 Game = { IsMultiplayer = false }
 local strength = 0
-AfflictionHelper = { GetAffStrength = function() return strength end }
+-- Minimal stand-in for HelperFunctions' AfflictionHelper surface used at load time.
+AfflictionHelper = {
+    GetAffStrength = function() return strength end,
+    CreateLogger = function() return function() end end,
+    CreateDebugLogger = function() return function() end end,
+    Static = {
+        HumanAIController = {},
+        GameMain = {},
+        Identifier = function(value) return value end,
+    },
+}
 OrderPrefab = { Prefabs = {} }
-LuaUserData = { RegisterType = function() end, MakePropertyAccessible = function() end }
+Item = { ItemList = {} }
+Timer = { GetTime = function() return 0 end, Time = 0 }
+LuaUserData = {
+    RegisterType = function() end,
+    MakePropertyAccessible = function() end,
+    CreateStatic = function() return function() return {} end end,
+    CreateEnumTable = function() return {} end,
+}
 local update
 Hook = {
     HookMethodType = { Before = 0, After = 1 },

@@ -21,14 +21,19 @@ local function loadScripts(server, multiplayer, csActive, vceInstalled)
         CreateStatic = function() return function(id) return id end end,
         MakeFieldAccessible = function() end,
     }
+    -- HelperFunctions' logger/static surface, which ContainerConditionTransfer reads at load.
+    AfflictionHelper = {
+        CreateLogger = function() return function() end end,
+        CreateDebugLogger = function() return function() end end,
+        Static = { Identifier = function(value) return value end },
+    }
     dofile("Lua/Scripts/AliceTechnology/HelpFunctions.lua")
     dofile("Lua/Scripts/BenzeneTechnology/reloadPatch.lua")
     dofile("Lua/Scripts/BenzeneTechnology/VirtualMagazineReload.lua")
     dofile("Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua")
     if server or not multiplayer then
-        dofile("Lua/Scripts/PeachTechnology/AmmoFill/NpcMagazineLoadout.lua")
+        -- NpcMagazineLoadout moved to C#; its Lua script is disabled and no longer registers hooks.
         assert(hooks["ContainerConditionTransfer.Update"], "legacy press failed to load")
-        assert(hooks.NpcMagazineLoadout, "sandboxed spawns must still listen for new loadouts")
     end
     return hooks["DDA.VirtualMagazine.Reload"], registrations
 end
