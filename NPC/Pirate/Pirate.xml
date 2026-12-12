@@ -2,6 +2,9 @@
 <npcsets>
     <npcset identifier="deep_pirate">
         <npc identifier="deep_pirate_rookie" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="30" aimaccuracy="0.5" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<ResistanceLimit>
+        		<targetaffliction target="gunshotwound" limitmax="0.8" />
+        	</ResistanceLimit>
             <!--3穿武器-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -150,6 +153,9 @@
         </npc>
 
         <npc identifier="deep_pirate_soldier" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="50" aimaccuracy="0.8" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<ResistanceLimit>
+        		<targetaffliction target="gunshotwound" limitmax="0.8" />
+        	</ResistanceLimit>
             <!--4穿武器-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -340,6 +346,9 @@
 
 
         <npc identifier="deep_pirate_scout" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="50" aimaccuracy="0.8" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<ResistanceLimit>
+        		<targetaffliction target="gunshotwound" limitmax="0.8" />
+        	</ResistanceLimit>
             <!--1穿武器-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -487,6 +496,9 @@
         </npc>
 
         <npc identifier="deep_pirate_heavy" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="50" aimaccuracy="0.8" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<ResistanceLimit>
+        		<targetaffliction target="gunshotwound" limitmax="0.8" />
+        	</ResistanceLimit>
             <!--3穿武器-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -643,6 +655,9 @@
         </npc>
 
         <npc identifier="deep_pirate_leader_easy" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="50" aimaccuracy="0.7" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<ResistanceLimit>
+        		<targetaffliction target="gunshotwound" limitmax="0.8" />
+        	</ResistanceLimit>
             <!--4,5穿武器，4甲-->
 
             <ItemSet commonness="100">
@@ -868,6 +883,9 @@
         </npc>
 
         <npc identifier="deep_pirate_leader_normal" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="50" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<ResistanceLimit>
+        		<targetaffliction target="gunshotwound" limitmax="0.8" />
+        	</ResistanceLimit>
             <!--4,5穿武器，4陶瓷甲-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -1093,6 +1111,9 @@
         </npc>
 
         <npc identifier="deep_pirate_leader_hard" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="50" aimaccuracy="0.9" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<ResistanceLimit>
+        		<targetaffliction target="gunshotwound" limitmax="0.8" />
+        	</ResistanceLimit>
             <!--4,5穿武器，5板-->
             <ItemSet commonness="100">
                 <!--装备1-->

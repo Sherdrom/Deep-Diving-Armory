@@ -13,7 +13,7 @@
     <InventoryIcon texture="%ModDir%/jobgear/shield/shield_icon.png" sourcerect="10,256,179,295" />
     <Sprite texture="%ModDir%/jobgear/shield/shield.png" sourcerect="271,4,38,274" depth="0.65" origin="0.5,0.5"/>
     <Body height="275" width="45" density="11" />
-    <Holdable slots="LeftHand" aimpos="65,-25" holdpos="35,-30" handle2="-10,10" controlpose="true" blocksplayers="true" msg="ItemMsgPickUpSelect">
+    <Holdable slots="LeftHand" aimpos="65,-25" holdpos="35,-30" handle2="-10,10" controlpose="true" blocksplayers="true" nocollisionholdable="true" msg="ItemMsgPickUpSelect">
       <StatValue stattype="MovementSpeed" value="-0.2" />
       <StatusEffect type="OnActive" target="Character" interval="0.9" setvalue="true" multiplyafflictionsbymaxvitality="true">
         <Affliction identifier="deep_shield_resistance_50" strength="10" />

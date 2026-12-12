@@ -16,7 +16,7 @@
     <!-- Broken sprite used for animation via changing gun's condition. 暂时和满状态一致-->
     <!-- <BrokenSprite texture="%ModDir%/weapon/rifle/rifle.png" sourcerect="1074,18,259,132" depth="0.55" origin="0.5,0.5" maxcondition="50" /> -->
     <Body width="260" height="130" density="10" />
-    <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="40,-10" aimpos="63,15" handle1="-75,-75" handle2="80,-5" holdangle="-35" msg="ItemMsgPickUpSelect" blocksplayers="true">
+    <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="40,-10" aimpos="63,15" handle1="-75,-75" handle2="80,-5" holdangle="-35" msg="ItemMsgPickUpSelect" blocksplayers="true" nocollisionholdable="true">
       <!-- 二战老兵合约-->
       <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
         <Conditional deep_contract_wwt_detect="gt 0.0" />

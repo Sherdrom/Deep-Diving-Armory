@@ -2,6 +2,9 @@
 <npcsets>
   <npcset identifier="deep_grizzlies">
     <npc identifier="deep_grizzlies_team_juggernaut" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+    	<ResistanceLimit>
+    		<targetaffliction target="gunshotwound" limitmax="0.8" />
+    	</ResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -49,6 +52,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_political_commissar" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+    	<ResistanceLimit>
+    		<targetaffliction target="gunshotwound" limitmax="0.8" />
+    	</ResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -97,6 +103,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_machinegun_fort" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+    	<ResistanceLimit>
+    		<targetaffliction target="gunshotwound" limitmax="0.8" />
+    	</ResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -137,6 +146,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_heavy_gunner" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+    	<ResistanceLimit>
+    		<targetaffliction target="gunshotwound" limitmax="0.8" />
+    	</ResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -179,6 +191,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_heavy_gl" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+    	<ResistanceLimit>
+    		<targetaffliction target="gunshotwound" limitmax="0.8" />
+    	</ResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -236,6 +251,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_leader" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+    	<ResistanceLimit>
+    		<targetaffliction target="gunshotwound" limitmax="0.8" />
+    	</ResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>

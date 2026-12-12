@@ -1,29 +1,38 @@
 namespace ResistanceLimit;
 
 /// <summary>
-/// Enemy-job attackers ignore part of the target's resistance (ported from
-/// Lua/Scripts/PeachTechnology/ResistanceLimit.lua).
+/// NPCs that define <c>&lt;ResistanceLimit&gt;</c> in the NPC set XML ignore part of their target's
+/// resistance (ported from Lua/Scripts/PeachTechnology/ResistanceLimit.lua; the threat list is now
+/// configured per NPC instead of hardcoded).
 ///
-/// <c>Character.ApplyAttack</c> is tracked with a per-target nesting depth: the prefix increments
-/// it for enemy-job attackers, the postfix decrements it, and the finalizer decrements on
-/// exceptions. While the depth is positive, the <c>CharacterHealth.GetResistance</c> postfix
-/// clamps the result to the configured cap.
+/// <c>Character.ApplyAttack</c> is tracked with a per-target nesting depth: the prefix opens the
+/// window for attackers whose prefab carries limits, the postfix closes it, and the finalizer closes
+/// it when the original throws. While the window is open, the <c>CharacterHealth.GetResistance</c>
+/// postfix clamps the result to the configured cap.
 ///
-/// Differs from the Lua original in two ways: both ends of the counter use the same predicate
-/// (Lua decremented unconditionally, which could end the window early when attacks interleave),
-/// and a Harmony finalizer replaces the 1-second <c>think</c> watchdog, so nothing polls per frame.
+/// Differs from the Lua original in two ways: both ends of the counter use the same predicate (Lua
+/// decremented unconditionally, which could end the window early when attacks interleave), and a
+/// Harmony finalizer replaces the 1-second <c>think</c> watchdog, so nothing polls per frame.
 /// </summary>
 internal static class ResistanceLimitPatch
 {
     private const string LogPrefix = "[ResistanceLimit] ";
 
-    /// <summary>Targets currently under an enemy-job attack (Character.ID → nesting depth).</summary>
-    private static readonly Dictionary<ushort, int> ActiveTargets = [];
+    private struct ActiveTarget
+    {
+        internal int Depth;
+        internal ResistanceLimits Limits;
+    }
+
+    /// <summary>Targets currently under an attack from an NPC with limits (Character.ID → state).</summary>
+    private static readonly Dictionary<ushort, ActiveTarget> ActiveTargets = [];
 
     internal static void Install(Harmony harmony)
     {
         InstallAttackTracker(harmony);
         InstallResistanceCap(harmony);
+        ResistanceLimitRules.Warm();
+        DebugConsole.NewMessage(LogPrefix + "resistance limits are driven by <ResistanceLimit> in NPC XML.");
     }
 
     /// <summary>Called from Plugin.ClearRound so stale ids cannot leak into the next round.</summary>
@@ -36,7 +45,7 @@ internal static class ResistanceLimitPatch
              typeof(bool), typeof(Limb), typeof(float)]);
         if (target is null)
         {
-            DebugConsole.ThrowError(LogPrefix + "Character.ApplyAttack not found; enemy jobs no longer bypass resistance.");
+            DebugConsole.ThrowError(LogPrefix + "Character.ApplyAttack not found; NPC resistance limits have no effect.");
             return;
         }
 
@@ -57,24 +66,28 @@ internal static class ResistanceLimitPatch
         }
 
         harmony.Patch(target, postfix: new HarmonyMethod(typeof(ResistanceLimitPatch), nameof(LimitResistance)));
-
-        DebugConsole.NewMessage(LogPrefix + (ResistanceLimitRule.HasCaps
-            ? "enemy-job attacks cap the target's resistance."
-            : "no resistance caps configured, rule inactive."));
     }
 
     /// <summary>__instance is the target being attacked.</summary>
     private static void OnAttackBegin(Character __instance, Character? attacker)
     {
-        if (!ResistanceLimitRule.IsEnemyJobAttacker(attacker)) { return; }
+        if (!TryGetAttackerLimits(attacker, out ResistanceLimits limits)) { return; }
 
-        ActiveTargets.TryGetValue(__instance.ID, out int depth);
-        ActiveTargets[__instance.ID] = depth + 1;
+        if (ActiveTargets.TryGetValue(__instance.ID, out ActiveTarget active))
+        {
+            // Nested attack: keep the outer limits, only deepen the counter.
+            active.Depth++;
+            ActiveTargets[__instance.ID] = active;
+        }
+        else
+        {
+            ActiveTargets[__instance.ID] = new ActiveTarget { Depth = 1, Limits = limits };
+        }
     }
 
     private static void OnAttackEnd(Character __instance, Character? attacker)
     {
-        if (!ResistanceLimitRule.IsEnemyJobAttacker(attacker)) { return; }
+        if (!TryGetAttackerLimits(attacker, out _)) { return; }
 
         Release(__instance.ID);
     }
@@ -82,7 +95,7 @@ internal static class ResistanceLimitPatch
     /// <summary>Keeps the counter balanced when the original throws (postfix is skipped then).</summary>
     private static Exception? OnAttackFaulted(Character __instance, Character? attacker, Exception? __exception)
     {
-        if (__exception is not null && ResistanceLimitRule.IsEnemyJobAttacker(attacker))
+        if (__exception is not null && TryGetAttackerLimits(attacker, out _))
         {
             Release(__instance.ID);
         }
@@ -90,17 +103,31 @@ internal static class ResistanceLimitPatch
         return __exception;
     }
 
+    private static bool TryGetAttackerLimits(Character? attacker, out ResistanceLimits limits)
+    {
+        limits = null!;
+
+        HumanPrefab? npcPrefab = attacker?.HumanPrefab;
+        if (npcPrefab is null) { return false; }
+
+        string identifier = npcPrefab.Identifier.Value;
+        if (string.IsNullOrEmpty(identifier)) { return false; }
+
+        return ResistanceLimitRules.TryGet(identifier, out limits);
+    }
+
     private static void Release(ushort characterId)
     {
-        if (!ActiveTargets.TryGetValue(characterId, out int depth)) { return; }
+        if (!ActiveTargets.TryGetValue(characterId, out ActiveTarget active)) { return; }
 
-        if (depth <= 1)
+        if (active.Depth <= 1)
         {
             ActiveTargets.Remove(characterId);
         }
         else
         {
-            ActiveTargets[characterId] = depth - 1;
+            active.Depth--;
+            ActiveTargets[characterId] = active;
         }
     }
 
@@ -112,9 +139,8 @@ internal static class ResistanceLimitPatch
 
         Character? character = __instance.Character;
         if (character is null) { return; }
-        if (!ActiveTargets.TryGetValue(character.ID, out int depth) || depth <= 0) { return; }
-
-        if (!ResistanceLimitRule.TryGetCap(afflictionPrefab, out float cap)) { return; }
+        if (!ActiveTargets.TryGetValue(character.ID, out ActiveTarget target)) { return; }
+        if (!target.Limits.Caps.TryGetValue(afflictionPrefab.UintIdentifier, out float cap)) { return; }
         if (__result <= cap) { return; }
 
         __result = cap;

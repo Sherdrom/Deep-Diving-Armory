@@ -73,6 +73,9 @@ public sealed class Plugin : IBarotraumaPlugin
         // 内容（重新）加载完成后重建 onlyaffectcharacter/onlyaffectlimbs 规则缓存。
         AfflictionRestriction.AfflictionRestrictionRules.Warm();
         GiveTalents.GiveTalentsPatch.Warm();
+        // Rebuild the nocollisionholdable item cache (also covers content hot reloads).
+        NoCollisionHoldable.NoCollisionHoldableRules.Warm();
+        ResistanceLimit.ResistanceLimitRules.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -93,6 +96,9 @@ public sealed class Plugin : IBarotraumaPlugin
 #if CLIENT
         PatchOptionalMods();
 #endif
+        // Prefabs and NPC sets from packages loaded after ours only exist by now, so rebuild their caches here.
+        NoCollisionHoldable.NoCollisionHoldableRules.Warm();
+        ResistanceLimit.ResistanceLimitRules.Warm(contentFinal: true);
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
     }

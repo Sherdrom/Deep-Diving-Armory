@@ -14,7 +14,7 @@
     <Sprite texture="%ModDir%/jobgear/shield/shield.png" sourcerect="7,4,78,281" depth="0.65" origin="0.5,0.5"/>
     <Body width="80" height="280" density="100">
     </Body>
-    <Holdable slots="RightHand+LeftHand" msg="ItemMsgPickUpSelect" aimpos="50,-30" holdpos="35,-30" handle1="-20,-8" handle2="-20,-8" controlpose="true" blocksplayers="true">
+    <Holdable slots="RightHand+LeftHand" msg="ItemMsgPickUpSelect" aimpos="50,-30" holdpos="35,-30" handle1="-20,-8" handle2="-20,-8" controlpose="true" blocksplayers="true" nocollisionholdable="true">
       <!-- 拿手上时，收起护盾 -->
       <StatusEffect type="OnActive" interval="0.9" target="Character" setvalue="true" multiplyafflictionsbymaxvitality="true">
         <Affliction identifier="deep_shield_resistance_50" strength="10" />
