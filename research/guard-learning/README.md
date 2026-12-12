@@ -25,12 +25,12 @@
 
 ## 训练与复现
 
-从仓库根目录运行。需要 Python 3.9 或更高版本、已部署本版 DDA 的本机专服，以及可运行的 BarotraumaMCP stdio 主机。默认从相邻的 BarotraumaMCP 仓库加载主机 DLL，也可向 arena.py 传入 `--host`。在空大厅开始，或加 `--launch` 启动已停止的本机训练服，完成后关闭该次启动的空服。正式训练使用种子 12–26，每个种子的三个动作各运行一次，动作执行顺序由种子打乱。某种子若缺少任一有效动作，整组排除，原始行完整保留。
+从仓库根目录运行。需要 Python 3.9 或更高版本、已部署本版 DDA 的本机专服，以及可运行的 BarotraumaMCP stdio 主机。默认从相邻的 BarotraumaMCP 仓库加载主机 DLL，也可向 post_contact/arena.py 传入 `--host`。在空大厅开始，或加 `--launch` 启动已停止的本机训练服，完成后关闭该次启动的空服。正式训练使用种子 12–26，每个种子的三个动作各运行一次，动作执行顺序由种子打乱。某种子若缺少任一有效动作，整组排除，原始行完整保留。
 
 ```sh
 cd research/guard-learning
-python3 arena.py --start 12 --count 15 --arms search hold return --recycle 6 --out /tmp/dda-train.jsonl
-python3 learn.py train --data /tmp/dda-train.jsonl --model /tmp/dda-model.b64
+python3 post_contact/arena.py --start 12 --count 15 --arms search hold return --recycle 6 --out /tmp/dda-train.jsonl
+python3 post_contact/learn.py train --data /tmp/dda-train.jsonl --model /tmp/dda-model.b64
 ```
 
 教给网络的是本次所选动作的实际回报。模型有 6 个输入、6 个 tanh 隐藏单元、3 个线性输出，共 63 个 float32 参数。训练随机种子为 525，部署后选预测回报最高的动作。权重以小端 float32 的 Base64 文本保存。对存档的训练数据重复拟合可重建同一模型。
@@ -39,8 +39,8 @@ python3 learn.py train --data /tmp/dda-train.jsonl --model /tmp/dda-model.b64
 
 ```sh
 FIXED=return
-python3 arena.py --start 90 --count 12 --arms rule net "$FIXED" --model /tmp/dda-model.b64 --recycle 6 --out /tmp/dda-holdout.jsonl
-python3 learn.py evaluate --train /tmp/dda-train.jsonl --data /tmp/dda-holdout.jsonl --model /tmp/dda-model.b64
+python3 post_contact/arena.py --start 90 --count 12 --arms rule net "$FIXED" --model /tmp/dda-model.b64 --recycle 6 --out /tmp/dda-holdout.jsonl
+python3 post_contact/learn.py evaluate --train /tmp/dda-train.jsonl --data /tmp/dda-holdout.jsonl --model /tmp/dda-model.b64
 ```
 
 `--recycle 6` 会每完成六局就在空大厅重启本机测试服，只应对专用训练服开启。中断后重新运行原命令并加 `--resume`，已写入的有效和无效回合都将保留。
@@ -58,7 +58,7 @@ python3 learn.py evaluate --train /tmp/dda-train.jsonl --data /tmp/dda-holdout.j
 从 [训练数据](train.jsonl) 重新拟合得到的 [权重文件](n8-v1.b64) 与专服所用模型逐字节相同，SHA-256 为 `e8e66a1fdd77c669ad8a6665c25caba2c93beb10cf9ffae04a685b7847627734`。可在本目录直接复算[留出数据](holdout.jsonl)的结果。
 
 ```sh
-python3 learn.py evaluate --train train.jsonl --data holdout.jsonl --model n8-v1.b64
+python3 post_contact/learn.py evaluate --train train.jsonl --data holdout.jsonl --model n8-v1.b64
 ```
 
 ## 留出结果

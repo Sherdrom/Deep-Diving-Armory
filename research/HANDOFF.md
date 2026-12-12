@@ -46,13 +46,13 @@
 cd research/guard-learning/duties
 out=$(mktemp -d)
 python3 -B -m unittest discover -p 'test_*.py'
-python3 -B contract_replay.py
-python3 -B obstacle_replay.py
-python3 -B itinerary_native.py report results/patrol/itinerary-native.jsonl.gz
-python3 -B maps.py "$out/maps.json"
+python3 -B -m station.contract_replay
+python3 -B -m perception.obstacle_replay
+python3 -B -m patrol.itinerary_native report results/patrol/itinerary-native.jsonl.gz
+python3 -B -m harness.maps "$out/maps.json"
 dotnet build DutyTraining.csproj -c Release -o "$out/bin" -p:NuGetAudit=false
 DOTNET_ROLL_FORWARD=Major dotnet "$out/bin/DutyTraining.dll" itinerary-duration-test "$out/maps.json" models/itinerary-duration.json > "$out/duration.jsonl"
 cmp "$out/duration.jsonl" results/patrol/itinerary-duration-transfer.jsonl
 ```
 
-预期结果为 14 项 Python 测试通过，合约回放能重判三个场景和各自的三波追猎者，巡舱专服回放汇总为 33 段、24 段观察到抵达、14 段在两秒内抵达。最后的 `cmp` 成功时无输出。要重判表中的两组任务胜场，解压同档安保归档，按包内 README 的 `wing.py ... report test` 和 `hunt.py ... report` 执行。包内脚本的 duties 参数仍指向上面的工作目录。[同档安保专服归档](guard-learning/duties/archives/crew-opposition-native.zip) · [其余实验和文件索引](README.md)
+预期结果为 14 项 Python 测试通过，合约回放能重判三个场景和各自的三波追猎者，巡舱专服回放汇总为 33 段、24 段观察到抵达、14 段在两秒内抵达。最后的 `cmp` 成功时无输出。要重判表中的两组任务胜场，先按[历史归档说明](README.md#运行历史归档)设置临时导入目录，再解压同档安保归档，按包内 README 的 `wing.py ... report test` 和 `hunt.py ... report` 执行。包内脚本的 duties 参数仍指向上面的工作目录。[同档安保专服归档](guard-learning/duties/archives/crew-opposition-native.zip) · [其余实验和文件索引](README.md)

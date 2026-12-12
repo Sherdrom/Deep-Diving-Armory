@@ -1,6 +1,6 @@
 # 追猎者与哨站精英
 
-[Astra6.3 交接说明](../../HANDOFF.md)记录了当前正式配置、最近的独立复验和下一项待验证问题。[研究目录](../../README.md)列出了训练代码、权重及原始记录的位置。本文的相对命令从 `research/guard-learning/duties/` 运行。
+[Astra6.3 交接说明](../../HANDOFF.md)记录了当前正式配置、最近的独立复验和下一项待验证问题。[研究目录](../../README.md)列出了训练代码、权重及原始记录的位置。本文的相对命令从 `research/guard-learning/duties/` 运行。复跑 ZIP 中的 Python 程序时，先按[历史归档说明](../../README.md#运行历史归档)设置临时导入目录。
 
 追猎者的回合得分取决于本波实际参战角色中是否至少一人被追猎方打倒。哨站按小队结算。全歼得 1 分，击退得 0.85 分，任务指定的驻军被清除扣 1 分，超时得 0 分。这让哨站可以主动支援队友，也可以用赶走突入者来守住任务。第五版让两个角色共用一个 75 参数网络。
 
@@ -33,7 +33,7 @@
 
 合作任务另设对照。只手动启动发约父事件，将物品留在终端 190 个模拟秒，耐久保持 100，没有增援。船员取走物品后，第五秒耐久归零，第六秒观察到移除。再经过 190 秒，首波已经启动，仍在等待玩家角色。随后把同一名仍存活的船员设为玩家角色，4 秒后观察到首名追猎者，三波最终共六人。试验夹具仅在隔离专服延后空服自动结束回合的倒计时，以跑完整个合约。
 
-运行 `python3 -B research/guard-learning/duties/contract_replay.py` 可从归档重判物品移除、玩家标记、逐波出生与职责计数。归档包含三份原始记录、专服构建指纹、夹具源码和复测命令。首次战役夹具误用网络反序列化构造器，两项生命倍率均为零，该轮已剔除。[专服回放包](archives/contract-waves.zip)
+运行 `(cd research/guard-learning/duties && python3 -B -m station.contract_replay)` 可从归档重判物品移除、玩家标记、逐波出生与职责计数。归档包含三份原始记录、专服构建指纹、夹具源码和复测命令。首次战役夹具误用网络反序列化构造器，两项生命倍率均为零，该轮已剔除。[专服回放包](archives/contract-waves.zip)
 
 ## 游戏内试用
 
@@ -57,7 +57,7 @@
 
 从游戏随附的 `.sub` 舱室和寻路节点提取连通图。训练器在同一地图、同一开局与同一组随机结果下，比较改变一个观测的动作会怎样影响整局得分。先搜索候选网络，再用训练集改善动作表，按验证集选表，最后将动作表拟合回六个隐藏单元。训练器用回合抽样近似接触与恢复，专服另行运行真实角色 AI、装备和物理。
 
-所有模型都只在四张 DDA 图上训练，用另外两张图选择候选。第一版的驻军集中在岗位，第三版加入分散的队友和无线电报点，第四版按任务分别指定必保驻军与增援。每次修改场景后都启用新一批留出图。地图名单在 [maps.py](maps.py)，各版本的结果在[首次评估](results/baseline/evaluation-a.jsonl)、[第二批](results/baseline/confirmation.jsonl)、[分散驻军评估](results/baseline/audit.jsonl)和[最终留出](results/baseline/final.jsonl)。
+所有模型都只在四张 DDA 图上训练，用另外两张图选择候选。第一版的驻军集中在岗位，第三版加入分散的队友和无线电报点，第四版按任务分别指定必保驻军与增援。每次修改场景后都启用新一批留出图。地图名单在 [harness/maps.py](harness/maps.py)，各版本的结果在[首次评估](results/baseline/evaluation-a.jsonl)、[第二批](results/baseline/confirmation.jsonl)、[分散驻军评估](results/baseline/audit.jsonl)和[最终留出](results/baseline/final.jsonl)。
 
 最终留出包含 Humpback、Orca2、Azimuth 和 DDA 的 ‘Typhoon’，每图每种角色每种策略 384 局。
 
@@ -181,7 +181,7 @@
 
 在无对手的专服场景中，普通队员在第 18 帧确认接防。精英在第 105 帧进入 114 号舱，第 123 帧回到 157 号岗位，期间普通队员始终留在那里。撤销命令的场景中，第 111 帧精英已离岗，第 129 帧观察到其回岗。长走廊的普通队员在第 18 帧接防，精英在第 108 帧离岗，第 330 帧判定线索过期，到第 597 帧回岗时队员仍在原舱。另一次在精英离岗后切换接防者频道，第 276 帧确认失联，第 387 帧精英重新进驻原舱。另验证了追猎者接防、两种队员各自主动查舱、换频道失联、路径受阻和无人可接防。每局均保存实际舱位与双方分工的结果。[十项专服验收记录](results/station/station-native.jsonl)
 
-在本目录运行 `python3 station_native.py <新记录路径>` 可复验以上场景，或用 `python3 station_native.py results/station/station-native.jsonl --replay` 直接重查位置与回执顺序。独立遭遇采用两张 DDA 地图，使用原生 NPC 陪练，不向 AI 注入报点。运行 `python3 station_benchmark.py run <记录路径>` 采集或续跑，`python3 station_benchmark.py report results/station/station-encounters.jsonl` 从原始轨迹重算胜负。[预设判据](studies/station-protocol.md)
+在本目录运行 `python3 -m station.station_native <新记录路径>` 可复验以上场景，或用 `python3 -m station.station_native results/station/station-native.jsonl --replay` 直接重查位置与回执顺序。独立遭遇采用两张 DDA 地图，使用原生 NPC 陪练，不向 AI 注入报点。运行 `python3 -m station.station_benchmark run <记录路径>` 采集或续跑，`python3 -m station.station_benchmark report results/station/station-encounters.jsonl` 从原始轨迹重算胜负。[预设判据](studies/station-protocol.md)
 
 24 个新开局各跑四组，均使用一名精英、一名普通队员、一名追猎者和一名海盗陪练。30 秒内击退或全歼算守住任务，其余按裁判记为清除驻军或超时。岗位覆盖是额外的行为观察，按每局半秒采样中原岗位有可行动守军的比例取平均。[96 局原始轨迹](results/station/station-encounters.jsonl)
 
@@ -196,9 +196,9 @@
 
 遭遇使用提交 `ff2782e6` 的服务端构建，逐局保存 SHA-256。后续修正了线索过期后接防者等到精英回岗才交班，并将单人调试指令 `ddaai duty ID auto station` 的角色识别对齐整轮默认分配，以上 96 局分别显式指定各组职责。
 
-将首批已完成的配对记录另用于一次离线筛选。用一个阈值神经元根据开局时普通队员是否与精英同舱、岗位是否至少有三个相邻舱，在混编职责与原 V5/V7 组合间选择。125 组整数权重按团队胜局数拟合，相同时取绝对值之和最小的一组。权重为 `[0,0,0]`，训练和逐开局留一复验均为 16/24，与固定使用原组合持平。因此没有部署这个开局选择器。可用 `python3 station_benchmark.py screen results/station/station-encounters.jsonl` 复算。
+将首批已完成的配对记录另用于一次离线筛选。用一个阈值神经元根据开局时普通队员是否与精英同舱、岗位是否至少有三个相邻舱，在混编职责与原 V5/V7 组合间选择。125 组整数权重按团队胜局数拟合，相同时取绝对值之和最小的一组。权重为 `[0,0,0]`，训练和逐开局留一复验均为 16/24，与固定使用原组合持平。因此没有部署这个开局选择器。可用 `python3 -m station.station_benchmark screen results/station/station-encounters.jsonl` 复算。
 
-在单独启用赞助包的空专服中，`native.py mission-smoke-support` 抽到真实的 `deep_destory_ghost_base_hard`。没有执行职责启用指令，任务生成的 N8 精英和普通驻军分别获得 `outpost`、`ordinary`。测试随后按合约 XML 各生成一个原生追猎者，本体 5 个模板和赞助包 6 个模板全部自动分配为 `hunter`。还核对了单人 `auto station` 重设能保留两类驻军的职责，并恢复了大厅任务选择。玩家接受合约、事件检查玩家条件并自然刷出援军的完整链路需要有人连接。[正式任务默认分配与全部模板回执](results/station/station-mission.json)
+在单独启用赞助包的空专服中，`python3 -m harness.native mission-smoke-support` 抽到真实的 `deep_destory_ghost_base_hard`。没有执行职责启用指令，任务生成的 N8 精英和普通驻军分别获得 `outpost`、`ordinary`。测试随后按合约 XML 各生成一个原生追猎者，本体 5 个模板和赞助包 6 个模板全部自动分配为 `hunter`。还核对了单人 `auto station` 重设能保留两类驻军的职责，并恢复了大厅任务选择。玩家接受合约、事件检查玩家条件并自然刷出援军的完整链路需要有人连接。[正式任务默认分配与全部模板回执](results/station/station-mission.json)
 
 修正后的构建 `c1416408` 另跑 24 个全新开局。两个空专服分别承担前、后 12 个开局，实际加载包序相同，游戏、DDA、VCE、MCP 的服务端程序集及两张地图均核对一致。每个开局的四个对照在同一实例完成。下表中的成功均为全歼陪练，其余均为超时。[修正后独立 96 局与原生轨迹](results/station/station-return-encounters.jsonl)
 
@@ -211,7 +211,7 @@
 
 混编组自然派令 18 局，普通队员在 13 局接令、7 局确认接防，追猎者在 10 局接令、8 局回报查完。相对普通规则，混编独胜 4 局、独负 2 局（+8.3 个百分点，双侧精确 p=0.6875）。相对 V5/V7 独胜 0 局、独负 2 局（p=0.5000）。相对手写主动巡逻独胜 2 局、独负 4 局（p=0.6875）。这批记录再次观察到更高的岗位覆盖，团队胜率没有达到预设提升标准。
 
-用 `python3 station_benchmark.py report results/station/station-return-encounters.jsonl --start 8200` 可直接重算最终版结果。采集新记录可将 `report` 改为 `run` 并使用新的输出路径。两个独立专服可分别加 `--half first` 和 `--half second` 写入不同文件，完成后按前后半顺序拼接 JSONL。
+用 `python3 -m station.station_benchmark report results/station/station-return-encounters.jsonl --start 8200` 可直接重算最终版结果。采集新记录可将 `report` 改为 `run` 并使用新的输出路径。两个独立专服可分别加 `--half first` 和 `--half second` 写入不同文件，完成后按前后半顺序拼接 JSONL。
 
 
 ### 安静时由普通队员轮巡
@@ -232,7 +232,7 @@
 | V5 驻军与 V7 追猎 | 16/24 | 8 | 66.2% |
 | 手写主动巡逻 | 17/24 | 7 | 67.2% |
 
-候选相对普通规则独胜 7 局、独负 1 局，净增 25.0 个百分点，配对双侧精确 p=0.0703125。相对默认混编独胜 5 局、独负 1 局，p=0.21875。相对 V5/V7 独胜 3 局、独负 1 局，p=0.625。相对主动巡逻独胜 4 局、独负 3 局，p=1。候选有 17 局产生线索派令，4 局发起安静轮巡，其中 3 局查完。这 4 局最终全部超时。9 秒前已结束的回合没有机会派出轮巡，候选也同时改变了空闲留岗和队友脚步核对，因此团队胜率只能评价这整组行为。正式默认继续使用原有混编设置。复核时运行 `python3 station_rounds.py report results/station/station-rounds-holdout.jsonl --model models/station-rounds-model.json`。
+候选相对普通规则独胜 7 局、独负 1 局，净增 25.0 个百分点，配对双侧精确 p=0.0703125。相对默认混编独胜 5 局、独负 1 局，p=0.21875。相对 V5/V7 独胜 3 局、独负 1 局，p=0.625。相对主动巡逻独胜 4 局、独负 3 局，p=1。候选有 17 局产生线索派令，4 局发起安静轮巡，其中 3 局查完。这 4 局最终全部超时。9 秒前已结束的回合没有机会派出轮巡，候选也同时改变了空闲留岗和队友脚步核对，因此团队胜率只能评价这整组行为。正式默认继续使用原有混编设置。复核时运行 `python3 -m station.station_rounds report results/station/station-rounds-holdout.jsonl --model models/station-rounds-model.json`。
 
 同一个冻结候选又在 64 个独立开局各跑五组，共 320 局。两张地图各 32 个开局。同一开局五组使用相同 NPC、装备、起始舱和裁判。四个空专服分担 16 个完整分片，约 22 分钟内完成 5,819 个有效遭遇模拟秒，耗时包含启动、换图、回收与逐分片重判。[320 局复验轨迹](results/station/station-rounds-replication.jsonl) · [实际分片与耗时](results/station/station-rounds-hosts.json)
 
@@ -244,19 +244,19 @@
 | V5 驻军与 V7 追猎 | 35/64 | 34 / 1 | 29 | 82.2% |
 | 手写主动巡逻 | 42/64 | 42 / 0 | 22 | 65.1% |
 
-候选相对普通规则独胜 8 局、独负 4 局，净增 6.25 个百分点，双侧精确 p=0.387695。相对正式默认也是 8 比 4，p=0.387695。相对 V5/V7 为 8 比 3，p=0.226562。相对手写主动巡逻为 5 比 7，p=0.774414。首批 25 个百分点的优势没有在 64 个新开局中复现，候选保留为单角色实验选项。运行 `python3 station_rounds.py report results/station/station-rounds-replication.jsonl --model models/station-rounds-model.json --replication` 可复算。
+候选相对普通规则独胜 8 局、独负 4 局，净增 6.25 个百分点，双侧精确 p=0.387695。相对正式默认也是 8 比 4，p=0.387695。相对 V5/V7 为 8 比 3，p=0.226562。相对手写主动巡逻为 5 比 7，p=0.774414。首批 25 个百分点的优势没有在 64 个新开局中复现，候选保留为单角色实验选项。运行 `python3 -m station.station_rounds report results/station/station-rounds-replication.jsonl --model models/station-rounds-model.json --replication` 可复算。
 
 64 局中有 46 局自然产生线索派令。8 局触发安静轮巡，7 局有队员查完。这 8 局共赢 1 局。按开局位置再看，陪练与追猎者同舱时，候选和普通规则均为 16/16。陪练从第三舱入场时，普通规则 12/32，正式默认 15/32，候选 16/32，手写主动巡逻 22/32。第三舱是离线裁判的分组信息，运行中的守军无法读取。继续仅调整等待时间缺少胜率证据。要检验换岗前压和查舱选路，应分别保留留岗与脚步核对作对照，并检验队员实际抵达后的发现或追踪收益。
 
 接防巡舱和追猎者通报另在两批新开局中完成 216 局比较。全队核对脚步让实际完成交岗巡舱的开局更多，第二批胜局为 12/24，同构建的搭档核对为 17/24。该方案仅供单轮试验。[完整对照、回放和到舱时间模型](studies/sweep-protocol.md)
 
-又离线训练了一个开局选择器，只读取精英岗位宽度是否至少为 700、是否连通至少三个舱。一个阈值神经元从 125 组整数权重中选择保留正式默认或启用冻结轮巡。两种选择只改变指挥员，其他成员保持同一分工，因此能直接重放该开局真实采过的对应轨迹。用修正版训练与首批验收的 48 个开局拟合，权重为 `[1,-1,1]`，训练赢 36/48，逐开局留一赢 34/48，固定轮巡赢 35/48。在另 64 个开局上回看，两者都是 40/64。这是读过总体结果后的探索性回放，选择器未部署。复算命令为 `python3 station_rounds.py screen results/station --model models/station-rounds-model.json`。
+又离线训练了一个开局选择器，只读取精英岗位宽度是否至少为 700、是否连通至少三个舱。一个阈值神经元从 125 组整数权重中选择保留正式默认或启用冻结轮巡。两种选择只改变指挥员，其他成员保持同一分工，因此能直接重放该开局真实采过的对应轨迹。用修正版训练与首批验收的 48 个开局拟合，权重为 `[1,-1,1]`，训练赢 36/48，逐开局留一赢 34/48，固定轮巡赢 35/48。在另 64 个开局上回看，两者都是 40/64。这是读过总体结果后的探索性回放，选择器未部署。复算命令为 `python3 -m station.station_rounds screen results/station --model models/station-rounds-model.json`。
 
 正式 N8 歼灭任务自动分配了精英指挥和普通队员。空服还在合作任务中分别用控制台激活原有的战役合约脚本及波次，确认脚本把“永恒追猎”物品放进原生终端。20 个模拟秒后，波次仍在等待玩家标记。随后按合约生成的本体 5 个和赞助包 6 个模板都自动成为追猎者。真人领取并自然刷出追猎者的链路仍待联机验证。[正式任务、合约阶段与 11 个模板回执](results/station/station-rounds-mission.json)
 
 ### 快速筛选高层决策
 
-对巡逻选舱，先用地图自带的舱室连接图运行 `route-train`。对一次无线电交接，使用 `handoff.py replay` 复用四种分工的原生轨迹。每个候选只读取它在该开局会选的分工，重新计算到舱和守岗得分。两个神经元的 15,625 组整数权重在四种观测下产生 108 种不同策略，回放把每种行为只评一次。每个开局的四条记录一起留出，避免同一个场景同时出现在拟合和复查中。新增动作、连续二次决策、改变装备或难度后的行为需要新的对应轨迹。
+对巡逻选舱，先用地图自带的舱室连接图运行 `route-train`。对一次无线电交接，使用 `python3 -m patrol.handoff replay` 复用四种分工的原生轨迹。每个候选只读取它在该开局会选的分工，重新计算到舱和守岗得分。两个神经元的 15,625 组整数权重在四种观测下产生 108 种不同策略，回放把每种行为只评一次。每个开局的四条记录一起留出，避免同一个场景同时出现在拟合和复查中。新增动作、连续二次决策、改变装备或难度后的行为需要新的对应轨迹。
 
 本机一次路线训练约 0.51 秒，在六张留出地图上评估 12,288 个开局约 0.22 秒，权重与逐图报告均与归档逐字节相同。交接回放连同启动 Python、校验 96 条记录和逐开局留出，11 次冷启动中位约 0.08 秒。可以用 `--check-percent` 或 `--seconds` 快速比较不同目标和截断时长。以本批训练数据为例，6 秒时已有 40 局到达报告舱，9 秒和 12 秒都是 44 局。6 秒选出的分工与 12 秒不同。采集新任务或作独立验收时应保留预设的完整窗口。跨舱移动、通信和真实任务胜负由专服检验。
 
@@ -271,7 +271,7 @@
 在此目录运行以下命令。训练输出须使用新目录。第四版从该目录中的第一版候选出发。
 
 ```sh
-python3 maps.py /tmp/dda-rooms.json
+python3 -m harness.maps /tmp/dda-rooms.json
 dotnet build DutyTraining.csproj -c Release
 export DOTNET_ROLL_FORWARD=Major
 dll=bin/Release/net8.0/DutyTraining.dll
@@ -289,58 +289,58 @@ dotnet "$dll" route-train /tmp/dda-rooms.json "$run_dir/route-v6.json"
 cmp "$run_dir/route-v6.json" route-v6.json
 dotnet "$dll" route-test /tmp/dda-rooms.json "$run_dir/route-v6.json" > "$run_dir/route-transfer.jsonl"
 cmp "$run_dir/route-transfer.jsonl" results/patrol/route-transfer.jsonl
-python3 -m unittest test_judge
+python3 -m unittest tests.test_judge
 ```
 
 专服依赖同级 BarotraumaMCP 与已批准加载的 DDA 插件。使用独立的空专服，输出写到新文件。以下两组使用同一批种子，第二组补测驻军固定追查。
 
 ```sh
-python3 native.py --start 801 --count 6 --arms rule fixed net --mission --model models/mission-v4.b64 --out "$run_dir/native.jsonl"
-python3 native.py --start 801 --count 6 --roles outpost --arms follow --mission --model models/mission-v4.b64 --out "$run_dir/follow.jsonl"
-python3 measure.py "$run_dir/native.jsonl" models/mission-v4.b64 --start 801 --count 6 --outpost-follow "$run_dir/follow.jsonl"
-python3 native.py smoke
-python3 native.py mission-smoke
-python3 native.py --start 1101 --count 12 --arms rule fixed follow net --mission --search --model models/arrival-v5.b64 --out "$run_dir/arrival.jsonl"
-python3 measure.py "$run_dir/arrival.jsonl" models/arrival-v5.b64 --start 1101 --count 12 --all-baselines
-python3 native.py --start 1301 --count 6 --roles outpost --arms rule fixed follow net --mission --search --pressure --model models/arrival-v5.b64 --out "$run_dir/pressure.jsonl"
-python3 measure.py "$run_dir/pressure.jsonl" models/arrival-v5.b64 --start 1301 --count 6 --roles outpost --all-baselines
-python3 route_native.py --start 2400 --count 32 --arms rule route --out "$run_dir/route.jsonl"
-python3 route_native.py --report --start 2400 --count 32 --arms rule route --out "$run_dir/route.jsonl"
-python3 route_native.py --start 2704 --count 32 --arms route survey --out "$run_dir/traversal-train.jsonl"
-python3 fit_traversal.py results/patrol/traversal-train.jsonl "$run_dir/traversal-v7.json"
+python3 -m harness.native --start 801 --count 6 --arms rule fixed net --mission --model models/mission-v4.b64 --out "$run_dir/native.jsonl"
+python3 -m harness.native --start 801 --count 6 --roles outpost --arms follow --mission --model models/mission-v4.b64 --out "$run_dir/follow.jsonl"
+python3 -m harness.measure "$run_dir/native.jsonl" models/mission-v4.b64 --start 801 --count 6 --outpost-follow "$run_dir/follow.jsonl"
+python3 -m harness.native smoke
+python3 -m harness.native mission-smoke
+python3 -m harness.native --start 1101 --count 12 --arms rule fixed follow net --mission --search --model models/arrival-v5.b64 --out "$run_dir/arrival.jsonl"
+python3 -m harness.measure "$run_dir/arrival.jsonl" models/arrival-v5.b64 --start 1101 --count 12 --all-baselines
+python3 -m harness.native --start 1301 --count 6 --roles outpost --arms rule fixed follow net --mission --search --pressure --model models/arrival-v5.b64 --out "$run_dir/pressure.jsonl"
+python3 -m harness.measure "$run_dir/pressure.jsonl" models/arrival-v5.b64 --start 1301 --count 6 --roles outpost --all-baselines
+python3 -m patrol.route_native --start 2400 --count 32 --arms rule route --out "$run_dir/route.jsonl"
+python3 -m patrol.route_native --report --start 2400 --count 32 --arms rule route --out "$run_dir/route.jsonl"
+python3 -m patrol.route_native --start 2704 --count 32 --arms route survey --out "$run_dir/traversal-train.jsonl"
+python3 -m patrol.fit_traversal results/patrol/traversal-train.jsonl "$run_dir/traversal-v7.json"
 cmp "$run_dir/traversal-v7.json" models/traversal-v7.json
-python3 fit_traversal.py "$run_dir/traversal-train.jsonl" "$run_dir/new-traversal.json"
-python3 route_native.py --start 3600 --count 96 --arms rule adaptive --contract --active-control --out "$run_dir/confirmation.jsonl"
-python3 route_native.py --report --start 3600 --count 96 --arms rule adaptive --contract --active-control --out "$run_dir/confirmation.jsonl"
-python3 native.py adaptive-smoke
+python3 -m patrol.fit_traversal "$run_dir/traversal-train.jsonl" "$run_dir/new-traversal.json"
+python3 -m patrol.route_native --start 3600 --count 96 --arms rule adaptive --contract --active-control --out "$run_dir/confirmation.jsonl"
+python3 -m patrol.route_native --report --start 3600 --count 96 --arms rule adaptive --contract --active-control --out "$run_dir/confirmation.jsonl"
+python3 -m harness.native adaptive-smoke
 ```
 
-第一条 `fit_traversal.py` 命令从随仓库保存的训练局复算已发布的权重。第二条使用新跑的专服记录。固定种子决定测试布局和出场顺序，游戏内角色和物理仍有随机性，重新实测时胜负可能变化。
+第一条 `patrol/fit_traversal.py` 命令从随仓库保存的训练局复算已发布的权重。第二条使用新跑的专服记录。固定种子决定测试布局和出场顺序，游戏内角色和物理仍有随机性，重新实测时胜负可能变化。
 
-第八版可按下列命令复算。给 `fit_squad.py` 的输出路径应为新文件。独立复验明确指定使用的模型，每条候选记录均保存模型的 SHA-256。
+第八版可按下列命令复算。给 `patrol/fit_squad.py` 的输出路径应为新文件。独立复验明确指定使用的模型，每条候选记录均保存模型的 SHA-256。
 
 ```sh
-python3 -m unittest test_squad test_judge
-python3 fit_squad.py results/patrol/squad-train.jsonl "$run_dir/squad-v8.json"
+python3 -m unittest tests.test_squad tests.test_judge
+python3 -m patrol.fit_squad results/patrol/squad-train.jsonl "$run_dir/squad-v8.json"
 cmp "$run_dir/squad-v8.json" squad-v8.json
-python3 route_native.py --duos --contract --start 4608 --count 32 --arms follow adaptive mixed --out "$run_dir/squad-train.jsonl"
-python3 route_native.py --duos --contract --start 4800 --count 64 --arms follow squad --squad-model squad-v8.json --out "$run_dir/squad-confirmation.jsonl"
-python3 route_native.py --report --duos --contract --start 4800 --count 64 --arms follow squad --squad-model squad-v8.json --out results/patrol/squad-confirmation.jsonl
-python3 door_probe.py "$run_dir/squad-door-probe.jsonl"
+python3 -m patrol.route_native --duos --contract --start 4608 --count 32 --arms follow adaptive mixed --out "$run_dir/squad-train.jsonl"
+python3 -m patrol.route_native --duos --contract --start 4800 --count 64 --arms follow squad --squad-model squad-v8.json --out "$run_dir/squad-confirmation.jsonl"
+python3 -m patrol.route_native --report --duos --contract --start 4800 --count 64 --arms follow squad --squad-model squad-v8.json --out results/patrol/squad-confirmation.jsonl
+python3 -m perception.door_probe "$run_dir/squad-door-probe.jsonl"
 ```
 
 第九版在本目录复现。训练器先核对配置、原生 C# 决策与 24 次位置采样，再从四种配对分工的全部回报拟合两个阈值神经元。报告命令复核已保存的原始数据，重新运行原生回合时物理结果仍有波动。
 
 ```sh
-python3 -m unittest test_handoff test_squad test_judge
-python3 handoff.py replay results/patrol/handoff-train.jsonl
-python3 handoff.py replay results/patrol/handoff-train.jsonl --check-percent 65 --seconds 6
-python3 handoff.py fit results/patrol/handoff-train.jsonl --model "$run_dir/handoff-v9.json"
+python3 -m unittest tests.test_handoff tests.test_squad tests.test_judge
+python3 -m patrol.handoff replay results/patrol/handoff-train.jsonl
+python3 -m patrol.handoff replay results/patrol/handoff-train.jsonl --check-percent 65 --seconds 6
+python3 -m patrol.handoff fit results/patrol/handoff-train.jsonl --model "$run_dir/handoff-v9.json"
 cmp "$run_dir/handoff-v9.json" models/handoff-v9.json
-python3 handoff.py report results/patrol/handoff-test.jsonl --model models/handoff-v9.json
-python3 handoff.py transfer-report results/patrol/handoff-transfer.jsonl --model models/handoff-v9.json
-python3 handoff.py radio-smoke
-python3 handoff.py train "$run_dir/handoff-train.jsonl"
-python3 handoff.py test "$run_dir/handoff-test.jsonl" --model models/handoff-v9.json
-python3 handoff.py transfer "$run_dir/handoff-transfer.jsonl" --model models/handoff-v9.json --recycle-every 12
+python3 -m patrol.handoff report results/patrol/handoff-test.jsonl --model models/handoff-v9.json
+python3 -m patrol.handoff transfer-report results/patrol/handoff-transfer.jsonl --model models/handoff-v9.json
+python3 -m patrol.handoff radio-smoke
+python3 -m patrol.handoff train "$run_dir/handoff-train.jsonl"
+python3 -m patrol.handoff test "$run_dir/handoff-test.jsonl" --model models/handoff-v9.json
+python3 -m patrol.handoff transfer "$run_dir/handoff-transfer.jsonl" --model models/handoff-v9.json --recycle-every 12
 ```

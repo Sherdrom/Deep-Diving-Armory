@@ -13,11 +13,11 @@
 
 岔路模型相对现行模型单人少找到 77 次，双人多找到 90 次，均未过晋级门槛。在允许目标出现在全图的子集中，单人相对现行模型提高 1.69 个百分点，双人提高 2.80 个百分点。近期目标的单人搜索损失最大，下降 2.24 个百分点。正式任务沿用现行选舱模型。
 
-在训练器目录（`research/guard-learning/duties`）按 [训练器构建说明](../README.md) 编译，用 `maps.py` 导出地图，然后运行 `search-train 地图.json 新权重.json` 和 `search-test 地图.json 新权重.json`。记录按地图、是否双人、是否容许全图出生分组；`counts` 的下标将手写成功记为 1、现行成功记为 2、候选成功记为 4，三者相加取值，因此保留了每种配对结果的数量。旧命令 `route-test` 在同一训练器上的输出与原归档逐字节一致。[冻结权重](../models/branch-search-weights.json) · [迁移结果](../results/patrol/branch-search-transfer.jsonl)
+在训练器目录（`research/guard-learning/duties`）按 [训练器构建说明](../README.md) 编译，用 `harness/maps.py` 导出地图，然后运行 `search-train 地图.json 新权重.json` 和 `search-test 地图.json 新权重.json`。记录按地图、是否双人、是否容许全图出生分组；`counts` 的下标将手写成功记为 1、现行成功记为 2、候选成功记为 4，三者相加取值，因此保留了每种配对结果的数量。旧命令 `route-test` 在同一训练器上的输出与原归档逐字节一致。[冻结权重](../models/branch-search-weights.json) · [迁移结果](../results/patrol/branch-search-transfer.jsonl)
 
 ## 五个共同败局的门禁
 
-按实船文件逐个追踪路径节点，122 号门连接 242 号开口。去掉这个开口的 333 号节点后，再也没有从 158 号舱通往 486 号舱的导航路径。一侧有 4 个舱，另一侧有 7 个。专服直接读取门的连接舱也得到 158 和 486。这张图上的 16 个配对开局里，双方隔着这道门出生的恰好有五个，正是全部共同败局。在其余 11 个同侧开局，现行模型赢了 9 局，手写主动巡逻赢了 11 局；在另一张图的 16 个开局中分别为 15 胜和 13 胜。该图两组的全部定时采样均未观察到角色改变所在的一侧。[拓扑与实战回放核对](../door_topology.py)
+按实船文件逐个追踪路径节点，122 号门连接 242 号开口。去掉这个开口的 333 号节点后，再也没有从 158 号舱通往 486 号舱的导航路径。一侧有 4 个舱，另一侧有 7 个。专服直接读取门的连接舱也得到 158 和 486。这张图上的 16 个配对开局里，双方隔着这道门出生的恰好有五个，正是全部共同败局。在其余 11 个同侧开局，现行模型赢了 9 局，手写主动巡逻赢了 11 局；在另一张图的 16 个开局中分别为 15 胜和 13 胜。该图两组的全部定时采样均未观察到角色改变所在的一侧。[拓扑与实战回放核对](../perception/door_topology.py)
 
 如果在这五局继续全部超时，即使赢下其余每一局，原 32 个开局也只能达到 27 胜。相对手写巡逻的 24 胜，条件上限为 9.38 个百分点，低于原定十个百分点。所有超时仍计入胜率。有人开门、改变装备或能以其他方式接敌时，此上限需要重算。
 
@@ -25,7 +25,7 @@
 
 在同一个发布版，关闭测试探针，用原分工模型在此前的四个固定开局上重跑初始门状态对照。门闭时 4/4 在 90 秒超时；门开时 4/4 在 2.5 至 3 秒内取得归因为追猎者的有效击倒。这是对同一组开局的重复测量。门也会改变视线，击倒不要求追猎者穿过门。[本次八局](../results/patrol/squad-door-release.jsonl) · [此前八局](../results/patrol/squad-door-probe.jsonl)
 
-在训练器目录（`research/guard-learning/duties`）运行 `python3 door_topology.py` 和 `python3 door_equipment_native.py replay results/perception/door-equipment.json` 可复核。重新采集装备记录时，在隔离 Mac 专服启用包内的 `DdaDoorProbe`，从该副本运行 `door_equipment_native.py collect 新记录.json`。探针只注册一个测试命令。正式 DDA 包未包含它。[探针 DLL 与源代码](../archives/door-access-mac-probe.zip)
+在训练器目录（`research/guard-learning/duties`）运行 `python3 -m perception.door_topology` 和 `python3 -m perception.door_equipment_native replay results/perception/door-equipment.json` 可复核。重新采集装备记录时，在隔离 Mac 专服启用包内的 `DdaDoorProbe`，从该副本运行 `python3 -m perception.door_equipment_native collect 新记录.json`。探针只注册一个测试命令。正式 DDA 包未包含它。[探针 DLL 与源代码](../archives/door-access-mac-probe.zip)
 
 ## 射门、可破坏隔墙和热像
 
@@ -47,7 +47,7 @@
 | 混装弹匣，或射击后摘掉热像头盔 | 两例各打出第一发高穿弹后停火。 |
 | 只有队友目视到对手 | 接通电台后，接收者始终没有直接视线，发射 6 发并命中。移除发送者电台后，它仍看到对手，接收者保持 20 发满弹。 |
 
-运行 `python3 -B research/guard-learning/duties/obstacle_replay.py` 可复核 15 个门墙与热像场景，以及 2 个真实电台对照。归档含逐次采样、固定射门对照、测试插件源代码和采集脚本。[专服验收包](../archives/obstacle-dedicated.zip)
+运行 `(cd research/guard-learning/duties && python3 -B -m perception.obstacle_replay)` 可复核 15 个门墙与热像场景，以及 2 个真实电台对照。归档含逐次采样、固定射门对照、测试插件源代码和采集脚本。[专服验收包](../archives/obstacle-dedicated.zip)
 
 再用同一发布构建和相同的分工模型，在原图上重跑此前的四个关门开局。追猎者和陪练全程自由行动，90 秒截止。关闭障碍动作时四局全部超时。启用后，5286 号开局由一名追猎者对门射击 2 发，12.5 秒取得有效击倒；5302 号开局射门 3 发，38.5 秒取得有效击倒。其余两局都没有对门开枪，仍然超时。四个开局是按此前的失败选出的，不能用于估计全部地图的胜率提升。
 

@@ -6,7 +6,7 @@
 
 开发集预定 9000–9023，按原两图、四组距离从第 45–47 个三元组（从零开始）各取一组。每个开局运行候选、现行混编、固定主动巡逻、全员普通规则四局，原裁判、装备和 30 秒时限相同。候选总胜局超过现行与普通规则且至少追平主动巡逻，才进入独立复验。该开发筛选本身不足以变更正式任务。如果达到筛选线，在 9200–9263（每层第 59–66 个三元组）检验冻结的同一构建，补上原 V5/V7 对照。沿用胜过正式版本、相对其他三组分别提升至少十个百分点且各组双侧配对精确检验 p < 0.05/3 的判据。
 
-第一次开发集和专项回放保留原构建与失败记录。第二版增加整队脚步核对，三名角色须各自启用 `sweep2`。队友需要能够双向通信或在同舱互见，最近真实迈步的时间和粗略位置必须与听觉估计相符。另修正安静巡逻指挥官把本舱线索交给底层巡逻而离岗的情况。预定 9400–9423 的新开局（每层第 48–50 个三元组）重复四个对照，并增加同构建、只核对搭档脚步的第一版巡逻。用 `station_sweep.py collect <分片> --squad --chunk 0..5` 采集，再用 `report <完整文件> --squad` 独立重判。开发和复验胜率要求沿用上一版；若专项显示巡逻或失联处理失效，则不晋级。独立复验的 9200–9263 只使用一次。
+第一次开发集和专项回放保留原构建与失败记录。第二版增加整队脚步核对，三名角色须各自启用 `sweep2`。队友需要能够双向通信或在同舱互见，最近真实迈步的时间和粗略位置必须与听觉估计相符。另修正安静巡逻指挥官把本舱线索交给底层巡逻而离岗的情况。预定 9400–9423 的新开局（每层第 48–50 个三元组）重复四个对照，并增加同构建、只核对搭档脚步的第一版巡逻。用 `python3 -m station.station_sweep collect <分片> --squad --chunk 0..5` 采集，再用 `report <完整文件> --squad` 独立重判。开发和复验胜率要求沿用上一版；若专项显示巡逻或失联处理失效，则不晋级。独立复验的 9200–9263 只使用一次。
 
 ## 开发结果
 
@@ -23,20 +23,20 @@
 
 ## 到舱用时与同舱超时
 
-用早期专服无线电试验中单人受命查舱的 48 段轨迹拟合线性神经元，再在另 32 段单人派令上检验。标签是首次采样到达的时间，12 秒到期统一截尾。训练与检验分别有 12 和 11 段在截尾前到达。按舱间连接数估计，平均绝对误差 2.70 秒；用直线距离是 3.93 秒。加入水平和垂直距离后两个新权重都收敛到零。可用 `python3 fit_arrival_cost.py results/patrol/handoff-train.jsonl results/patrol/handoff-test.jsonl` 重算。这是查舱到达时间模型，本轮战斗不使用它。[权重、截尾数与误差](../models/station-arrival-cost.json)
+用早期专服无线电试验中单人受命查舱的 48 段轨迹拟合线性神经元，再在另 32 段单人派令上检验。标签是首次采样到达的时间，12 秒到期统一截尾。训练与检验分别有 12 和 11 段在截尾前到达。按舱间连接数估计，平均绝对误差 2.70 秒；用直线距离是 3.93 秒。加入水平和垂直距离后两个新权重都收敛到零。可用 `python3 -m patrol.fit_arrival_cost results/patrol/handoff-train.jsonl results/patrol/handoff-test.jsonl` 重算。这是查舱到达时间模型，本轮战斗不使用它。[权重、截尾数与误差](../models/station-arrival-cost.json)
 
-在 8808、8816、8833 和 8849 四个曾经超时的同舱开局，用原角色与装备单独记录实际动作与手持物品。另在隔离副本中仅将两件投掷道具的 NPC 选用优先级从 800 调为零。两组各四局都到达 30 秒，精英均为零弹丸；其中三局的常用手持物品实际变为 M500。恢复道具原值后，只把普通队员出生舱移到原岗的相邻舱，8816 的陪练在第 6 秒倒地，其余三局仍超时。这些是诊断开局，未计入胜率。用 `python3 contact_probe.py results/perception/station-contact-probe.jsonl --report` 核对原始样本。[原生角色、物品与生命记录](../results/perception/station-contact-probe.jsonl)
+在 8808、8816、8833 和 8849 四个曾经超时的同舱开局，用原角色与装备单独记录实际动作与手持物品。另在隔离副本中仅将两件投掷道具的 NPC 选用优先级从 800 调为零。两组各四局都到达 30 秒，精英均为零弹丸；其中三局的常用手持物品实际变为 M500。恢复道具原值后，只把普通队员出生舱移到原岗的相邻舱，8816 的陪练在第 6 秒倒地，其余三局仍超时。这些是诊断开局，未计入胜率。用 `python3 -m perception.contact_probe results/perception/station-contact-probe.jsonl --report` 核对原始样本。[原生角色、物品与生命记录](../results/perception/station-contact-probe.jsonl)
 
 ## 原生目标登记独立开发集
 
 原生求生有时接管已确认的同舱接触。临时研究构建把已识别的战斗目标登记到角色自身的原生目标管理器，由引擎更新该目标。进水缺少合适潜水装备、缺氧、火灾或致命压力时优先交还控制，丢失视野时移除目标。此改动只用于独立专服试验。四个已知超时开局只作原因诊断。
 
-预定另取 9600–9623，每图各距离层第 51–53 个三元组，全五组都使用同一实验构建 `18f67bd552f1c7c9cfa35980669cfa0ec3e3690fb721c4cc1f2687011ffd7a4d`。比较普通规则、原 V5/V7、固定主动巡逻、原混编和仅搭档核对的换岗巡舱。最后两者选总胜局较多者，同分选原混编；胜过普通规则且不低于主动巡逻和 V5/V7，才具备进入独立验收的开发依据。固定装备、30 秒和既有裁判。对照不能用来给神经网络归功于原生目标修复。按 `registered_benchmark.py collect <分片> --build <哈希> --chunk 0..5` 采集。
+预定另取 9600–9623，每图各距离层第 51–53 个三元组，全五组都使用同一实验构建 `18f67bd552f1c7c9cfa35980669cfa0ec3e3690fb721c4cc1f2687011ffd7a4d`。比较普通规则、原 V5/V7、固定主动巡逻、原混编和仅搭档核对的换岗巡舱。最后两者选总胜局较多者，同分选原混编；胜过普通规则且不低于主动巡逻和 V5/V7，才具备进入独立验收的开发依据。固定装备、30 秒和既有裁判。对照不能用来给神经网络归功于原生目标修复。按 `python3 -m station.registered_benchmark collect <分片> --build <哈希> --chunk 0..5` 采集。
 独立复验用 9200–9263，不参与训练或选型。冻结的开发集决定唯一候选，同一次复验中比较相同实验构建下的普通规则、V5/V7、主动巡逻和原混编。另取正式构建 `693e9a21a1a8e96b4db65353da9e1d93a48e011415c7b1380a8bc147e268c7f4` 的默认混编独立跑同样的开局。候选须胜过正式混编；若是换岗候选，也须胜过实验版原混编。相对普通、V5/V7 和主动巡逻，分别须增加至少 10 个百分点且双侧配对精确检验 p < 0.05/3。相同构建的原混编被选中时，只运行一次该组。
 
 开发集重判结果为混编 22/24（21 歼灭、1 击退）、换岗 22/24、V5/V7 与固定主动巡逻各 20/24、普通规则 17/24。混编对普通规则独赢 6 局、独负 1 局（p = 0.125）；对主动巡逻独赢 2 局、独负 0 局（p = 0.5）。按预定同分规则选混编，进入独立复验。[开发原始记录](../results/station/station-registered-development.jsonl)
 
-用 `b704675f` 的 GuardController 依次应用训练器目录（`research/guard-learning/duties`）的 `patches/combat-observation.patch`、`patches/registered-combat-experiment.patch`、`patches/registered-safety-experiment.patch` 可重建三个诊断版本的源码。第一份只增加原生目标观察；第二份登记已识别的目标；第三份在失去视野或遇到实际环境危险时清除目标和射击输入。另加 `patches/combat-air-observation.patch` 可以记录原生缺氧抗性、潜水装备需求和角色头部是否入水。可用 `contact_probe.py` 复跑同舱诊断，用 `combat_safety_probe.py <新文件> --build <哈希>` 在隔离专服复跑火灾、失去视野和灌水试验。
+用 `b704675f` 的 GuardController 依次应用训练器目录（`research/guard-learning/duties`）的 `patches/combat-observation.patch`、`patches/registered-combat-experiment.patch`、`patches/registered-safety-experiment.patch` 可重建三个诊断版本的源码。第一份只增加原生目标观察；第二份登记已识别的目标；第三份在失去视野或遇到实际环境危险时清除目标和射击输入。另加 `patches/combat-air-observation.patch` 可以记录原生缺氧抗性、潜水装备需求和角色头部是否入水。同舱记录可用 `python3 -m perception.contact_probe results/perception/station-contact-probe.jsonl --report` 复核。火灾、丢失视野和灌水采集器只识别当时诊断补丁的输出。复采这批历史构建可从提交 `dda1e17e` 取回 `research/guard-learning/duties/combat_safety_probe.py`；12 条环境干预原始记录见下文。
 
 原生求生把同舱敌人视作危险时，会检查自身目标表中是否已有战斗目标。原混编私有的战斗目标没有登记，三个开局连续出现 DDA 已识别敌人而原生仍执行求生。登记后 8808、8816、8849 在第 5 秒观察到陪练倒地，8833 仍超时。仅登记时，生火后继续发射了 2 枚弹丸。增加危险退让后，生火和失去视野两组均零发射。持续灌水到 100%、氧气降到零时，该灰熊精英头部浸水，原生缺氧抗性为 1.00，原生没有提出潜水装备需求，它仍发射了 2 枚弹丸。该组只覆盖有这种抗性的角色。[同舱观测](../results/perception/station-contact-safety.jsonl) · [环境干预](../results/perception/station-contact-hazards.jsonl)
 
@@ -58,7 +58,7 @@
 把同构建四组赢过的开局按种子取并集，只有 58/64。即使事后按胜负替每个开局选一次策略，也只能比手写主动巡逻多赢 6 局（9.38 个百分点），比 V5/V7 多赢 5 局（7.81 个百分点）。这个上限只针对这批已经观察到的结果。六个全组均未获胜的开局里，原混编三个守卫在每半秒一次的采样中都没有与入侵者同舱。它们仍可能在两次采样之间相遇，隔舱的视线也没有计入这个指标。
 
 ```sh
-python3 registered_benchmark.py judge results/station/station-registered-holdout.jsonl --development results/station/station-registered-development.jsonl --previous results/station/station-registered-shipping.jsonl --build 18f67bd552f1c7c9cfa35980669cfa0ec3e3690fb721c4cc1f2687011ffd7a4d
+python3 -m station.registered_benchmark judge results/station/station-registered-holdout.jsonl --development results/station/station-registered-development.jsonl --previous results/station/station-registered-shipping.jsonl --build 18f67bd552f1c7c9cfa35980669cfa0ec3e3690fb721c4cc1f2687011ffd7a4d
 ```
 
 支持者包的合约追猎者在关闭任务职责时会失去临时 N8 分级。修正前在其已经登记交战目标时输入 `ddaai duties off`，DDA 守卫数降为零，原生仍执行 combat。修正后同帧变为 idle，三帧后仍为 idle。最终 Mac 专服构建又通过同舱开火、战中切换、丢失视线、火灾中止和关闭合约职责五项专项。[修正前后](../results/station/station-contract-release.jsonl) · [最终构建回执](../results/station/station-combat-release.jsonl)
@@ -67,7 +67,7 @@ python3 registered_benchmark.py judge results/station/station-registered-holdout
 
 冻结 `9f5ced55` 的 Mac 专服构建。在两张地图的四个距离组合内各抽取第 73–80 号开局三元组（10200–10263），只比较 `ddaai combat private` 和 `ddaai combat registered`。所有 NPC、模型、职责、地图、装备和模拟帧数在同一开局内配对，仅改变已被目视确认的交战目标是否交给原生目标管理器。胜率比原执行方式高至少 10 个百分点、双侧配对精确 p 小于 0.05，且岗位占用均值下降不超过 5 个百分点，才对正式高难度混编采用新执行方式。这个试验不更改战术模型的晋级条件。
 
-在新开局中，登记组赢 52/64，原执行组赢 39/64，均为歼灭，剩余均为超时。13 个开局只有登记组获胜，反向 0 个，净提升 20.31 个百分点，双侧配对精确 p = 0.000244。平均岗位占用为 97.2% 和 97.9%。本次单独针对交战执行的验收通过，正式高难度混编默认采用登记；沙盒及未获任务职责的角色保留原方式。用 `python3 combat_transfer.py report results/station/station-combat-transfer.jsonl` 可按地图开局和角色职责逐局重算。[128 局发布构建对照](../results/station/station-combat-transfer.jsonl)
+在新开局中，登记组赢 52/64，原执行组赢 39/64，均为歼灭，剩余均为超时。13 个开局只有登记组获胜，反向 0 个，净提升 20.31 个百分点，双侧配对精确 p = 0.000244。平均岗位占用为 97.2% 和 97.9%。本次单独针对交战执行的验收通过，正式高难度混编默认采用登记；沙盒及未获任务职责的角色保留原方式。用 `python3 -m station.combat_transfer report results/station/station-combat-transfer.jsonl` 可按地图开局和角色职责逐局重算。[128 局发布构建对照](../results/station/station-combat-transfer.jsonl)
 
 最终打包的 Mac 专服在真实 GHOST 高难歼灭任务中识别了 N8 指挥、普通驻军和合约追猎者。指挥在第 6 帧首次目视接敌，第 21 帧进入原生交战，此时弹丸数仍为零。单独的 N9 热瞄场景中，守卫隔墙获得过热源线索，连续 71 次采样均无目视、无弹丸，亲眼看到陪练后 72 帧才射出第一发。合约终端实际生成了接约物品，事件停在等待玩家的步骤。完整接约和自然增援仍需有玩家的回合验证。
 

@@ -5,7 +5,7 @@
 - 哨站采用 11400–11463 共 64 对，以原裁判的 30 秒全歼或击退为主要终点。两张图的四种起始距离条件各取 8 个布局，布局列表的序号为 36–39、81–84。这些三舱组合已排除仓库此前归档的 488 个组合。候选为正式混编职责，强对照为既有手写主动巡逻；双方的普通队员使用各自原定的职责。记录岗位占用。沿用至少提高 10 个百分点、双侧精确配对检验 p 小于 0.05/3 的门槛。
 - 双人追猎采用基数 11520，依原规则生成 64 个双人开局，两张图各 32 个。两名追猎者均使用正式追猎职责；对照的两名追猎者均执行手写的听见线索追查、安静时巡舱。主要终点为 90 秒内可归因于追猎者的击倒，30 秒结果单列。主要终点要求至少提高 10 个百分点、双侧精确配对检验 p 小于 0.0125。新种子沿用原有出生分布，可能再次生成相同舱位。
 
-两个任务独立计分，取得负结果也保留完整数据。开局顺序按种子打乱，同一开局的两组在同一台空专服运行。所有评估都不要求测试客户端。复现入口为 `obstacle_transfer.py collect station|hunt 输出.jsonl --block 0..3`，合并四个分片后使用 `report` 重新判定。
+两个任务独立计分，取得负结果也保留完整数据。开局顺序按种子打乱，同一开局的两组在同一台空专服运行。所有评估都不要求测试客户端。复现入口为 `python3 -m perception.obstacle_transfer collect station|hunt 输出.jsonl --block 0..3`，合并四个分片后使用 `report` 重新判定。
 
 ## 混编哨站
 
@@ -35,7 +35,7 @@
 
 每 30 帧读取一次两人的原生状态。有人仍可行动且留在区域内时继续计时。两人同时失去行动能力并持续两秒才记全歼。还有行动能力的人全部离开区域并持续四秒才记击退。另记同局中只倒下一人的时刻，以及全歼时两人最后一次受到的伤害是否均归因于驻军。这项小样本覆盖多人任务的结算与分工，原单人胜率门槛继续独立执行。
 
-在训练器目录（`research/guard-learning/duties`）运行 `python3 -B obstacle_transfer.py report team-station results/station/station-two-entrants.jsonl.gz` 可按两名队员的轨迹重判。使用正式 Mac 专服 DLL 的隔离副本可用 `collect team-station 新文件.jsonl` 重新采集。[32 局原生记录](../results/station/station-two-entrants.jsonl.gz)
+在训练器目录（`research/guard-learning/duties`）运行 `python3 -B -m perception.obstacle_transfer report team-station results/station/station-two-entrants.jsonl.gz` 可按两名队员的轨迹重判。使用正式 Mac 专服 DLL 的隔离副本可用 `collect team-station 新文件.jsonl` 重新采集。[32 局原生记录](../results/station/station-two-entrants.jsonl.gz)
 
 正式混编全歼 5/16，主动手写巡逻全歼 9/16，其余均超时。3 对双方全歼，2 对只有混编全歼，6 对只有巡逻全歼，5 对双方都超时，配对 p = 0.289。两组全歼时，两名入侵者最后一次受到的伤害均可归因于驻军。混编岗位占用为 97.6%，巡逻为 45.4%。
 

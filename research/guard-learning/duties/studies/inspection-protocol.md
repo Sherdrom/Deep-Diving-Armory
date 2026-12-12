@@ -38,9 +38,9 @@ N9 在所有三种时序的隔舱阶段各采样 71 次，均为零视觉接触�
 训练器目录（`research/guard-learning/duties`）可离线重算以上结果。
 
 ```sh
-python3 inspect_reports.py report results/station/station-inspection.jsonl --build ecd67fb88a4abfa499dacf49c6a809fc410aaeacf719649e655bc1270734a75e
-python3 timing_transfer.py report results/perception/station-timing-encounters.jsonl --baseline results/station/station-inspection.jsonl
-python3 timing_transfer.py check-traces results/perception/station-timing-exposure.jsonl
+python3 -m station.inspect_reports report results/station/station-inspection.jsonl --build ecd67fb88a4abfa499dacf49c6a809fc410aaeacf719649e655bc1270734a75e
+python3 -m perception.timing_transfer report results/perception/station-timing-encounters.jsonl --baseline results/station/station-inspection.jsonl
+python3 -m perception.timing_transfer check-traces results/perception/station-timing-exposure.jsonl
 ```
 
 此前战斗登记试验和本次三个时序的四份 Mac 专服 DLL 均按各自 SHA-256 建目录保存在[冻结的实验构建](../archives/frozen-mac-servers.zip)。用于复跑的独立专服须安装对应的 DLL 和当前实验脚本。原发布版对照的 DLL 可从 Git 提交 `b704675f` 取出。
@@ -57,6 +57,6 @@ python3 timing_transfer.py check-traces results/perception/station-timing-exposu
 
 另在同一艘船固定指挥官岗位与报告舱，交换普通队员和追猎者的位置。近处队员距目标一次换舱，指挥官与远处队员距目标三次换舱。四个开局都在第 18 帧选出接令者。按到舱时间派员两次都选了近处队员，普通队员、追猎者分别在第 84、87 帧到舱并回报查完。原规则两次都选普通队员，追猎者更近的那次回报受阻。[逐帧派单与实际舱位](../results/station/station-arrival-bid-roles.jsonl)
 
-用 `python3 arrival_bids.py report results/station/station-arrival-bids.jsonl` 和 `python3 arrival_bids.py check-probe results/station/station-arrival-bid-roles.jsonl` 分别复核。实验以 `64cb57bf` 为源码基线，Mac 专服 DLL 同样按 SHA-256 保存在[冻结的实验构建](../archives/frozen-mac-servers.zip)。
+用 `python3 -m station.arrival_bids report results/station/station-arrival-bids.jsonl` 和 `python3 -m station.arrival_bids check-probe results/station/station-arrival-bid-roles.jsonl` 分别复核。实验以 `64cb57bf` 为源码基线，Mac 专服 DLL 同样按 SHA-256 保存在[冻结的实验构建](../archives/frozen-mac-servers.zip)。
 
 在发布组件上复验了同一组换位。切换到到舱时间模式后，两种队员分别在第 93 帧确认查完。N8 GHOST 正式歼灭任务中的指挥官初始使用原分工，输入 `ddaai duties eta` 后改用到舱时间估计，恢复 `station` 后回到原分工。三阶段普通驻军都保有普通队员身份。[发布组件换位](../results/station/station-arrival-bid-runtime.jsonl) · [正式任务切换回执](../results/station/station-arrival-bid-mission.json)

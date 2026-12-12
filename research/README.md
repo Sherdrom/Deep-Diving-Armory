@@ -12,10 +12,15 @@
 
 ## 文件放在哪里
 
-以下路径以 [guard-learning/duties/](guard-learning/duties/) 为起点。该目录保留 Python 的采集、拟合、回放、测试入口，以及 C# 项目文件。历史归档中的脚本直接从这里导入模块。归档还会按文件名读取 `route-v6.json` 和 `squad-v8.json`，两者在这个目录各保留一份。
+以下路径以 [guard-learning/duties/](guard-learning/duties/) 为起点。在该目录用 `python3 -m 类别.模块` 运行 Python 工具，例如 `python3 -m station.contract_replay`。原有 C# 项目文件和归档按文件名读取的两份权重 `route-v6.json`、`squad-v8.json` 仍在此处。
 
 | 目录 | 内容 |
 | --- | --- |
+| [harness/](guard-learning/duties/harness/) | 通用专服训练场、地图提取和任务计分 |
+| [patrol/](guard-learning/duties/patrol/) | 追猎选舱、小队交接、巡舱时间与路线拟合 |
+| [station/](guard-learning/duties/station/) | 哨站驻军、派令、任务对抗以及合约波次回放 |
+| [perception/](guard-learning/duties/perception/) | 视听、门墙、装备和交战时序的专服探针与回放 |
+| [tests/](guard-learning/duties/tests/) | 裁判、交接和双人追猎回归测试。运行 `python3 -m unittest discover` |
 | [training/](guard-learning/duties/training/) | C# 离线环境、地图选路、训练与评估代码。构建入口是上一级的 DutyTraining.csproj |
 | [models/](guard-learning/duties/models/) | 冻结权重和拟合参数。各模型是否启用见对应实验报告 |
 | [studies/](guard-learning/duties/studies/) | 按实验命名的方案、冻结标准、结果与局限 |
@@ -26,4 +31,21 @@
 | [archives/](guard-learning/duties/archives/) | 成套专服证据。按包内说明提取原始记录、构建指纹、复算脚本或专用夹具 |
 | [patches/](guard-learning/duties/patches/) | 可重建历史实验构建的独立补丁 |
 
-早期 N8 实验的脚本、权重和两份 JSONL 与其说明同在 `guard-learning/`。游戏载入的 C# 源码位于 [EnemyAI/](../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/)。研究目录中的候选是否进入正式任务，以该源码和正式构建为准。
+早期 N8 实验的两个脚本在 [post_contact/](guard-learning/post_contact/)，权重、两份 JSONL 与其说明在上一级。临时训练输出可写入研究目录下的 `runs/`，由 Git 忽略。用于复现的正式记录放入对应的 `results/`、`models/` 或 `archives/`。游戏载入的 C# 源码位于 [EnemyAI/](../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/)。
+
+## 运行历史归档
+
+部分冻结的 ZIP 脚本仍使用 `from native import ...` 等旧模块名。在 `duties/` 工作目录为该次回放创建临时导入目录，然后照包内 README 运行。例如下面从同档安保归档重判哨站结果，与原件逐字节比较。
+
+```sh
+archive_run=$(mktemp -d)
+python3 archives/legacy_imports.py "$archive_run/imports"
+unzip -q archives/crew-opposition-native.zip -d "$archive_run/crew"
+(
+    export PYTHONPATH="$archive_run/imports${PYTHONPATH:+:$PYTHONPATH}"
+    python3 -B "$archive_run/crew/wing.py" "$PWD" report test "$archive_run/crew/test.jsonl" --model "$archive_run/crew/weights.json" > "$archive_run/test.txt"
+)
+cmp "$archive_run/test.txt" "$archive_run/crew/test.txt"
+```
+
+同一组历史命令可共用这个临时导入目录。同档安保包的第七份报告还要给 `linked.py ... report` 传入 `--model "$archive_run/crew/weights.json"`。复采时，将当前研究脚本的目录结构一并带入隔离副本。采集器通过原有的 `duties` 参数选择各自的游戏副本。若包内说明直接调用旧仓库入口 `obstacle_replay.py`，在当前 `duties/` 下运行 `python3 -m perception.obstacle_replay`。
