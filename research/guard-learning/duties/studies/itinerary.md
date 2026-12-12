@@ -19,7 +19,7 @@
 | 两张 DDA 图，单人 | 2048 | 917 | 909 | 1003 | 1003 | 1003 |
 | 两张 DDA 图，双人 | 2048 | 916 | 1297 | 1351 | 1282 | 1086 |
 
-六张迁移图上，单人较正式模型提高 5.49 个百分点，双人低 0.62 个百分点。六图 4,908 个双人通台开局中，完整计划独自找到标记 421 次，只报下一舱独自找到 212 次。小艇双人组较正式模型低 8.74 个百分点。按预设条件，第一版停在地图筛选阶段。复算时用 DutyTraining 的 `itinerary-train` 和 `itinerary-test`，参数依次为 maps.py 导出的地图和权重文件。每个 counts 下标按手写 1、正式 2、四舱 4、单舱 8、静默 16 编码，保留逐开局的配对关系。[冻结参数](itinerary-weights.json) · [逐图结果](itinerary-transfer.jsonl)
+六张迁移图上，单人较正式模型提高 5.49 个百分点，双人低 0.62 个百分点。六图 4,908 个双人通台开局中，完整计划独自找到标记 421 次，只报下一舱独自找到 212 次。小艇双人组较正式模型低 8.74 个百分点。按预设条件，第一版停在地图筛选阶段。复算时用 DutyTraining 的 `itinerary-train` 和 `itinerary-test`，参数依次为 maps.py 导出的地图和权重文件。每个 counts 下标按手写 1、正式 2、四舱 4、单舱 8、静默 16 编码，保留逐开局的配对关系。[冻结参数](../models/itinerary-weights.json) · [逐图结果](../results/patrol/itinerary-transfer.jsonl)
 
 ## 训练报点后的巡舱时间
 
@@ -42,7 +42,7 @@
 
 六张新图通台的双人开局中，三步、四步组兑现了 73,254/78,528 次可核查的第二站（93.28%），每步重选组为 67,887/88,344（76.84%）。只有确实发出第二站、且情景中还剩一步可核查时才计入分母。两组发现次数分别为 3,345/4,908 和 3,149/4,908。统计全部双人开局，延长承诺时间比正式选舱多找到 59 次（+0.96 个百分点），未达到 3 个百分点。单人相对手写只多 155/6,144（+2.52 个百分点），也未过线。两次训练均保持研究状态。
 
-用 `itinerary-duration-train` 和 `itinerary-duration-test` 重跑第二个实验。第二批 counts 的掩码 4 是机制对照完整通报的结果，8 是同方案仅报下一舱，16 是静默，32 是每一步重新选路并完整通报。手写和正式仍为 1 和 2。完全静默时各人使用冻结的单人档位。计数以找到隐藏标记为准。[入选与对照时长](itinerary-duration.json) · [第二批逐图配对结果](itinerary-duration-transfer.jsonl)
+用 `itinerary-duration-train` 和 `itinerary-duration-test` 重跑第二个实验。第二批 counts 的掩码 4 是机制对照完整通报的结果，8 是同方案仅报下一舱，16 是静默，32 是每一步重新选路并完整通报。手写和正式仍为 1 和 2。完全静默时各人使用冻结的单人档位。计数以找到隐藏标记为准。[入选与对照时长](../models/itinerary-duration.json) · [第二批逐图配对结果](../results/patrol/itinerary-duration-transfer.jsonl)
 
 ## 用正式构建校准通信和到舱时间
 
@@ -50,4 +50,4 @@
 
 八局中有五局的第一帧出现一次发出计数超过对方实收，此后差额保持不变。源码中，尚未初始化舱图的接收方会提前返回，而发送方已将该次调用计入发送。因此校准以角色的实收计数为准。定时采样辨认出 33 段已观察到结果或至少有两秒观察窗的相邻目的舱指令，24 段采样到抵达，只有 14 段在两秒内到达。从半秒采样推算的时间可能漏掉短暂经过；模拟器原先按每两秒必达下一舱推进。
 
-在本目录执行 `python3 -B itinerary_native.py report itinerary-native.jsonl.gz` 可从八条原始记录复算，无需启动专服。[专服逐帧及半秒采样](itinerary-native.jsonl.gz)
+在训练器目录（`research/guard-learning/duties`）执行 `python3 -B itinerary_native.py report results/patrol/itinerary-native.jsonl.gz` 可从八条原始记录复算，无需启动专服。[专服逐帧及半秒采样](../results/patrol/itinerary-native.jsonl.gz)

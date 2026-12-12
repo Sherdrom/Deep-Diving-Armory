@@ -246,7 +246,7 @@ def route_outcomes(rows, ticks, executor):
 
 
 if __name__ == "__main__":
-    with ZipFile(HERE/"obstacle-dedicated.zip") as evidence:
+    with ZipFile(HERE/"archives/obstacle-dedicated.zip") as evidence:
         verify_authored([json.loads(line) for line in evidence.read("authored/mapglass.jsonl").splitlines()])
         release, radio = ([json.loads(line) for line in evidence.read(file).splitlines()]
                           for file in ("release.jsonl", "radio.jsonl"))

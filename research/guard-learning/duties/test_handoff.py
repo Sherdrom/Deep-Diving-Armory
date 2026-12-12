@@ -24,7 +24,7 @@ class HandoffTests(unittest.TestCase):
             required_defenders({"missionCast": {"entrant": {}}}, ids)
 
     def test_encounter_judge_rejects_truncated_and_duplicate_samples(self):
-        row = rows_at(Path(__file__).with_name("handoff-transfer.jsonl"))[0]
+        row = rows_at(Path(__file__).parent / "results/patrol/handoff-transfer.jsonl")[0]
         verify_encounter(row, row["fixture"])
         with self.assertRaises(ValueError):
             verify_encounter(dict(row, trace=row["trace"][:1], end=None), row["fixture"])
@@ -64,7 +64,7 @@ class HandoffTests(unittest.TestCase):
             all_rules[key] = min(all_rules.get(key, (float("inf"), ())), (sum(map(abs, w)), w))
         self.assertEqual(joint_policies(), all_rules)
 
-        records = rows_at(Path(__file__).with_name("handoff-train.jsonl"))
+        records = rows_at(Path(__file__).parent / "results/patrol/handoff-train.jsonl")
         groups = training_groups(records)
         weights = [w for _,w in all_rules.values()]
         for share in (0,65,100):

@@ -57,7 +57,7 @@ def sides():
 
 def report():
     side = sides()
-    rows = [json.loads(line) for line in (HERE / "route-confirmation.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in (HERE / "results/patrol/route-confirmation.jsonl").read_text().splitlines()]
     rows = [r for r in rows if r["seed"] % 3 == 0 and r["arm"] in ("adaptive","follow")]
     counts = Counter()
     outcomes = {}

@@ -83,7 +83,7 @@ def verify(rows, campaign, faction="ghost"):
 
 
 if __name__ == "__main__":
-    with ZipFile(Path(__file__).with_name("contract-waves.zip")) as data:
+    with ZipFile(Path(__file__).parent / "archives/contract-waves.zip") as data:
         manifest = json.loads(data.read("manifest.json"))
         assert manifest["coop"]["game"] == manifest["campaign"]["game"] == manifest["grizzlies"]["game"]
         for mode, campaign, faction in (("coop", False, "ghost"), ("campaign", True, "ghost"),

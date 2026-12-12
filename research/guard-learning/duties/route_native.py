@@ -117,8 +117,8 @@ def episode(m, seed, arm, contract=False, squad_model=None, prepare_fixture=None
         if arm != "rule":
             for seat, hunter in enumerate(hunters):
                 policy = ("adaptive" if seat == 0 else "follow") if assignment == "mixed" else assignment
-                setting = (HERE / "arrival-v5.b64").read_text().strip() if policy == "v5" else policy
-                values = json.loads((HERE/"traversal-v7.json").read_text()) if policy == "adaptive" else None
+                setting = (HERE / "models/arrival-v5.b64").read_text().strip() if policy == "v5" else policy
+                values = json.loads((HERE/"models/traversal-v7.json").read_text()) if policy == "adaptive" else None
                 reply=m.command(f"ddaai duty {hunter} auto {setting}")
                 if arm == "route" and "role=hunter" not in reply:
                     reply=m.command(f"ddaai duty {hunter} auto on")

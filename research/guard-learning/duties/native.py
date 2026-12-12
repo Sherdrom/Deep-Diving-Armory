@@ -381,7 +381,7 @@ def smoke(kind):
             m.step(120)
             assignment = expect(f"ddaai duty {hunter}", "role=hunter ")
             if setting == "adaptive":
-                policy = json.loads((HERE / "traversal-v7.json").read_text())
+                policy = json.loads((HERE / "models/traversal-v7.json").read_text())
                 observed = re.search(r"route=(\d+) context=(\d+)", assignment)
                 if not observed or int(observed[1]) != (7 if policy[int(observed[2])] > 0 else 6):
                     raise RuntimeError(assignment)
