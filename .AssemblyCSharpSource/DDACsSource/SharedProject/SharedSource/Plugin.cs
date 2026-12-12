@@ -18,13 +18,15 @@ public sealed class Plugin : IBarotraumaPlugin
         var components = PluginServiceProvider.GetService<IItemComponentRegistrar>();
         components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading));
         Network.RegisterNetworkHeaders<NetworkHeader>();
-        DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
+        // DLCMobileBase 已停用（暂时用不到）：源码目录在 SharedProject.projitems 中排除编译，恢复时两处一起改。
+        // DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
         hooks.RegisterHook<PluginRoundEndedDelegate>(RoundEnded);
         hooks.RegisterHook<PluginRoundStartedDelegate>(RoundStarted);
         ProjectilePatches.Install(patches.GetHarmony());
         NoProjectileConsume.Install(patches.GetHarmony());
         DDA.AmmoLoading.Plugin.Init(patches.GetHarmony(), Package);
         DeepSlotExpanded.DeepSlotExpandedPlugin.Init(patches.GetHarmony());
+        HeadshotOnly.HeadshotOnlyPatch.Install(patches.GetHarmony());
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerUI.Update);
@@ -50,7 +52,8 @@ public sealed class Plugin : IBarotraumaPlugin
         PatchOptionalMods();
 #endif
         patches.PatchAll();
-        DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
+        // DLCMobileBase 已停用（暂时用不到）。
+        // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
     }
 
@@ -81,7 +84,8 @@ public sealed class Plugin : IBarotraumaPlugin
         FriendlyFireProjectile.ClearRound();
         ContractNoHighPenetration.ClearRound();
         DeepSlotExpanded.DeepSlotExpandedPlugin.ClearRound();
-        DLCMobileBase.DLCMobileBasePlugin.ClearRound();
+        // DLCMobileBase 已停用（暂时用不到）。
+        // DLCMobileBase.DLCMobileBasePlugin.ClearRound();
 #if CLIENT
         MoreInformationDisplay.Patch_TooltipShiftRefresh.ClearRound();
         DeepVisionPatch.DeepVisionPatch.ClearRound();
@@ -102,7 +106,8 @@ public sealed class Plugin : IBarotraumaPlugin
         ClearRound();
         DeepSlotExpanded.SlotRegistry.ClearForReload();
         DDA.AmmoLoading.Plugin.Dispose();
-        DLCMobileBase.DLCMobileBasePlugin.Dispose();
+        // DLCMobileBase 已停用（暂时用不到）。
+        // DLCMobileBase.DLCMobileBasePlugin.Dispose();
 #if CLIENT
         DeepVisionPatch.DeepVisionPatch.RemoveActions();
         PluginSettings.Clear();

@@ -1,3 +1,7 @@
+-- 已由 C# 插件接管：SharedProject/SharedSource/HeadshotOnly/（HeadshotOnlyPatch + HeadshotOnlyRule）。
+-- 保留此文件用于回退参考，禁止重复执行。
+do return end
+
 local DEADLY_AFFLICTIONS = {
 	deep_headshot_deadly = true,
 	deep_headshot_deadly_irresistible = true,
