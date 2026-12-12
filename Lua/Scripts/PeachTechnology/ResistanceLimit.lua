@@ -1,3 +1,7 @@
+-- 已由 C# 插件接管：SharedProject/SharedSource/ResistanceLimit/（ResistanceLimitPatch + ResistanceLimitRule）。
+-- 保留此文件用于回退参考，禁止重复执行。
+do return end
+
 -- ============================================================
 -- ResistanceLimit - Enemy job characters bypass affliction resistance
 -- When a human with job deep_securityofficer_enemy or

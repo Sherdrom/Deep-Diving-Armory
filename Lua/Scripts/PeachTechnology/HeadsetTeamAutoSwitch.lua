@@ -1,3 +1,7 @@
+-- 已由 C# 插件接管：SharedProject/SharedSource/HeadsetTeamAutoSwitch/（HeadsetTeamAutoSwitchPatch）。
+-- 保留此文件用于回退参考，禁止重复执行。
+do return end
+
 -- HeadsetTeamAutoSwitch.lua
 -- 装备耳机时, 自动将耳机的频道阵营切换为佩戴者所在阵营
 -- (适用于原版耳机与本 mod 耳机: gssh01_headset / m32_headset / walker_headset 等,

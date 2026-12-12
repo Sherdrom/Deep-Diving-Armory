@@ -27,6 +27,11 @@ public sealed class Plugin : IBarotraumaPlugin
         DDA.AmmoLoading.Plugin.Init(patches.GetHarmony(), Package);
         DeepSlotExpanded.DeepSlotExpandedPlugin.Init(patches.GetHarmony());
         HeadshotOnly.HeadshotOnlyPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/PeachTechnology (the Lua side is disabled with "do return end").
+        NoCollisionHoldable.NoCollisionHoldablePatch.Install(patches.GetHarmony());
+        Hs3000ExoskeletonLock.Hs3000ExoskeletonLockPatch.Install(patches.GetHarmony());
+        ResistanceLimit.ResistanceLimitPatch.Install(patches.GetHarmony());
+        HeadsetTeamAutoSwitch.HeadsetTeamAutoSwitchPatch.Install(patches.GetHarmony());
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerUI.Update);
@@ -52,6 +57,8 @@ public sealed class Plugin : IBarotraumaPlugin
         PatchOptionalMods();
 #endif
         patches.PatchAll();
+        // 内容（重新）加载完成后刷新 HeadshotOnly 的 Prefab 缓存，热路径只剩整数比较。
+        HeadshotOnly.HeadshotOnlyPatch.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -84,6 +91,8 @@ public sealed class Plugin : IBarotraumaPlugin
         FriendlyFireProjectile.ClearRound();
         ContractNoHighPenetration.ClearRound();
         DeepSlotExpanded.DeepSlotExpandedPlugin.ClearRound();
+        // Attack windows are keyed by Character.ID; clear them so ids cannot go stale.
+        ResistanceLimit.ResistanceLimitPatch.Clear();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();
 #if CLIENT

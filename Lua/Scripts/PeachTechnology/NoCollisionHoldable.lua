@@ -1,3 +1,7 @@
+-- 已由 C# 插件接管：SharedProject/SharedSource/NoCollisionHoldable/（NoCollisionHoldablePatch）。
+-- 保留此文件用于回退参考，禁止重复执行。
+do return end
+
 local DEBUG = false
 
 local function log(...)
