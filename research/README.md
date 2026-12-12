@@ -4,7 +4,7 @@
 
 | 想找什么 | 从哪里看 |
 | --- | --- |
-| 最早的 N8 失去视野实验、上下文老虎机、原始训练和留出数据 | [首次决策实验](guard-learning/README.md) |
+| 最早的 N8 失去视野实验、上下文老虎机、原始训练和留出数据 | [首次决策实验](guard-learning/post_contact/README.md) |
 | 哨站、追猎、普通驻军的职责与服务端指令，历次实验与运行命令 | [任务职责实验总览](guard-learning/duties/README.md) |
 | 独立地图上的双人巡舱、专服通信和实际到舱时间 | [巡舱计划实验](guard-learning/duties/studies/itinerary.md) |
 | 与主动手写 AI 相比的任务胜率、安保陪练与配对装备 | [同档安保对抗](guard-learning/duties/studies/crew-opposition.md) |
@@ -31,7 +31,7 @@
 | [archives/](guard-learning/duties/archives/) | 成套专服证据。按包内说明提取原始记录、构建指纹、复算脚本或专用夹具 |
 | [patches/](guard-learning/duties/patches/) | 可重建历史实验构建的独立补丁 |
 
-早期 N8 实验的两个脚本在 [post_contact/](guard-learning/post_contact/)，权重、两份 JSONL 与其说明在上一级。临时训练输出可写入研究目录下的 `runs/`，由 Git 忽略。用于复现的正式记录放入对应的 `results/`、`models/` 或 `archives/`。游戏载入的 C# 源码位于 [EnemyAI/](../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/)。
+早期 N8 实验的脚本、训练数据、留出数据、冻结权重和复现说明都在 [post_contact/](guard-learning/post_contact/)。临时训练输出可写入研究目录下的 `runs/`，由 Git 忽略。用于复现的正式记录放入对应的 `results/`、`models/` 或 `archives/`。游戏载入的 C# 源码位于 [EnemyAI/](../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/)。
 
 ## 运行历史归档
 
