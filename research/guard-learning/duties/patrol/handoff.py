@@ -410,7 +410,10 @@ def required_defenders(f, ids):
     return [ids[index] for role, index in seats.items() if role in cast]
 
 
-def verify_encounter(r,f):
+def verify_encounter(r,f,*,observation_limit=1800):
+    """Default to a full task. Only explicit short diagnostics can end at ten seconds."""
+    if observation_limit not in (600,1800):
+        raise ValueError("Unknown encounter observation limit")
     seed = r["seed"]
     if r["fixture"] != f or (r["entrantRoom"],r["exit"],r["kit"]) != encounter_fixture(seed,f):
         raise ValueError("Invalid native encounter fixture")
@@ -430,7 +433,7 @@ def verify_encounter(r,f):
         raise ValueError("Required garrison differs from the mission fixture")
     judge=Judge(entrants,required,zone)
     ticks = [tick for tick,_ in r["trace"]]
-    if (not ticks or ticks[0] != 0 or ticks[-1] > 1800 or ticks != sorted(set(ticks))
+    if (not ticks or ticks[0] != 0 or ticks[-1] > observation_limit or ticks != sorted(set(ticks))
             or any(tick % 30 for tick in ticks) or r["end"] not in ("wipe","withdraw","cleared","draw")):
         raise ValueError("Incomplete native encounter or invalid clock")
     snapshots={t:{int(k):v for k,v in state.items()} for t,state in r["trace"]}
@@ -446,7 +449,7 @@ def verify_encounter(r,f):
         if tick in snapshots:
             state=snapshots[tick]
         credit |= any((state[i]["down"] or state[i]["dead"]) and state[i]["lastattacker"] == hunter for i in entrants)
-        end=judge.update(state,tick,last=tick==1800)
+        end=judge.update(state,tick,last=tick==observation_limit)
         if end and tick!=last:
             raise ValueError("Encounter continued past its terminal state")
     if end!=r["end"] or credit!=r["hunterCredit"]:

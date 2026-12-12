@@ -1,0 +1,149 @@
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedItems.props
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedItems.props
+@@ -5,6 +5,8 @@
+     <Version>0.5.197</Version>
+   </PropertyGroup>
+   <ItemGroup>
++    <Compile Include="$(MSBuildThisFileDirectory)../../../research/guard-learning/duties/training/ItineraryPatrol.cs" />
++    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../../research/guard-learning/duties/models/patrol-clock.json" LogicalName="DDA.ClockWeights" />
+     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../../research/guard-learning/duties/models/arrival-v5.b64" LogicalName="DDA.MissionDutyWeights" />
+     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../../research/guard-learning/duties/route-v6.json" LogicalName="DDA.HunterPatrolWeights" />
+     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../../research/guard-learning/duties/models/traversal-v7.json" LogicalName="DDA.HunterTraversalWeights" />
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardDutyController.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardDutyController.cs
+@@ -5,7 +5,7 @@
+     HandoffPolicy? handoff = null)
+ {
+     internal readonly GuardHandoff? Relay = handoff == null ? null : new(actor, hunter, handoff);
+-    internal readonly HunterPatrol? Route = hunter && style != PatrolStyle.Original ? new(actor,style) : null;
++    internal readonly HunterPatrol? Route = (hunter && style != PatrolStyle.Original || style == PatrolStyle.Clock) ? new(actor,style) : null;
+     private readonly Hull? home = actor.CurrentHull;
+     internal readonly GuardPlace Post = GuardPlace.At(actor.Submarine, actor.WorldPosition);
+     private readonly Dictionary<Hull, double> visited = new();
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSystem.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSystem.cs
+@@ -313,7 +313,7 @@
+         if (recipient.Duty?.Relay == origin && Radio(from) is { } sender && Radio(to)?.CanReceive(sender) == true)
+             origin.Checked(number);
+     }
+-    internal static int ReportPatrol(Character from, Hull room, Hull? destination, double time)
++    internal static int ReportPatrol(Character from, Hull room, Hull? destination, double time, int[]? intent = null)
+     {
+         var sender = Radio(from);
+         int delivered = 0;
+@@ -325,7 +325,7 @@
+                 c.Submarine != from.Submarine || !SameSquad(from,c)) continue;
+             bool inSight = c.CurrentHull == room && GuardSenses.CanSee(c,from);
+             if (!inSight && (sender == null || Radio(c)?.CanReceive(sender) != true)) continue;
+-            route?.Receive(room,destination,time);
++            route?.Receive(room,destination,time,intent);
+             if (stationListener) guard.Station!.ReceivePatrol(room,destination,time);
+             delivered++;
+         }
+@@ -534,6 +534,13 @@
+         if (args is [_, _, "off"]) { g.DutyDisabled = true; g.EnableBreach(false); g.Duty = null; g.AssignStation(null); DebugConsole.NewMessage("DDADUTY off"); return; }
+         if (args is [_, _, var role, var policy] && c.CurrentHull != null)
+         {
++            bool clock = policy is "clockpatrol" or "clockfollow";
++            if (clock)
++            {
++                if (GameMain.GameSession?.GameMode?.Preset != GameModePreset.Sandbox ||
++                    GameMain.Server is not { ConnectedClients.Count: 0 } || role is not ("outpost" or "hunter")) return;
++                policy = policy == "clockpatrol" ? "patrol" : "follow";
++            }
+             bool timeBids = role == "outpost" && policy == "eta";
+             if (timeBids) policy = "station";
+             int cadence = 0;
+@@ -563,7 +570,7 @@
+                 g.Trial = null;
+                 g.DutyDisabled = false;
+                 g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps,timeBids) : null);
+-                g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
++                g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 8 ? (clock ? PatrolStyle.Clock : Style(policy)) : PatrolStyle.Original,
+                     g.Policy.Tier >= 8 ? HandoffPolicy.Parse(policy) : null);
+                 DebugConsole.NewMessage((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());
+                 return;
+--- a/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/HunterPatrol.cs
++++ b/.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/HunterPatrol.cs
+@@ -1,16 +1,21 @@
+ namespace DDA.EnemyAI;
+
+-internal enum PatrolStyle { Original, Coordinated, Survey, Learned }
++internal enum PatrolStyle { Original, Coordinated, Survey, Learned, Clock }
+
+ internal sealed class HunterPatrol
+ {
+     private readonly Character actor;
+     private readonly Submarine? assignedBoat;
+-    private readonly bool survey;
++    private readonly bool survey, clock;
++    private static readonly float[] clockWeights = LoadWeights("DDA.ClockWeights",6);
++    private ItineraryPatrol? planner;
++    private int[] intent = [];
++    private int plans, reports;
+     private readonly int initialContext;
+     internal HunterPatrol(Character actor, PatrolStyle style)
+     {
+         this.actor = actor;
++        clock = style == PatrolStyle.Clock;
+         assignedBoat = actor.CurrentHull?.Submarine;
+         initialContext = Context(actor);
+         survey = style == PatrolStyle.Survey || style == PatrolStyle.Learned && traversal.Value[initialContext] > 0;
+@@ -114,12 +119,17 @@
+     internal bool CanPlan => room >= 0;
+     internal bool RunInTransit => survey && CanPlan;
+     internal Vector2? Goal => destination >= 0 ? map!.Goals[destination].WorldPosition : null;
+-    internal string Describe() => $" route={(survey ? 7 : 6)} context={initialContext} received={received} sent={broadcasts} surveys={surveys}";
+-
+-    internal void Receive(Hull from, Hull? goal, double time)
++    internal string Describe() => $" route={(clock ? 10 : survey ? 7 : 6)} plans={plans} paths={reports} context={initialContext} received={received} sent={broadcasts} surveys={surveys}";
++
++    internal void Receive(Hull from, Hull? goal, double time, int[]? plan)
+     {
+         if (map == null || !map.Index.TryGetValue(from,out int i)) return;
+         memory!.Receive(i, goal != null && map.Index.TryGetValue(goal,out int j) ? j : -1,time);
++        if (planner != null && plan is { Length: > 0 })
++        {
++            planner.Receive(i,plan,plan.Length,(int)(time/2));
++            reports++;
++        }
+         received++;
+     }
+
+@@ -137,6 +147,11 @@
+         if (here != room && destination >= 0) deadline = now + 6;
+         room = here;
+         memory!.Visit(room,now);
++        if (clock)
++        {
++            planner ??= new ItineraryPatrol(new ItineraryMap(map.Links),map.Distance,room,actor.ID,clockWeights);
++            planner.Visit(room,(int)(now/2));
++        }
+     }
+
+     internal void Broadcast(bool patrolling, double now)
+@@ -146,7 +161,8 @@
+         nextBroadcast = now+1;
+         lastRoom = room;
+         lastDest = destination;
+-        broadcasts += GuardSystem.ReportPatrol(actor,map!.Rooms[room],destination < 0 ? null : map.Rooms[destination],now);
++        broadcasts += GuardSystem.ReportPatrol(actor,map!.Rooms[room],destination < 0 ? null : map.Rooms[destination],now,
++            clock && destination >= 0 ? intent : null);
+     }
+
+     internal Hull? Choose(double now)
+@@ -155,7 +171,13 @@
+         if (destination >= 0 && (destination != room || survey && !AtWaypoint()) && now < deadline)
+             return map!.Rooms[destination];
+         if (destination >= 0 && now >= deadline) memory!.Visit(destination,now);
+-        destination = memory!.Choose(room,map!.Links,map.Distance,now,actor.ID,weights);
++        if (planner != null)
++        {
++            intent = planner.Plan(room,(int)(now/2));
++            destination = intent.Length > 0 ? intent[0] : -1;
++            plans++;
++        }
++        else destination = memory!.Choose(room,map!.Links,map.Distance,now,actor.ID,weights);
+         deadline = now+6;
+         return destination < 0 ? null : map.Rooms[destination];
+     }

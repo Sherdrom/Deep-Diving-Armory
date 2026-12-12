@@ -63,29 +63,38 @@ internal static partial class RouteTraining
         return new(found, announced, kept);
     }
 
-    private static double Discovery(Case[] cases, float[] weights) =>
+    private static double Discovery(Case[] cases, float[] weights, Move[]? clock) =>
         cases.Average(c =>
         {
-            int found = FindWithPlans(c, weights, ItineraryMap.Steps);
+            int found = clock == null ? FindWithPlans(c, weights, ItineraryMap.Steps)
+                : TimedSearch(c, clock, true, weights, ItineraryMap.Steps);
             return found < c.Token.Length ? 1 - .01 * found : 0;
         });
 
-    private static void FitPlans(Dictionary<string,Dictionary<string,int[][]>> maps, string path)
+    private static void FitPlans(Dictionary<string,Dictionary<string,int[][]>> maps, string path,
+        Move[]? clock = null, Move[]? slow = null)
     {
         if (File.Exists(path)) throw new IOException("Use a new candidate model path.");
-        var random = new Random(17409);
-        var validation = Cases(maps["validation"], 774051, 160, mixRanges:true);
-        var selected = new[] { new float[6] };
+        double Score(Case[] cases, float[] weights)
+        {
+            double first = Discovery(cases, weights, clock);
+            return slow == null ? first : (first + Discovery(cases, weights, slow))/2;
+        }
+        var random = new Random(clock == null ? 17409 : slow == null ? 18169 : 18624);
+        var validation = clock == null ? Cases(maps["validation"], 774051, 160, mixRanges:true)
+            : Cases(maps["validation"], slow == null ? 1816901 : 1862401, 1024, mixRanges:true);
+        var selected = new[] { new float[slow == null ? 6 : 7] };
         var best = selected[0];
-        double maximum = Discovery(validation, best);
+        double maximum = Score(validation, best);
         for (int generation = 0; generation < 8; generation++)
         {
-            var train = Cases(maps["train"], 1747200 + generation * 31, 56, mixRanges:true);
+            var train = clock == null ? Cases(maps["train"], 1747200 + generation * 31, 56, mixRanges:true)
+                : Cases(maps["train"], (slow == null ? 1817000 : 1862500) + generation * 31, 256, mixRanges:true);
             var population = new float[24][];
             for (int i = 0; i < population.Length; i++)
             {
                 var parent = selected[i % selected.Length];
-                var w = new float[6];
+                var w = new float[parent.Length];
                 for (int j = 0; j < w.Length; j++)
                     w[j] = i < selected.Length ? parent[j] : i >= 20 ? (float)(6 * random.NextDouble() - 3)
                         : parent[j] + (float)((random.NextDouble() * 2 - 1) * (generation == 0 ? 3 : 1));
@@ -93,12 +102,12 @@ internal static partial class RouteTraining
             }
             var scores = new double[population.Length];
             Parallel.For(0, population.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 },
-                i => scores[i] = Discovery(train, population[i]));
+                i => scores[i] = Score(train, population[i]));
             selected = Enumerable.Range(0, population.Length).OrderByDescending(i => scores[i])
                 .Take(4).Select(i => population[i]).ToArray();
             foreach (var candidate in selected)
             {
-                double score = Discovery(validation, candidate);
+                double score = Score(validation, candidate);
                 if (score > maximum) { maximum = score; best = candidate; }
             }
         }

@@ -2,11 +2,30 @@ using System.Buffers.Binary;
 using System.Text.Json;
 using DDA.EnemyAI;
 
-if (args.Length != 3 || args[0] is not ("train" or "refine" or "evaluate" or "confirm" or "squad" or "audit" or "mission" or "final" or "paired" or "replicate" or "arrival" or "transfer" or "route-train" or "route-test" or "search-train" or "search-test" or "room-train" or "room-test" or "itinerary-train" or "itinerary-test" or "itinerary-duration-train" or "itinerary-duration-test"))
-    throw new ArgumentException("Choose train|refine|squad|mission|arrival|evaluate|confirm|audit|final|paired|replicate|transfer|route-train|route-test|search-train|search-test|room-train|room-test|itinerary-train|itinerary-test|itinerary-duration-train|itinerary-duration-test and provide ROOM_GRAPHS.json MODEL.");
+bool timed = args.Length > 0 && args[0] is "clock-train" or "clock-test"
+    or "recovery-train" or "recovery-test" or "recovery-stress"
+    or "coverage-train" or "coverage-test" or "coverage-bound" or "coverage-fork"
+    or "coverage-window" or "coverage-confirm" or "coverage-openings" or "coverage-delivery"
+    or "coverage-order-fit" or "coverage-order-test" or "coverage-departure" or "coverage-retry" or "coverage-origin" or "coverage-onset";
+if (args.Length != (timed ? 4 : 3) || !timed && args[0] is not
+    ("train" or "refine" or "evaluate" or "confirm" or "squad" or "audit" or "mission" or "final" or "paired"
+    or "replicate" or "arrival" or "transfer" or "route-train" or "route-test" or "search-train" or "search-test"
+    or "room-train" or "room-test" or "itinerary-train" or "itinerary-test" or "itinerary-duration-train" or "itinerary-duration-test"))
+    throw new ArgumentException("Choose a training or evaluation command and provide ROOM_GRAPHS.json MODEL. "
+        + "For clock commands supply patrol-durations.json, for recovery or coverage commands supply patrol-moves.json.");
 var maps = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, int[][]>>>(File.ReadAllText(args[1]))!;
 if (maps.Values.SelectMany(x => x.Keys).Distinct().Count() != maps.Sum(x => x.Value.Count))
     throw new InvalidDataException("Layout splits overlap.");
+if (timed && args[0].StartsWith("coverage-"))
+{
+    RouteTraining.CoverageExperiment(args[0], maps, args[2], args[3]);
+    return;
+}
+if (timed)
+{
+    RouteTraining.ClockExperiment(args[0], maps, args[2], args[3]);
+    return;
+}
 if (args[0] is "itinerary-duration-train" or "itinerary-duration-test")
 {
     RouteTraining.Commitments(args[0], maps, args[2]);

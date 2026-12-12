@@ -1,0 +1,8 @@
+{"split":"validation","name":"deep_close_combat_3","profile":"regular","n":1638,"id":0,"joint":[270,0,0,0,0,81,0,0,0,0,53,0,0,0,0,1234],"expected":[1309.532333854923,1290.394952096638],"changed":[0,0]}
+{"split":"validation","name":"deep_close_combat_3","profile":"regular","n":1638,"id":14,"joint":[249,7,0,0,21,74,0,0,0,0,47,19,0,0,6,1215],"expected":[1308.7110098013652,1290.394952096638],"changed":[369,0]}
+{"split":"validation","name":"deep_close_combat_3","profile":"slow","n":1638,"id":0,"joint":[400,0,0,0,0,62,0,0,0,0,67,0,0,0,0,1109],"expected":[1171.831475408739,1175.1560363558108],"changed":[0,0]}
+{"split":"validation","name":"deep_close_combat_3","profile":"slow","n":1638,"id":14,"joint":[385,4,0,0,15,58,0,0,0,0,58,13,0,0,9,1096],"expected":[1170.4946880034083,1175.1560363558108],"changed":[275,0]}
+{"split":"validation","name":"deep_raate_fight","profile":"regular","n":1638,"id":0,"joint":[1030,0,0,0,0,36,0,0,0,0,37,0,0,0,0,535],"expected":[558.9396660093128,550.6099642078279],"changed":[0,0]}
+{"split":"validation","name":"deep_raate_fight","profile":"regular","n":1638,"id":14,"joint":[1027,4,0,0,3,32,0,0,0,0,34,5,0,0,3,530],"expected":[558.3870356146142,550.6099642078279],"changed":[76,0]}
+{"split":"validation","name":"deep_raate_fight","profile":"slow","n":1638,"id":0,"joint":[1166,0,0,0,0,26,0,0,0,0,21,0,0,0,0,425],"expected":[443.3611468917894,441.85787060179126],"changed":[0,0]}
+{"split":"validation","name":"deep_raate_fight","profile":"slow","n":1638,"id":14,"joint":[1163,3,0,0,3,23,0,0,0,0,20,1,0,0,1,424],"expected":[443.59385094081586,441.85787060179126],"changed":[52,0]}

@@ -1,0 +1,12 @@
+{"profile":"regular","name":"Berilia","n":818,"early":[0,1493,0,750,555,966],"late":[384,1378,367,413,629,688],"forecast":[107,133],"confirmed":[55,54],"paired":[546,10,4,1,0,3,8,246]}
+{"profile":"slow","name":"Berilia","n":818,"early":[0,1735,0,446,532,470],"late":[444,1517,254,249,609,286],"forecast":[74,84],"confirmed":[34,25],"paired":[626,2,1,0,0,3,2,184]}
+{"profile":"regular","name":"Remora","n":818,"early":[0,1493,0,469,644,1158],"late":[384,1378,367,345,641,744],"forecast":[108,125],"confirmed":[66,54],"paired":[496,9,1,0,0,3,8,301]}
+{"profile":"slow","name":"Remora","n":818,"early":[0,1735,0,232,642,574],"late":[444,1517,254,130,683,331],"forecast":[74,101],"confirmed":[35,36],"paired":[575,5,2,1,0,3,2,230]}
+{"profile":"regular","name":"Barsuk","n":818,"early":[0,1493,0,849,489,933],"late":[384,1378,367,614,559,557],"forecast":[108,174],"confirmed":[69,95],"paired":[317,7,7,0,0,7,6,474]}
+{"profile":"slow","name":"Barsuk","n":818,"early":[0,1735,0,429,530,489],"late":[444,1517,254,389,489,266],"forecast":[88,75],"confirmed":[40,45],"paired":[396,3,4,0,0,2,3,410]}
+{"profile":"regular","name":"Camel","n":818,"early":[0,1493,0,432,665,1174],"late":[384,1378,367,416,619,695],"forecast":[73,121],"confirmed":[57,54],"paired":[492,7,1,0,0,5,2,311]}
+{"profile":"slow","name":"Camel","n":818,"early":[0,1735,0,265,627,556],"late":[444,1517,254,160,658,326],"forecast":[67,91],"confirmed":[33,37],"paired":[550,3,5,0,0,1,3,256]}
+{"profile":"regular","name":"Herja","n":818,"early":[0,1493,0,609,592,1070],"late":[384,1378,367,520,588,622],"forecast":[99,129],"confirmed":[63,49],"paired":[422,5,2,1,0,9,0,379]}
+{"profile":"slow","name":"Herja","n":818,"early":[0,1735,0,327,586,535],"late":[444,1517,254,255,599,290],"forecast":[91,105],"confirmed":[41,42],"paired":[493,2,0,0,0,3,6,314]}
+{"profile":"regular","name":"Winterhalter","n":818,"early":[0,1493,0,611,591,1069],"late":[384,1378,367,446,619,665],"forecast":[63,143],"confirmed":[33,61],"paired":[460,5,3,0,1,6,6,337]}
+{"profile":"slow","name":"Winterhalter","n":818,"early":[0,1735,0,341,584,523],"late":[444,1517,254,249,601,294],"forecast":[74,74],"confirmed":[17,24],"paired":[524,4,4,0,0,0,4,282]}

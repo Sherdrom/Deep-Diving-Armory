@@ -14,6 +14,7 @@ from xml.etree import ElementTree
 
 from harness.native import HERE, MCP, MOD, ROOMS, close, native_states, start
 from harness.maps import rooms
+from harness import opening_queue
 from patrol.fit_squad import duo_seeds, select_arm, wide_start
 
 HORIZON = 1800
@@ -224,11 +225,55 @@ def report(rows, first, count, arms, stride=1, seeds=None):
         print(arm,sum(r["win"] for r in sample),"/",len(sample),Counter((r["fixture"]["hunters"],r["win"]) for r in sample))
 
 
+def collect_queue(args,schedule,digest,model_hash,squad_model):
+    maps = {name:hashlib.sha256((MOD/"sub"/(name+".sub")).read_bytes()).hexdigest()
+            for name in ROOMS}
+    protocol = dict(build=digest,model=model_hash,maps=maps,contract=args.contract,
+                    script=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+    fixtures = {}
+    def verify(row):
+        seed = row["seed"]
+        if seed not in fixtures:
+            fixtures[seed] = opening(seed)
+        if (row["build"]!=digest or row["fixture"]!=fixtures[seed]
+                or ("at90" in row)!=args.contract
+                or row.get("squadModel")!=(model_hash if row["arm"]=="squad" else None)):
+            raise ValueError("Unexpected queued build, opening, duration or model")
+    m,owned,rounds = None,False,0
+    def play(seed,arm,group_size):
+        nonlocal m,owned,rounds
+        if m is None:
+            m = TrialServer(MOD.parent/"BarotraumaMCP/MCPHost/BarotraumaMCPHost.dll")
+            if m.call("game_status").get("running"):
+                raise RuntimeError("Dedicated test requires its own server")
+            m.call("launch_game",wait_ready_seconds=60)
+            owned = True
+        elif group_size and rounds and rounds+group_size>6:
+            m.recycle()
+            rounds = 0
+        start_time = time.monotonic()
+        row = episode(m,seed,arm,args.contract,squad_model)
+        row.update(build=digest,wall=time.monotonic()-start_time)
+        if arm=="squad":
+            row["squadModel"] = model_hash
+        rounds += 1
+        print(args.queue_worker,seed,arm,row["ticks"],flush=True)
+        return row
+    try:
+        partial = opening_queue.collect(args.out,args.queue_worker,schedule,protocol,play,verify=verify)
+        if partial:
+            print("Partial groups at this instant",partial,flush=True)
+    finally:
+        if m is not None:
+            close(m,owned)
+
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--start",type=int,required=True)
     ap.add_argument("--count",type=int,required=True)
     ap.add_argument("--out",type=Path,required=True)
+    ap.add_argument("--queue-worker",help="Local POSIX worker name. All isolated workers use the same --out.")
     ap.add_argument("--arms",nargs="+",choices=["route","survey","adaptive","v5","rule","follow","mixed","squad"],default=["rule","route"])
     ap.add_argument("--duos", action="store_true", help="Sample only balanced two-hunter openings.")
     ap.add_argument("--squad-model", type=Path, help="Frozen second-hunter assignment values for the squad arm.")
@@ -236,6 +281,12 @@ def main():
     ap.add_argument("--contract",action="store_true",help="Record both 30s and 90s endpoints of the same encounter.")
     ap.add_argument("--active-control",action="store_true",help="Include scripted clue-following patrol on every third confirmation seed.")
     args=ap.parse_args()
+    if args.queue_worker is not None and args.report:
+        ap.error("Run --report after all queue workers exit, without --queue-worker")
+    output = args.out.resolve()
+    queued = output.with_name(output.name+".queue").exists()
+    if queued and not args.report and args.queue_worker is None:
+        ap.error("Resume this output with --queue-worker")
     if args.active_control and (args.duos or args.start!=3600 or args.count!=96 or args.arms!=["rule","adaptive"]):
         ap.error("The additional active control uses the frozen 96-pair confirmation schedule")
     if bool(args.squad_model) != ("squad" in args.arms) or ({"mixed", "squad"} & set(args.arms) and not args.duos):
@@ -243,7 +294,9 @@ def main():
     model_bytes = args.squad_model.read_bytes() if args.squad_model else None
     squad_model = json.loads(model_bytes) if model_bytes else None
     model_hash = hashlib.sha256(model_bytes).hexdigest() if model_bytes else None
-    rows=[json.loads(l) for l in args.out.read_text().splitlines()] if args.out.exists() else []
+    rows = []
+    if args.queue_worker is None and args.out.exists():
+        rows = [json.loads(l) for l in args.out.read_text().splitlines()]
     if any(("at90" in r) != args.contract for r in rows):
         raise ValueError("Encounter duration differs")
     schedule=[]
@@ -265,6 +318,14 @@ def main():
         recorded = [(row["seed"], row["arm"]) for row in rows]
         if len(recorded) != len(schedule) or set(recorded) != set(schedule):
             raise ValueError("Results do not match the complete evaluation schedule")
+        if queued:
+            owners = {}
+            for row in rows:
+                if not row.get("worker") or owners.setdefault(row["seed"],row["worker"])!=row["worker"]:
+                    raise ValueError("Missing worker or split opening")
+            # Use the planned order for the seeded bootstrap regardless of completion order.
+            by_key = dict(zip(recorded,rows))
+            rows = [by_key[k] for k in schedule]
         if args.contract:
             for r in rows:
                 long=r["at90"]
@@ -283,6 +344,8 @@ def main():
     target = {"Darwin": "Mac", "Linux": "Linux", "Windows": "Windows"}[platform.system()]
     plugin = MOD / "bin" / target / "Server" / "Deep-Diving-ArmoryServer.dll"
     digest = hashlib.sha256(plugin.read_bytes()).hexdigest()
+    if args.queue_worker is not None:
+        return collect_queue(args,schedule,digest,model_hash,squad_model)
     done={(r["seed"],r["arm"]) for r in rows}
     if len(rows)!=len(done) or done-set(schedule) or any(r["build"]!=digest or r["fixture"]!=opening(r["seed"]) for r in rows):
         raise ValueError("Existing rows differ from this protocol/build")

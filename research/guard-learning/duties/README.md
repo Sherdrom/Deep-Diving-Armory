@@ -1,5 +1,77 @@
 # 追猎者与哨站精英
 
+**先在本目录运行 `python3 -B -m harness.research_check`。** 默认读取归档，`--replay` 重判已有的专服轨迹和计时，`--rebuild` 重新编译训练器并重算七份表，三种方式均无需开服。[分舱和错时出发的通报对照](studies/peer-inference.md)包含十图五种安排，慢速原时差下三种固定方案的发现并集仍差 7 次。
+
+[原生复演](studies/native-replay.md)用 `python3 -B -m patrol.native_replay --screen` 约 2 秒核对 1,354 次选择和实收位置规则，加 `--rebuild` 约 6 秒重算。巡舱专项已归档。
+
+[改道与消息的四组对照](studies/peer-signal.md)用 `python3 -B -m patrol.peer_signal` 重判，加 `--rebuild` 仅补算新分支。用 `--screen` 看反馈预测训练。用 `python3 -B -m patrol.native_signal --details` 核对 144 段原生记录中的改报时机。
+
+[首次改向和通报反馈](studies/peer-deadline.md)用 `python3 -B -m patrol.peer_deadline --direct` 检查直接让出第二站的结果，用 `--windows` 核对新开局的三条规则。两项均可加 `--rebuild` 离线重算。改报后队友按时到达的次数增加，合计发现数却减少。
+
+[起步实收与本人计划](studies/opening-reply.md)用 `python3 -B -m patrol.exit_overlap` 核对 144 段原生记录。用 `python3 -B -m patrol.opening_reply` 检查三批八图对照、后续计划训练和固定路线重抽标记的分布。加 `--rebuild` 可离线重建六份结果。同步起步时，仅传首站并用本人原计划估计后续步骤，已在全部 49,152 次比较中复现四站实收的轨迹。
+
+[绕行与双人复原](studies/detours.md)用 `python3 -B -m patrol.detours` 约 2 秒离线核对 144 段真实选路，`--missing` 查看本船图缺边时的实际到达和途中覆盖。用 `python3 -B -m patrol.scene_roster --diagnose` 重建 8 局清场记录，去掉选项复查另 32 段的配对成本和对象引用。双人复用未达标。
+
+[原生一站与双人复用](studies/native-projection.md)用 `python3 -B -m patrol.native_projection` 重判 64 局真实选路，`--paths` 查看绕行，`--seed 23714` 查看一组决定帧。另用 `python3 -B -m patrol.paired_reset --details` 检查复原、重开与配对成本，改用 `--empty` 核对额外八局。全部使用归档，无需开服。
+
+[分路机会与成对估分](studies/opportunities.md)用 `python3 -B -m patrol.pair_forecast` 核对三次筛选、原八图和新开局复测，用 `python3 -B -m patrol.native_forecast` 检查 96 段原生空场景的收报与出口建议，用 `python3 -B -m patrol.opportunities` 复核分路后的新舱和移动标记收益。三条命令加 `--rebuild` 可离线重建。
+
+[决定帧的位置和慢速协作](studies/decision-origin.md)用 `python3 -B -m patrol.decision_origin` 核对旧回执，`python3 -B -m patrol.native_origin` 重判 16 局新记录及真实采集耗时。用 `python3 -B -m patrol.first_meeting` 和 `python3 -B -m patrol.first_meeting --moving` 核对两轮训练、选模与按时刻分解的误差。后两项加 `--rebuild` 重建，均不开服。
+
+[任务中断和路程估计](studies/interrupted-travel.md)用 `python3 -B -m station.interrupted_travel` 复核巡查恢复和新请求，用 `python3 -B -m patrol.quiet_clock --cross-map` 复查去除整张目标图后的误差。执行 `python3 -B -m patrol.waypoint_order --rebuild` 重做四种通报时长对照。均为离线复查。
+
+[首次选舱与复跑](studies/first-choice.md)用 `python3 -B -m station.first_choice --repeat` 核对五人手写记录和同开局复跑，用 `python3 -B -m patrol.hunt_choices` 复核 4 局追猎的逐次选择和原始终点。两者加 `--details` 可看明细。用 `python3 -B -m patrol.reported_visit --rebuild` 重建四种队友到访判断的训练结果。均无需开服。
+
+[完整开局队列](studies/opening-queue.md)用 `python3 -B -m harness.queue_timing` 回放 240 局的四服排程。原生巡舱采集器可通过 `--queue-worker` 按整组领取开局，默认行为不变。两个隔离空服已实测六局配对和终点核验。
+
+[分路后谁实际进入新舱](studies/split-arrival.md)记录 160 局分路、96 段实际收报与四种剩余时间规则。依次运行 `python3 -B -m station.split_arrival --repeat`、`python3 -B -m patrol.changed_destination` 和 `python3 -B -m patrol.replan_window`。最后一条加 `--rebuild` 会重建训练和选模。
+
+[开局成本与异常提前返回](studies/empty-water.md)对照 12 对单角色移动，核对额外物品、主船路点和到达误差。用 `python3 -B -m patrol.empty_water --pairs` 离线核验。默认继续加载完整关卡。
+
+[连续寻路失败后何时改道](studies/path-wait.md)可用 `python3 -B -m station.path_wait --repeat --maps` 复查 96 局、64 局原图复跑、已有舱图和通信对照。只看开发组可加 `--old` 并去掉 `--repeat`。
+
+[巡查中断、时限和长舱入口](studies/movement-gaps.md)记录 64 局五人观察和 32 段单角色短测。运行 `python3 -B -m station.movement_gaps`、`python3 -B -m station.junction_delays` 和 `python3 -B -m patrol.entry_points` 可离线核验交还原生控制、到期与改向、实际路径和复测时间。
+
+[首次目视后的巡查与 155 号舱导航](studies/after-contact.md)复核七个胜负变化的开局，比较同图清场复用、逐段重开和五人回归。运行 `python3 -B -m station.after_contact --controls`、`python3 -B -m patrol.step_height` 和 `python3 -B -m station.height_regression` 可离线复查。最后一条加 `--seed 22406` 可单看同一开局在四个实例上的轨迹摘要。
+
+[五人任务目视与结果](studies/contact-outcomes.md)按开局比较两次目视时刻与整场结果。用 `python3 -B -m station.contact_outcomes` 重新核对 80 局。另用 `python3 -B -m patrol.single_receipt` 核对离线单条消息的效果上界。
+
+[连续实收与同舱分头](studies/receipt-history.md)记录两类估时、原八图和出发后首段得失。在本目录执行 `python3 -B -m patrol.departure_value` 复核出发组和独立开局。用 `python3 -B -m harness.paired_design` 计算假设独赢和独输率下的[整场配对预算](studies/paired-design.md)。两条均不启动服务器。
+
+[队友路径与巡查续行](studies/readiness.md)从原生记录分出首次与重复通报，检查到达后是否继续原计划和一至四站实收的差异。执行 `python3 -B -m patrol.keep_difference` 核对逐站归因及上游结果，`python3 -B -m patrol.plan_tail` 核对仅影响后续计划的选择。各阶段可独立加 `--rebuild` 重新生成并比较。
+
+[收到目的舱时的寻路状态](studies/message-routes.md)区分正式通报和发件人实际路径。运行 `python3 -B -m patrol.message_routes` 从 96 段档案重算各舱的到访预测。
+
+[首次目视与短暂同舱](studies/contact-frames.md)核对 32 局专服、按观察者重判并比较地图分数。运行 `python3 -B -m station.contact_frames`、`python3 -B -m station.contact_attribution`、`python3 -B -m patrol.contact_history` 和 `python3 -B -m patrol.contact_pair`。后两条分别加 `--retrain` 和 `--rebuild` 可离线重建。
+
+[重复通报、起点邻舱与联合验收](studies/renewal.md)汇总两批离线选路、96 段原生消息与 48 局追猎。运行 `python3 -B -m patrol.renewal`、`python3 -B -m patrol.native_renewal`、`python3 -B -m patrol.hunt_neighborhood`、`python3 -B -m patrol.adjacent` 和 `python3 -B -m harness.joint_budget` 即可复核。第一、第四条加 `--rebuild` 可重新编译和计算。另用 `python3 -B -m station.contact_clock` 比较 80 局五人任务的首次目视记录和首次同舱。
+
+[首次选路分歧与剩余时间](studies/first-difference.md)核对两人首次选择不同的时刻、个人访问记录和实收消息。运行 `python3 -B -m patrol.first_difference`、`python3 -B -m patrol.novel_exit`、`python3 -B -m patrol.marker_allocation` 复核配对得失、五组出口选择和标记重抽。各自加 `--rebuild` 可离线重建。
+
+[两次换舱和通报兑现](studies/transit.md)比较按本船路程估时、实际收到计划后的兑现率和仅在冲突时重选。运行 `python3 -B -m patrol.promise_screen` 核对两轮十图结果，加 `--replay` 从原始轨迹复算，加 `--rebuild` 还会编译和重新模拟。均不启动专服。
+
+[五人哨站的巡查起步与恢复](studies/patrol-resume.md)复核两批 64 条首段。运行 `python3 -B -m station.resume`、`python3 -B -m patrol.onset` 和 `python3 -B -m patrol.schedule` 检查侦听恢复、换舱时间和十图的配对结果。最后一条加 `--rebuild` 可重新编译并核对整张表。
+
+[五人哨站的第二次发现与接报转向](studies/second-contact.md)复核 80 局和十图的起点差异。运行 `python3 -B -m station.second_contact`、`python3 -B -m patrol.first_fork` 和 `python3 -B -m harness.pair_budget`，可以离线检查发现时间、首步出口与分舱结果，以及候选是否还有机会达到原定配对门槛。
+
+[原生起步和配对复测](studies/dawn.md)核对目标移动量、原生走跑选择与首次寻路时刻。在同一目录执行 `python3 -B -m patrol.dawn --seed 21909 --seconds 3 6 9 12` 可离线复算 152 段观察和对照，含 16 组再次验证的两种改道策略。
+
+[双人巡查、改道和原组复测](studies/duet.md)包含 128 段空服短测。运行 `python3 -B -m patrol.duet --seconds 3 6 9 12` 离线重判实收通报、原生路径、改道和双人覆盖。加 `--dwell 30` 可比较连续停留半秒的结果。
+
+[位置报告与巡查计划的到达时间](studies/reach.md)复查来访者位置和队友计划两种通报。运行 `python3 -B -m patrol.reach` 和 `python3 -B -m patrol.order` 可离线核对。后者加 `--retrain` 从头重训并比较四张结果表。
+
+[长舱与巡舱改向](studies/crossing.md)记录 120 段空服移动、48 局五人任务和通报有效期。用 `python3 -B -m patrol.crossing --seconds 5 9 10 11` 在已有轨迹上检查固定时限，`python3 -B -m patrol.report_window` 检查两批位置报告。
+
+[首步选舱与队友计划兑现率](studies/sector.md)包括两轮离线筛选、单人搜索上界与起步通报检查。运行 `python3 -B -m patrol.coverage` 可复核结果，添加 `--retrain` 重新生成两份模型和七张结果表并与归档比较。
+
+[五人哨站与路径图复验](studies/station-survey.md)记录了巡舱超时、原生路点归属及两版地图重训。运行 `python3 -B -m station.replay_survey` 可离线核对七批记录。
+
+[专服换局成本与移动短测](studies/platform.md)给出离线重判和隔离空服复测命令，包括可复用的场景、计时范围和实际任务复验结果。[哨站超时复查](studies/crew-opposition.md#哨站超时复查)列出三种分工共同超时的开局及采样限制。
+
+[跨舱后离梯与再入梯](studies/ladder.md)记录了原生离梯来源、两轮上行保护、安静巡舱、压缩读取与单局耗时。执行 `python3 -B -m patrol.replay_clock` 可以直接重判已归档的专服记录，无需开服。
+
+[实际到舱时间、同帧采集与 72 局原生任务筛选](studies/patrol-clock.md)包含实验版权重和复算命令。后续的[计划外换舱、地图连通性与梯口折返](studies/patrol-map.md)记录了逐帧对照和新的移动压力测试。两轮候选均未达到晋级条件，正式游戏配置不变。
+
 [Astra6.3 交接说明](../../HANDOFF.md)记录了当前正式配置、最近的独立复验和下一项待验证问题。[研究目录](../../README.md)列出了训练代码、权重及原始记录的位置。本文的相对命令从 `research/guard-learning/duties/` 运行。复跑 ZIP 中的 Python 程序时，先按[历史归档说明](../../README.md#运行历史归档)设置临时导入目录。
 
 追猎者的回合得分取决于本波实际参战角色中是否至少一人被追猎方打倒。哨站按小队结算。全歼得 1 分，击退得 0.85 分，任务指定的驻军被清除扣 1 分，超时得 0 分。这让哨站可以主动支援队友，也可以用赶走突入者来守住任务。第五版让两个角色共用一个 75 参数网络。

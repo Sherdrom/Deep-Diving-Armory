@@ -4,7 +4,8 @@ using DDA.EnemyAI;
 internal static partial class RouteTraining
 {
     private sealed record Layout(int[][] Links, int[,] Distance);
-    private sealed record Case(Layout Map, int Start, int[] Token, bool Duo, bool Radio, int Salt, bool Broad);
+    private sealed record Case(Layout Map, int Start, int[] Token, bool Duo, bool Radio, int Salt, bool Broad,
+                               int TravelSeed, int? Partner = null, int FirstTick = 0, int PartnerTick = 0);
     private enum Search { Route, Branch, Rooms }
     private static int[] Reachable(int[][] links, int start)
     {
@@ -20,6 +21,7 @@ internal static partial class RouteTraining
     private static Case[] Cases(Dictionary<string,int[][]> maps, int seed, int perMap, bool mixRanges = false)
     {
         var rng = new Random(seed);
+        var travel = new Random(seed ^ 0x355391);
         var result = new List<Case>();
         foreach (var links in maps.Values)
         {
@@ -38,7 +40,7 @@ internal static partial class RouteTraining
                     int last = token[t-1];
                     token[t] = i % 2 == 0 && rng.NextDouble() < .3 ? links[last][rng.Next(links[last].Length)] : last;
                 }
-                result.Add(new(map, start, token, (i / 2) % 2 == 0, i % 5 != 0, rng.Next(), broad));
+                result.Add(new(map, start, token, (i / 2) % 2 == 0, i % 5 != 0, rng.Next(), broad, travel.Next()));
             }
         }
         return result.ToArray();

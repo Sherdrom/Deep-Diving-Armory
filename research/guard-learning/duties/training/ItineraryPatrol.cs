@@ -31,6 +31,8 @@ internal sealed class ItineraryPatrol
     private readonly int[] lastVisit, lastReport;
     private readonly double[] prior, value;
     private readonly double revisitTime, reportCredit, intentCredit, discount;
+    private readonly double retryPenalty;
+    private int previousOrigin = -1, previousExit = -1;
     private readonly int salt;
     private int[] intent = [];
     private int intentLength, issued = -10;
@@ -50,6 +52,7 @@ internal sealed class ItineraryPatrol
         reportCredit = Unit(weights[3]);
         intentCredit = Unit(weights[4]);
         discount = .3 + .7 * Unit(weights[5]);
+        retryPenalty = weights.Length > 6 ? Unit(weights[6]) : 0;
         for (int room = 0; room < count; room++)
         {
             int hops = distances[origin, room];
@@ -66,7 +69,11 @@ internal sealed class ItineraryPatrol
         intentLength = Math.Min(count, plan.Length);
     }
 
-    internal void Visit(int here, int step) => lastVisit[here] = step;
+    internal void Visit(int here, int step)
+    {
+        lastVisit[here] = step;
+        if (here != previousOrigin) previousExit = -1;
+    }
 
     internal int[] Plan(int here, int step)
     {
@@ -101,6 +108,8 @@ internal sealed class ItineraryPatrol
                 factor *= discount;
                 tie = unchecked((tie ^ ((uint)path[i] + 1)) * 16777619u);
             }
+            // A new decision without an intervening hull change can try another exit.
+            if (here == previousOrigin && path[0] == previousExit) score *= 1 - retryPenalty;
             if (score > highest || score == highest && tie > tieBest)
             {
                 highest = score;
@@ -108,6 +117,8 @@ internal sealed class ItineraryPatrol
                 best = path;
             }
         }
+        previousOrigin = here;
+        previousExit = best.Length == 0 ? -1 : best[0];
         return best;
     }
 }

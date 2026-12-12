@@ -21,6 +21,10 @@ ROOMS = {"deep_close_combat_4": (158, 179, 486),
 
 def native_states(m, ids):
     log = m.command("ddaai raidstate " + " ".join(map(str, ids)))
+    return parse_states(log, ids)
+
+
+def parse_states(log, ids):
     result = {}
     for line in log.splitlines():
         if "DDARAID " not in line:
@@ -69,13 +73,30 @@ def start(m, name, seed, mode="sandbox"):
     h = m.health()
     if h.get("inRound") or h.get("clientCount") != 0:
         raise RuntimeError("Expected an empty dedicated test lobby")
+    cursor = h.get("seq")
     m.call("start_sub_test", sub_path=f"LocalMods/Deep-Diving-Armory/sub/{name}.sub", level_seed=f"dda-duty-{seed}", mode=mode)
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
-        if (m.call("game_status").get("health") or {}).get("inRound"):
+        status = m.call("game_status").get("health") or {}
+        if status.get("inRound"):
             m.command("enablecheats")
             m.call("pause_game", paused=True)
             return
+        # A failed StartGame coroutine will never enter the round. Only inspect new
+        # errors from this process, leaving slow loads and older hosts on the usual timeout.
+        if (cursor is not None and h.get("pid") is not None and h["pid"]==status.get("pid")
+                and status.get("seq",cursor)>cursor):
+            try:
+                logs = m.call("get_console_logs", since=cursor, level="error", query="GameServer+<StartGame>")
+            except RuntimeError:
+                cursor = None
+            else:
+                for entry in logs["entries"]:
+                    line = entry["text"].partition("\n")[0]
+                    if (entry["seq"]>cursor and entry["level"]=="error" and
+                            re.match(r"^Coroutine Barotrauma\.Networking\.GameServer\+<StartGame>d__\d+ threw an exception:",line)):
+                        raise RuntimeError(f"Round start failed ({name}, seed {seed}): {line}")
+                cursor = logs["seq"]
         time.sleep(0.1)
     raise RuntimeError("Round start timed out")
 
