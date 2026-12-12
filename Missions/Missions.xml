@@ -457,14 +457,13 @@
     <TriggerEvent state="0" delay="0" eventidentifier="deep_importantitem_del" campaignonly="true" />
     <TriggerEvent state="0" delay="3" eventidentifier="deep_meet_on_the_battleground_separatists_state0" campaignonly="true" />
   </SalvageMission>
-  <SalvageMission identifier="deep_meet_on_the_battleground_coalition" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground" type="SalvageWreck" difficulty="5" commonness="0" reward="12000" achievementidentifier="deep_meet_on_the_battleground_coalition" spawntype="wreck" itemidentifier="deep_separatist_soldiercard" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_coalition.pickedup">
+  <SalvageMission identifier="deep_meet_on_the_battleground_coalition" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground_hostage" type="SalvageWreck" difficulty="5" commonness="0" reward="12000" achievementidentifier="deep_meet_on_the_battleground_coalition" spawntype="wreck" itemidentifier="deep_separatists_dog_tag" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_coalition.pickedup">
     <Portrait texture="Content/Map/LocationPortraits/WorkCampMilitary.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Portrait texture="Content/Map/LocationPortraits/WorkCampResearchFacility1.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Reputation identifier="coalition" amount="-8" />
     <Reputation identifier="separatists" amount="8" />
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="305,750,253,226" color="243,146,55" origin="0.5,0.5" />
     <message header="missionheader0.deep_meet_on_the_battleground_coalition" text="missionmessage0.deep_meet_on_the_battleground_coalition" />
-    <TriggerEvent state="0" delay="0" eventidentifier="deep_importantitem_del" campaignonly="true" />
     <TriggerEvent state="0" delay="3" eventidentifier="deep_meet_on_the_battleground_coalition_state0" campaignonly="true" />
   </SalvageMission>
 </Missions>

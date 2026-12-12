@@ -26,7 +26,7 @@ public sealed class Plugin : IBarotraumaPlugin
         NoProjectileConsume.Install(patches.GetHarmony());
         DDA.AmmoLoading.Plugin.Init(patches.GetHarmony(), Package);
         DeepSlotExpanded.DeepSlotExpandedPlugin.Init(patches.GetHarmony());
-        HeadshotOnly.HeadshotOnlyPatch.Install(patches.GetHarmony());
+        AfflictionRestriction.AfflictionRestrictionPatch.Install(patches.GetHarmony());
         // Ported from Lua/Scripts/PeachTechnology (the Lua side is disabled with "do return end").
         NoCollisionHoldable.NoCollisionHoldablePatch.Install(patches.GetHarmony());
         Hs3000ExoskeletonLock.Hs3000ExoskeletonLockPatch.Install(patches.GetHarmony());
@@ -70,8 +70,8 @@ public sealed class Plugin : IBarotraumaPlugin
         PatchOptionalMods();
 #endif
         patches.PatchAll();
-        // 内容（重新）加载完成后刷新 HeadshotOnly 的 Prefab 缓存，热路径只剩整数比较。
-        HeadshotOnly.HeadshotOnlyPatch.Warm();
+        // 内容（重新）加载完成后重建 onlyaffectcharacter/onlyaffectlimbs 规则缓存。
+        AfflictionRestriction.AfflictionRestrictionRules.Warm();
         GiveTalents.GiveTalentsPatch.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();

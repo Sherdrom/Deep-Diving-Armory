@@ -3383,8 +3383,8 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 <missiondescription.deep_meet_on_the_battleground_coalition>"凯腾堡哨站是联盟军的标准军事哨站，该哨站负责囤积弹药，医疗物资，枪械等物资
 同时我们也终于追踪到分离主义高级军官的下落，他被关押在这所哨站的监狱中，我们需要你消灭联盟军并营救他，注意千万别用爆破物营救，这位军官对我们的军事行动至关重要"
 ‖color:gui.red‖（监狱钥匙卡在敌方首领身上）‖end‖</missiondescription.deep_meet_on_the_battleground_coalition>
-<entityname.deep_separatist_soldiercard>分离军官的狗牌</entityname.deep_separatist_soldiercard>
-<entitydescription.deep_separatist_soldiercard>里面隐藏有数据芯片，将其带往下一个目的地以交付</entitydescription.deep_separatist_soldiercard>
+<entityname.deep_separatists_dog_tag>分离军官的狗牌</entityname.deep_separatists_dog_tag>
+<entitydescription.deep_separatists_dog_tag>里面隐藏有数据芯片，将其带往下一个目的地以交付</entitydescription.deep_separatists_dog_tag>
 
 <entityname.deep_tac_mask>战术头套</entityname.deep_tac_mask>
 <entitydescription.deep_tac_mask>想让自己变得战术点又不露面？这款头套很适合你！</entitydescription.deep_tac_mask>
@@ -4639,6 +4639,15 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
 <entityname.deep_recycle_crate>深潜武装物资回收箱</entityname.deep_recycle_crate>
 <entitydescription.deep_recycle_crate>深潜武装巨大的物资回收箱，可以快速打包物资，节省整理时间</entitydescription.deep_recycle_crate>
 <charactername.deep_recycler>深潜武装战地回收者</charactername.deep_recycler>
+<missionname.deep_meet_on_the_battleground_coalition>兵戎相见（联盟军—困难）</missionname.deep_meet_on_the_battleground_coalition>
+<missiondescription.deep_meet_on_the_battleground_coalition>"我们的一名高级军官被联盟军俘虏了，好在他身上存放有隐秘定位器，定位显示他被关押在凯腾堡军事哨站，进攻哨站，消灭敌人并救出军官！"</missiondescription.deep_meet_on_the_battleground_coalition>
+<missionmessage.deep_meet_on_the_battleground_coalition.pickedup>已获取狗牌，将其带回潜艇</missionmessage.deep_meet_on_the_battleground_coalition.pickedup>
+<missionheader0.deep_meet_on_the_battleground_coalition>已获取狗牌</missionheader0.deep_meet_on_the_battleground_coalition>
+<missionmessage0.deep_meet_on_the_battleground_coalition>将狗牌带往下一个目的地以交付</missionmessage0.deep_meet_on_the_battleground_coalition>
+<missionsuccess.deep_meet_on_the_battleground_coalition>"革命的道路上难免会有牺牲，不过我们都会记住他的。。"</missionsuccess.deep_meet_on_the_battleground_coalition>
+<missionfailure.deep_meet_on_the_battleground_coalition>"任务失败了，联盟军在这一带的军事封锁将会越来越严密"</missionfailure.deep_meet_on_the_battleground_coalition>
+<eventtext.deep_meet_on_the_battleground_coalition>"本次行动目标：营救分离主义高级军官"
+"一名分离主义高级军官被关押在凯腾堡军事哨站，我们必须营救他！他知道很多军事情报，绝不能落入敌军手中！"</eventtext.deep_meet_on_the_battleground_coalition>
   <dda.ammoloader.title>通用装弹机</dda.ammoloader.title>
   <dda.ammoloader.presets>预设管理</dda.ammoloader.presets>
   <dda.ammoloader.plan>编排</dda.ammoloader.plan>

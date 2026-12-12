@@ -115,7 +115,7 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEqui
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/Hs3000ExoskeletonLock.lua")--HS3000需外骨骼持握(已转为C#插件)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoCollisionHoldable.lua")--盾牌不推人(已转为C#插件)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoInjuryShaking.lua")--止痛药，受伤手臂不会乱晃(客户端瞄准抖动+服务端移动惩罚,依赖AfflictionHelper)
---dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotOnly.lua")--致命爆头only(生命值模拟双端)(已转为C#插件)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotOnly.lua")--致命爆头only(已转为C#插件,规则改由affliction XML的onlyaffectcharacter/onlyaffectlimbs配置)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DamageFallOffAll.lua")--伤害衰减(伤害数值双端一致,调试命令仅服务端chatMessage)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua")--友谊芯片强制伤害为0(伤害修正双端一致,依赖AfflictionHelper)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ResistanceLimit.lua")--抗性限制(已转为C#插件)

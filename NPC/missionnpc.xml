@@ -188,5 +188,25 @@
         <!--天赋-->
       </ItemSet>
     </npc>
+
+    <npc identifier="deep_separatist_officer" job="captain" tags="deep_pigcat" aimspeed="100" aimaccuracy="1" skillmultiplier="10" healthmultiplier="1" behavior="StayInHull" >
+      <ItemSet commonness="100">
+        <!--装备-->
+        <Item identifier="green_combat_suit" equip="true" />
+        <Item identifier="captainsseparatistcap1" equip="true">
+        </Item>
+        <!--装备-->
+
+        <!--物品-->
+        <Item identifier="handcuffs" equip="true" />
+        <Item identifier="deep_separatists_dog_tag" />
+        <!--物品-->
+
+        <!--天赋-->
+        <Item identifier="deep_talent_pigcat_contract_room" />
+        <!--天赋-->
+      </ItemSet>
+    </npc>
+
   </npcset>
 </npcsets>

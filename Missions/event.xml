@@ -1099,6 +1099,7 @@
       <WaitAction time="5" />
       <ConversationAction text="EventText.deep_beacon_fight_pirate.c1" dialogtype="Small" eventsprite="pirate_reinforce" />
     </ScriptedEvent>
+
     <ScriptedEvent identifier="deep_meet_on_the_battleground_separatists_state0" commonness="150">
       <TagAction criteria="player" tag="player" />
       <WaitAction time="1" />
@@ -1122,6 +1123,31 @@
       <WaitAction time="5" />
       <ConversationAction text="EventText.deep_meet_on_the_battleground_separatists" dialogtype="Small" eventsprite="separatists_reinforce" />
     </ScriptedEvent>
+
+    <ScriptedEvent identifier="deep_meet_on_the_battleground_coalition_state0">
+      <TagAction criteria="player" tag="player" />
+      <WaitAction time="1" />
+      <SpawnAction npcsetidentifier="deep_co_elite" npcidentifier="deep_co_leader_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="1" />
+      <SpawnAction npcsetidentifier="deep_co_elite" npcidentifier="deep_co_sniper_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="1" />
+      <SpawnAction npcsetidentifier="deep_co_elite" npcidentifier="deep_co_grenadier_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="1" />
+      <SpawnAction npcsetidentifier="deep_co" npcidentifier="deep_co_soldier" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="1" />
+      <SpawnAction npcsetidentifier="deep_co" npcidentifier="deep_co_heavy" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="1" />
+      <SpawnAction npcsetidentifier="deep_co" npcidentifier="deep_co_sniper" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="1" />
+      <SpawnAction npcsetidentifier="deep_co" npcidentifier="deep_co_grenadier" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="1" />
+      <SpawnAction npcsetidentifier="deep_co" npcidentifier="deep_co_blaster" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="1" />
+      <SpawnAction npcsetidentifier="deep_outpostnpcs" npcidentifier="deep_separatist_officer" LootingIsStealing="false" TeamID="FriendlyNpc" targettag="deep_separatist_officer" spawnlocation="Wreck" spawnpointtag="deep_separatist_officer_spawn" spawnpointtype="cargo" RequireSpawnPointTag="true" AllowInPlayerView="false" />
+      <WaitAction time="5" />
+      <ConversationAction text="EventText.deep_meet_on_the_battleground_coalition" dialogtype="Small" eventsprite="separatists_reinforce" />
+    </ScriptedEvent>
+
     <ScriptedEvent identifier="deep_quick_move_typhoon">
       <Label name="start" />
       <ClearTagAction tag="triggerer_player" />
