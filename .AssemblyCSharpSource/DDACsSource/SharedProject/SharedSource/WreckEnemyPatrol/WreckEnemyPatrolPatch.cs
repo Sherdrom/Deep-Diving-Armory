@@ -1,18 +1,20 @@
 namespace WreckEnemyPatrol;
 
 /// <summary>
-/// Restores patrol and intruder detection for hostile NPCs inside wrecks.
+/// Restores patrol and intruder detection for hostile NPCs inside wrecks of missions marked
+/// <c>allowenemypatrol="true"</c> (see <see cref="WreckEnemyPatrolRules"/>).
 /// Ported from Lua/Scripts/PeachTechnology/WreckEnemyPatrol.lua.
 ///
 /// Vanilla HumanAIController.Update skips ReportProblems when the submarine is a wreck, and
 /// AIObjectiveIdle.FindTargetHulls excludes IsWreck/IsRuin hulls, so wreck hostiles neither patrol nor
 /// engage until they are hit. Two halves, like the Lua:
-///   A. a 1 s tick (the vanilla reportProblemsInterval) calls ReportProblems on hostile humans in wrecks;
+///   A. a 1 s tick (the vanilla reportProblemsInterval) calls ReportProblems on hostile humans in marked wrecks;
 ///   B. SubmarineInfo.IsWreck is spoofed to false only while FindTargetHulls runs, so the vanilla room
 ///      picking includes the wreck hulls with vanilla weights. The flag is reset in a finalizer so an
 ///      exception inside FindTargetHulls cannot leave it stuck.
-/// Scope: human characters with TeamID None that are not on the player team, inside a wreck. Player crew
-/// and escorted NPCs are untouched. Authority only (dedicated server, or the single-player client).
+/// Scope: human characters with TeamID None that are not on the player team, inside a wreck whose mission
+/// is marked allowenemypatrol. Player crew, escorted NPCs and unmarked wrecks are untouched.
+/// Authority only (dedicated server, or the single-player client).
 /// </summary>
 internal static class WreckEnemyPatrolPatch
 {
@@ -100,7 +102,7 @@ internal static class WreckEnemyPatrolPatch
     {
         if (character is null || character.Removed || !character.IsHuman) { return false; }
         if (character.TeamID != CharacterTeamType.None || character.IsOnPlayerTeam) { return false; }
-        return character.Submarine?.Info is { IsWreck: true };
+        return WreckEnemyPatrolRules.AllowsPatrol(character.Submarine);
     }
 
     /// <summary>Inside the FindTargetHulls window every IsWreck query answers false (= Lua's PreventExecution).</summary>

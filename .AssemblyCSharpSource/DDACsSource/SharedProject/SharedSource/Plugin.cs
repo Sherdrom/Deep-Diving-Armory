@@ -39,6 +39,7 @@ public sealed class Plugin : IBarotraumaPlugin
         GiveTalents.GiveTalentsPatch.Install(patches.GetHarmony());
         GateBeaconStation.GateBeaconStationPatch.Install(patches.GetHarmony());
         NpcMagazineLoadout.NpcMagazineLoadoutPatch.Install(patches.GetHarmony());
+        NoInjuryShaking.NoInjuryShakingPatch.Install(patches.GetHarmony());
         AvoidMissionConflicts.AvoidMissionConflictsPatch.Install(patches.GetHarmony());
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(patches.GetHarmony());
         BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(patches.GetHarmony());
@@ -80,6 +81,8 @@ public sealed class Plugin : IBarotraumaPlugin
         AvoidMissionConflicts.AvoidMissionConflictsRules.Warm();
         // Rebuild the cleanwreck mission set (which battlefield wrecks are cleaned).
         BattlefieldWreckCleaner.BattlefieldWreckCleanerRules.Warm();
+        // Rebuild the allowenemypatrol wreck tag set (whose wreck hostiles patrol again).
+        WreckEnemyPatrol.WreckEnemyPatrolRules.Warm();
         // Rebuild the fixroundspawn mission set (whose beacon/wreck forcing waits for selection).
         GateBeaconStation.GateBeaconStationRules.Warm();
         // Rebuild the allowclaim location type set (where outpost claiming stays impossible).
@@ -88,6 +91,8 @@ public sealed class Plugin : IBarotraumaPlugin
         ChipBodyshotPenetration.ChipBodyshotPenetrationRules.Warm();
         // Rebuild the LimbDamageMultiplier rule table (per-limb, per-affliction gun damage scaling).
         LimbDamageMultiplier.LimbDamageMultiplierRules.Warm();
+        // Rebuild the injury immunity table (noarmshaking/nolegdeceleration afflictions).
+        NoInjuryShaking.NoInjuryShakingRules.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -113,10 +118,12 @@ public sealed class Plugin : IBarotraumaPlugin
         ResistanceLimit.ResistanceLimitRules.Warm(contentFinal: true);
         AvoidMissionConflicts.AvoidMissionConflictsRules.Warm(contentFinal: true);
         BattlefieldWreckCleaner.BattlefieldWreckCleanerRules.Warm();
+        WreckEnemyPatrol.WreckEnemyPatrolRules.Warm();
         GateBeaconStation.GateBeaconStationRules.Warm();
         BlockOutpostClaim.BlockOutpostClaimRules.Warm();
         ChipBodyshotPenetration.ChipBodyshotPenetrationRules.Warm();
         LimbDamageMultiplier.LimbDamageMultiplierRules.Warm();
+        NoInjuryShaking.NoInjuryShakingRules.Warm();
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
     }
@@ -133,6 +140,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ResistanceLimit.ResistanceLimitPatch.Clear();
         HeadShotMultiplier.HeadShotMultiplierPatch.Clear();
         LimbDamageMultiplier.LimbDamageMultiplierPatch.Clear();
+        NoInjuryShaking.NoInjuryShakingPatch.Clear();
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Clear();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();

@@ -14,7 +14,7 @@
       <icon texture="%ModDir%/weapon/sight/icon.png" sourcerect="724,0,128,128" color="195,60,60,255" origin="0,0" />
     </InternalDamage>
 
-    <Affliction name="deep_calm_buff" identifier="deep_calm_buff" type="deep_calm_buff" isbuff="true" causeofdeathdescription="deep_calm_buff" limbspecific="false" indicatorlimb="Head" maxstrength="1000">
+    <Affliction name="deep_calm_buff" identifier="deep_calm_buff" type="deep_calm_buff" isbuff="true" causeofdeathdescription="deep_calm_buff" limbspecific="false" indicatorlimb="Head" maxstrength="1000" noarmshaking="true" nolegdeceleration="true">
       <Description textidentifier="afflictiondescription.deep_calm_buff" minstrength="0" maxstrength="1000" />
       <Effect minchromaticaberration="1" maxchromaticaberration="1" minstrength="0" maxstrength="1000" strengthchange="-1" />
       <icon texture="%ModDir%/weapon/sight/icon.png" sourcerect="2,143,128,128" color="195,60,60,255" origin="0,0" />
@@ -761,7 +761,7 @@
     </Affliction>
 
     <!-- 严酷训练 -->
-    <Affliction identifier="deep_contract_harsh_training_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
+    <Affliction identifier="deep_contract_harsh_training_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true" noarmshaking="true" nolegdeceleration="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
@@ -1043,7 +1043,7 @@
     <Affliction identifier="deep_sniper_aim_heavy_damage_reduce_1" description="" isbuff="true" type="deep_legacy_marker" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="1000" showinhealthscannerthreshold="1000" maxstrength="1"><Effect minstrength="0" maxstrength="1" strengthchange="-1" /></Affliction>
     <Affliction identifier="deep_sniper_aim_heavy_damage_reduce_2" description="" isbuff="true" type="deep_legacy_marker" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="1000" showinhealthscannerthreshold="1000" maxstrength="1"><Effect minstrength="0" maxstrength="1" strengthchange="-1" /></Affliction>
     <Affliction identifier="deep_sniper_aim_heavy_damage_reduce_3" description="" isbuff="true" type="deep_legacy_marker" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="1000" showinhealthscannerthreshold="1000" maxstrength="1"><Effect minstrength="0" maxstrength="1" strengthchange="-1" /></Affliction>
-    <Affliction identifier="deep_stable_shooting" description="" isbuff="true" type="deep_legacy_marker" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="1000" showinhealthscannerthreshold="1000" maxstrength="1"><Effect minstrength="0" maxstrength="1" strengthchange="-1" /></Affliction>
+    <Affliction identifier="deep_stable_shooting" description="" isbuff="true" type="deep_legacy_marker" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="1000" showinhealthscannerthreshold="1000" maxstrength="1" noarmshaking="true"><Effect minstrength="0" maxstrength="1" strengthchange="-1" /></Affliction>
     <Affliction identifier="deep_sub_hanging_debuff" description="" isbuff="true" type="deep_legacy_marker" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="1000" showinhealthscannerthreshold="1000" maxstrength="1"><Effect minstrength="0" maxstrength="1" strengthchange="-1" /></Affliction>
     <Affliction identifier="deep_wuchuan_detection" description="" isbuff="true" type="deep_legacy_marker" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="1000" showinhealthscannerthreshold="1000" maxstrength="1"><Effect minstrength="0" maxstrength="1" strengthchange="-1" /></Affliction>
     <Affliction identifier="deepgun_inwater_detect_chip" description="" isbuff="true" type="deep_legacy_marker" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="1000" showinhealthscannerthreshold="1000" maxstrength="1"><Effect minstrength="0" maxstrength="1" strengthchange="-1" /></Affliction>

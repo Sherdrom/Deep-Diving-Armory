@@ -597,6 +597,9 @@ adjustpenetration="0"
 | `targetafflictions` | 同上 | affliction identifier 逗号列表（如 `gunshotwound`、`lacerations`） | **缺省 / 空值 = `gunshotwound`**（显式例外，见 §11.1）；列出要放大的 affliction | `LimbDamageMultiplier` |
 | `Multiplier` | 同上 | 正有限浮点（`>0`，可为小数，如 `1.5`、`0.5`） | 必填。命中时强度乘该值（`<1` 为减伤）；同一命中多行取最大值、不叠加，不写块 = 不缩放 | `LimbDamageMultiplier` |
 | `loadoutammo` | `<Item>`（`<ItemSet>` 内） | 弹药物品 identifier 逗号/分号列表 | 物品生成时把该虚拟弹匣填满首个兼容弹药（无阵营 / 队伍 / 身份限制）；不写 = 空弹匣 | `NpcMagazineLoadout` |
+| `allowenemypatrol` | 任意任务定义元素（`<SalvageMission>` 等） | `true` / `false` | true = 该任务残骸（按 `wreckTags` 与残骸 MissionTags 交集匹配）内的敌对 NPC 恢复巡逻与索敌；不写 = 原版行为（残骸敌人不巡逻） | `WreckEnemyPatrol` |
+| `noarmshaking` | affliction 定义元素 | `true` / `false` | true = 该 affliction 生效期间角色持械瞄准不因肢体受伤晃动（`AnimController.GetAimWobble` 返回 0）；不写 = 原版抖动 | `NoInjuryShaking` |
+| `nolegdeceleration` | affliction 定义元素 | `true` / `false` | true = 生效期间肢体伤害不再降低移速与手部惩罚（`Character.CalculateMovementPenalty` 返回 0）；不写 = 原版惩罚 | `NoInjuryShaking` |
 
 ## 11. 肢体伤害倍率：`<LimbDamageMultiplier>` / `<LimbDamage>`
 
@@ -742,6 +745,43 @@ adjustpenetration="0"
 - 构建：WindowsSolution Release 0 error / 278 warning（与既有基线一致，未新增警告）。
 - 单机测试回合实测：`[NpcMagazineLoadout] ... on spawn.` 安装行正常、无运行期报错；Job 路径弹匣确认满弹（CZ75 `deep_9x19_virtual_15_cz75` Condition=15、MP5 `deep_9x19_virtual_30_mp5` Condition=30、Thompson `deep_45acp_virtual_50_tom50` Condition=50）。
 - 盲盒路径（hints 扫描 / owner 补填）需真实 `deep_*` NPC 生成触发；测试环境里 `spawnnpc` 未注册 NPCSet、LuaCs 不暴露 `NPCSet`/`HumanPrefab`（`MapEntityPrefab.FindByIdentifier` 返回 nil），未能构造独立复现，待正常游戏内袭击事件实测确认。
+
+## 13. 残骸敌人巡逻：`allowenemypatrol`
+
+实现模块：`SharedProject/SharedSource/WreckEnemyPatrol/`（`WreckEnemyPatrolRules.cs` 解析与缓存、`WreckEnemyPatrolPatch.cs` 挂钩子）。
+
+改造前 C# 对所有残骸潜艇里的敌对 NPC 无条件恢复巡逻/索敌；现在改为任务 XML 驱动，未标注的任务残骸保持原版行为（敌人在残骸里不巡逻、不主动索敌）。原 Lua `Lua/Scripts/PeachTechnology/WreckEnemyPatrol.lua` 已 `do return end` 停用。
+
+### 13.1 属性
+
+| 项 | 内容 |
+|---|---|
+| 作用元素 | 任意任务定义元素（`<SalvageMission>` 等） |
+| 取值 | `true` / `false`；不写 = 原版行为 |
+| 残骸匹配 | 命中残骸的 `ExtraSubmarineInfo.MissionTags` 与标注任务的 `wreckTags` 求交集；标注任务没有 `wreckTags` 时对全部残骸生效 |
+| 作用范围 | 仅 TeamID=None 且不在玩家队伍的**人类**敌对角色；玩家船员、被护送 NPC、未标注任务的残骸不受影响 |
+| 权威端 | 专服或单人客户端；多人客户端不参与 |
+| 规则键 | 遍历 `MissionPrefab.Prefabs`（`ConfigElement` 为 public），汇聚为 `wreckTags` 集合 |
+| 刷新时机 | `OnContentLoaded` 与 `RoundStarted` 各 `Warm()` 一次（`Install` 里不 Warm） |
+
+### 13.2 失败策略
+
+- `allowenemypatrol` 值非法（非 `true` / `false`）→ `DebugConsole.ThrowError`，该任务按未标注处理（fail-safe：不会误启用巡逻）。
+- `MissionTags` 缺失（普通残骸）→ 不匹配任何标注任务。
+
+### 13.3 示例
+
+```xml
+<SalvageMission identifier="deep_meet_on_the_battleground_separatists" wreckTags="deep_meet_on_the_battleground" cleanwreck="true" allowenemypatrol="true">
+```
+
+### 13.4 验收
+
+- 启动日志（双端）：`[WreckEnemyPatrol] wreck patrol enabled for allowenemypatrol missions: deep_meet_on_the_battleground_coalition, deep_meet_on_the_battleground_separatists`
+- `list_harmony_patches` 确认 `SubmarineInfo.get_IsWreck` 与 `AIObjectiveIdle.FindTargetHulls` 已挂载。
+- 功能断言：标注任务的残骸回合内，TeamID=None 敌对角色恢复巡逻/索敌；未标注任务的残骸敌人保持原版静止。
+
+2026-12-13 实测（客户端，pid 33024，无信任弹窗）：规则日志逐字匹配上述两任务；`SubmarineInfo.get_IsWreck`（prefix）与 `AIObjectiveIdle.FindTargetHulls`（prefix + finalizer）owner 均为 `Deep-Diving-ArmoryClient`；构建 Release 0 error，Windows 双端产物 `approve-sync` 哈希对齐。残骸内巡逻的端到端断言需进入 `deep_meet_on_the_battleground_*` 任务回合观察，沙盒测试回合无法构造。
 - 专服沙盒（`enablecheats` + `spawnnpc deep_co deep_co_soldier inside 2 false`）：
   - Team2 `deep_co_soldier` 的弹匣生成即满：`deep_762x51_virtual_20_kac` 20/20、top `762x51round_tit`、loaded 20；`deep_57x28_virtual_20_fn57` 20/20、top `57x28round_tit`；556 itemset 的 `deep_556x45_virtual_30_stanag` 30/30、top `556x45round_tit`。
   - 武器内嵌弹匣：`deep_C8-SFW` 内的 `deep_556x45_virtual_30_stanag` 30/30、top `556x45round_tit`；`deep_sr25` 内的 `deep_762x51_virtual_20_kac` 20/20（`IsFull:true`）。
@@ -758,3 +798,58 @@ adjustpenetration="0"
 - 本属性是「物品元素级」属性，不建 prefab 缓存、没有 `Warm()`：XML 在物品生成时直接读取，改 XML 需重载内容包 / 重开进程才生效（与其它属性一致）。
 - 同一 NPC 的多个 ItemSet 共用同一身份时，每行都要单独标（XML 生成脚本已按旧表逐个弹匣计算）；弹匣接受的弹药由该弹匣的 `AllowedAmmoTags` 决定，标错口径会被 VCE 拒绝并报错。
 - 不要给「散装子弹」物品（如 `deep_12shell_tit`）标该属性，它不是虚拟弹匣。
+
+## 14. 受伤惩罚免疫：`noarmshaking` / `nolegdeceleration`
+
+实现模块：`SharedProject/SharedSource/NoInjuryShaking/`（`NoInjuryShakingRules.cs` 解析与缓存、`NoInjuryShakingPatch.cs` 挂钩子）。
+
+原 Lua `Lua/Scripts/PeachTechnology/NoInjuryShaking.lua` 把 `deep_calm_buff` / `deep_contract_harsh_training_detect` 硬编码为「免疫受伤瞄准抖动 + 移动惩罚」，现已 `do return end` 停用；改成在 affliction 定义元素上声明。
+
+### 14.1 属性
+
+| 项 | 内容 |
+|---|---|
+| 作用元素 | 任意 `Affliction` 定义元素（`Afflictions/afflictions.xml` 等） |
+| 取值 | `true` / `false`；不写 = 原版行为 |
+| 生效条件 | 角色身上该 affliction 的 `Strength > 0`（零强度残留不计入，与原 Lua 的 `GetAfflictionStrengthByIdentifier > 0` 一致） |
+| `noarmshaking` | `AnimController.GetAimWobble` 前缀直接返回 0：持械瞄准不再因手臂受伤抖动（客户端本地瞄准 + 专服 bot 瞄准都生效） |
+| `nolegdeceleration` | `Character.CalculateMovementPenalty` 前缀直接返回 0：覆盖脚部移速惩罚、游泳时手部惩罚、`GetRightHandPenalty` / `GetLeftHandPenalty` / `GetLegPenalty`（原 Lua 也是挂这同一个方法） |
+| 规则键 | 反射读 `AfflictionPrefab.configElement`（私有），按 `UintIdentifier` 缓存为位标志，热路径只做一次字典查询 |
+| 刷新时机 | `OnContentLoaded` 与 `RoundStarted` 各 `Warm()` 一次（`Install` 里不 Warm）；日志按内容签名去重 |
+| 权威端 | 双端都打补丁（纯返回值改写，不产生世界状态） |
+
+### 14.2 失败策略
+
+- 属性值非法（既不是 `true` 也不是 `false`，含空值）→ `DebugConsole.ThrowError`，该属性按未写处理（不会误给免疫）。
+- `AfflictionPrefab.configElement` 反射失败 → `ThrowError`，回退到原 Lua 的两个硬编码 affliction（两者都免疫），避免引擎 API 变化静默丢掉止痛药 buff。
+
+### 14.3 示例
+
+```xml
+<Affliction name="deep_calm_buff" identifier="deep_calm_buff" type="deep_calm_buff" isbuff="true"
+            limbspecific="false" indicatorlimb="Head" maxstrength="1000"
+            noarmshaking="true" nolegdeceleration="true">
+```
+
+### 14.4 保留的旧机制：`deep_stable_shooting`
+
+`AdjustEquipmentStatvalue.lua` 在角色持有 QBZ（`deep_qbz_191` / `deep_qbz_192`）时给 `CharacterInfo` 写入 `deep_stable_shooting` 存档属性；原 Lua 用它单独抑制瞄准抖动。C# 版保留该分支（只影响 `noarmshaking` 那一半，不影响移动惩罚），否则该天赋效果会失效。
+
+`Afflictions/afflictions.xml` 里该 affliction 定义也声明了 `noarmshaking="true"`，与该模块的属性口径保持一致；但它是 `deep_legacy_marker`，运行时不会以 `Strength > 0` 常挂载（效果 `<Effect strengthchange="-1">`、且只由 talent marker 写入存档 stat 驱动），所以实际生效路径仍是上面的存档 stat 分支，属性只是声明。
+
+### 14.5 性能
+
+- 每次 `GetAimWobble` / `CalculateMovementPenalty` 调用只做一次 `ConditionalWeakTable` 读取 + 时间比较；真正的 affliction 扫描（遍历 `CharacterHealth.GetAllAfflictions`）按角色 0.5 s 一次（与原 Lua 的 TTL 相同），buff 增减最多延迟 0.5 s 生效。
+- `Clear()` 挂在 `RoundEnded`，`ConditionalWeakTable.Clear()` 释放上一巡回的每角色状态。
+
+### 14.6 验收（2026-12-13，无头专服 pid 8956）
+
+- 启动日志：`[NoInjuryShaking] injury penalties follow the noarmshaking/nolegdeceleration affliction attributes.` + `[NoInjuryShaking] 2 affliction(s) suppress injury penalties: deep_contract_harsh_training_detect(arms,legs); deep_calm_buff(arms,legs)`（证明属性从 XML 解析，未走硬编码回退）。
+- `list_harmony_patches GetAimWobble` / `CalculateMovementPenalty`：prefix owner = `Deep-Diving-ArmoryServer, Version=0.5.197.0`，且 LuaCs 条目消失（Lua 已停用）。
+- 功能断言（专服沙盒，角色 2767，右手 `gunshotwound` 30）：
+  - 无 buff：`GetRightHandPenalty() = 0.6`（30 / 50 上限）；
+  - 施加 `deep_calm_buff`（strength 300）并等 0.8 s：`GetRightHandPenalty() = 0`，同一时刻 `gunshotwound` 仍为 30（免疫生效）；
+  - 把 buff 强度置 0 并等 0.8 s：`GetRightHandPenalty() = 0.342`，同一时刻 `gunshotwound = 17.1`（17.1 / 50，惩罚按剩余伤害恢复）。
+- 瞄准抖动一半无法用公开 API 断言（`GetAimWobble` 私有，无公开包装），验收口径为「补丁已挂 + 逻辑与 Lua 逐行对齐」；`GetRightHandPenalty` 走的正是同一个 `CalculateMovementPenalty` 前缀。
+- 构建：三端 Release 0 error（Windows/Linux/macOS × Client/Server 六产物），`approve-sync` 后 `Data/approvedassemblies.xml` 六条哈希一致。
+- 测试注意：专服沙盒回合约 2 分钟自动结束，且受伤 bot 会被治疗，功能断言要在同一角色 ID 上连续完成（用 `Entity.FindEntityByID` 定位，别用列表下标）。
