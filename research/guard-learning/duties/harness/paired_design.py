@@ -8,16 +8,18 @@ from math import fsum
 from harness.pair_budget import paired_p
 
 
-@lru_cache(maxsize=8)
-def cutoffs(limit):
+@lru_cache(maxsize=8,typed=True)
+def cutoffs(limit,alpha=Fraction(1,20)):
     """Minimum gains for each number of losses, before imposing the 10-point condition."""
     if type(limit)!=int or limit<1:
         raise ValueError("Expected a positive maximum number of openings")
+    if not isinstance(alpha,Fraction) or not 0<alpha<1:
+        raise ValueError("Use an exact significance level between zero and one")
     gains = 1
     threshold = []
     for losses in range(limit//2+1):
         gains = max(losses+1,gains)
-        while gains+losses<=limit and paired_p(gains,losses)>=Fraction(1,20):
+        while gains+losses<=limit and paired_p(gains,losses)>=alpha:
             gains += 1
         if gains+losses>limit:
             break
@@ -26,8 +28,8 @@ def cutoffs(limit):
 
 
 class PairedDesign:
-    def __init__(self,up,down,limit=256):
-        self.threshold = cutoffs(limit)
+    def __init__(self,up,down,limit=256,*,alpha=Fraction(1,20)):
+        self.threshold = cutoffs(limit,alpha)
         if not (0<=up<=1 and 0<=down<=1 and up+down<=1):
             raise ValueError("Expected disjoint candidate-only and baseline-only wins")
         self.limit = limit

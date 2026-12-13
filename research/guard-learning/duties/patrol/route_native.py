@@ -1,6 +1,7 @@
 """Paired N9 hunter trials on an isolated dedicated server. No clients or scripted opponent moves."""
 import argparse
 from collections import Counter
+from functools import lru_cache
 import gzip
 import hashlib
 import json
@@ -34,32 +35,49 @@ class TrialServer(MCP):
         self.step_wall += time.monotonic()-t
 
 
-def opening(seed):
-    rng = random.Random(34712 + seed)
-    layout = list(ROOMS)[seed % 2]
-    with gzip.open(MOD / "sub" / (layout + ".sub")) as source:
-        root = ElementTree.parse(source).getroot()
+@lru_cache(maxsize=2)
+def _starts(layout, snapshot):
+    """Cache map-dependent choices only. A changed map cannot hit the old entry."""
+    root = ElementTree.fromstring(gzip.decompress(snapshot))
     hulls = root.findall("Hull")
     edges = rooms(layout)
+    if (MOD / "sub" / (layout + ".sub")).read_bytes() != snapshot:
+        raise ValueError("Map changed during opening enumeration")
     ids = [int(h.get("ID")) for h in hulls]
 
     def fits(i):
         _, _, w, h = map(int, hulls[i].get("rect").split(","))
         return w >= 300 and h >= 168
 
-    hubs = [i for i, neighbors in enumerate(edges) if len(neighbors) >= 3 and fits(i)]
-    at = rng.choice(hubs)
+    choices = []
+    for at, neighbors in enumerate(edges):
+        if len(neighbors) < 3 or not fits(at):
+            continue
+        frontier, seen = {at}, {at}
+        targets = [(ids[at],)]
+        for _ in range(2):
+            nxt = {j for i in frontier for j in edges[i]} - seen
+            eligible = tuple(ids[i] for i in sorted(nxt) if fits(i))
+            if eligible:
+                frontier, seen = nxt, seen | nxt
+            targets.append(eligible or targets[-1])
+        choices.append((ids[at], tuple(targets)))
+    return tuple(choices)
+
+
+def starting_rooms(layout):
+    return _starts(layout, (MOD / "sub" / (layout + ".sub")).read_bytes())
+
+
+def opening(seed):
+    rng = random.Random(34712 + seed)
+    layout = list(ROOMS)[seed % 2]
+    at, targets = rng.choice(starting_rooms(layout))
     # Four consecutive two-map/two-roster blocks balance same room, adjacent, two hops, adjacent.
     steps = (0, 1, 2, 1)[seed // 4 % 4]
-    frontier, seen = {at}, {at}
-    for _ in range(steps):
-        nxt = {j for i in frontier for j in edges[i]} - seen
-        if not any(fits(i) for i in nxt):
-            break
-        frontier, seen = nxt, seen | nxt
-    other = rng.choice(sorted(i for i in frontier if fits(i)))
+    other = rng.choice(targets[steps])
     duo = seed // 2 % 2 == 1
-    return dict(layout=layout, hunters=2 if duo else 1, home=ids[at], target=ids[other],
+    return dict(layout=layout, hunters=2 if duo else 1, home=at, target=other,
                 hunterKit=rng.randrange(2), entrantKit=rng.randrange(5), side=rng.choice([-1,1]), hops=steps)
 
 

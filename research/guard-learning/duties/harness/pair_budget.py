@@ -21,16 +21,18 @@ def paired_p(up, down):
     return min(Fraction(1), Fraction(2*tail, 2**n))
 
 
-def ceiling(total, completed, gained, lost):
+def ceiling(total, completed, gained, lost, *, alpha=Fraction(1,20)):
     """Necessary conditions only. Never promote on an interim result."""
     if (any(type(n) is not int or n < 0 for n in (total, completed, gained, lost))
             or not total or not gained+lost <= completed <= total):
         raise ValueError("Expected disjoint gains and losses among complete pairs")
+    if not isinstance(alpha,Fraction) or not 0<alpha<1:
+        raise ValueError("Use an exact significance level between zero and one")
     best = gained + total - completed
     # At a positive gain the exact two-sided p decreases with extra gains and
     # increases with extra losses. At nonpositive gain the effect alone rules it out.
     p = paired_p(best, lost) if best > lost else None
-    possible = 10*(best-lost) >= total and p is not None and p < Fraction(1, 20)
+    possible = 10*(best-lost) >= total and p is not None and p < alpha
     return dict(completed=completed, gained=gained, lost=lost, left=total-completed,
                 maxNet=best-lost, pAtMax=None if p is None else float(p),
                 status=("continue" if completed < total else "review") if possible else "ruled-out")
@@ -72,17 +74,22 @@ def loadout(row):
     return [[actor[k] for k in ("kit", "mags", "rounds", "inGun")] for actor in row["prepared"]]
 
 
-def audit(name, block):
-    if block < 1:
-        raise ValueError("Expected positive batch size")
+def observations(name):
     _, total, digest = COHORTS[name]
     with ZipFile(ARCHIVE) as archive:
         raw = archive.read(name+".jsonl")
     if sha256(raw).hexdigest() != digest:
         raise ValueError("Unexpected input")
+    yield from paired(map(json.loads, raw.splitlines()), name)
+
+
+def audit(name, block):
+    if block < 1:
+        raise ValueError("Expected positive batch size")
+    total = COHORTS[name][1]
     won = baseline = gained = lost = 0
     first = None
-    for n, (seed, a, b) in enumerate(paired(map(json.loads, raw.splitlines()), name), 1):
+    for n, (seed, a, b) in enumerate(observations(name), 1):
         won += a
         baseline += b
         gained += a > b
