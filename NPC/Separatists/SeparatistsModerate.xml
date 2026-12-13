@@ -16,12 +16,12 @@
 
 				<!--武器-->
 				<Item identifier="deep_pmm">
-					<Item identifier="deep_9x18_virtual_8_9093" />
+					<Item identifier="deep_9x18_virtual_8_9093" loadoutammo="9x18round_lead" />
 				</Item>
 				<!--武器-->
 
 				<!--弹药-->
-				<Item identifier="deep_9x18_virtual_8_9093" amount="2" />
+				<Item identifier="deep_9x18_virtual_8_9093" amount="2" loadoutammo="9x18round_lead" />
 				<!--弹药-->
 
 				<!--医疗品-->
@@ -61,11 +61,11 @@
 					<Item identifier="deep_12shell_lead" amount="9" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" loadoutammo="45acpround_lead" />
 				</Item>
 				<Item identifier="antibleeding1" amount="2" />
 				<Item identifier="deep_12shell_lead" amount="12" />
-				<Item identifier="deep_45acp_virtual_30_mac" amount="4" />
+				<Item identifier="deep_45acp_virtual_30_mac" amount="4" loadoutammo="45acpround_lead" />
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_separatists_striker_moderate" />
 			</ItemSet>
@@ -85,11 +85,11 @@
 					<Item identifier="deep_12shell_lead" amount="5" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" loadoutammo="45acpround_lead" />
 				</Item>
 				<Item identifier="antibleeding1" amount="2" />
 				<Item identifier="deep_12shell_lead" amount="16" />
-				<Item identifier="deep_45acp_virtual_30_mac" amount="4" />
+				<Item identifier="deep_45acp_virtual_30_mac" amount="4" loadoutammo="45acpround_lead" />
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_separatists_striker_moderate" />
 			</ItemSet>
@@ -112,14 +112,14 @@
 				<Item identifier="deep_alpha" equip="true">
 				</Item>
 				<Item identifier="deep_mp5sd">
-					<Item identifier="deep_9x19_virtual_30_mp5" amount="1" />
+					<Item identifier="deep_9x19_virtual_30_mp5" amount="1" loadoutammo="9x19round_tit" />
 				</Item>
 				<Item identifier="deep_M1911">
-					<Item identifier="deep_45acp_virtual_7_m1911" />
+					<Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_9x19_virtual_30_mp5" amount="4" />
-				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" />
+				<Item identifier="deep_9x19_virtual_30_mp5" amount="4" loadoutammo="9x19round_tit" />
+				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_separatists_heavy_moderate" />
 			</ItemSet>
@@ -135,14 +135,14 @@
 				<Item identifier="deep_alpha" equip="true">
 				</Item>
 				<Item identifier="deep_pdw">
-					<Item identifier="deep_9x19_virtual_30_mp5" amount="1" />
+					<Item identifier="deep_9x19_virtual_30_mp5" amount="1" loadoutammo="9x19round_tit" />
 				</Item>
 				<Item identifier="deep_M1911">
-					<Item identifier="deep_45acp_virtual_7_m1911" />
+					<Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_9x19_virtual_30_mp5" amount="4" />
-				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" />
+				<Item identifier="deep_9x19_virtual_30_mp5" amount="4" loadoutammo="9x19round_tit" />
+				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_separatists_heavy_moderate" />
 			</ItemSet>
@@ -165,15 +165,15 @@
 				<Item identifier="deep_alpha" equip="true">
 				</Item>
 				<Item identifier="deep_AWM">
-					<Item identifier="deep_338lm_virtual_10_awm" />
+					<Item identifier="deep_338lm_virtual_10_awm" loadoutammo="338lmround_tit" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_M1911">
-					<Item identifier="deep_45acp_virtual_7_m1911" />
+					<Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_338lm_virtual_10_awm" amount="4" />
-				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" />
+				<Item identifier="deep_338lm_virtual_10_awm" amount="4" loadoutammo="338lmround_tit" />
+				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_separatists_sniper_moderate" />
 			</ItemSet>
@@ -191,15 +191,15 @@
 				<Item identifier="deep_alpha" equip="true">
 				</Item>
 				<Item identifier="deep_sr25">
-					<Item identifier="deep_762x51_virtual_20_kac" />
+					<Item identifier="deep_762x51_virtual_20_kac" loadoutammo="762x51round_tit" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_M1911">
-					<Item identifier="deep_45acp_virtual_7_m1911" />
+					<Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_762x51_virtual_20_kac" amount="4" />
-				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" />
+				<Item identifier="deep_762x51_virtual_20_kac" amount="4" loadoutammo="762x51round_tit" />
+				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_separatists_sniper_moderate" />
 			</ItemSet>
@@ -223,14 +223,14 @@
 				<Item identifier="deep_f1_weapon" equip="true">
 				</Item>
 				<Item identifier="deep_mp5sd">
-					<Item identifier="deep_9x19_virtual_30_mp5" amount="1" />
+					<Item identifier="deep_9x19_virtual_30_mp5" amount="1" loadoutammo="9x19round_tit" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" loadoutammo="45acpround_lead" />
 				</Item>
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_9x19_virtual_30_mp5" amount="4" />
-				<Item identifier="deep_45acp_virtual_30_mac" amount="4" />
+				<Item identifier="deep_9x19_virtual_30_mp5" amount="4" loadoutammo="9x19round_tit" />
+				<Item identifier="deep_45acp_virtual_30_mac" amount="4" loadoutammo="45acpround_lead" />
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_separatists_soidier_moderate" />
 			</ItemSet>
@@ -248,14 +248,14 @@
 				<Item identifier="deep_f1_weapon" equip="true">
 				</Item>
 				<Item identifier="deep_pdw">
-					<Item identifier="deep_9x19_virtual_30_mp5" amount="1" />
+					<Item identifier="deep_9x19_virtual_30_mp5" amount="1" loadoutammo="9x19round_tit" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" loadoutammo="45acpround_lead" />
 				</Item>
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_9x19_virtual_30_mp5" amount="4" />
-				<Item identifier="deep_45acp_virtual_30_mac" amount="4" />
+				<Item identifier="deep_9x19_virtual_30_mp5" amount="4" loadoutammo="9x19round_tit" />
+				<Item identifier="deep_45acp_virtual_30_mac" amount="4" loadoutammo="45acpround_lead" />
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_separatists_soidier_moderate" />
 			</ItemSet>
@@ -279,10 +279,10 @@
 					<Item identifier="deep_40mmgrenade_he" amount="1" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" loadoutammo="45acpround_lead" />
 				</Item>
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_45acp_virtual_30_mac" amount="4" />
+				<Item identifier="deep_45acp_virtual_30_mac" amount="4" loadoutammo="45acpround_lead" />
 				<Item identifier="deep_40mmgrenade_he" amount="1" />
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_separatists_blaster_moderate" />

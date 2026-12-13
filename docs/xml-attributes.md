@@ -9,7 +9,7 @@
 
 - 属性名**大小写不敏感**；推荐全部小写，和原版 XML 风格一致。
 - 多值属性用英文逗号分隔，允许空格，例如 `Human, Mudraptor`。
-- 属性缺省 = 该维度不限制；属性存在但值无法解析（空列表、未知 `LimbType`）= **fail-closed**（该 affliction 不生效，并在控制台报错），避免配置笔误把致命伤害放到预期外的角色或肢体上。未知 species 不报错，但永远不会匹配，效果等同拦截。`conflictteam`、`cleanwreck`、`allowclaim`、`adjustpenetration` 与 `fixroundspawn` 的失败策略都是忽略该条配置并报错（见 §5.2、§6.2、§7.2、§8.2、§9.2），各属性的具体策略以对应章节为准。
+- 属性缺省 = 该维度不限制；属性存在但值无法解析（空列表、未知 `LimbType`）= **fail-closed**（该 affliction 不生效，并在控制台报错），避免配置笔误把致命伤害放到预期外的角色或肢体上。未知 species 不报错，但永远不会匹配，效果等同拦截。`conflictteam`、`cleanwreck`、`allowclaim`、`adjustpenetration` 与 `fixroundspawn` 的失败策略都是忽略该条配置并报错（见 §5.2、§6.2、§7.2、§8.2、§9.2、§11.2），各属性的具体策略以对应章节为准。`<LimbDamage>` 行的 `targetafflictions` 是唯一例外：**缺省不是「不限制」，而是 `gunshotwound`**（保持改造前硬编码效果，见 §11.1）。
 - 规则在内容加载/重载完成后由 C# 插件缓存；改 XML 后需要重载内容包或重开进程，只重开回合不一定重新读取 XML。
 
 ## 2. Affliction 限制：`onlyaffectcharacter` / `onlyaffectlimbs`
@@ -593,3 +593,161 @@ adjustpenetration="0"
 | `allowclaim` | LocationType 定义元素（`map/LocationTypes.xml` 的 `deep_mobile_city_typhoon` / `deep_outpost_fight` 等） | `true` / `false` | false = 该地点类型的回合起始地点禁止触发 DLC 占领提示；不写 = 允许 | BlockOutpostClaim |
 | `adjustpenetration` | `<Item>` 元素本身 | 浮点数，允许负值 | 物品在枪的自身物品栏内时，该枪攻击穿透加上该值（多件取最大，只对 gunsmith 武器生效，结果夹到 0..1，负值只能抵消基础穿透）；不写 = 不调整 | ChipBodyshotPenetration |
 | `fixroundspawn` | 任意任务定义元素（`<BeaconMission>` / `<SalvageMission>` / `<EliminateTargetsMission>` / `<PirateMission>` 等） | `true` / `false` | true = 该任务只在被选中时才把信标站强写到连接关卡数据，未选中跳过、取消选中回滚；不写 = 原版行为（解锁即强制写入且不回滚）。1.15 里残骸任务侧没有 `ForceWreck` 写入点，标在残骸任务上是无害 no-op | `GateBeaconStation` |
+| `targetlimbs` | `<Item>` 元素下 `<LimbDamageMultiplier>` 块内的 `<LimbDamage>` 行 | `LimbType` 逗号列表，或 `*` / `any` / `all` / `None`（= 不限肢体） | 必填。命中肢体在列表内才参与放大；未知 `LimbType` / 缺失 → 忽略该行并报错（见 §11.2） | `LimbDamageMultiplier` |
+| `targetafflictions` | 同上 | affliction identifier 逗号列表（如 `gunshotwound`、`lacerations`） | **缺省 / 空值 = `gunshotwound`**（显式例外，见 §11.1）；列出要放大的 affliction | `LimbDamageMultiplier` |
+| `Multiplier` | 同上 | 正有限浮点（`>0`，可为小数，如 `1.5`、`0.5`） | 必填。命中时强度乘该值（`<1` 为减伤）；同一命中多行取最大值、不叠加，不写块 = 不缩放 | `LimbDamageMultiplier` |
+| `loadoutammo` | `<Item>`（`<ItemSet>` 内） | 弹药物品 identifier 逗号/分号列表 | 物品生成时把该虚拟弹匣填满首个兼容弹药（无阵营 / 队伍 / 身份限制）；不写 = 空弹匣 | `NpcMagazineLoadout` |
+
+## 11. 肢体伤害倍率：`<LimbDamageMultiplier>` / `<LimbDamage>`
+
+实现模块：`SharedProject/SharedSource/LimbDamageMultiplier/`（`LimbDamageMultiplierRules.cs` 解析与缓存、`LimbDamageMultiplierPatch.cs` 挂钩子、`LimbDamageMultiplier.cs` 空宿主组件）。
+
+改造前 C# 把「`deep_mac10` / `deep_thompson` / `deep_ump45` / `deep_vector` 命中六处下肢的 `gunshotwound` ×1.5」硬编码在 `LimbDamageMultiplierRule` 里；现在改由物品 XML 驱动，没写块的武器不受影响。原 Lua `Lua/Scripts/PeachTechnology/LimbDamageMultiplier.lua` 已 `do return end` 停用。
+
+### 11.1 属性
+
+| 项 | 内容 |
+|---|---|
+| 作用元素 | `<Item>` 元素下的 `<LimbDamageMultiplier>` 块；块内一行一个 `<LimbDamage ... />`。同一物品可以写多个块，合并成一套规则 |
+| `targetlimbs` | **必填**。逗号分隔的 `LimbType` 名，如 `LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot`；大小写不敏感、允许空格、自动去重；`*` / `any` / `all` / `None` = 不限制肢体（全身都算）。`None` 在这里是「不做肢体限制」，与其他属性的 `None` 一致，不是某个肢体名 |
+| `targetafflictions` | 逗号分隔的 affliction **identifier**（不是 affliction type / 显示名），如 `gunshotwound`、`lacerations`；大小写不敏感、自动去重。**缺省 / 空值 = `gunshotwound`**（见下方「显式例外」） |
+| `Multiplier` | **必填**。`InvariantCulture` 解析的正有限浮点数且 `>0`（写 `1.5`，不要写 `1,5`）；允许 `<1`（减伤）。同一命中匹配到多行时取**最大值**，不叠加 |
+| 缺省 | 物品没写 `<LimbDamageMultiplier>` 块 = 该物品不缩放任何伤害 |
+| 规则键 | 按 `ItemPrefab.UintIdentifier` 建表（`ItemPrefab.Prefabs` 是普通 `PrefabCollection`，可用整数 key；`ItemPrefab.ConfigElement` 是 public 属性） |
+| 刷新时机 | `OnContentLoaded` 与 `RoundStarted` 各 `Warm()` 一次；**`Install` 里不 Warm**。规则日志与坏行日志都按解析结果签名去重，不会每回合刷屏 |
+
+**显式例外**：`targetafflictions` 缺省回退 `gunshotwound` 是有意为之，和 §1「属性缺省 = 该维度不限制」相反 —— 改造前硬编码只放大 `gunshotwound`，若缺省改成「不限制」会让只写 `targetlimbs` 的旧配置悄悄放大其他伤害。要放大别的 affliction 必须显式列出来（该维度本身不支持 `*`）。
+
+### 11.2 失败策略
+
+- `targetlimbs` 缺失 / 空值 / 含未知 `LimbType` → 忽略**该行**并 `DebugConsole.ThrowError`（fail-closed：这一行不生效，不会误放大）；同一物品的其他行照常生效。
+- `Multiplier` 缺失 / 不是数字 / `NaN` / `Infinity` / `<=0` → 同上。
+- `<LimbDamageMultiplier>` 块里一行 `<LimbDamage>` 都没有 → 报错并忽略该块（不产生规则）。
+- `targetafflictions` 写了不存在的 affliction identifier 不报错，但永远不匹配（效果等同没写）。
+- 读取 prefab 集合本身抛异常（例如未来 API 变化）→ 清空规则、一次性报错，并退回**改造前的 4 把 SMG ×1.5 硬编码表**（安全退路）。
+- 「零规则」**不**回退硬编码：删掉 XML 里的块 = 主动关闭该武器的倍率。
+- 属性名拼错（如 `target-limb`）视为未写：`targetlimbs` 或 `Multiplier` 缺失 → 该行报错并忽略。
+- 坏值按签名去重（同 §9.2）：`RoundStarted` 每回合重新 `Warm()`，但只有坏值集合变化时（含首次解析）才报错。
+
+### 11.3 示例
+
+```xml
+<Item identifier="deep_mac10" ...>
+  ...
+  <LimbDamageMultiplier>
+    <LimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" Multiplier="1.5" />
+  </LimbDamageMultiplier>
+</Item>
+```
+
+当前 `weapon/smg/smg_phy/vector.xml`、`weapon/smg/smg_steel/mac10.xml`、`weapon/smg/smg_steel/thompson.xml`、`weapon/smg/smg_steel/ump45.xml` 四把 SMG 各写了一行，内容与改造前硬编码完全一致（六处下肢、`gunshotwound`、`×1.5`）。给其他武器加倍率照抄一行、改 `targetlimbs` / `Multiplier` 即可，例如只放大右臂枪伤：
+
+```xml
+  <LimbDamageMultiplier>
+    <LimbDamage targetlimbs="RightArm" targetafflictions="gunshotwound" Multiplier="2" />
+  </LimbDamageMultiplier>
+```
+
+### 11.4 行为与验收
+
+- 钩子：`Character.ApplyAttack` 前缀解析开枪的枪（弹丸取 `Projectile.Launcher`，否则物品自身要有 `RangedWeapon`；共用 `PeachCombatHelper.SourceGun`），命中配置肢体时记录 `(profile, limb)`；`CharacterHealth.AddLimbAffliction` 前缀按 `(limb, affliction)` 查表，把 `newAffliction.Strength` 乘上 `Multiplier`。同一攻击的每个 affliction 只放大一次（位掩码消费），其他 affliction / 其他肢体不受影响。`ApplyAttack` 的后缀与 finalizer 都会清记录，记录不会跨攻击残留。
+- 抗性：与 Lua 一致**不做**抗性补偿，引擎的抗性步骤照常在原逻辑之后执行。
+- 启动/回合日志：
+  - 安装：`[LimbDamageMultiplier] limb damage multipliers are driven by the LimbDamageMultiplier item XML element.`
+  - 有规则（当前 4 条，按 identifier 字典序）：`[LimbDamageMultiplier] 4 XML rule(s): deep_mac10: x1.5 limbs=[LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot] afflictions=[gunshotwound]; deep_thompson: …; deep_ump45: …; deep_vector: …`（规则之间 `; ` 连接，同一物品多行 ` + ` 连接）
+  - 无规则：`[LimbDamageMultiplier] no item defines a LimbDamageMultiplier element; limb damage multipliers are inactive.`
+  - 坏行：`[LimbDamageMultiplier] item "<identifier>" has an invalid <LimbDamage> row: it <具体原因>.`（例如 `is missing the required "targetlimbs" attribute`、`has an unusable "Multiplier" value "0" (expected a positive finite number)`）
+- 实测（2026-12-13，客户端 + 专服，沙盒探针；两端加载的均为当天 18:39 重建的 DLL）：
+  - 客户端与专服启动日志均出现安装行与 `4 XML rule(s): deep_mac10: x1.5 … deep_vector: x1.5 …`（两端逐字一致）；加载物品时**没有** `Could not find the component "LimbDamageMultiplier"`，也没有坏行报错。
+  - `list_harmony_patches` 确认 `Character.ApplyAttack` 与 `CharacterHealth.AddLimbAffliction` 已挂补丁（owner = `Deep-Diving-ArmoryClient` / `Deep-Diving-ArmoryServer`），且与 LuaCs 等其他同目标模块共存。
+  - 拿弹药物品的 `Projectile.Attack` 当攻击源、把 `proj.Launcher` 指向枪后 `char:ApplyAttack(nil,pos,atk,0.016,pos,false,limb,0)`，读 `GetAfflictionStrengthByIdentifier('gunshotwound', true)` 的增量，双端同值：`deep_mac10` 打左大腿 **22.5（×1.5）**、左前臂 **15（未配置肢体，×1）**；重复打左大腿增量仍 22.5（不叠乘）；换 `deep_ump45` 打左腿 22.5（×1.5）；不指定枪打右大腿 15（×1）。绝对增量含一个与模块无关的环境倍率（本机为 0.5），只看比值 22.5/15 = 1.5。
+  - `targetafflictions` 未命中验证：用 `deep_knife` 的 `MeleeWeapon.Attack` 施加 `lacerations`（20）并走同一枪解析路径，打**已配置肢体**的增量仍是 10（×1，未被放大）→ 只有 `gunshotwound` 会被放大。
+
+**验收边界**：沙盒只能证明「规则缓存 + 补丁登记 + 双端日志 + 单发命中倍率」；真实战斗里的连续射击、多人同步下客户端与专服伤害结算一致性没有逐发核对，不能写成已端到端验证。另外只对 `deep_mac10` / `deep_ump45` 做了射击探针（`deep_thompson` / `deep_vector` 由同一规则表、同一判定路径覆盖），`targetlimbs` 的 `*` / `any` 全身写法与块内多行合并未做游戏内探针（解析逻辑经只读复核）。
+
+### 11.5 注意
+
+- `<LimbDamageMultiplier>` **必须**有已注册的 `ItemComponent` 宿主类 `LimbDamageMultiplier : ItemComponent`（空实现），否则加载物品时 `ItemComponent.Load` 会报 `Could not find the component "LimbDamageMultiplier"`；它只负责让元素被认领，解析全部在 `LimbDamageMultiplierRules` 里。
+- `limb == null` 的全身伤害（如爆炸）不处理：本属性只按具体肢体命中生效。
+- 不限 species：配置一次对所有角色生效（改造前也只按武器，不区分手持者）。
+- 每次攻击的每个 affliction 只放大一次；同一发子弹同时造成多个已配置 affliction 时各自独立放大。
+- 删掉 XML 里的块 = 关闭该武器倍率（不会退回硬编码）；只有 prefab 读取异常才回退 4 把 SMG 的旧表。
+- 改 XML 后需要重载内容包或重开进程，只重开回合不一定重新读取 XML。
+
+## 12. NPC 与船员弹匣落弹：`loadoutammo`
+
+实现模块：`SharedProject/SharedSource/NpcMagazineLoadout/`
+
+改造前 C# 用「NPC 身份 → 弹药」的硬编码表，在物品生成后延迟重扫背包填弹（细节见 §12.3）；现在完全由 item XML 属性驱动，没写属性的弹匣保持空。
+
+### 12.1 属性
+
+- 作用元素：NPC 定义（`<npc>`）与职业定义（`<Job>`）的 `<ItemSet>` 里的 `<Item>` 元素（即 `HumanPrefab.InitializeItem` / `Job.InitializeJobItem` 会实例化的那些 item 元素；武器内嵌的弹匣 `<Item>` 同样有效）。
+- 取值：一个或多个弹药物品的 identifier，用逗号或分号分隔（大小写不敏感）；**首个该弹匣接受的弹药生效**（与改造前「候选列表取首个兼容项」一致）。生成的 XML 目前每个弹匣只写一个值。
+- 缺省：不写 = 该物品不填弹（保持空弹匣）。
+- 只对带 VCE（Vanilla-Components-Expanded）虚拟弹匣组件（serializable property `LoadedAmmoIdentifiersArray`）的物品有效；写在普通物品上视为配置错误（见 §12.2）。
+- 无阵营 / 队伍 / 身份限制：改造前按 NPC 身份表查弹药并跳过 Team1（白名单除外）；现在只看 XML 属性，任何队伍、任何身份只要标了属性就填。
+
+### 12.2 失败策略
+
+- 弹药 identifier 找不到、或与弹匣的 `AllowedAmmoTags` 不兼容 → `DebugConsole.ThrowError` 一次（按「弹匣 identifier + 属性值」签名去重），该弹匣保持空，不回退硬编码表、不猜别的弹药。
+- 属性写在非虚拟弹匣物品上 → 同上，一次性报错并忽略。
+- 属性值按大小写不敏感解析（如 `57x28round_fu` 会解析到 `57x28round_FU`）；本次 842 个标注值均可解析到已定义物品，没有需要靠该兼容性兜底的笔误。
+
+### 12.3 行为与接线
+
+- 生效时机：**物品生成瞬间**（`Item` 构造函数返回后、放进角色背包 / `Combine` 进武器之前）一次填满：容量取物品 `MaxCondition`（弹匣 `health`，即 VCE `MaxSize`），把每个空位都压入指定弹药（同一弹药重复填满）。
+- 这是对旧实现的替换：旧实现用 162 个 NPC 身份 + 4 个职业的硬编码表，在生成后 0.5 s 从 update 钩子重扫背包并最多重试 3 次；旧表与 Team1 白名单连同 `NpcMagazineLoadoutRule.cs` 一起删除，没有延迟队列、没有 `Update` 钩子、没有 `ClearRound`。
+- 权威端：专服，或单人客户端（`!GameMain.IsMultiplayer`）；多人客户端不在本地填，依靠 VCE 自带的网络同步。
+- Harmony 目标（install 时找不到就 `ThrowError`）：`HumanPrefab.InitializeItem(Character, ContentXElement, Submarine, HumanPrefab, WayPoint, Item, bool)` 前缀/finalizer、`Job.InitializeJobItem(Character, bool, JobPrefab.JobItem, IEnumerable<JobPrefab.JobItem>, WayPoint, Item)` 前缀/finalizer、`JobPrefab.JobItem(ContentXElement, JobPrefab.JobItem)` 后缀（记录该 item 元素的弹药）、`Item(Rectangle, ItemPrefab, Submarine, bool, ushort)` 后缀（线程静态栈把生成上下文和刚构造的 Item 对上后填弹）。
+- 安装日志原文（英文，逐字）：`[NpcMagazineLoadout] NPC and crew magazines are filled from the loadoutammo item XML attribute on spawn.`
+- 坏配置报错前缀：`[NpcMagazineLoadout] `，一次性（去重）。
+
+### 12.4 示例
+
+`NPC\Coalition\Coalition.xml` 里 `deep_co_soldier` 的第一个 ItemSet（节选，实际四个弹匣行都已标注）：
+
+```xml
+<ItemSet commonness="0.5">
+  ...
+  <Item identifier="deep_556x45_virtual_30_stanag" amount="4" loadoutammo="556x45round_tit" />
+  <Item identifier="deep_57x28_virtual_20_fn57" loadoutammo="57x28round_tit" />
+  ...
+  <Item identifier="deep_C8-SFW">
+    <Item identifier="deep_556x45_virtual_30_stanag" loadoutammo="556x45round_tit" />
+  </Item>
+  ...
+</ItemSet>
+```
+
+玩家 / 受雇船员的开局装备同样在 `NPC\Jobs.xml` 的 `<Item>` 行标注（如 `captain` 的 `deep_45acp_virtual_7_m1911` → `45acpround_lead`），不需要身份表。
+
+### 12.5 验收记录
+
+**静态验收（2026-12-13，改造后未提交工作树）**
+
+- 17 个 XML 文件、842 行弹匣 `<Item>` 加了 `loadoutammo`：DDA 主包 15 个文件 679 行（联盟/精英、分离主义三档、海盗/精英、灰熊/精英、幽灵/精英、前哨 NPC、任务 NPC、DeepNPC、Jobs），Supporter-Pack 2 个文件 163 行（Pigcat1 / Pigcat2）。写入为脚本定点插入：「原行 + 一个属性」纯插入、无删改、行数不变、BOM / CRLF 保持；17 个文件全部可被 `XmlDocument` 解析。
+- 842 个标注值全部按大小写不敏感解析到已定义 item，842 个 `<Item>` 都有 `<ItemSet>` 祖先。旧身份表 162 个 NPC + 4 个职业共 165 个身份全部有对应标注，没有漏标 / 多标（只迁移旧表覆盖的身份；旧表未配置的 NPC 仍不填弹，与原行为一致）。
+- `fast-verify.ps1`（`-Attribute loadoutammo` + 三个 DLL 日志字面量 + docs 登记行 + `.cs`/DLL 时效）：**22 PASS / 0 FAIL**；六个 DLL 均含安装行与两段错误消息字面量。
+- 六个产物 Release 构建 0 error / 278 warning（既有基线 276 + 本模块 2 条 CS8600 可空性警告；不为消警告改代码）。
+
+**双端游戏内验收（2026-12-13 21:09 起，客户端 + 专服；两端均为当天 21:03（Windows）/ 21:07（Linux、Mac）重建并重新 `approve-mods` 的 DLL）**
+
+- 双端启动日志逐字一致：`[NpcMagazineLoadout] NPC and crew magazines are filled from the loadoutammo item XML attribute on spawn.`；**没有** `Item constructor not found`、没有 `loadoutammo` / `virtual magazine` 运行期报错、没有旧身份表行。
+- `list_harmony_patches` 双端确认四个目标均挂上（owner = `Deep-Diving-ArmoryClient` / `Deep-Diving-ArmoryServer`）：`HumanPrefab.InitializeItem` 7 参（前缀 + finalizer）、`Job.InitializeJobItem` 6 参（前缀 + finalizer）、`JobPrefab+JobItem..ctor` 2 参（后缀）、`Item..ctor(Rectangle, ItemPrefab, Submarine, bool, ushort)` 后缀。
+- 专服沙盒（`enablecheats` + `spawnnpc deep_co deep_co_soldier inside 2 false`）：
+  - Team2 `deep_co_soldier` 的弹匣生成即满：`deep_762x51_virtual_20_kac` 20/20、top `762x51round_tit`、loaded 20；`deep_57x28_virtual_20_fn57` 20/20、top `57x28round_tit`；556 itemset 的 `deep_556x45_virtual_30_stanag` 30/30、top `556x45round_tit`。
+  - 武器内嵌弹匣：`deep_C8-SFW` 内的 `deep_556x45_virtual_30_stanag` 30/30、top `556x45round_tit`；`deep_sr25` 内的 `deep_762x51_virtual_20_kac` 20/20（`IsFull:true`）。
+  - **Team1**（`inside 1 false`）的 `deep_co_soldier` 也照常填满（4×762 20/20 + 57 20/20）——旧的 Team1 白名单限制已取消。
+  - 职业路径：船长 `deep_45acp_virtual_50_tom50` 50/50、top `45acpround_lead`；机械师 2×`deep_9x19_virtual_30_mp5` 30/30。
+- 客户端单人 test 回合（客户端即权威端）：受控角色 8×`deep_45acp_virtual_7_m1911` 均为 7/7、top `45acpround_lead`。
+- 无填充报错日志。
+- 过程记录：第一次构建曾被只读复核发现构造器查找用了 `AccessTools.DeclaredMethod(".ctor")`（HarmonyX 里对构造器返回 null，导致 `Install` 提前 return、所有填充补丁未注册）；改为 `AccessTools.DeclaredConstructor` 后重建六产物、重新 approve，并重新做了上述双端验收。
+
+**验收边界**：工程师 / 安全官职业的 Job 路径未单独采样（船长、机械师已覆盖，三者共用 `Job.InitializeJobItem` 同一路径）；Team1 只采到 762 itemset 一个样本（556 itemset 的 Team1 未采样）；没有做「图形客户端连接专服观察 VCE 弹匣同步」的联机端到端（专服权威填充、客户端单人权威填充分别验证）；交战中 NPC 观察到 2 个备弹匣 condition 0，判断为生成后开火打空（创建时填充已在静止 NPC 上直接观测），不是漏填。842 行 XML 未在游戏内逐条验证，只有静态映射核对。
+
+### 12.6 注意
+
+- 本属性是「物品元素级」属性，不建 prefab 缓存、没有 `Warm()`：XML 在物品生成时直接读取，改 XML 需重载内容包 / 重开进程才生效（与其它属性一致）。
+- 同一 NPC 的多个 ItemSet 共用同一身份时，每行都要单独标（XML 生成脚本已按旧表逐个弹匣计算）；弹匣接受的弹药由该弹匣的 `AllowedAmmoTags` 决定，标错口径会被 VCE 拒绝并报错。
+- 不要给「散装子弹」物品（如 `deep_12shell_tit`）标该属性，它不是虚拟弹匣。

@@ -19,13 +19,13 @@
                     <!--<Item identifier="chip_ergonomics" amount="1" />-->
                 </Item>
                 <Item identifier="tanzan_m22" equip="true">
-                    <Item identifier="deep_545x39_virtual_30_6l23" amount="4" />
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" />
+                    <Item identifier="deep_545x39_virtual_30_6l23" amount="4" loadoutammo="545x39round_7n39" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
                     <Item identifier="deep_medical_kit_small" amount="1" />
                     <Item identifier="deep_ssd" amount="2" />
                 </Item>
                 <Item identifier="deep_AK12" equip="false">
-                    <Item identifier="deep_545x39_virtual_30_6l23" amount="1" />
+                    <Item identifier="deep_545x39_virtual_30_6l23" amount="1" loadoutammo="545x39round_7n39" />
                     <Item identifier="red_sight" amount="1" />
                     <!--<Item identifier="cqr_grips" amount="1" />-->
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
@@ -34,7 +34,7 @@
                     <!--<Item identifier="chip_rapid_receiver" amount="1" />-->
                 </Item>
                 <Item identifier="deep_glock18c" equip="false">
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
                     <Item identifier="red_sight" amount="1" />
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
                     <!--<Item identifier="deep_18c_buttstock" amount="1" />-->
@@ -68,21 +68,21 @@
                     <Item identifier="deep_plate_metal_8" amount="1" />
                     <Item identifier="deep_plate_metal_arm_8" amount="1" />
                     <!--<Item identifier="chip_ergonomics" amount="1" />-->
-                    <Item identifier="deep_50sw_virtual_5_m500" amount="4" />
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" />
+                    <Item identifier="deep_50sw_virtual_5_m500" amount="4" loadoutammo="50swround_lead" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
                     <Item identifier="deep_medical_kit_small" amount="1" />
                     <Item identifier="deep_ssd" amount="2" />
                 </Item>
                 <Item identifier="deep_bb102" equip="true">
                 </Item>
                 <Item identifier="deep_m500Magnum" equip="false">
-                    <Item identifier="deep_50sw_virtual_5_m500" amount="1" />
+                    <Item identifier="deep_50sw_virtual_5_m500" amount="1" loadoutammo="50swround_lead" />
                     <Item identifier="red_sight" amount="1" />
                     <Item identifier="chip_bodyshot" amount="1" />
                     <!--<Item identifier="chip_oc_gun" amount="1" />-->
                 </Item>
                 <Item identifier="deep_glock18c" equip="false">
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
                     <Item identifier="red_sight" amount="1" />
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
                     <!--<Item identifier="deep_18c_buttstock" amount="1" />-->
@@ -111,7 +111,7 @@
                     <!--<Item identifier="chip_machinegunner" amount="1" />-->
                 </Item>
                 <Item identifier="grizzlies_suit" equip="true">
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
                     <Item identifier="deep_medical_kit_small" amount="1" />
                 </Item>
                 <Item identifier="deep_fort_t5" equip="true">
@@ -121,14 +121,14 @@
                     <!--<Item identifier="chip_ergonomics" amount="1" />-->
                 </Item>
                 <Item identifier="deep_mg42" equip="true">
-                    <Item identifier="deep_792x57_virtual_75_mg" amount="1" />
+                    <Item identifier="deep_792x57_virtual_75_mg" amount="1" loadoutammo="792x57round_lead" />
                     <Item identifier="red_sight" amount="1" />
                     <!--<Item identifier="deep_laser" amount="1" />-->
                     <Item identifier="chip_bodyshot" amount="1" />
                     <Item identifier="chip_improved_barrel" amount="1" />
                 </Item>
                 <Item identifier="deep_glock18c" equip="false">
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
                     <Item identifier="red_sight" amount="1" />
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
                     <!--<Item identifier="deep_18c_buttstock" amount="1" />-->
@@ -160,7 +160,7 @@
                     <Item identifier="deep_plate_metal_arm_8" amount="1" />
                     <!--<Item identifier="chip_ergonomics" amount="1" />-->
                     <Item identifier="ntw_20mm" amount="2" />
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
                     <Item identifier="deep_medical_kit_small" amount="1" />
                     <Item identifier="deep_ssd" amount="2" />
                 </Item>
@@ -169,7 +169,7 @@
                     <Item identifier="8x_sight" amount="1" />
                 </Item>
                 <Item identifier="deep_glock18c" equip="false">
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
                     <Item identifier="red_sight" amount="1" />
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
                     <!--<Item identifier="deep_18c_buttstock" amount="1" />-->
@@ -196,8 +196,8 @@
                     <!--<Item identifier="chip_commando" amount="1" />-->
                 </Item>
                 <Item identifier="grizzlies_suit" equip="true">
-                    <Item identifier="deep_545x39_virtual_30_6l23" amount="8" />
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" />
+                    <Item identifier="deep_545x39_virtual_30_6l23" amount="8" loadoutammo="545x39round_phy" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
                     <Item identifier="deep_medical_kit_small" amount="1" />
                     <Item identifier="deep_40mmgrenade_he" amount="4" />
                     <Item identifier="deep_ssd" amount="2" />
@@ -209,7 +209,7 @@
                 </Item>
 
                 <Item identifier="deep_AK205" equip="false">
-                    <Item identifier="deep_545x39_virtual_30_6l23" amount="1" />
+                    <Item identifier="deep_545x39_virtual_30_6l23" amount="1" loadoutammo="545x39round_phy" />
                     <Item identifier="red_sight" amount="1" />
                     <!--<Item identifier="cqr_grips" amount="1" />-->
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
@@ -218,7 +218,7 @@
                     <!--<Item identifier="chip_rapid_receiver" amount="1" />-->
                 </Item>
                 <Item identifier="deep_glock18c" equip="false">
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
                     <Item identifier="red_sight" amount="1" />
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
                     <!--<Item identifier="deep_18c_buttstock" amount="1" />-->
@@ -261,14 +261,14 @@
                     <Item identifier="chip_emergency_defibrillation" amount="1" />
                 </Item>
                 <Item identifier="deep_separatists" equip="true">
-                    <Item identifier="deep_127x99_virtual_10_gm6" amount="4" />
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" />
+                    <Item identifier="deep_127x99_virtual_10_gm6" amount="4" loadoutammo="127x99round_lead" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
                     <Item identifier="deep_medical_kit_small" amount="1" />
                     <Item identifier="deep_ssd" amount="2" />
                     <Item identifier="deep_grizzlies_formula" />
                 </Item>
                 <Item identifier="deep_gm6" equip="false">
-                    <Item identifier="deep_127x99_virtual_10_gm6" amount="1" />
+                    <Item identifier="deep_127x99_virtual_10_gm6" amount="1" loadoutammo="127x99round_lead" />
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
                     <Item identifier="8x_sight" amount="1" />
                     <!--<Item identifier="cqr_grips" amount="1" />-->
@@ -277,7 +277,7 @@
                     <!--<Item identifier="chip_oc_gun" amount="1" />-->
                 </Item>
                 <Item identifier="deep_glock18c" equip="false">
-                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" />
+                    <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
                     <Item identifier="red_sight" amount="1" />
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
                     <!--<Item identifier="deep_18c_buttstock" amount="1" />-->
@@ -315,7 +315,7 @@
 
                 <!--武器-->
                 <Item identifier="deep_asval">
-                    <Item identifier="deep_9x39_virtual_20_6l25" />
+                    <Item identifier="deep_9x39_virtual_20_6l25" loadoutammo="9x39round_fu" />
                     <Item identifier="red_sight" />
                     <Item identifier="chip_bodyshot" />
                 </Item>
@@ -327,7 +327,7 @@
                 <!--爆破物-->
 
                 <!--弹药-->
-                <Item identifier="deep_9x39_virtual_20_6l25" amount="4" />
+                <Item identifier="deep_9x39_virtual_20_6l25" amount="4" loadoutammo="9x39round_fu" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -364,7 +364,7 @@
 
                 <!--武器-->
                 <Item identifier="deep_ASH">
-                    <Item identifier="deep_127x55_virtual_20_ash" />
+                    <Item identifier="deep_127x55_virtual_20_ash" loadoutammo="127x55round_FU" />
                     <Item identifier="red_sight" />
                     <Item identifier="chip_bodyshot" />
                 </Item>
@@ -376,7 +376,7 @@
                 <!--爆破物-->
 
                 <!--弹药-->
-                <Item identifier="deep_127x55_virtual_20_ash" amount="4" />
+                <Item identifier="deep_127x55_virtual_20_ash" amount="4" loadoutammo="127x55round_FU" />
                 <!--弹药-->
 
                 <!--医疗品-->

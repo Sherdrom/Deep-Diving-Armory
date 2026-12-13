@@ -7,9 +7,9 @@
         <Item identifier="baseballcap" equip="true"/>
         <Item identifier="crewchiefclothes" equip="true"/>
         <Item identifier="deep_USP" equip="false">
-          <Item identifier="deep_9x19_virtual_15_usp"/>
+          <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
         </Item>
-        <Item identifier="deep_9x19_virtual_15_usp" amount="2" equip="false"/>
+        <Item identifier="deep_9x19_virtual_15_usp" amount="2" equip="false" loadoutammo="9x19round_lead" />
       </ItemSet>
     </npc>
   </npcset>

@@ -26,15 +26,15 @@
           <Item identifier="pipetobacco" />
         </Item>
         <Item identifier="deep_M1911" GameMode="PvE" equip="false">
-          <Item identifier="deep_45acp_virtual_7_m1911" />
+          <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
         </Item>
-        <Item identifier="deep_45acp_virtual_7_m1911" GameMode="PvE" amount="8" equip="false" />
+        <Item identifier="deep_45acp_virtual_7_m1911" GameMode="PvE" amount="8" equip="false" loadoutammo="45acpround_lead" />
 
         <!--PVP装备-->
         <Item identifier="deep_44Magnum" equip="false" GameMode="PvP">
-          <Item identifier="deep_44mg_virtual_6_mg" />
+          <Item identifier="deep_44mg_virtual_6_mg" loadoutammo="44mground_lead" />
         </Item>
-        <Item identifier="deep_44mg_virtual_6_mg" equip="false" GameMode="PvP"/>
+        <Item identifier="deep_44mg_virtual_6_mg" equip="false" GameMode="PvP" loadoutammo="44mground_lead" />
         <Item identifier="ballistichelmet1" equip="false" GameMode="PvP"/>
         <Item identifier="thor" equip="false" GameMode="PvP"/>
       </ItemSet>
@@ -50,13 +50,13 @@
           <Item identifier="pipetobacco" />
         </Item>
         <Item identifier="deep_mac10" GameMode="PvE" equip="false">
-          <Item identifier="deep_45acp_virtual_30_mac" />
+          <Item identifier="deep_45acp_virtual_30_mac" loadoutammo="45acpround_lead" />
         </Item>
-        <Item identifier="deep_45acp_virtual_30_mac" GameMode="PvE" amount="3" equip="false" />
+        <Item identifier="deep_45acp_virtual_30_mac" GameMode="PvE" amount="3" equip="false" loadoutammo="45acpround_lead" />
 
         <!--PVP装备-->
         <Item identifier="deep_thompson" equip="false" GameMode="PvP">
-          <Item identifier="deep_45acp_virtual_30_tom30" />
+          <Item identifier="deep_45acp_virtual_30_tom30" loadoutammo="45acpround_lead" />
         </Item>
         <Item identifier="ballistichelmet1" equip="false" GameMode="PvP"/>
         <Item identifier="thor" equip="false" GameMode="PvP"/>
@@ -73,13 +73,13 @@
           <Item identifier="pipetobacco" />
         </Item>
         <Item identifier="deep_thompson" GameMode="PvE" equip="false">
-          <Item identifier="deep_45acp_virtual_50_tom50" />
+          <Item identifier="deep_45acp_virtual_50_tom50" loadoutammo="45acpround_lead" />
         </Item>
-        <Item identifier="deep_45acp_virtual_50_tom50" GameMode="PvE" amount="1" equip="false" />
+        <Item identifier="deep_45acp_virtual_50_tom50" GameMode="PvE" amount="1" equip="false" loadoutammo="45acpround_lead" />
 
         <!--PVP装备-->
         <Item identifier="deep_mac10" equip="false" GameMode="PvP">
-          <Item identifier="deep_45acp_virtual_30_mac" />
+          <Item identifier="deep_45acp_virtual_30_mac" loadoutammo="45acpround_lead" />
         </Item>
         <Item identifier="ballistichelmet1" equip="false" GameMode="PvP"/>
         <Item identifier="thor" equip="false" GameMode="PvP"/>
@@ -121,9 +121,9 @@
         <Item identifier="screwdriver" GameMode="PvE" />
         <Item identifier="fuelrod" GameMode="PvE" />
         <Item identifier="deep_CZ75" equip="false">
-          <Item identifier="deep_9x19_virtual_15_cz75" />
+          <Item identifier="deep_9x19_virtual_15_cz75" loadoutammo="9x19round_lead" />
         </Item>
-        <Item identifier="deep_9x19_virtual_15_cz75" amount="2" equip="false" showpreview="false"/>
+        <Item identifier="deep_9x19_virtual_15_cz75" amount="2" equip="false" showpreview="false" loadoutammo="9x19round_lead" />
         <Item identifier="ballistichelmet1" equip="false" GameMode="PvP"/>
         <Item identifier="thor" equip="false" GameMode="PvP"/>
         <Item identifier="ceremonialsword" equip="false" GameMode="PvP"/>
@@ -137,9 +137,9 @@
         <Item identifier="screwdriver" GameMode="PvE" />
         <Item identifier="fuelrod" GameMode="PvE" />
         <Item identifier="deep_M1911" equip="false">
-          <Item identifier="deep_45acp_virtual_7_m1911" />
+          <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
         </Item>
-        <Item identifier="deep_45acp_virtual_7_m1911" amount="5" equip="false" showpreview="false"/>
+        <Item identifier="deep_45acp_virtual_7_m1911" amount="5" equip="false" showpreview="false" loadoutammo="45acpround_lead" />
         <Item identifier="ballistichelmet1" equip="false" GameMode="PvP"/>
         <Item identifier="thor" equip="false" GameMode="PvP"/>
         <Item identifier="ceremonialsword" equip="false" GameMode="PvP"/>
@@ -206,9 +206,9 @@
           <Item identifier="oxygentank" showpreview="false"/>
         </Item>
         <Item identifier="deep_c1" equip="false">
-          <Item identifier="deep_9x19_virtual_30_mp5" />
+          <Item identifier="deep_9x19_virtual_30_mp5" loadoutammo="9x19round_lead" />
         </Item>
-        <Item identifier="deep_9x19_virtual_30_mp5" amount="2" equip="false" showpreview="false"/>
+        <Item identifier="deep_9x19_virtual_30_mp5" amount="2" equip="false" showpreview="false" loadoutammo="9x19round_lead" />
         <Item identifier="deep_pirate_exosuit" equip="true" GameMode="PvP">
           <Item identifier="oxygenitetank" />
           <Item identifier="fulguriumfuelrod" />
@@ -229,9 +229,9 @@
           <Item identifier="oxygentank" showpreview="false"/>
         </Item>
         <Item identifier="deep_mp5k" equip="false">
-          <Item identifier="deep_9x19_virtual_30_mp5" />
+          <Item identifier="deep_9x19_virtual_30_mp5" loadoutammo="9x19round_lead" />
         </Item>
-        <Item identifier="deep_9x19_virtual_30_mp5" amount="2" equip="false" showpreview="false"/>
+        <Item identifier="deep_9x19_virtual_30_mp5" amount="2" equip="false" showpreview="false" loadoutammo="9x19round_lead" />
         <Item identifier="deep_pirate_exosuit" equip="true" GameMode="PvP">
           <Item identifier="oxygenitetank" />
           <Item identifier="fulguriumfuelrod" />
@@ -252,9 +252,9 @@
           <Item identifier="oxygentank" showpreview="false"/>
         </Item>
         <Item identifier="deep_ump45" equip="false">
-          <Item identifier="deep_45acp_virtual_25_ump" />
+          <Item identifier="deep_45acp_virtual_25_ump" loadoutammo="45acpround_lead" />
         </Item>
-        <Item identifier="deep_45acp_virtual_25_ump" amount="2" equip="false" showpreview="false"/>
+        <Item identifier="deep_45acp_virtual_25_ump" amount="2" equip="false" showpreview="false" loadoutammo="45acpround_lead" />
         <Item identifier="deep_pirate_exosuit" equip="true" GameMode="PvP">
           <Item identifier="oxygenitetank" />
           <Item identifier="fulguriumfuelrod" />
@@ -301,17 +301,17 @@
           <Item identifier="batterycell" showpreview="false"/>
         </Item>
         <Item identifier="deep_AK47" equip="false">
-          <Item identifier="deep_762x39_virtual_30_ak103" />
+          <Item identifier="deep_762x39_virtual_30_ak103" loadoutammo="762x39round_lead" />
           <Item identifier="chip_friendly_fire" GameMode="PvP" />
           <Item identifier="2x_sight" GameMode="PvP" />
         </Item>
-        <Item identifier="deep_762x39_virtual_30_ak103" amount="2" equip="false" showpreview="false"/>
+        <Item identifier="deep_762x39_virtual_30_ak103" amount="2" equip="false" showpreview="false" loadoutammo="762x39round_lead" />
         <Item identifier="ballistichelmet1" equip="false" GameMode="PvP"/>
         <Item identifier="thor" equip="false" GameMode="PvP"/>
         <Item identifier="deep_M1911" equip="false" GameMode="PvP">
-          <Item identifier="deep_45acp_virtual_7_m1911" GameMode="PvP" />
+          <Item identifier="deep_45acp_virtual_7_m1911" GameMode="PvP" loadoutammo="45acpround_lead" />
         </Item>
-        <Item identifier="deep_45acp_virtual_7_m1911" amount="2" GameMode="PvP"/>
+        <Item identifier="deep_45acp_virtual_7_m1911" amount="2" GameMode="PvP" loadoutammo="45acpround_lead" />
         <Item identifier="deep_f1" equip="false" GameMode="PvP"/>
       </ItemSet>
       <ItemSet>
@@ -324,12 +324,12 @@
           <Item identifier="batterycell" showpreview="false"/>
         </Item>
         <Item identifier="deep_sg556" equip="false">
-          <Item identifier="deep_556x45_virtual_30_stanag" />
+          <Item identifier="deep_556x45_virtual_30_stanag" loadoutammo="556x45round" />
           <Item identifier="chip_friendly_fire" GameMode="PvP"/>
           <Item identifier="2x_sight" GameMode="PvP"/>
           <Item identifier="vertical_grip" GameMode="PvP"/>
         </Item>
-        <Item identifier="deep_556x45_virtual_30_stanag" amount="2" equip="false" showpreview="false"/>
+        <Item identifier="deep_556x45_virtual_30_stanag" amount="2" equip="false" showpreview="false" loadoutammo="556x45round" />
         <Item identifier="ballistichelmet1" equip="false" GameMode="PvP"/>
         <Item identifier="thor" equip="false" GameMode="PvP"/>
         <Item identifier="deep_f1" equip="false" GameMode="PvP"/>
@@ -344,12 +344,12 @@
           <Item identifier="batterycell" showpreview="false"/>
         </Item>
         <Item identifier="deep_m4" equip="false">
-          <Item identifier="deep_556x45_virtual_30_stanag" />
+          <Item identifier="deep_556x45_virtual_30_stanag" loadoutammo="556x45round" />
           <Item identifier="chip_friendly_fire" GameMode="PvP"/>
           <Item identifier="2x_sight" GameMode="PvP"/>
           <Item identifier="vertical_grip" GameMode="PvP"/>
         </Item>
-        <Item identifier="deep_556x45_virtual_30_stanag" amount="2" equip="false" showpreview="false"/>
+        <Item identifier="deep_556x45_virtual_30_stanag" amount="2" equip="false" showpreview="false" loadoutammo="556x45round" />
         <Item identifier="ballistichelmet1" equip="false" GameMode="PvP"/>
         <Item identifier="thor" equip="false" GameMode="PvP"/>
         <Item identifier="deep_stun_grenade" equip="false" GameMode="PvP"/>

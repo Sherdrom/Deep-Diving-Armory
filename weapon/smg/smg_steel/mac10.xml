@@ -187,5 +187,8 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="40" />
+    <LimbDamageMultiplier>
+      <LimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" Multiplier="1.5" />
+    </LimbDamageMultiplier>
   </Item>
 </Items>

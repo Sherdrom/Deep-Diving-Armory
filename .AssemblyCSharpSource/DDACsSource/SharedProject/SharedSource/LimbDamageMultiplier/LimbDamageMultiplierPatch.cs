@@ -16,7 +16,7 @@ internal static class LimbDamageMultiplierPatch
     private const string LogPrefix = "[LimbDamageMultiplier] ";
 
     /// <summary>Which of the profile's afflictions this attack already consumed.</summary>
-    private readonly record struct PendingHit(LimbDamageMultiplierRule.Profile Profile, ulong Consumed);
+    private readonly record struct PendingHit(LimbDamageMultiplierRules.Profile Profile, LimbType Limb, ulong Consumed);
 
     /// <summary>Keyed by Character.ID; a record only lives for the duration of one ApplyAttack.</summary>
     private static readonly Dictionary<ushort, PendingHit> Pending = [];
@@ -46,7 +46,8 @@ internal static class LimbDamageMultiplierPatch
             finalizer: new HarmonyMethod(typeof(LimbDamageMultiplierPatch), nameof(DropHitOnFault)));
         harmony.Patch(addAffliction, prefix: new HarmonyMethod(typeof(LimbDamageMultiplierPatch), nameof(ScaleAffliction)));
 
-        DebugConsole.NewMessage(LogPrefix + $"limb multipliers active for {LimbDamageMultiplierRule.Count} weapons.");
+        DebugConsole.NewMessage(LogPrefix +
+            "limb damage multipliers are driven by the LimbDamageMultiplier item XML element.");
     }
 
     /// <summary>Called from Plugin.ClearRound; pending records never outlive a round anyway.</summary>
@@ -61,10 +62,10 @@ internal static class LimbDamageMultiplierPatch
 
         Item? gun = PeachCombatHelper.SourceGun.Find(attack?.SourceItem);
         if (gun?.Prefab is null) { return; }
-        if (!LimbDamageMultiplierRule.TryGet(gun.Prefab.Identifier.Value, out LimbDamageMultiplierRule.Profile profile)) { return; }
+        if (!LimbDamageMultiplierRules.TryGet(gun.Prefab.UintIdentifier, out LimbDamageMultiplierRules.Profile profile)) { return; }
         if (!profile.AffectsLimb(targetLimb.type)) { return; }
 
-        Pending[__instance.ID] = new PendingHit(profile, 0UL);
+        Pending[__instance.ID] = new PendingHit(profile, targetLimb.type, 0UL);
     }
 
     private static void DropHit(Character __instance) => Pending.Remove(__instance.ID);
@@ -91,6 +92,9 @@ internal static class LimbDamageMultiplierPatch
         ulong bit = 1UL << index;
         if ((hit.Consumed & bit) != 0) { return; }
 
+        // Rows are per (limb, affliction): a row for the torso must not scale a leg hit.
+        if (!hit.Profile.TryGetMultiplier(hit.Limb, prefab.Identifier.Value, out float multiplier)) { return; }
+
         // Consume first: one profile entry must not scale the same affliction twice within one attack.
         ulong consumed = hit.Consumed | bit;
         if (consumed == hit.Profile.AllMask)
@@ -102,6 +106,6 @@ internal static class LimbDamageMultiplierPatch
             Pending[character.ID] = hit with { Consumed = consumed };
         }
 
-        newAffliction!.Strength = newAffliction.Strength * hit.Profile.Multiplier;
+        newAffliction!.Strength = newAffliction.Strength * multiplier;
     }
 }

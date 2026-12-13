@@ -16,7 +16,8 @@ public sealed class Plugin : IBarotraumaPlugin
         patches = PluginServiceProvider.GetService<IHarmonyProvider>();
         var hooks = PluginServiceProvider.GetService<ISimpleHookService>();
         var components = PluginServiceProvider.GetService<IItemComponentRegistrar>();
-        components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading));
+        components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading),
+            typeof(global::LimbDamageMultiplier.LimbDamageMultiplier));
         Network.RegisterNetworkHeaders<NetworkHeader>();
         // DLCMobileBase 已停用（暂时用不到）：源码目录在 SharedProject.projitems 中排除编译，恢复时两处一起改。
         // DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
@@ -42,8 +43,7 @@ public sealed class Plugin : IBarotraumaPlugin
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(patches.GetHarmony());
         BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(patches.GetHarmony());
         BlockOutpostClaim.BlockOutpostClaimPatch.Install(patches.GetHarmony());
-        // Both modules poll a delayed queue / a 1 s report tick, like the Lua think hooks they replace.
-        hooks.RegisterHook<PluginOnPostUpdateDelegate>(NpcMagazineLoadout.NpcMagazineLoadoutPatch.Update);
+        // WreckEnemyPatrol polls a 1 s report tick, like the Lua think hook it replaces.
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(WreckEnemyPatrol.WreckEnemyPatrolPatch.Update);
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
@@ -86,6 +86,8 @@ public sealed class Plugin : IBarotraumaPlugin
         BlockOutpostClaim.BlockOutpostClaimRules.Warm();
         // Rebuild the adjustpenetration item table (installed chips adjust gun penetration).
         ChipBodyshotPenetration.ChipBodyshotPenetrationRules.Warm();
+        // Rebuild the LimbDamageMultiplier rule table (per-limb, per-affliction gun damage scaling).
+        LimbDamageMultiplier.LimbDamageMultiplierRules.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -114,6 +116,7 @@ public sealed class Plugin : IBarotraumaPlugin
         GateBeaconStation.GateBeaconStationRules.Warm();
         BlockOutpostClaim.BlockOutpostClaimRules.Warm();
         ChipBodyshotPenetration.ChipBodyshotPenetrationRules.Warm();
+        LimbDamageMultiplier.LimbDamageMultiplierRules.Warm();
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
     }
@@ -130,7 +133,6 @@ public sealed class Plugin : IBarotraumaPlugin
         ResistanceLimit.ResistanceLimitPatch.Clear();
         HeadShotMultiplier.HeadShotMultiplierPatch.Clear();
         LimbDamageMultiplier.LimbDamageMultiplierPatch.Clear();
-        NpcMagazineLoadout.NpcMagazineLoadoutPatch.Clear();
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Clear();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();

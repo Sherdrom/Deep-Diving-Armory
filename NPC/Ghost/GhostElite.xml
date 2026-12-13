@@ -12,7 +12,7 @@
 				<Item identifier="deep_tac_mask" equip="true" />
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
-					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" />
+					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" loadoutammo="57x28round_phy" />
 					<!--弹药-->
 					<!--医疗品-->
 					<Item identifier="antibleeding1" amount="2" />
@@ -28,7 +28,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" loadoutammo="57x28round_phy" />
 				</Item>
 				<!--武器-->
 
@@ -57,7 +57,7 @@
 				<Item identifier="deep_fast_helmet_ghost_origin_npc_night4" equip="true"></Item>
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
-					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" />
+					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" loadoutammo="57x28round_phy" />
 					<!--弹药-->
 					<!--医疗品-->
 					<Item identifier="antibleeding1" amount="2" />
@@ -73,7 +73,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" loadoutammo="57x28round_phy" />
 				</Item>
 				<!--武器-->
 
@@ -105,7 +105,7 @@
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
-					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" />
+					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" loadoutammo="57x28round_phy" />
 					<!--弹药-->
 					<!--医疗品-->
 					<Item identifier="antibleeding1" amount="2" />
@@ -121,7 +121,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" loadoutammo="57x28round_phy" />
 				</Item>
 				<!--武器-->
 
@@ -155,7 +155,7 @@
 				<Item identifier="deep_fast_helmet_ghost" equip="true"/>
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
-					<Item identifier="deep_45acp_virtual_7_m1911" amount="2" />
+					<Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_phy" />
 					<!--弹药-->
 					<!--医疗品-->
 					<Item identifier="deep_medical_kit_small" amount="1" />
@@ -178,7 +178,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_M45meusoc">
-					<Item identifier="deep_45acp_virtual_7_m1911" />
+					<Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_phy" />
 				</Item>
 				<!--武器-->
 
@@ -211,7 +211,7 @@
 				<Item identifier="deep_fast_helmet_ghost_origin_npc_night4" equip="true"></Item>
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
-					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" />
+					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" loadoutammo="57x28round_phy" />
 					<!--弹药-->
 					<!--医疗品-->
 					<Item identifier="deep_medical_kit_small" amount="1" />
@@ -227,7 +227,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" loadoutammo="57x28round_phy" />
 				</Item>
 				<!--武器-->
 
