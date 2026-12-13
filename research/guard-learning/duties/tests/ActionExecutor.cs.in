@@ -1,0 +1,96 @@
+using DDA.EnemyAI;
+
+static void Check(bool ok)
+{
+    if (!ok) throw new Exception("Action lifecycle mismatch");
+}
+static void Reject<T>(System.Action callback) where T : Exception
+{
+    try { callback(); }
+    catch (T) { return; }
+    throw new Exception("Unexpected acceptance");
+}
+var a = new ActionExecutor("test","h0");
+int calls = 0;
+int[] legal = [2,3];
+int id = a.Decide(1,1,1,2,legal);
+legal[0]=4;
+Check(!a.Ready && id==1 && a.Decide(1,1,1,2,null)==1);
+Check(!a.Dispatch(1,1,3,()=>calls++));
+Check(a.Dispatch(2,1,2,()=>calls++));
+Check(!a.Dispatch(2,1,2,()=>calls++) && calls==1);
+a.Observe(2,1,1,false);
+a.Observe(2,1,1,false);
+a.Observe(900,1,0,null);
+Check(a.Active==1 && a.Feedback==null);
+a.Observe(901,1,2,true);
+a.Interrupt(901,1,"later");
+var result = a.Feedback!;
+Check(result is { Seq:1, Origin:1, Target:2, Issued:2, End:901, Outcome:"completed",
+    Samples:2, RoomChanges:1, OpenPath:1, Unreachable:1, Requests:1 } && result.Legal![0]==2);
+Check(a.Ready && a.Decide(901,1,1,2,null)==0);
+Reject<InvalidOperationException>(()=>a.Acknowledge(2));
+Check(a.Feedback==result); // consumer retry after a lost acknowledgment
+a.Acknowledge(1);
+Check(a.Feedback==null);
+Reject<InvalidOperationException>(()=>a.Acknowledge(1));
+Reject<ArgumentException>(()=>a.Decide(901,3,2,1,[1]));
+Reject<ArgumentException>(()=>a.Decide(901,2,2,1,[3]));
+Reject<InvalidOperationException>(()=>a.Decide(900,2,2,1,[1]));
+a.Decide(902,2,2,1,[1]);
+a.Decide(902,3,2,3,[3]);
+Check(a.Feedback is { Seq:2, Reason:"reassigned", Issued:null });
+a.Acknowledge(2);
+Check(!a.Dispatch(902,2,1,()=>calls++));
+Check(a.Dispatch(902,3,3,()=>calls++));
+a.Decide(902,4,2,3,[3]);
+Check(a.Feedback is { Seq:3, Reason:"retry", Issued:902 });
+Check(!a.Dispatch(902,4,3,()=>calls++));
+a.Expire(903,3,3);
+a.Observe(903,3,3,true);
+Check(a.Active==4 && a.Dispatch(903,4,3,()=>calls++));
+a.Expire(907,4,3);
+a.Acknowledge(3);
+Check(a.Feedback is { Seq:4, Outcome:"failed", Reason:"native_deadline" });
+a.Acknowledge(4);
+a.Decide(908,5,2,3,null);
+a.Interrupt(908,5,"safety");
+Check(a.Feedback is { Seq:5, Legal:null, Issued:null, Outcome:"interrupted", Reason:"safety" });
+a.Acknowledge(5);
+a.Decide(909,6,2,3,null);
+a.Observe(910,6,3,true);
+Check(a.Feedback is { Seq:6, Outcome:"interrupted", Reason:"entered_unissued" });
+a.Acknowledge(6);
+a.Decide(911,7,2,3,null);
+Reject<IOException>(()=>a.Dispatch(911,7,3,()=>throw new IOException()));
+a.Close(912,true);
+a.Close(920);
+Check(a.Feedback is { Seq:7, End:912, Issued:null, Outcome:"censored", Reason:"record_lost" });
+a.Acknowledge(7);
+Check(a.Feedback==null && !a.Ready && a.Decide(920,8,1,3,null)==0 && a.Count==7);
+var b = new ActionExecutor("test","h1");
+b.Decide(1,1,2,3,null);
+b.Dispatch(3,1,3,()=>calls++);
+b.Observe(9,1,1,false);
+b.Close(90);
+b.Close(90);
+Check(b.Feedback is { Actor:"h1", Issued:3, Outcome:"censored", Reason:"episode_end", End:90 });
+b.Acknowledge(1);
+Check(b.Feedback==null && calls==4);
+var c = new ActionExecutor("boundary","h0");
+c.Decide(1,1,1,2,[2],c.BeforeDecision);
+c.Dispatch(1,1,2,()=>calls++);
+c.Observe(5,1,2,true);
+c.Acknowledge(1);
+var snapshot=c.BeforeDecision;
+Check(snapshot is { Seq:1, End:5 } && c.Feedback==null);
+c.Decide(5,2,2,1,[1],snapshot);
+Check(c.BeforeDecision==null);
+Reject<ArgumentException>(()=>c.Decide(6,3,2,3,[3],snapshot));
+c.Decide(6,3,2,3,[3],c.BeforeDecision);
+Check(c.Latest is { Seq:2, PreviousSeq:1, Reason:"reassigned" });
+c.Decide(7,4,2,3,[3],c.BeforeDecision);
+Check(c.Latest is { Seq:3, PreviousSeq:null, Reason:"retry" });
+c.Close(8);
+Check(c.Latest is { Seq:4, PreviousSeq:null } && c.BeforeDecision==null);
+Console.WriteLine("Lifecycle checks passed: 12 actions, 2 seats, causal re-selection and acknowledgment.");
