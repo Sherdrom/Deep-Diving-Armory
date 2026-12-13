@@ -1,13 +1,13 @@
 namespace GateBeaconStation;
 
 /// <summary>
-/// Gates the beacon/wreck force-write of DDA missions on being selected.
+/// Gates the beacon/wreck force-write of missions marked with the fixroundspawn XML attribute.
 /// Ported from Lua/Scripts/PeachTechnology/GateBeaconStation.lua.
 ///
 /// Vanilla <c>Mission.AdjustLevelData</c> runs as soon as a mission is unlocked and writes
 /// <c>HasBeaconStation</c>/<c>ForceBeaconStation</c>/<c>ForceWreck</c> onto the connection level
 /// data, while <c>Location.DeselectMission</c> never rolls that back. This module skips the write
-/// for an unselected gated mission (BeaconMission and Mission.AdjustLevelData prefixes) and
+/// for an unselected marked mission (BeaconMission and Mission.AdjustLevelData prefixes) and
 /// reconciles the location after SelectMission / DeselectMission / SetSelectedMissionIndices
 /// (postfixes): selecting forces the level data, deselecting restores the snapshot taken just
 /// before the first force, so vanilla random beacons and wrecks survive untouched.
@@ -44,8 +44,8 @@ internal static class GateBeaconStationPatch
         patched += PatchBefore(harmony, typeof(Mission), "AdjustLevelData", [typeof(LevelData)], nameof(GateAdjustLevelData));
 
         if (patched == 0) { return; }
-        DebugConsole.NewMessage($"{LogPrefix}gates {GateBeaconStationRule.Count} missions; " +
-            "unselected missions no longer force their beacon or wreck.");
+        DebugConsole.NewMessage(LogPrefix +
+            "beacon and wreck forcing is driven by the fixroundspawn mission XML attribute.");
     }
 
     private static int PatchAfter(Harmony harmony, Type type, string name, Type[] parameters, string patch)
@@ -77,7 +77,7 @@ internal static class GateBeaconStationPatch
     /// <summary>False skips the vanilla write (= Lua's PreventExecution) for an unselected mission.</summary>
     private static bool GateAdjustLevelData(Mission __instance, LevelData? levelData)
     {
-        if (!GateBeaconStationRule.IsWatched(__instance)) { return true; }
+        if (!GateBeaconStationRules.IsMarked(__instance)) { return true; }
 
         bool selected = IsSelectedOrActive(__instance);
         Trace($"{__instance.Prefab.Identifier}: selectedOrActive={selected}");
@@ -110,7 +110,7 @@ internal static class GateBeaconStationPatch
 
         foreach (Mission mission in location.AvailableMissions)
         {
-            if (!GateBeaconStationRule.IsWatched(mission)) { continue; }
+            if (!GateBeaconStationRules.IsMarked(mission)) { continue; }
             ApplyMissionState(location, mission, selected.Contains(mission.Prefab.Identifier));
         }
     }

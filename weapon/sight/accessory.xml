@@ -587,7 +587,7 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
   </Item>
-  <Item name="" identifier="chip_bodyshot" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
+  <Item name="" identifier="chip_bodyshot" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true" adjustpenetration="0.1">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="100" />
       <RequiredItem identifier="fpgacircuit" />

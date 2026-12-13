@@ -1,11 +1,16 @@
 namespace AvoidMissionConflicts;
 
 /// <summary>
-/// Cancels every selected mission of a group as soon as two or more of its missions get selected.
-/// Ported from Lua/Scripts/PeachTechnology/AvoidMissionConflicts.lua.
+/// Cancels every selected mission of a conflict group as soon as two or more of its missions get selected.
+/// Groups come from the <c>conflictteam</c> attribute on mission XML elements (see
+/// <see cref="AvoidMissionConflictsRules"/>); missions without it keep vanilla behaviour.
+/// Ported from Lua/Scripts/PeachTechnology/AvoidMissionConflicts.lua (its hardcoded group table is gone).
 ///
-/// Map.SelectMission is the single entry point of the campaign map's mission selection (single and
-/// multiplayer), so the postfix sees the final selection set and "tick two boxes in one go" is covered.
+/// Mission selection has two entry points. Map.SelectMission(IEnumerable&lt;int&gt;) is used when a full
+/// selection set is applied/broadcast (multiplayer), while the map screen's checkboxes call
+/// Location.SelectMission(Mission) directly (single player, and the optimistic client-side update).
+/// Both are postfixed, so ticking two boxes in one go and ticking them one by one are covered.
+///
 /// Only Location.DeselectMission is used: the missions remain in AvailableMissions, so the player can
 /// pick again, and missions that are already running are untouched. In multiplayer the server cancels
 /// and bumps MapAndMissions, which is the vanilla way to broadcast map/mission changes.
@@ -16,15 +21,28 @@ internal static class AvoidMissionConflictsPatch
 
     internal static void Install(Harmony harmony)
     {
-        MethodInfo? target = AccessTools.DeclaredMethod(typeof(Map), nameof(Map.SelectMission), [typeof(IEnumerable<int>)]);
-        if (target is null)
+        MethodInfo? mapSelect = AccessTools.DeclaredMethod(typeof(Map), nameof(Map.SelectMission), [typeof(IEnumerable<int>)]);
+        if (mapSelect is null)
         {
-            DebugConsole.ThrowError(LogPrefix + "Map.SelectMission not found; mission conflicts are not cancelled.");
-            return;
+            DebugConsole.ThrowError(LogPrefix + "Map.SelectMission(IEnumerable<int>) not found; multiplayer mission conflicts are not cancelled.");
+        }
+        else
+        {
+            harmony.Patch(mapSelect, postfix: new HarmonyMethod(typeof(AvoidMissionConflictsPatch), nameof(CancelConflictingMissionsOnMap)));
         }
 
-        harmony.Patch(target, postfix: new HarmonyMethod(typeof(AvoidMissionConflictsPatch), nameof(CancelConflictingMissions)));
-        DebugConsole.NewMessage(LogPrefix + "keeps mutually exclusive mission groups to one selection.");
+        MethodInfo? locationSelect = AccessTools.DeclaredMethod(typeof(Location), nameof(Location.SelectMission), [typeof(Mission)]);
+        if (locationSelect is null)
+        {
+            DebugConsole.ThrowError(LogPrefix + "Location.SelectMission(Mission) not found; single-player mission conflicts are not cancelled.");
+        }
+        else
+        {
+            harmony.Patch(locationSelect, postfix: new HarmonyMethod(typeof(AvoidMissionConflictsPatch), nameof(CancelConflictingMissionsOnLocation)));
+        }
+
+        if (mapSelect is null && locationSelect is null) { return; }
+        DebugConsole.NewMessage(LogPrefix + "conflict groups are driven by mission XML conflictteam attributes.");
     }
 
     private static bool IsAuthoritative
@@ -39,20 +57,36 @@ internal static class AvoidMissionConflictsPatch
         }
     }
 
-    private static void CancelConflictingMissions()
+    private static void CancelConflictingMissionsOnMap()
     {
         if (!IsAuthoritative) { return; }
+        Location? location = GameMain.GameSession?.Campaign?.Map?.CurrentLocation;
+        if (location is null) { return; }
+        CancelConflictingMissions(location);
+    }
+
+    private static void CancelConflictingMissionsOnLocation(Location __instance)
+    {
+        if (!IsAuthoritative) { return; }
+        // Only the current location is selectable in the campaign map; ignore anything else.
+        if (GameMain.GameSession?.Campaign?.Map?.CurrentLocation != __instance) { return; }
+        CancelConflictingMissions(__instance);
+    }
+
+    private static void CancelConflictingMissions(Location location)
+    {
+        if (AvoidMissionConflictsRules.IsEmpty) { return; }
 
         CampaignMode? campaign = GameMain.GameSession?.Campaign;
-        Location? location = campaign?.Map?.CurrentLocation;
-        if (location is null) { return; }
+        Map? map = campaign?.Map;
+        if (campaign is null || map is null) { return; }
 
         // Copy first: DeselectMission mutates the underlying selection while we iterate.
         List<Mission> selected = [.. location.SelectedMissions];
         Dictionary<string, List<Mission>> selectedPerGroup = new(StringComparer.OrdinalIgnoreCase);
         foreach (Mission mission in selected)
         {
-            if (!AvoidMissionConflictsRule.TryGetGroups(mission.Prefab.Identifier.Value, out string[] groups)) { continue; }
+            if (!AvoidMissionConflictsRules.TryGetGroups(mission.Prefab.UintIdentifier, out string[] groups)) { continue; }
             foreach (string groupName in groups)
             {
                 if (!selectedPerGroup.TryGetValue(groupName, out List<Mission>? bucket))
@@ -90,6 +124,11 @@ internal static class AvoidMissionConflictsPatch
             multiPlayerCampaign.IncrementLastUpdateIdForFlag(MultiPlayerCampaign.NetFlags.MapAndMissions);
         }
 
+#if CLIENT
+        // The checkboxes only re-read SelectedMissions on this event (vanilla raises it from
+        // Map.SelectMission); without it a cancelled single-player click would stay ticked.
+        map.OnMissionsSelected?.Invoke(map.SelectedConnection, location.SelectedMissions);
+#endif
         Notify("任务冲突: " + string.Join("; ", notices));
     }
 

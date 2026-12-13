@@ -1,8 +1,9 @@
 namespace BlockOutpostClaim;
 
 /// <summary>
-/// Blocks the Home &amp; Harbor outpost claim dialogs at contested / mobile-city locations.
-/// Ported from Lua/Scripts/PeachTechnology/BlockOutpostClaim.lua.
+/// Blocks the Home &amp; Harbor outpost claim dialogs at location types marked with
+/// <c>allowclaim="false"</c> in the location type XML. Ported from
+/// Lua/Scripts/PeachTechnology/BlockOutpostClaim.lua.
 ///
 /// Every DLC path that offers "claim this outpost" (mission objective, too many killed NPCs, low
 /// population at round start) ends in EventManager.TryTriggerEvent with the outpostclaimable or
@@ -10,14 +11,9 @@ namespace BlockOutpostClaim;
 /// Skipping the call means the event is never queued, no dialog appears and nothing is broadcast.
 /// Location type changes after mission completion (Missions.xml LocationTypeChange) are untouched.
 /// </summary>
-internal static class BlockOutpostClaimRule
+internal static class BlockOutpostClaimPatch
 {
-    /// <summary>Location types where claiming must stay impossible.</summary>
-    private static readonly HashSet<string> BlockedLocationTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "deep_outpost_fight",
-        "deep_mobile_city_typhoon",
-    };
+    private const string LogPrefix = "[BlockOutpostClaim] ";
 
     /// <summary>Event tags used by the DLC claim dialogs.</summary>
     private static readonly HashSet<string> BlockedEventTags = new(StringComparer.OrdinalIgnoreCase)
@@ -26,23 +22,7 @@ internal static class BlockOutpostClaimRule
         "outpostconquered",
     };
 
-    internal static bool IsBlockedTag(Identifier eventTag) => BlockedEventTags.Contains(eventTag.Value);
-
-    internal static bool IsBlockedLocationType(Identifier locationType) => BlockedLocationTypes.Contains(locationType.Value);
-
-    internal static int BlockedLocationCount => BlockedLocationTypes.Count;
-
-    /// <summary>Location type the round started at; null outside a round.</summary>
-    internal static Identifier? GetStartLocationType()
-    {
-        Location? start = Level.Loaded?.StartLocation;
-        return start is null ? null : start.Type.Identifier;
-    }
-}
-
-internal static class BlockOutpostClaimPatch
-{
-    private const string LogPrefix = "[BlockOutpostClaim] ";
+    private static readonly bool DebugLogging = false;
 
     internal static void Install(Harmony harmony)
     {
@@ -55,26 +35,25 @@ internal static class BlockOutpostClaimPatch
         }
 
         harmony.Patch(target, prefix: new HarmonyMethod(typeof(BlockOutpostClaimPatch), nameof(BlockClaimEvent)));
-        DebugConsole.NewMessage($"{LogPrefix}blocks claim events at {BlockOutpostClaimRule.BlockedLocationCount} location types.");
+        DebugConsole.NewMessage(LogPrefix + "outpost claiming is driven by the allowclaim location type XML attribute.");
     }
 
     /// <summary>False skips the event: it is not queued, so no dialog and no network broadcast.</summary>
     private static bool BlockClaimEvent(Identifier eventTag)
     {
         if (!IsAuthoritative) { return true; }
-        if (!BlockOutpostClaimRule.IsBlockedTag(eventTag)) { return true; }
+        if (!BlockedEventTags.Contains(eventTag.Value)) { return true; }
 
-        Identifier? locationType = BlockOutpostClaimRule.GetStartLocationType();
-        if (locationType is not { } blocked || !BlockOutpostClaimRule.IsBlockedLocationType(blocked)) { return true; }
+        // Only the location type the round started at matters (that is where the claim dialog belongs).
+        Location? startLocation = Level.Loaded?.StartLocation;
+        if (startLocation is null || !BlockOutpostClaimRules.IsClaimBlocked(startLocation.Type)) { return true; }
 
         if (DebugLogging)
         {
-            DebugConsole.NewMessage($"{LogPrefix}blocked '{eventTag.Value}' at {blocked.Value}.");
+            DebugConsole.NewMessage($"{LogPrefix}blocked '{eventTag.Value}' at {startLocation.Type.Identifier.Value}.");
         }
         return false;
     }
-
-    private static readonly bool DebugLogging = false;
 
     private static bool IsAuthoritative
     {

@@ -357,7 +357,7 @@
     <Portrait texture="Content/Map/LocationPortraits/Wreck5.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="441,5,186,219" color="255,129,15" />
   </EliminateTargetsMission>
-  <EliminateTargetsMission identifier="deep_clear_husk_beacon" tags="deep_clear" type="EliminateTargets" difficulty="4" commonness="200" reward="5000" sonarlabel="target" targetenemies="Husk_chimera,Husk,Husk_exosuit" minenemycount="6" targetsub="BeaconStation" requireBeaconStation="true">
+  <EliminateTargetsMission identifier="deep_clear_husk_beacon" tags="deep_clear" type="EliminateTargets" difficulty="4" commonness="200" reward="5000" sonarlabel="target" targetenemies="Husk_chimera,Husk,Husk_exosuit" minenemycount="6" targetsub="BeaconStation" requireBeaconStation="true" conflictteam="deep_beacon_fight">
     <Reputation identifier="location" amount="2" amountforopposingfaction="-2" />
     <message header="missionheader0.deep_clear_wreck" text="missionmessage0.deep_clear_wreck" />
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="230,5,186,219" color="255,129,15" />
@@ -425,14 +425,14 @@
     <message header="missionheader1.deep_beacon_fight_2" text="missionmessage1.deep_beacon_fight_2"/>
 	<OverrideMusic state="1" type="deep_pir_normal" />
   </PirateMission>-->
-  <BeaconMission identifier="deep_beacon_fight_pirate_normal" textidentifier="deep_beacon_fight_pirate_normal" achievementidentifier="deep_beacon_fight_pirate_normal" tags="deep_close_combat" beaconTags="deep_close_combat_pirate" type="Beacon" allowretry="false" difficulty="4" reward="6000" minleveldifficulty="0" maxleveldifficulty="100" sideobjective="false">
+  <BeaconMission identifier="deep_beacon_fight_pirate_normal" textidentifier="deep_beacon_fight_pirate_normal" achievementidentifier="deep_beacon_fight_pirate_normal" tags="deep_close_combat" beaconTags="deep_close_combat_pirate" type="Beacon" allowretry="false" difficulty="4" reward="6000" minleveldifficulty="0" maxleveldifficulty="100" sideobjective="false" conflictteam="deep_beacon_fight" fixroundspawn="true">
     <Reputation identifier="coalition" amount="3" />
     <Reputation identifier="separatists" amount="3" />
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="8,0,190,220" color="243,146,55" />
     <!--<TriggerEvent state="0" delay="0" eventidentifier="deep_beaconstation_indestructible" campaignonly="true"/>-->
     <TriggerEvent state="0" delay="0" eventidentifier="deep_beacon_pirate_normal" campaignonly="true" />
   </BeaconMission>
-  <BeaconMission identifier="deep_beacon_fight_pirate_hard" textidentifier="deep_beacon_fight_pirate_hard" achievementidentifier="deep_beacon_fight_pirate_hard" tags="deep_close_combat" beaconTags="deep_close_combat_pirate" type="Beacon" allowretry="false" difficulty="4" reward="8000" minleveldifficulty="0" maxleveldifficulty="100" sideobjective="false">
+  <BeaconMission identifier="deep_beacon_fight_pirate_hard" textidentifier="deep_beacon_fight_pirate_hard" achievementidentifier="deep_beacon_fight_pirate_hard" tags="deep_close_combat" beaconTags="deep_close_combat_pirate" type="Beacon" allowretry="false" difficulty="4" reward="8000" minleveldifficulty="0" maxleveldifficulty="100" sideobjective="false" conflictteam="deep_beacon_fight" fixroundspawn="true">
     <Reputation identifier="coalition" amount="5" />
     <Reputation identifier="separatists" amount="5" />
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="8,0,190,220" color="243,146,55" />
@@ -447,7 +447,7 @@
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="7,239,264,235" color="243,146,55"/>
     <TriggerEvent state="0" delay="0" eventidentifier="deep_test" campaignonly="true"/>
   </BeaconMission>-->
-  <SalvageMission identifier="deep_meet_on_the_battleground_separatists" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground" type="SalvageWreck" difficulty="5" commonness="0" reward="12000" achievementidentifier="deep_meet_on_the_battleground_separatists" spawntype="wreck" itemidentifier="deep_separatist_confidential_information" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_separatists.pickedup">
+  <SalvageMission identifier="deep_meet_on_the_battleground_separatists" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground" type="SalvageWreck" difficulty="5" commonness="0" reward="12000" achievementidentifier="deep_meet_on_the_battleground_separatists" spawntype="wreck" itemidentifier="deep_separatist_confidential_information" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_separatists.pickedup" conflictteam="deep_battleground_fight" cleanwreck="true" fixroundspawn="true">
     <Portrait texture="Content/Map/LocationPortraits/WorkCampMilitary.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Portrait texture="Content/Map/LocationPortraits/WorkCampResearchFacility1.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Reputation identifier="coalition" amount="8" />
@@ -457,7 +457,7 @@
     <TriggerEvent state="0" delay="0" eventidentifier="deep_importantitem_del" campaignonly="true" />
     <TriggerEvent state="0" delay="3" eventidentifier="deep_meet_on_the_battleground_separatists_state0" campaignonly="true" />
   </SalvageMission>
-  <SalvageMission identifier="deep_meet_on_the_battleground_coalition" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground_hostage" type="SalvageWreck" difficulty="5" commonness="0" reward="12000" achievementidentifier="deep_meet_on_the_battleground_coalition" spawntype="wreck" itemidentifier="deep_separatists_dog_tag" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_coalition.pickedup">
+  <SalvageMission identifier="deep_meet_on_the_battleground_coalition" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground_hostage" type="SalvageWreck" difficulty="5" commonness="0" reward="12000" achievementidentifier="deep_meet_on_the_battleground_coalition" spawntype="wreck" itemidentifier="deep_separatists_dog_tag" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_coalition.pickedup" conflictteam="deep_battleground_fight" cleanwreck="true" fixroundspawn="true">
     <Portrait texture="Content/Map/LocationPortraits/WorkCampMilitary.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Portrait texture="Content/Map/LocationPortraits/WorkCampResearchFacility1.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Reputation identifier="coalition" amount="-8" />

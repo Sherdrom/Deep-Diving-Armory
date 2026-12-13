@@ -1,13 +1,15 @@
 namespace ChipBodyshotPenetration;
 
 /// <summary>
-/// Adds penetration to attacks fired from a gun that holds the bodyshot chip.
-/// Ported from Lua/Scripts/PeachTechnology/ChipBodyshotPenetration.lua.
+/// Applies the <c>adjustpenetration</c> item attribute to attacks fired from a gunsmith gun that
+/// carries such an item in its own inventory (the bodyshot chip is one of them).
+/// Converted from the hardcoded chip_bodyshot +0.1 rule (Lua/Scripts/PeachTechnology/
+/// ChipBodyshotPenetration.lua).
 ///
 /// Penetration is the last parameter of <c>Character.ApplyAttack</c>, so the prefix rewrites it by
 /// reference; the value only reaches the damage path when the attack names a limb, exactly like the
-/// Lua version, which also only wrote the parameter. The base penetration still comes from the item
-/// XML (RangedWeapon.Penetration), this only adds the chip's flat bonus on top.
+/// Lua version. The base penetration is whatever the caller passes (Attack.DoDamageToLimb passes
+/// Attack.Penetration + RangedWeapon.Penetration); this only adds the installed item's value.
 /// </summary>
 internal static class ChipBodyshotPenetrationPatch
 {
@@ -20,21 +22,30 @@ internal static class ChipBodyshotPenetrationPatch
              typeof(bool), typeof(Limb), typeof(float)]);
         if (target is null)
         {
-            DebugConsole.ThrowError(LogPrefix + "Character.ApplyAttack not found; the chip no longer adds penetration.");
+            DebugConsole.ThrowError(LogPrefix + "Character.ApplyAttack not found; installed items no longer adjust penetration.");
             return;
         }
 
-        harmony.Patch(target, prefix: new HarmonyMethod(typeof(ChipBodyshotPenetrationPatch), nameof(AddChipPenetration)));
-        DebugConsole.NewMessage(LogPrefix + $"chip={ChipBodyshotPenetrationRule.ChipIdentifier} " +
-            $"bonus=+{ChipBodyshotPenetrationRule.PenetrationBonus:0.0##} on {ChipBodyshotPenetrationRule.GunsmithTag} weapons.");
+        harmony.Patch(target, prefix: new HarmonyMethod(typeof(ChipBodyshotPenetrationPatch), nameof(AdjustPenetration)));
+        DebugConsole.NewMessage(LogPrefix + "penetration is adjusted by the adjustpenetration item XML attribute on " +
+            $"{ChipBodyshotPenetrationRules.GunsmithTag} weapons.");
+        // Do NOT Warm() here: this package's XML loads after PluginInfo.xml; warm in OnContentLoaded/RoundStarted.
     }
 
-    private static void AddChipPenetration(Attack? attack, ref float penetration)
+    private static void AdjustPenetration(Attack? attack, ref float penetration)
     {
         Item? gun = PeachCombatHelper.SourceGun.Find(attack?.SourceItem);
-        if (gun is null || !gun.HasTag(ChipBodyshotPenetrationRule.RequiredTag)) { return; }
-        if (!ChipBodyshotPenetrationRule.ContainsChip(gun)) { return; }
+        if (gun is null || !gun.HasTag(ChipBodyshotPenetrationRules.GunsmithTag)) { return; }
 
-        penetration += ChipBodyshotPenetrationRule.PenetrationBonus;
+        float adjustment = ChipBodyshotPenetrationRules.GetAdjustment(gun);
+        if (adjustment == 0f) { return; }
+
+        // Limb.AddDamage feeds this into Lerp(damageModifier, 1, penetration). Keep the result in
+        // [0,1]: a negative value still subtracts from the base penetration (an AP round's
+        // Attack.Penetration + RangedWeapon.Penetration) but can never push the final multiplier
+        // negative, which would reduce already-existing afflictions through the stacking branch of
+        // CharacterHealth.AddLimbAffliction. The upper bound stops typos from exceeding full
+        // penetration.
+        penetration = Math.Clamp(penetration + adjustment, 0f, 1f);
     }
 }

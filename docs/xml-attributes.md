@@ -3,13 +3,13 @@
 > **本文件是 DDA 所有自定义 XML 属性的唯一登记处。**
 > 以后新增或修改任何自定义 XML 属性，必须在同一次改动里更新本文件：属性名、作用元素、取值、语义、示例、失败策略和验收记录。不要只写在代码注释、提交信息或聊天记录里。
 >
-> 最后更新：2026-12-12
+> 最后更新：2026-12-13
 
 ## 1. 通用约定
 
 - 属性名**大小写不敏感**；推荐全部小写，和原版 XML 风格一致。
 - 多值属性用英文逗号分隔，允许空格，例如 `Human, Mudraptor`。
-- 属性缺省 = 该维度不限制；属性存在但值无法解析（空列表、未知 `LimbType`）= **fail-closed**（该 affliction 不生效，并在控制台报错），避免配置笔误把致命伤害放到预期外的角色或肢体上。未知 species 不报错，但永远不会匹配，效果等同拦截。
+- 属性缺省 = 该维度不限制；属性存在但值无法解析（空列表、未知 `LimbType`）= **fail-closed**（该 affliction 不生效，并在控制台报错），避免配置笔误把致命伤害放到预期外的角色或肢体上。未知 species 不报错，但永远不会匹配，效果等同拦截。`conflictteam`、`cleanwreck`、`allowclaim`、`adjustpenetration` 与 `fixroundspawn` 的失败策略都是忽略该条配置并报错（见 §5.2、§6.2、§7.2、§8.2、§9.2），各属性的具体策略以对应章节为准。
 - 规则在内容加载/重载完成后由 C# 插件缓存；改 XML 后需要重载内容包或重开进程，只重开回合不一定重新读取 XML。
 
 ## 2. Affliction 限制：`onlyaffectcharacter` / `onlyaffectlimbs`
@@ -237,6 +237,7 @@ pusher 体，子弹直接穿过。所以「挡子弹但不推人」必须保留 
 | 启动/回合日志 | 启动时 `72 NPC(s)`（DDA 包加载完）；回合开始时 `137 NPC(s)`（+Support-Pack 的 65 个 Pigcat NPC） |
 | `list_harmony_patches` | `Character.ApplyAttack` 有 prefix/postfix/finalizer，`CharacterHealth.GetResistance` 有 postfix，owner = `Deep-Diving-ArmoryServer` |
 | 生成的 NPC 的 `HumanPrefab` | `spawnnpc deep_co deep_co_soldier` 生成 ID 3247：`HumanPrefab.Identifier.Value = deep_co_soldier`、`JobIdentifier = deep_medicaldoctor_enemy`（运行时 key 与 XML 一致） |
+| Supporter-Pack NPC（跨包） | `spawnnpc deep_pigcat_team2 deep_pigcat_team2_qingning inside 2 false` → ID 2776：`HumanPrefab.Identifier = deep_pigcat_team2_qingning`、`JobIdentifier = deep_securityofficer_enemy`（后加载内容包同样命中注册表） |
 
 **验收边界**：clamp 只在「目标对 gunshotwound 的抗性 > 0.8」时可见，而本包现有没有这种配置
 （最高是 `chip_headshot_effect_weak` 的 0.8，等于上限，不会变化），所以没有做数值断言；
@@ -252,7 +253,331 @@ pusher 体，子弹直接穿过。所以「挡子弹但不推人」必须保留 
 - 想给某个 NPC 不同上限：改它的 `limitmax` / 增加 `target`；想关掉某个 NPC：删掉它的 `<ResistanceLimit>`。
 - `<ResistanceLimit>` 只是普通自定义元素，游戏原版解析器会忽略它，不会报未知元素。
 
-## 5. 属性登记表
+## 5. 任务互斥组：`conflictteam`
+
+实现模块：`SharedProject/SharedSource/AvoidMissionConflicts/`
+
+### 5.1 属性
+
+| 项 | 值 |
+|---|---|
+| 属性名 | `conflictteam` |
+| 作用元素 | 任意任务定义元素（`<BeaconMission>` / `<EliminateTargetsMission>` / `<PirateMission>` 等） |
+| 取值 | 组名字符串；同一任务可写多个组，用英文逗号分隔 |
+| 缺省 | 不写 = 该任务不参与互斥（原版行为） |
+| 语义 | 同一地点已选任务中，若某个组出现 ≥2 个任务，就把该组已选任务全部取消（任务回到可选中列表，玩家可重选） |
+
+### 5.2 失败策略
+
+- 属性写了但为空 / 全是逗号 → 忽略该任务的规则并 `DebugConsole.ThrowError`（不会误把任务并进别的组）。
+- 组名大小写不敏感，首尾空格会被去掉。
+- 组里只有 1 个任务时永远不会冲突；全部内容加载完（回合开始）后会打一条 warning 提示该组无意义。
+- 只处理玩家在战役地图上的选择。任务选择有两个入口：单人地图界面的复选框直接调用 `Location.SelectMission(Mission)`，多人状态同步走 `Map.SelectMission(IEnumerable<int>)`；两个入口都挂了 postfix，行为一致。已在进行的任务不受影响。
+
+### 5.3 示例
+
+```xml
+<BeaconMission identifier="deep_beacon_fight_pirate_normal" ... conflictteam="deep_beacon_fight">
+<BeaconMission identifier="deep_beacon_fight_pirate_hard" ... conflictteam="deep_beacon_fight">
+<EliminateTargetsMission identifier="deep_clear_husk_beacon" ... conflictteam="deep_beacon_fight">
+```
+
+三个任务同属 `deep_beacon_fight` 组：同一地点只能选其中一个；选第二个时聊天栏提示
+`任务冲突: 组[deep_beacon_fight]只能选一个任务, 已取消: ...`。
+
+### 5.4 行为与验收
+
+- 启动日志（当前 `Missions.xml`）：`[AvoidMissionConflicts] 5 mission(s) in 2 conflict group(s): deep_battleground_fight=[deep_meet_on_the_battleground_coalition, deep_meet_on_the_battleground_separatists]; deep_beacon_fight=[deep_beacon_fight_pirate_hard, deep_beacon_fight_pirate_normal, deep_clear_husk_beacon]`。`deep_battleground_fight` 组来自两个「兵戎相见」残骸任务上的 `conflictteam` 属性（它们同时用 `cleanwreck`，见 §6）。
+- 启动时只统计已加载内容包的任务；后加载包的任务在回合开始时补齐（`Warm()` 在这两个时机各跑一次，和 `ResistanceLimit` 的时序一致）。
+- 未写属性的任务（例如 `deep_beacon_fight_1`）不参与互斥；想让它加入，直接给对应 XML 元素加同名属性即可。
+- 规则缓存按任务 prefab 的 `UintIdentifier` 建表；`MissionPrefab.Prefabs` 是普通 `PrefabCollection`，所以这里能用整数 key（与 NPC 的字符串 key 不同）。
+
+**功能验收（2026-12-13 客户端单人战役）**：用 `ForceUnlockMission` 把任务塞进当前地点，分别触发两个真实入口：
+
+| 用例 | 结果 |
+|---|---|
+| 单人 UI 路径（`Location.SelectMission` 逐个调用）：`deep_beacon_fight_pirate_normal` + `deep_clear_husk_beacon`（同组） | 第 1 个点选后 **1** 个、第 2 个点选后 **0** 个（两者都被取消） |
+| 单人 UI 路径：`deep_beacon_fight_pirate_hard`（有属性）+ `deep_clear_husk_ruin`（无属性） | 1 → 仍 **2**（不误伤） |
+| 同步路径（`Map.SelectMission({i1,i2})`）：两个同组任务 | 选中 2 个 → 调用后 **0 个** |
+
+探针要点（LuaCs 客户端）：`cl_lua` 里的全局是 `Game`（不是 `GameMain`），`Game.GameSession.Campaign.Map` 可用；
+`Location.GetSelectedMissionIndices()` 在 LuaCs 里返回 nil，所以直接把索引写成 Lua table：`Map.SelectMission({i1,i2})`（LuaCs 会转成 `IEnumerable<int>`）。
+单人模式下 `GameMain.Client` 为 null，聊天提示不显示；多人服务端走 `SendChatMessage`（沿用改造前的代码路径）。
+
+### 5.5 注意
+
+- `conflictteam` 是普通属性，游戏原版解析器会忽略它，不会报未知属性。
+- 单人地图复选框只调用 `Location.SelectMission`（不经过 `Map.SelectMission`）；取消后补丁会主动触发 `Map.OnMissionsSelected`，否则被取消的复选框会停在勾选状态（原版只在这个事件里同步 tickbox）。
+- 多人下只有权威端（专服 / 单人）执行取消；取消后通过 `MultiPlayerCampaign.IncrementLastUpdateIdForFlag(MapAndMissions)` 广播刷新地图界面。
+
+## 6. 战场残骸清理：`cleanwreck`
+
+实现模块：`SharedProject/SharedSource/BattlefieldWreckCleaner/`
+
+原 C# 实现把两个「兵戎相见」战场残骸任务（`deep_meet_on_the_battleground_separatists` / `deep_meet_on_the_battleground_coalition`）
+硬编码在代码里；现在改由任务 XML 属性驱动，没写属性的残骸任务保持原版行为。
+
+### 6.1 属性
+
+| 项 | 值 |
+|---|---|
+| 属性名 | `cleanwreck` |
+| 作用元素 | 任意任务定义元素（`<SalvageMission>` / `<BeaconMission>` / `<EliminateTargetsMission>` / `<PirateMission>` 等，即 `MissionPrefab` 的配置元素本身） |
+| 取值 | `true` / `false`，大小写不敏感、首尾空格忽略 |
+| 缺省 | 不写 / `false` = 不清理（原版行为：残骸会生成尸体、装死 husk、残骸 AI/thalamus） |
+| 语义 | `true` = 该任务选中的战场残骸**不生成尸体、不生成装死 husk、不生成残骸 AI**（thalamus 会被原版 `DisableWreckAI` 移除） |
+| 判定时机 | 关卡生成期间拦截 `WreckAI.Create` 与 `Level.SpawnCorpses`，按「当前地点已选任务」判定；已生成的关卡不追溯，也不改其他残骸任务行为 |
+| 规则键 | 按 `MissionPrefab.UintIdentifier` 建表（`MissionPrefab.Prefabs` 是普通 `PrefabCollection`，可用整数 key） |
+| 刷新时机 | `OnContentLoaded` 与 `RoundStarted` 各 `Warm()` 一次（与 `conflictteam` / `ResistanceLimit` 一致；后加载内容包的任务在本次回合开始才补齐，**对之后的回合生效**） |
+
+### 6.2 失败策略
+
+- 值既不是 `true` 也不是 `false`（如 `cleanwreck="yes"`、`cleanwreck=""`）→ 忽略该任务并 `DebugConsole.ThrowError`，**不会误清理**。
+- 属性名拼错（如 `clean-wreck`）= 视为未写，该任务保持原版行为。
+- 失败方向是「保留原版残骸」：宁可不清，也不会因为配置笔误把残骸清干净。
+
+### 6.3 示例
+
+```xml
+<SalvageMission identifier="deep_meet_on_the_battleground_separatists" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground" type="SalvageWreck" difficulty="5" commonness="0" reward="12000" achievementidentifier="deep_meet_on_the_battleground_separatists" spawntype="wreck" itemidentifier="deep_separatist_confidential_information" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_separatists.pickedup" conflictteam="deep_battleground_fight" cleanwreck="true">
+```
+
+「兵戎相见」的另一个任务 `deep_meet_on_the_battleground_coalition` 同样标了 `cleanwreck="true"`；
+想给别的残骸任务也清理，直接给对应的任务元素加同名属性即可。
+
+### 6.4 行为与验收
+
+- 钩子：`WreckAI.Create` 前缀返回 `null`（原版随后会 `DisableWreckAI`，thalamus 不生成）；`Level.SpawnCorpses` 前缀跳过生成（尸体与装死 husk 都不出现）。
+- 只按「当前地点已选任务」判定：没被标记的任务、以及没选中的任务，残骸照旧生成。
+- 启动日志：
+  - 有规则：`[BattlefieldWreckCleaner] 2 mission(s) marked cleanwreck: deep_meet_on_the_battleground_coalition, deep_meet_on_the_battleground_separatists`
+  - 无规则：`[BattlefieldWreckCleaner] no mission defines cleanwreck; battlefield wrecks keep corpses and wreck AI.`
+  - 安装：`[BattlefieldWreckCleaner] battlefield wreck cleaning is driven by the cleanwreck mission XML attribute.`
+- 验收口径（2026-12-13，客户端 + 专服）：
+  - 客户端与专服启动日志各出现 `2 mission(s) marked cleanwreck` 一行（两条规则）；
+  - `list_harmony_patches` 确认 `WreckAI.Create` / `Level.SpawnCorpses` 已挂补丁（owner = `Deep-Diving-ArmoryClient` / `Deep-Diving-ArmoryServer`）。
+
+**验收边界**：真实战场残骸关卡需要战役推进到对应任务才会生成，沙盒回合无法端到端观察
+「尸体 / husk / 残骸 AI 确实没有生成」；以上只证明规则缓存与补丁登记，**不能写成已端到端验证**。
+
+### 6.5 注意
+
+- `cleanwreck` 是普通属性，游戏原版解析器会忽略它，不会报未知属性。
+- 当前只有「兵戎相见」的两个任务标了 `cleanwreck="true"`（`Missions/Missions.xml`）；其他残骸任务不写 = 原版行为。
+- 判断发生在关卡生成期间，已经生成完毕的关卡不会追溯清理。
+- 与 `conflictteam` 写在同一个任务元素上互不影响，两个属性各管一件事。
+
+## 7. 禁止占领前哨：`allowclaim`
+
+实现模块：`SharedProject/SharedSource/BlockOutpostClaim/`
+
+原 C# 实现把两个地点类型 ID（`deep_outpost_fight` 交战区、`deep_mobile_city_typhoon` 移动城市）硬编码在代码里，
+用于禁止 Home & Harbor DLC 的「占领前哨」提示；现在改由地点类型 XML 属性驱动，没写属性的地点类型保持原版行为。
+
+### 7.1 属性
+
+| 项 | 值 |
+|---|---|
+| 属性名 | `allowclaim` |
+| 作用元素 | `LocationType` 定义元素：`map/LocationTypes.xml` 里的 `<deep_mobile_city_typhoon>` / `<deep_outpost_fight>` 这类元素，即 `LocationType` prefab 的配置元素本身 |
+| 取值 | `true` / `false`，大小写不敏感、首尾空格忽略 |
+| 缺省 | 不写 / `true` = 允许占领（原版行为，可触发占领事件） |
+| 语义 | `false` = 该地点类型的回合起始地点**禁止触发** DLC 占领提示（`outpostclaimable` / `outpostconquered` 两个事件标签）：事件不入队、不弹对话、不产生网络广播 |
+| 判定时机 | `EventManager.TryTriggerEvent(Identifier, Identifier, ContentPackage)` 前缀；按「本回合起始地点类型」（`Level.Loaded.StartLocation.Type`）判定。事件标签本身仍写死在代码里，不是 XML 属性 |
+| 执行端 | 只由权威端执行（专服 / 单人）；多人客户端不拦截（事件本来只由服务器入队） |
+| 规则键 | 按 `LocationType.UintIdentifier` 建表（`LocationType.Prefabs` 是普通 `PrefabCollection`，`ConfigElement` 是 **public readonly** 字段） |
+| 刷新时机 | `OnContentLoaded` 与 `RoundStarted` 各 `Warm()` 一次；后加载内容包里的地点类型要等回合开始这次才补齐，**从下一个回合起生效**（与 §6.1 的 `cleanwreck` 时序限制相同）。`RoundStarted` 钩子与 HnH 自己的回合开始占领提示谁先跑没有保证，但这两个地点类型的原版 `AllowClaimingWhenPopulationLow="false"` 已挡掉该路径 |
+
+### 7.2 失败策略
+
+- 值既不是 `true` 也不是 `false`（如 `allowclaim="yes"`、`allowclaim=""`）→ `DebugConsole.ThrowError` 并忽略该地点类型（视为允许），**不会误拦**。
+- 属性名拼错（如 `allow-cliam`）= 视为未写，该地点类型保持原版行为（允许占领）。
+- 失败方向是「允许占领」：宁可漏拦一个地点类型，也不会因为配置笔误把可占领的地点类型全部拦掉。
+- 只有显式写 `false` 的地点类型才进入拦截集合；未写 / `true` / 非法值都走原版逻辑。
+
+### 7.3 示例
+
+```xml
+<deep_mobile_city_typhoon identifier="deep_mobile_city_typhoon" replaceinradiation="deep_mobile_city_typhoon" nameidentifiers="city" commonnessperzone="1: 0.5, 2: 1,3: 1,4: 1,5: 1" mincountperzone="1: 1" AllowAsBiomeGate="false" AllowClaimingWhenPopulationLow="false" allowclaim="false">
+```
+
+「交战区」的另一个地点类型 `deep_outpost_fight` 同样标了 `allowclaim="false"`；
+想给别的地点类型也禁止占领，直接给对应的地点类型元素加同名属性即可。
+
+### 7.4 行为与验收
+
+- 钩子：`EventManager.TryTriggerEvent(Identifier, Identifier, ContentPackage)` 前缀；事件标签命中 `outpostclaimable` / `outpostconquered`、且 `Level.Loaded.StartLocation.Type` 在拦截表里时返回 `false`，事件不入队、不弹对话、不产生网络广播。
+- 只由权威端执行（专服 / 单人），多人客户端直接放行；事件本来只由服务器入队。
+- 启动日志：
+  - 安装：`[BlockOutpostClaim] outpost claiming is driven by the allowclaim location type XML attribute.`
+  - 有规则：`[BlockOutpostClaim] 2 location type(s) disallow claiming: deep_mobile_city_typhoon, deep_outpost_fight`
+  - 无规则：`[BlockOutpostClaim] no location type sets allowclaim="false"; outpost claiming stays vanilla.`
+- 规则缓存整体换表、读取端永远看到完整集合；日志按解析后的地点类型列表签名去重（热重载换掉被标记的地点类型但数量不变也会重打，避免每回合刷屏）。
+- 验收口径（2026-12-13，客户端 + 专服）：
+  - 客户端与专服启动日志各出现 `2 location type(s) disallow claiming` 一行（对应 `map/LocationTypes.xml` 里两处 `allowclaim="false"`）；
+  - `list_harmony_patches` 确认 `EventManager.TryTriggerEvent` 已挂补丁（owner = `Deep-Diving-ArmoryClient` / `Deep-Diving-ArmoryServer`）。
+
+**验收边界**：真实占领提示需要战役推进到对应地点类型（交战区 / 移动城市）才会触发，沙盒回合无法端到端观察
+「事件确实没入队 / 没弹对话」；以上只证明规则缓存与补丁登记，**不能写成已端到端验证**。
+
+### 7.5 注意
+
+- **不是原版 `AllowClaimingWhenPopulationLow` 的别名**：这两个地点类型本来就带原版 `AllowClaimingWhenPopulationLow="false"`（DLC 内部拦掉低人口 / 废弃两条路径），`allowclaim` 控制的是本插件的统一拦截；二者互为双保险、不是同一个东西，别混淆。
+- `allowclaim` 是普通属性，游戏原版解析器会忽略它，不会报未知属性。
+- 判定读的是当前 `Level.Loaded.StartLocation.Type`（通常即本回合起始类型）；若回合中因任务完成触发 `LocationTypeChange`（`Missions.xml`）改写了该地点类型，之后的判定会跟随新类型——旧硬编码实现同样如此，不是本次改动引入；已经入队或已经弹出的事件不会被追溯撤回。
+- 当前只有交战区 `deep_outpost_fight` 与移动城市 `deep_mobile_city_typhoon` 标了 `allowclaim="false"`（`map/LocationTypes.xml`）；其他地点类型不写 = 原版行为。
+
+## 8. 武器穿透调整：`adjustpenetration`
+
+实现模块：`SharedProject/SharedSource/ChipBodyshotPenetration/`
+
+原 C# 实现把 `chip_bodyshot` 芯片的穿透加成（+0.1）硬编码在代码里；现在改由物品 XML 属性驱动，
+没写属性的物品保持原版穿透。原 Lua `Lua/Scripts/PeachTechnology/ChipBodyshotPenetration.lua` 已 `do return end` 停用。
+
+### 8.1 属性
+
+| 项 | 内容 |
+|---|---|
+| 属性名 | `adjustpenetration` |
+| 作用元素 | `<Item>` 元素本身（`ItemPrefab` 的配置元素），例如 `weapon/sight/accessory.xml` 里的 `<Item ... identifier="chip_bodyshot" ... setactive="true" adjustpenetration="0.1">` |
+| 取值 | 十进制浮点数（`InvariantCulture` 解析），**允许负数**，如 `0.1`、`-0.05` |
+| 缺省 | 不写 = 该物品不调整穿透（原版行为） |
+| 语义 | 当该物品位于某把枪的**自身物品栏**（`Item.OwnInventory`，含枪械芯片槽等子容器；该枪没有 `OwnInventory` 时退回 `Item.ContainedItems`）时，该枪发起的攻击穿透值加上该物品的值（合计后夹到 `[0,1]`，见「数值范围」）；多件生效物品**取最大值、不叠加**（与改造前「多枚芯片按 1 枚计」一致；单芯片槽 `capacity=1`/`maxstacksize=1` 本身也装不下多枚，但部分枪有 2 个 `deep_chip` 槽，所以「取最大」是刻意行为） |
+| 生效范围 | 只对带 `gunsmith` 标签的武器生效（`gunsmith` 是普通物品 tag，是模块写死的不变量，不是本属性）；子弹经 `Projectile.Launcher` 回溯到枪，直射武器取自身 |
+| 生效位置 | `Character.ApplyAttack` 前缀改写最后一个 `ref float penetration` 参数；该参数只在攻击指定了肢体（`targetLimb != null`）时才会传进 `DamageLimb`，无指定肢体时原版不使用穿透（与改造前一致） |
+| 数值范围 | 应用调整后最终结果夹到 **[0,1]**：该值进入 `Limb.AddDamage` 的 `Lerp(damageModifier, 1, penetration)`。负值用于**抵消基础穿透**（例如 AP 弹基础穿透 0.5，写 `-0.1` 后为 0.4），但下限 0 保证不会出现负穿透：`Lerp` 若得到负倍率，`CharacterHealth.AddLimbAffliction` 的 stacking 分支会把**已有同种伤**的强度加上负值（等于减伤/治疗），属于必须避免的异常；上限 1 防止笔误把伤害倍率外插到超过「完全穿透」 |
+| 规则键 | 按 `ItemPrefab.UintIdentifier` 建表（`ItemPrefab.ConfigElement` 是 public 属性，不需要反射） |
+| 刷新时机 | `OnContentLoaded` 与 `RoundStarted` 各 `Warm()` 一次；**`Install` 里不 Warm**。后加载内容包（如 Supporter-Pack）里的物品要等回合开始那次 `Warm` 才补齐，因此对**之后**的回合生效（本回合 `Level.Generate` 已完成；`RoundStarted` 钩子顺序无保证）。热重载后按解析结果的签名去重打印日志（数量相同但内容变也会重打） |
+
+### 8.2 失败策略
+
+- 值写了但不是数字 / 空值 / `NaN` / `Infinity` → `DebugConsole.ThrowError` 并**忽略该物品**（不调整穿透），失败方向 = 保留原版穿透。
+- 属性名拼错（如 `adjust-penetration`）= 视为未写，该物品保持原版行为。
+- 负值是合法配置（用于抵消基础穿透），不是错误；最终结果仍夹在 `[0,1]`，所以负值最多把穿透减到 0（无额外穿甲），不会产生负穿透。反例：基础穿透本身为 0 时，`-0.1` 没有可减的量，效果等同于不写。
+- 非法值只在「坏值的集合发生变化」时报一次错：`Warm()` 每回合 `RoundStarted` 都会跑，重复报同一条会刷屏。
+
+### 8.3 示例
+
+推进穿透（当前唯一标注物品 `chip_bodyshot`）：
+
+```xml
+<Item name="" identifier="chip_bodyshot" category="Weapon" maxstacksize="4"
+      Tags="smallitem,deep_chip,deep_accessory" ... setactive="true" adjustpenetration="0.1">
+```
+
+降低穿透（负值合法，用来抵消基础穿透；基础穿透为 0 时等于无效）：
+
+```xml
+<Item identifier="example_chip" Tags="smallitem,deep_chip,deep_accessory" adjustpenetration="-0.05">
+```
+
+显式取消（等价于不写；改成 `0` 也不会改变穿透）：
+
+```xml
+adjustpenetration="0"
+```
+
+### 8.4 行为与验收
+
+- 钩子：`Character.ApplyAttack(Character, Vector2, Attack, float, Vector2, bool, Limb, float)` 前缀；从 `attack.SourceItem` 经 `Projectile.Launcher` 回溯到枪（直射武器取自身），枪必须带 `gunsmith` 标签，再取枪自身物品栏内规则物品的最大 `adjustpenetration` 值，`Clamp(base + value, 0, 1)` 后写回 `ref float penetration`。
+- 双端：客户端与专服各自解析同一份 XML，两端都会走前缀；伤害结算以权威端为准。
+- 日志：
+  - 安装：`[ChipBodyshotPenetration] penetration is adjusted by the adjustpenetration item XML attribute on gunsmith weapons.`
+  - 有规则：`[ChipBodyshotPenetration] 1 item(s) adjust penetration: chip_bodyshot=+0.1`
+  - 无规则：`[ChipBodyshotPenetration] no item defines adjustpenetration; installed items do not change penetration.`
+  - 非法值：`[ChipBodyshotPenetration] item "..." has an invalid adjustpenetration value "..." (expected a finite number, negative allowed); it is ignored.`（只在坏值集合变化时报一次）
+- 验收口径（2026-12-13，客户端 + 专服，最终产物）：
+  - 客户端与专服启动日志各出现 `1 item(s) adjust penetration: chip_bodyshot=+0.1` 一行（一条规则，来自 `weapon/sight/accessory.xml`）；
+  - `list_harmony_patches` 确认 `Character.ApplyAttack` 已挂前缀（owner = `Deep-Diving-ArmoryClient` / `Deep-Diving-ArmoryServer`）；
+  - 功能探针（客户端 test 回合，`cl_lua` 直接调 `ApplyAttack`，不是真实开火）：目标为头戴 `deep_helmet_ranger`（对 `gunshotwound` / `lacerations` 减伤 0.15 且 `deflectprojectiles="true"`）的 Team1 人类，攻击取 `deep_knife` 的 `MeleeWeapon.Attack` 并把 `Attack.SourceItem` 指向被测枪（`deep_AK74M` 单芯片槽 / `deep_m249` 两个芯片槽），命中 `Head`，读 `GetAfflictionStrengthByIdentifier('lacerations', true)` 的增量（`ApplyAttack` 的 `penetration` 参数直接给 0 或 0.5，模拟 0 基础穿透 / AP 弹 0.5 基础穿透）：
+
+    | 场景 | 单次 lacerations 增量 | 与对照之比 | 对应 `Lerp(0.15, 1, t)` |
+    |---|---|---|---|
+    | 无芯片，穿透传 0（基线） | 1.5 | 1.0 | 0.15 |
+    | 芯片 `+0.1`，穿透传 0 | 2.35 | 1.5667 | 0.235 |
+    | 无芯片，穿透传 0.5（模拟 AP 基础穿透） | 5.75 | 1.0 | 0.575 |
+    | 芯片 `-0.1`，穿透传 0.5 | 4.9 | 0.8522 | 0.49 |
+    | 芯片 `-0.1`，穿透传 0 | 1.5 | 1.0 | 0.15（被夹到 0，等于无效） |
+    | `deep_m249` 两枚芯片，穿透传 0 | 2.35 | 1.5667 | 0.235（取最大，不叠加成 +0.2） |
+
+    绝对增量里含一个环境倍率（实测约 0.5，与本模块无关），所以看比值；所有比值与对应 `Lerp` 比值精确一致，证明属性值确实进入了 `Lerp` 的穿透参数：`+0.1` 生效、`-0.1` 能抵消基础穿透、基础穿透为 0 时负值被夹到 0（不会产生负倍率）、多枚芯片取最大值不叠加。`-0.1` 那两行为临时把 XML 改成 `-0.1` 的验证，测完已改回 `0.1`。
+
+**验收边界**：穿透值不可直接读取（游戏没有暴露它的属性 / API），只能通过护甲 `deflectprojectiles` 的伤害修正倍率间接观测——穿透进入 `Limb.AddDamage` 的 `Lerp(damageModifier, 1, penetration)`。上述探针是**合成攻击源**直接调用 `ApplyAttack`，走完了「前缀 → `DamageLimb` → `Limb.AddDamage`」整条路径，但不是真实开火；真实弹丸命中依赖 `Projectile.Launcher` 回溯，该分支本次未单独跑（`PeachCombatHelper.SourceGun` 未改动，改造前已在使用）。专服端只验到启动日志与补丁登记（专服沙盒无玩家会自行结束，未做专服伤害探针）；`MoreInformationDisplay` 的穿甲提示改为同源计算，但未逐帧目视核对浮层文本。
+
+### 8.5 注意
+
+- **与改造前的关系**：改造前是硬编码 `chip_bodyshot` 在枪内物品栏就 +0.1，多枚按 **1 枚**计；改造后属性驱动，多件**取最大值**，所以在「基础穿透 + 调整 ≤ 1」的常规场景下与改造前一致。注意两点：①「每把枪最多一个芯片」是错的：部分枪有 **2 个 `deep_chip` 槽**（如 `weapon/machinegun/machinegun_phy/m249.xml:185-190`），每个槽最多 1 枚（`capacity="1" maxstacksize="1"`，不能叠放），取最大值保证两枚也只算 +0.1（改造前同样只算一次），实测 `deep_m249` 装两枚仍与装一枚相同；②若基础穿透本身已经 ≥1（如 PKP 的枪械 `Penetration` + 7N37 的 `Attack.Penetration` ≈ 1.05），上限 clamp 会把最终值压到 1，`+0.1` 被吃掉、甚至比不带芯片的 1.05 略低——这是 `[0,1]` 契约的有意取舍（避免 >1 的伤害倍率外插）。
+- `gunsmith` 是普通物品 tag，不是本属性的一部分；只给带该标签的武器生效。
+- 属性是伤害结算的唯一来源，代码里不再有芯片 ID 硬编码：任何物品只要写了 `adjustpenetration` 就参与，和它是不是 `chip_bodyshot` 无关。**UI 也已同源**：`ClientProject/ClientSource/MoreInformationDisplay/MoreInformationDisplay.cs` 的「穿甲 / 芯片生效」提示改为调用 `ChipBodyshotPenetrationRules.GetAdjustment` 并同样 `Clamp(0,1)`；徽标显示**实际生效的增量**（夹紧后的差值，正值绿 / 负值红，基础为 0 时负值无效则不显示），显示口径仍是「枪械自身 `RangedWeapon.Penetration` + 芯片调整」，不含弹药 `Attack.Penetration`，与改造前一致。
+- 本属性只是**调整**：基础穿透不是 `RangedWeapon.Penetration` 一项，而是 `Attack.DoDamageToLimb` 计算后传进 `ApplyAttack` 的值（`Attack.Penetration` + `RangedWeapon.Penetration`，见游戏源码 `Attack.cs:788-797`）；本模块在该值上加减。其他调用方（如直接调 `ApplyAttack` 的探针）传入多少就是多少。
+- 不写 / 属性名拼错 = 原版行为；显式写 `0` 与不写效果相同（但仍会作为一条规则出现在日志里）。
+- 调整结果夹到 `[0,1]`：负值只能抵消基础穿透（最多减到 0），正值最多补到 1（完全穿透）。
+
+## 9. 任务回合生成修正：`fixroundspawn`
+
+实现模块：`SharedProject/SharedSource/GateBeaconStation/`
+
+原 C# 实现把 `deep_beacon_fight_pirate_normal`、`deep_beacon_fight_pirate_hard`、
+`deep_meet_on_the_battleground_separatists` 三个任务 ID 硬编码在 `GateBeaconStationRule` 里；
+现在改由任务 XML 属性驱动，没写属性的任务保持原版行为。原 Lua
+`Lua/Scripts/PeachTechnology/GateBeaconStation.lua` 已 `do return end` 停用。
+
+### 9.1 属性
+
+| 项 | 内容 |
+|---|---|
+| 属性名 | `fixroundspawn` |
+| 作用元素 | 任意任务定义元素（`<BeaconMission>` / `<SalvageMission>` / `<EliminateTargetsMission>` / `<PirateMission>` 等，即 `MissionPrefab` 的配置元素本身） |
+| 取值 | `true` / `false`，大小写不敏感、首尾空格忽略 |
+| 缺省 | 不写 / `false` = 原版行为：`<BeaconMission>`（唯一重写 `AdjustLevelData` 的任务类型）解锁即立刻写 `HasBeaconStation` / `IsBeaconActive` / `ForceBeaconStation`，取消选中也不回滚；1.15 里 `<SalvageMission>` 走基类空实现，任务侧本来就不写 `LevelData.ForceWreck`（见 §9.5） |
+| 语义 | `true` = 该任务启用「修正回合生成」：任务**未选中**时跳过原版 `AdjustLevelData` 的强制写入（不写 `LevelData.HasBeaconStation` / `ForceBeaconStation` / `ForceWreck`），**选中**时写入，**取消选中**时把三个字段回滚到首次强写前的快照（原版随机信标 / 残骸保持原样）。1.15 里实际生效的是信标站三字段；`ForceWreck` 目前没有任务侧写入方（见 §9.5） |
+| 门控范围 | `BeaconMission.AdjustLevelData`（信标类任务）与 `Mission.AdjustLevelData`（`SalvageMission` 不 override，走基类）两个前缀；`Location.SelectMission` / `DeselectMission` / `SetSelectedMissionIndices` 三个后缀做地点级对账 |
+| 规则键 | 按 `MissionPrefab.UintIdentifier` 建表（`MissionPrefab.Prefabs` 是普通 `PrefabCollection`，可用整数 key；`MissionPrefab.ConfigElement` 是 public 属性） |
+| 状态键 | 快照 / 强制表仍按 `<任务 identifier>@<LevelData.Seed>` 字符串键（与 Lua 原脚本一致），**不按回合清理**（战役选态跨回合） |
+| 刷新时机 | `OnContentLoaded` 与 `RoundStarted` 各 `Warm()` 一次；**`Install` 里不 Warm**（本包 `Missions.xml` 晚于 `PluginInfo.xml` 加载，那时 `MissionPrefab.Prefabs` 还空，会打假日志）。`RoundStarted` 钩子顺序无保证且在本回合 `Level.Generate` 之后，所以后加载内容包新增 / 改动的规则对**之后的回合**生效 |
+
+### 9.2 失败策略
+
+- 值既不是 `true` 也不是 `false`（如 `fixroundspawn="yes"`、空值）→ 忽略该任务并 `DebugConsole.ThrowError`，失败方向 = 该任务保持**原版行为**（不门控，不会误跳过强写）。
+- 属性名拼错（如 `fix-round-spawn`）= 视为未写，原版行为。
+- 非法值按「坏值集合签名」去重：`RoundStarted` 每回合都会重新 `Warm()`，但只有坏值集合变化时（含首次解析）才对每个坏 prefab 报一次错，不会每回合刷屏；正常规则日志同样按解析结果签名去重。
+- 与 `conflictteam` / `cleanwreck` 同为「`true` 才生效」类属性，`false` = 显式关闭 = 不写。
+
+### 9.3 示例
+
+```xml
+<SalvageMission identifier="deep_meet_on_the_battleground_separatists" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground" type="SalvageWreck" difficulty="5" commonness="0" reward="12000" achievementidentifier="deep_meet_on_the_battleground_separatists" spawntype="wreck" itemidentifier="deep_separatist_confidential_information" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_separatists.pickedup" conflictteam="deep_battleground_fight" cleanwreck="true" fixroundspawn="true">
+```
+
+当前 `Missions/Missions.xml` 里标了 `fixroundspawn="true"` 的是 `deep_beacon_fight_pirate_normal`、
+`deep_beacon_fight_pirate_hard`、`deep_meet_on_the_battleground_separatists` 三个任务；
+`deep_meet_on_the_battleground_coalition` 虽然与 separatists 共用 `wreckTags`，但**故意不标**
+（与改造前 Lua / 硬编码白名单一致）。
+
+### 9.4 行为与验收
+
+- 钩子：`BeaconMission.AdjustLevelData` 与 `Mission.AdjustLevelData` 前缀（未选中时 `return false` 跳过原版强写；选中时先 `TakeSnapshot` 再放行）；`Location.SelectMission(Mission)` / `Location.DeselectMission(Mission)` / `Location.SetSelectedMissionIndices(IEnumerable<int>)` 后缀对账。
+- 启动日志：
+  - 安装：`[GateBeaconStation] beacon and wreck forcing is driven by the fixroundspawn mission XML attribute.`
+  - 有规则（当前 3 条，按 identifier 字典序）：`[GateBeaconStation] 3 mission(s) marked fixroundspawn: deep_beacon_fight_pirate_hard, deep_beacon_fight_pirate_normal, deep_meet_on_the_battleground_separatists`
+  - 无规则：`[GateBeaconStation] no mission defines fixroundspawn; unselected missions force their beacon and wreck like vanilla.`
+  - 非法值：`[GateBeaconStation] mission "<identifier>" has an invalid fixroundspawn value "<原始值>" (expected true or false); it is ignored.`
+- 验收口径（2026-12-13，客户端 + 专服）：
+  - 客户端与专服启动日志各出现上面那行 `3 mission(s) marked fixroundspawn`；
+  - `list_harmony_patches` 确认 `BeaconMission.AdjustLevelData` / `Mission.AdjustLevelData` / `Location.SelectMission` / `Location.DeselectMission` / `Location.SetSelectedMissionIndices` 已挂补丁（owner = `Deep-Diving-ArmoryClient` / `Deep-Diving-ArmoryServer`）。
+
+**验收边界**：沙盒 / 测试回合只能证明「规则缓存 + 补丁登记 + 双端日志」；真正「未选中任务不再强制写入、
+选中后写入、取消选中回滚」需要战役推进到对应任务 / 地点才能端到端观察，不能写成已端到端验证。
+
+### 9.5 注意
+
+- `fixroundspawn` 是普通属性，游戏原版解析器会忽略它，不会报未知属性。
+- 与 `conflictteam` / `cleanwreck` 可以写在同一个任务元素上，各管一件事、互不影响。
+- 只对写了该属性的任务生效；其他任务（含同样用 `beaconTags` / `wreckTags` 的任务）= 原版行为。
+- 1.15.38.1 的 `AdjustLevelData` 只有 `BeaconMission` 重写，`SalvageMission` 不 override（基类 `Mission.AdjustLevelData` 是空方法）；`LevelData.ForceWreck` 只有控制台 / 编辑器会写，关卡生成用的是已选任务经 `GetSpecificWreck` 选出的残骸（`Level.cs`）。所以把 `fixroundspawn="true"` 标在残骸任务上是**无害的 no-op**，保留它是为了与改造前硬编码白名单 / Lua 行为一致；若后续游戏版本给残骸任务加上写入，现有快照 / 回滚逻辑会直接覆盖它。
+- 「未选中」的判定 = 任务不在 `Location.SelectedMissions` 里，且不在 `CampaignMode.Missions`（已加载存档 / 当前回合活动任务）里。
+
+## 10. 属性登记表
 
 以后新增属性先在下面登记一行，再补一节详细说明。
 
@@ -263,3 +588,8 @@ pusher 体，子弹直接穿过。所以「挡子弹但不推人」必须保留 
 | `nocollisionholdable` | `<Item>` 下的 `<Holdable>` / `<MeleeWeapon>` / `<Throwable>` | `true` / `false` | 持具的 pusher 碰撞体不与角色碰撞（仍挡子弹）；需同时 `blocksplayers="true"` | `NoCollisionHoldable` |
 | `<ResistanceLimit>` | `<npc>` | 子元素集合 | 声明该 NPC 攻击时穿透目标抗性；不写 = 不穿透 | `ResistanceLimit` |
 | `targetaffliction` | `<ResistanceLimit>` 子元素 | `target`（affliction id/type 逗号列表）+ `limitmax`（0–1） | 该 NPC 攻击期间把目标这些 affliction 的抗性压到 `limitmax`（多条取最小） | `ResistanceLimit` |
+| `conflictteam` | 任意任务定义元素（`<BeaconMission>` / `<EliminateTargetsMission>` / `<PirateMission>` 等） | 组名逗号列表 | 同一地点的已选任务里，同组出现 ≥2 个时全部取消；不写 = 不互斥 | `AvoidMissionConflicts` |
+| `cleanwreck` | 任意任务定义元素（SalvageMission / BeaconMission 等） | true / false | true = 该任务战场残骸不生成尸体/husk/残骸AI；不写 = 原版行为 | BattlefieldWreckCleaner |
+| `allowclaim` | LocationType 定义元素（`map/LocationTypes.xml` 的 `deep_mobile_city_typhoon` / `deep_outpost_fight` 等） | `true` / `false` | false = 该地点类型的回合起始地点禁止触发 DLC 占领提示；不写 = 允许 | BlockOutpostClaim |
+| `adjustpenetration` | `<Item>` 元素本身 | 浮点数，允许负值 | 物品在枪的自身物品栏内时，该枪攻击穿透加上该值（多件取最大，只对 gunsmith 武器生效，结果夹到 0..1，负值只能抵消基础穿透）；不写 = 不调整 | ChipBodyshotPenetration |
+| `fixroundspawn` | 任意任务定义元素（`<BeaconMission>` / `<SalvageMission>` / `<EliminateTargetsMission>` / `<PirateMission>` 等） | `true` / `false` | true = 该任务只在被选中时才把信标站强写到连接关卡数据，未选中跳过、取消选中回滚；不写 = 原版行为（解锁即强制写入且不回滚）。1.15 里残骸任务侧没有 `ForceWreck` 写入点，标在残骸任务上是无害 no-op | `GateBeaconStation` |

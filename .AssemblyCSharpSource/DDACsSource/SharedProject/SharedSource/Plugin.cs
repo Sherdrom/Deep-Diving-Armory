@@ -76,6 +76,16 @@ public sealed class Plugin : IBarotraumaPlugin
         // Rebuild the nocollisionholdable item cache (also covers content hot reloads).
         NoCollisionHoldable.NoCollisionHoldableRules.Warm();
         ResistanceLimit.ResistanceLimitRules.Warm();
+        // Rebuild mission conflict groups from the conflictteam attribute on mission XML elements.
+        AvoidMissionConflicts.AvoidMissionConflictsRules.Warm();
+        // Rebuild the cleanwreck mission set (which battlefield wrecks are cleaned).
+        BattlefieldWreckCleaner.BattlefieldWreckCleanerRules.Warm();
+        // Rebuild the fixroundspawn mission set (whose beacon/wreck forcing waits for selection).
+        GateBeaconStation.GateBeaconStationRules.Warm();
+        // Rebuild the allowclaim location type set (where outpost claiming stays impossible).
+        BlockOutpostClaim.BlockOutpostClaimRules.Warm();
+        // Rebuild the adjustpenetration item table (installed chips adjust gun penetration).
+        ChipBodyshotPenetration.ChipBodyshotPenetrationRules.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -99,6 +109,11 @@ public sealed class Plugin : IBarotraumaPlugin
         // Prefabs and NPC sets from packages loaded after ours only exist by now, so rebuild their caches here.
         NoCollisionHoldable.NoCollisionHoldableRules.Warm();
         ResistanceLimit.ResistanceLimitRules.Warm(contentFinal: true);
+        AvoidMissionConflicts.AvoidMissionConflictsRules.Warm(contentFinal: true);
+        BattlefieldWreckCleaner.BattlefieldWreckCleanerRules.Warm();
+        GateBeaconStation.GateBeaconStationRules.Warm();
+        BlockOutpostClaim.BlockOutpostClaimRules.Warm();
+        ChipBodyshotPenetration.ChipBodyshotPenetrationRules.Warm();
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
     }
