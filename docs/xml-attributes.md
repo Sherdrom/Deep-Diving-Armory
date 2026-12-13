@@ -699,6 +699,7 @@ adjustpenetration="0"
 - 生效时机：**物品生成瞬间**（`Item` 构造函数返回后、放进角色背包 / `Combine` 进武器之前）一次填满：容量取物品 `MaxCondition`（弹匣 `health`，即 VCE `MaxSize`），把每个空位都压入指定弹药（同一弹药重复填满）。
 - 这是对旧实现的替换：旧实现用 162 个 NPC 身份 + 4 个职业的硬编码表，在生成后 0.5 s 从 update 钩子重扫背包并最多重试 3 次；旧表与 Team1 白名单连同 `NpcMagazineLoadoutRule.cs` 一起删除，没有延迟队列、没有 `Update` 钩子、没有 `ClearRound`。
 - 权威端：专服，或单人客户端（`!GameMain.IsMultiplayer`）；多人客户端不在本地填，依靠 VCE 自带的网络同步。
+- 异步补弹（2026-12-13 增，兼容 `SpawnBlindBox`）：经 `EntitySpawner` 直接生成的弹匣（`SpawnBlindBox` 盲盒池、事件状态效果）没有 itemset 生成上下文，构造期拿不到弹药。补弹路径：① 角色首次从 itemset 学到 `loadoutammo` 时记录「弹匣 prefab → 弹药」hints 与 NPC 身份（`HumanPrefab.Identifier`），并在 0.5 s / 2 s / 5 s 各扫一次角色背包（含枪内）；② 每个无上下文的虚拟弹匣构造后 1 s 按 `Item.GetRootInventoryOwner()` 解析所属角色补填。两条路径都只填**完全空**的弹匣、只对非玩家角色生效。弹药解析顺序：同 prefab 弹匣的 hints 值 → **身份兜底表**（`IdentityAmmo`，覆盖盲盒涉及的 10 个 `deep_*` 身份，解决盲盒武器口径与 itemset 弹匣口径不一致的情况，如幽灵首领 SCAR-H 的 762x51 弹鼓）→ itemset 全部弹药。候选串交给 VCE 兼容性检查，首个兼容项填满、其余拒收。
 - Harmony 目标（install 时找不到就 `ThrowError`）：`HumanPrefab.InitializeItem(Character, ContentXElement, Submarine, HumanPrefab, WayPoint, Item, bool)` 前缀/finalizer、`Job.InitializeJobItem(Character, bool, JobPrefab.JobItem, IEnumerable<JobPrefab.JobItem>, WayPoint, Item)` 前缀/finalizer、`JobPrefab.JobItem(ContentXElement, JobPrefab.JobItem)` 后缀（记录该 item 元素的弹药）、`Item(Rectangle, ItemPrefab, Submarine, bool, ushort)` 后缀（线程静态栈把生成上下文和刚构造的 Item 对上后填弹）。
 - 安装日志原文（英文，逐字）：`[NpcMagazineLoadout] NPC and crew magazines are filled from the loadoutammo item XML attribute on spawn.`
 - 坏配置报错前缀：`[NpcMagazineLoadout] `，一次性（去重）。
@@ -735,6 +736,12 @@ adjustpenetration="0"
 
 - 双端启动日志逐字一致：`[NpcMagazineLoadout] NPC and crew magazines are filled from the loadoutammo item XML attribute on spawn.`；**没有** `Item constructor not found`、没有 `loadoutammo` / `virtual magazine` 运行期报错、没有旧身份表行。
 - `list_harmony_patches` 双端确认四个目标均挂上（owner = `Deep-Diving-ArmoryClient` / `Deep-Diving-ArmoryServer`）：`HumanPrefab.InitializeItem` 7 参（前缀 + finalizer）、`Job.InitializeJobItem` 6 参（前缀 + finalizer）、`JobPrefab+JobItem..ctor` 2 参（后缀）、`Item..ctor(Rectangle, ItemPrefab, Submarine, bool, ushort)` 后缀。
+
+**异步补弹路径（2026-12-13，SpawnBlindBox 兼容）**
+
+- 构建：WindowsSolution Release 0 error / 278 warning（与既有基线一致，未新增警告）。
+- 单机测试回合实测：`[NpcMagazineLoadout] ... on spawn.` 安装行正常、无运行期报错；Job 路径弹匣确认满弹（CZ75 `deep_9x19_virtual_15_cz75` Condition=15、MP5 `deep_9x19_virtual_30_mp5` Condition=30、Thompson `deep_45acp_virtual_50_tom50` Condition=50）。
+- 盲盒路径（hints 扫描 / owner 补填）需真实 `deep_*` NPC 生成触发；测试环境里 `spawnnpc` 未注册 NPCSet、LuaCs 不暴露 `NPCSet`/`HumanPrefab`（`MapEntityPrefab.FindByIdentifier` 返回 nil），未能构造独立复现，待正常游戏内袭击事件实测确认。
 - 专服沙盒（`enablecheats` + `spawnnpc deep_co deep_co_soldier inside 2 false`）：
   - Team2 `deep_co_soldier` 的弹匣生成即满：`deep_762x51_virtual_20_kac` 20/20、top `762x51round_tit`、loaded 20；`deep_57x28_virtual_20_fn57` 20/20、top `57x28round_tit`；556 itemset 的 `deep_556x45_virtual_30_stanag` 30/30、top `556x45round_tit`。
   - 武器内嵌弹匣：`deep_C8-SFW` 内的 `deep_556x45_virtual_30_stanag` 30/30、top `556x45round_tit`；`deep_sr25` 内的 `deep_762x51_virtual_20_kac` 20/20（`IsFull:true`）。
