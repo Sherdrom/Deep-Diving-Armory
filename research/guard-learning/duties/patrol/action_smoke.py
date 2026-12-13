@@ -35,7 +35,7 @@ def stage(home):
     subprocess.run([sys.executable,"-B",home/"stage.py"],cwd=MOD,check=True)
 
 
-def instrument(home, out):
+def instrument(home, out, extra=None):
     code = home/"source"/CODE
     assert code.resolve().is_relative_to(home) and home.parent==Path("/private/tmp")
     shutil.copyfile(D/"training/ActionExecutor.cs",code/"ActionExecutor.cs")
@@ -97,16 +97,20 @@ def instrument(home, out):
             if (ownPatrol && Duty!.Route!.Goal == destination)
                 PatrolBridge.Seek(guard,patrolGoal,NativeSeek);
             else NativeSeek();''')
+    if extra:
+        extra(code,patch)
     subprocess.run(["bash",home/"build.sh",MOD.parent/"Vanilla-Components-Expanded","action"],cwd=MOD,check=True)
 
-def lifecycle():
+def lifecycle(test="ActionExecutor"):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root/"test.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
         <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable><NuGetAudit>false</NuGetAudit></PropertyGroup></Project>""")
         shutil.copyfile(D/"training/ActionExecutor.cs",root/"ActionExecutor.cs")
-        shutil.copyfile(D/"tests/ActionExecutor.cs.in",root/"Program.cs")
+        if test!="ActionExecutor":
+            shutil.copyfile(D/f"training/{test}.cs",root/f"{test}.cs")
+        shutil.copyfile(D/f"tests/{test}.cs.in",root/"Program.cs")
         subprocess.run(["dotnet","build","--disable-build-servers","-c","Release","-v:q"],cwd=root,check=True)
         subprocess.run(["dotnet","--roll-forward","Major","bin/Release/net8.0/test.dll"],cwd=root,check=True)
 
@@ -163,14 +167,20 @@ def check(out, final=False):
     return len(rows)
 
 
-def collect(home,out):
-    assert MOD==home/"game/LocalMods/Deep-Diving-Armory" and Path.cwd()==D
-    assert home.parent==out.parent==Path("/private/tmp") and home.name.startswith("dda-action.")
-    assert not (out/"episodes.jsonl").exists() and not (out/"actions.jsonl").exists()
+def load_hunt(home):
     sys.path[:0]=[str(home/"test/crew"),str(home/"test/imports")]
     sys.argv.insert(1,str(D))
     import hunt
     assert hunt.MOD==MOD
+    return hunt
+
+
+def collect(home,out,trial=None,limits=None,configure=None):
+    assert MOD==home/"game/LocalMods/Deep-Diving-Armory" and Path.cwd()==D
+    assert home.parent==out.parent==Path("/private/tmp") and home.name.startswith("dda-action.")
+    assert not (out/"episodes.jsonl").exists() and not (out/"actions.jsonl").exists()
+    hunt=load_hunt(home)
+    if configure: configure(hunt)
     a = ElementTree.parse(home/"game/serversettings.xml").getroot().attrib
     assert a["IsPublic"]==a["RequireAuthentication"]=="False" and a["enableupnp"]=="false" and a["password"]
     assert int(a["port"])==PORT and int(a["queryport"])==PORT+1
@@ -183,19 +193,24 @@ def collect(home,out):
     hunt.wing.BUILD=sha256(dll).hexdigest()
     model=json.loads((home/"test/crew/weights.json").read_text())
 
+    dispatch_end,step_end=limits or ((330,385) if trial else (155,220))
     class Server(hunt.TrialServer):
         active = False
         def command(self,c):
+            if trial and c=="ddaai stage status" and not self.settled:
+                for _ in range(3):
+                    self.step(60)
+                self.settled=True
             if c.startswith("ddaai stage release "):
                 assert not self.active and c=="ddaai stage release 3"
-                ack=super().command("ddaai stage actions "+self.episode)
+                ack=super().command("ddaai stage actions "+self.episode+self.arm)
                 assert ack.strip()=="DDAACTIONS "+self.episode,ack
                 self.active=True
                 self.frames=0
             return super().command(c)
 
         def step(self,n):
-            if time.monotonic()-start>=220:
+            if time.monotonic()-start>=step_end:
                 raise TimeoutError("Shutdown reserve reached")
             super().step(n)
             if self.active:
@@ -222,10 +237,14 @@ def collect(home,out):
         owned=True
         m.wait_empty_lobby()
         print("Empty lobby",m.health()["pid"],hunt.wing.BUILD,flush=True)
-        for seed in SEEDS:
-            if time.monotonic()-start>155: break
+        jobs = trial or [dict(seed=s,tag=str(s),mode="") for s in SEEDS]
+        for job in jobs:
+            if time.monotonic()-start>=dispatch_end: break
             m.wait_empty_lobby()
-            m.episode=f"{out.name}-{seed}"
+            seed=job["seed"]
+            m.settled=False
+            m.arm=" "+job["mode"] if trial else ""
+            m.episode=f"{out.name}-{job['tag']}"
             f=hunt.opening(seed)
             assert f["hunters"]==2
             layout=f"{f['layout']}:{f['home']}:{f['target']}"
@@ -235,7 +254,9 @@ def collect(home,out):
                 r=hunt.play(m,seed,"station",model)
                 record(out/"referee.jsonl",r)
                 assert m.frames==r["at90"]["ticks"]
-                won=hunt.verify(json.loads(json.dumps(r)),model,seeds=SEEDS)
+                won=hunt.verify(json.loads(json.dumps(r)),model,seeds=[j["seed"] for j in jobs])
+                if "tier" in job:
+                    assert all(f" N{job['tier']} " in a for a in r["actors"])
             finally:
                 end=lines(out/"closure.jsonl")[-1]
                 assert end["episode"]==m.episode and end["end"]==end["sampled"]==m.frames

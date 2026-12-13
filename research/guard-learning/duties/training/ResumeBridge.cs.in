@@ -1,0 +1,95 @@
+namespace DDA.EnemyAI;
+
+// Compiled only in the isolated variant. Native ranking precedes Station.Step, so defer
+// committing h0's second choice until we know which task really owns this update.
+internal static partial class PatrolBridge
+{
+    private sealed record Proposed(int From,int Native,int[] Legal,ActionResult? Prior);
+    private static Proposed? proposal;
+    private static PatrolResume? resume;
+    private static int lastListen;
+    private static HunterPatrol? owner;
+    internal static int WorldFrame => frame;
+
+    private static void BeginResume(string arm)
+    {
+        resume=new(episode,"h0",arm=="B");
+        proposal=null;
+        owner=null;
+        lastListen=-1;
+    }
+
+    internal static void Ranked(Character c,int from,int to,int[] legal,ActionResult? prior)
+    {
+        if (c==recipient && seats[c].Count==1)
+        {
+            if (proposal!=null) throw new InvalidOperationException("Concurrent ranking");
+            proposal=new(from,to,legal,prior);
+        }
+        else Decide(c,from,to,legal,prior);
+    }
+
+    private static void CheckLocation()
+    {
+        if (resume is not {Pending:true} || recipient==null) return;
+        if (recipient.CurrentHull?.ID==resume.Goal) resume.Cancel("already_entered");
+        if (recipient.Submarine!=boat || recipient.Removed || recipient.IsIncapacitated ||
+            recipient.IsDead || recipient.LockHands) resume.Cancel("unavailable");
+    }
+
+    internal static void Resolve(Character c,GuardDutyController? duty,GuardObservation obs,
+        GuardAction rule,GuardAction dutyChoice,GuardAction next,bool safety,bool other)
+    {
+        if (c!=recipient || resume is not { } task) return;
+        var ex=seats[c];
+        bool free=!safety && !other && obs.Contact==0 && !c.LockHands && !c.IsIncapacitated;
+        bool patrol=free && next==GuardAction.Patrol && duty?.Route?.Goal!=null;
+        bool listening=free && rule==GuardAction.Listen && next==GuardAction.Listen;
+        if (ex.Active==1 && owner==null) owner=duty?.Route;
+        if (task.Pending && (owner!=duty?.Route || lastListen!=frame-1 || prior!="Listen"))
+            task.Cancel("discontinuous");
+        if (task.Pending && !listening && (!patrol || proposal==null)) task.Cancel("other_task");
+        if (ex.Active==1 && !patrol) task.Suspend(frame,listening && owner==duty?.Route);
+        if (listening) lastListen=frame;
+        if (frame<=PatrolResume.Budget+30 || next.ToString()!=prior || proposal!=null)
+            Write("branches",new {episode,frame, prior, cue=obs.Cue.ToString(),obs.CueAge,obs.CueDuration,
+                obs.Time, rule=rule.ToString(), duty=dutyChoice.ToString(), next=next.ToString(),
+                visible=obs.Contact!=0, safety,other,patrol,listening,pending=task.Pending,
+                room=c.CurrentHull?.ID ?? 0, rank=proposal!=null});
+        if (proposal is not { } p) return;
+        proposal=null;
+        bool valid=owner!=null && owner==duty?.Route && owner.CanRestore(task.Goal) &&
+            c.CurrentHull?.ID==p.From && p.Prior==ex.BeforeDecision && prior=="Listen";
+        string result=task.Release(frame,p.Prior,p.From,p.Native,p.Legal,patrol,valid);
+        bool changed=result=="resume";
+        int actual=changed ? task.Goal : p.Native;
+        if (changed) duty!.RestoreOnce(task.Goal,task.Until);
+        Write("release",new {episode,frame, parent=changed ? 1 : (int?)null, seq=ex.Count+1,
+            previousSeq=p.Prior?.Seq, target=task.Goal, suggestion=p.Native, actual, result,
+            valid,patrol, until=task.Until});
+        Decide(c,p.From,actual,p.Legal,p.Prior);
+    }
+}
+
+internal sealed partial class GuardDutyController
+{
+    internal void RestoreOnce(int target,int until) => destination=Route!.RestoreOnce(target,until);
+}
+
+internal sealed partial class HunterPatrol
+{
+    private int resumeEnd;
+    internal bool ResumeDue => resumeEnd>0 && PatrolBridge.WorldFrame>=resumeEnd;
+    internal bool CanRestore(int target) =>
+        map!=null && room>=0 && map.Rooms[room].ID!=target &&
+        map.Rooms.Any(h=>h.ID==target && !h.Removed && h.Submarine==assignedBoat &&
+            !map.Goals[map.Index[h]].IsDisabled && !map.Goals[map.Index[h]].Removed);
+
+    internal Hull RestoreOnce(int target,int until)
+    {
+        destination=Array.FindIndex(map!.Rooms,h=>h.ID==target);
+        resumeEnd=until;
+        deadline=Math.Min(deadline,GameMain.GameSession.RoundDuration+(until-PatrolBridge.WorldFrame)/60.0);
+        return map.Rooms[destination];
+    }
+}

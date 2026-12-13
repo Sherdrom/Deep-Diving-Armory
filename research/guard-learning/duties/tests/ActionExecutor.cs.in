@@ -94,3 +94,84 @@ Check(c.Latest is { Seq:3, PreviousSeq:null, Reason:"retry" });
 c.Close(8);
 Check(c.Latest is { Seq:4, PreviousSeq:null } && c.BeforeDecision==null);
 Console.WriteLine("Lifecycle checks passed: 12 actions, 2 seats, causal re-selection and acknowledgment.");
+
+// Movement permission is synchronous and independent of action feedback.
+var m = new ActionExecutor("motion","h0");
+var sent = new List<int>();
+MovementStep Step(int frame, MovementPermit permit, int seq=1, int to=2) =>
+    m.Schedule(frame,seq,to,permit,()=>sent.Add(frame));
+const MovementPermit hold=MovementPermit.Occupied, grant=MovementPermit.Granted;
+m.Decide(10,1,1,2,[2,3]);
+Check(Step(10,hold)==MovementStep.Waiting && Step(10,grant)==MovementStep.Rejected);
+Check(!m.Dispatch(10,1,2,()=>sent.Add(10)) && sent.Count==0);
+Check(Step(11,MovementPermit.Unknown)==MovementStep.Unknown && m.BeforeDecision==null);
+Check(Step(12,grant)==MovementStep.ReleasedFirst && Step(12,grant)==MovementStep.Rejected);
+Check(Step(12,hold)==MovementStep.Rejected && Step(13,hold)==MovementStep.Suspended);
+Check(Step(14,hold)==MovementStep.Suspended && m.Active==1 && m.Feedback==null);
+Check(Step(15,grant)==MovementStep.Resumed && sent.SequenceEqual(new[]{12,15}));
+Check(Step(16,grant,1,3)==MovementStep.Rejected && Step(16,grant)==MovementStep.Sent);
+m.Expire(17,1,2);
+Check(Step(17,grant)==MovementStep.Rejected && m.Feedback is
+    { Seq:1, Start:10, Issued:12, Requests:3, End:17, Reason:"native_deadline" });
+m.Acknowledge(1);
+m.Decide(17,2,1,2,[2],m.BeforeDecision);
+Check(Step(17,hold,2)==MovementStep.Waiting);
+m.Decide(18,3,1,3,[3],m.BeforeDecision);
+Check(m.Latest is { Seq:2, Reason:"reassigned", PreviousSeq:1, Requests:0 });
+Check(Step(18,grant,2)==MovementStep.Rejected && Step(18,grant,3,3)==MovementStep.Sent);
+Check(Step(19,hold,3,3)==MovementStep.Suspended);
+m.Interrupt(20,3,"priority");
+Check(Step(20,grant,3,3)==MovementStep.Rejected && m.Latest is { Seq:3, PreviousSeq:null, Requests:1 });
+m.Decide(21,4,1,2,[2],m.BeforeDecision);
+Check(Step(21,hold,4)==MovementStep.Waiting);
+m.Expire(22,4,2);
+Check(Step(22,grant,4)==MovementStep.Rejected && m.Latest is { Reason:"expired_unissued" });
+foreach (bool lost in new[]{false,true})
+{
+    var stopped = new ActionExecutor("stop","h1");
+    stopped.Decide(1,1,1,2,[2]);
+    Check(stopped.Schedule(2,1,2,hold,()=>sent.Add(2))==MovementStep.Waiting);
+    stopped.Close(3,lost);
+    stopped.Close(4,!lost);
+    Check(stopped.Schedule(5,1,2,grant,()=>sent.Add(5))==MovementStep.Rejected);
+    Check(stopped.Feedback!.Reason==(lost ? "record_lost" : "episode_end"));
+    stopped.Acknowledge(1);
+    Check(stopped.Feedback==null);
+}
+Check(sent.SequenceEqual(new[]{12,15,16,18}));
+Console.WriteLine("Movement checks passed. Exactly four callbacks, no deferred requests.");
+
+foreach (string exit in new[]{"continue","priority","switch","expiry","removed","end"})
+{
+    var p = new ActionExecutor(exit,"h0");
+    int actual=0;
+    MovementStep Tick(int t, MovementPermit permit=grant, int seq=1) =>
+        p.Schedule(t,seq,2,permit,()=>actual++,pauseOnce:true);
+    p.Decide(1,1,1,2,[2]);
+    Check(!p.CanPause(1,1,2,grant) && Tick(1)==MovementStep.Sent);
+    Check(Tick(1)==MovementStep.Rejected && Tick(2,hold)==MovementStep.Suspended);
+    Check(Tick(3,MovementPermit.Unknown)==MovementStep.Unknown && !p.CanPause(4,1,3,grant));
+    Check(p.CanPause(4,1,2,grant) && Tick(4)==MovementStep.Paused);
+    Check(Tick(4)==MovementStep.Rejected && !p.Dispatch(4,1,2,()=>actual++));
+    Check(p.Active==1 && p.Latest==null && actual==1 && !p.CanPause(5,1,2,grant));
+    switch (exit)
+    {
+        case "continue":
+            Check(Tick(5,hold)==MovementStep.Suspended && Tick(8)==MovementStep.Resumed);
+            Check(Tick(8)==MovementStep.Rejected && Tick(9)==MovementStep.Sent);
+            p.Observe(10,1,2,true);
+            break;
+        case "priority": p.Interrupt(5,1,"priority"); break;
+        case "switch": p.Decide(5,2,1,2,[2]); break;
+        case "expiry": p.Expire(5,1,2); break;
+        default: p.Close(5,exit=="removed"); break;
+    }
+    p.Interrupt(11,1,"late");
+    Check(Tick(11)==MovementStep.Rejected && actual==(exit=="continue" ? 3 : 1));
+    Check(p.Feedback is { Seq:1, Issued:1 } && p.Feedback.Requests==actual);
+    p.Acknowledge(1);
+    Check(p.Feedback==null);
+    if (exit=="switch")
+        Check(Tick(12,grant,2)==MovementStep.Sent && Tick(13,grant,2)==MovementStep.Sent);
+}
+Console.WriteLine("One-shot pause checks passed. No reissue after retirement.");

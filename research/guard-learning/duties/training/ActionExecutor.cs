@@ -1,5 +1,8 @@
 namespace DDA.EnemyAI;
 
+internal enum MovementPermit { Unknown, Occupied, Granted }
+internal enum MovementStep { Unknown, Rejected, Waiting, Suspended, Sent, ReleasedFirst, Resumed, Paused }
+
 // One owner per (episode, seat). Frame numbers come from the world, never from AI tick counts.
 internal sealed record ActionResult(string Episode, string Actor, int Seq, int? PreviousSeq, int Start, int? Issued, int End,
     int Origin, int Target, int[]? Legal, string Outcome, string Reason, int Requests, int Samples,
@@ -8,11 +11,11 @@ internal sealed record ActionResult(string Episode, string Actor, int Seq, int? 
 internal sealed class ActionExecutor(string episode, string actor)
 {
     private readonly Queue<ActionResult> results = new();
-    private int frame, lastRequest = -1, lastSample = -1, start, origin, lastRoom;
+    private int frame, lastRequest = -1, lastSample = -1, lastHold = -1, start, origin, lastRoom;
     private int requests, samples, changes, open, unreachable;
     private int? issued, previousSeq;
     private int[]? legal;
-    private bool closed;
+    private bool closed, pauseUsed;
     internal int Count { get; private set; }
     internal int Target { get; private set; }
     internal int Active => Target == 0 ? 0 : Count;
@@ -53,17 +56,50 @@ internal sealed class ActionExecutor(string episode, string actor)
         legal = candidates?.ToArray();
         issued = null;
         requests = samples = changes = open = unreachable = 0;
-        lastSample = -1;
+        lastSample = lastHold = -1;
         return Count = seq;
+    }
+
+    private bool CurrentSlot(int at, int seq, int to) =>
+        seq != 0 && seq == Active && to == Target && at >= frame && at > lastRequest && at != lastHold;
+
+    // One optional skip per seat/episode, only at the first continuation of an issued request.
+    internal bool CanPause(int at, int seq, int to, MovementPermit permit) =>
+        permit == MovementPermit.Granted && requests == 1 && !pauseUsed && CurrentSlot(at,seq,to);
+
+    // Call after the existing priority/expiry checks. A hold is not a task outcome.
+    // Unknown leaves ownership with the caller. Nothing is queued across frames.
+    internal MovementStep Schedule(int at, int seq, int to, MovementPermit permit, System.Action seek,
+        bool pauseOnce = false)
+    {
+        if (!CurrentSlot(at,seq,to)) return MovementStep.Rejected;
+        Advance(at);
+        if (permit == MovementPermit.Occupied)
+        {
+            lastHold = at;
+            return issued.HasValue ? MovementStep.Suspended : MovementStep.Waiting;
+        }
+        if (permit != MovementPermit.Granted) return MovementStep.Unknown;
+        if (pauseOnce && CanPause(at,seq,to,permit))
+        {
+            pauseUsed = true;
+            lastHold = at;
+            return MovementStep.Paused;
+        }
+        var step = lastHold < 0 ? MovementStep.Sent :
+            issued.HasValue ? MovementStep.Resumed : MovementStep.ReleasedFirst;
+        return Dispatch(at, seq, to, seek) ? step : MovementStep.Rejected;
     }
 
     // Call the original steering code once per frame. A thrown call is not an acknowledgement.
     internal bool Dispatch(int at, int seq, int to, System.Action seek)
     {
-        if (seq==0 || seq!=Active || to!=Target || at<=lastRequest) return false;
+        if (seq==0 || seq!=Active || to!=Target || at<=lastRequest || at==lastHold) return false;
         Advance(at);
         lastRequest = frame;
         seek();
+        if (seq != Active) throw new InvalidOperationException("Action changed during steering");
+        lastHold = -1;
         issued ??= frame;
         requests++;
         return true;

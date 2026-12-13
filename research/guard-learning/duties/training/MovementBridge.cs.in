@@ -1,0 +1,124 @@
+using System.Reflection;
+namespace DDA.EnemyAI;
+
+// Observer only. Insertion order is the call order within each world frame.
+// [frame, seat, active patrol sequence, event, payload]. No callback into the controller.
+internal static partial class PatrolBridge
+{
+    private static readonly List<object?[]> movement = new();
+    internal static void Mark(Character c, string kind, object? data=null)
+    {
+        if (frame>0 && c!=null && seats.TryGetValue(c,out var ex))
+            movement.Add([frame,c==recipient ? "h0" : "h1",ex.Active,kind,data]);
+    }
+
+    private static void FlushMotion()
+    {
+        Write("motion",new {episode,movement});
+        movement.Clear();
+    }
+
+    private static float[] XY(Vector2 value) => [value.X,value.Y];
+    private static void FinalMotion(Character c)
+    {
+        if (c.Removed) Mark(c,"lost",new {removed=true});
+        else Mark(c,"world",new {position=Position(c),input=XY(c.AnimController.TargetMovement)});
+    }
+
+    // Each scratch episode explicitly arms the probe. Ordinary N stays off.
+    private static string movementArm = "N";
+    private static string ArmMovement(string mode)
+    {
+        movementArm = mode;
+        return mode is "N-A" or "N-B" ? "N" : mode;
+    }
+
+    // Opt-in scratch seam only. The reference is a boolean, never a second controller call.
+    internal static bool TryMove(Character c, int goal, bool occupied, bool reference,
+        Func<double> deadline, System.Action move)
+    {
+        if (!seats.TryGetValue(c,out var ex)) return false;
+        int id=ex.Active;
+        if (id==0 || ex.Target!=goal)
+        {
+            Mark(c,"unmanaged",goal);
+            return false; // Keep the original path for untracked/cached work.
+        }
+        double before=deadline();
+        if (!occupied && !reference) return false; // No permission evidence, keep the caller's path.
+        if (occupied && reference) throw new InvalidOperationException("Ambiguous patrol permit");
+        var permit=occupied ? MovementPermit.Occupied : MovementPermit.Granted;
+        bool opportunity=movementArm!="N" && c==recipient && id==1 && ex.CanPause(frame,id,goal,permit);
+        bool pause=opportunity && movementArm=="N-B";
+        Mark(c,"permit",new {goal,occupied,reference,before,opportunity,pause});
+        int calls=0;
+        var step=ex.Schedule(frame,id,goal,permit,() => { calls++; move(); },pause);
+        double after=deadline();
+        Mark(c,"dispatch",new {step=step.ToString(),calls,after});
+        if (calls!=(reference && !pause ? 1 : 0) || (step==MovementStep.Paused)!=pause ||
+            before!=after || ex.Active!=id || ex.Target!=goal ||
+            step is MovementStep.Unknown or MovementStep.Rejected)
+            throw new InvalidOperationException("Patrol dispatch mismatch");
+        return true;
+    }
+
+    [HarmonyPatch(typeof(HumanAIController),nameof(HumanAIController.Update))]
+    private static class ReadAI
+    {
+        private static void Prefix(HumanAIController __instance)
+        {
+            var c=__instance.Character;
+            if (seats.ContainsKey(c)) Mark(c,"ai",XY(c.AnimController.TargetMovement));
+        }
+        private static void Postfix(HumanAIController __instance, bool __runOriginal)
+        {
+            var c=__instance.Character;
+            if (seats.ContainsKey(c)) Mark(c,__runOriginal ? "aiEnd" : "skipped",XY(c.AnimController.TargetMovement));
+        }
+    }
+
+    // Call sites identify actual API writes independently of the proposed task.
+    private static string Site() => string.Join("/",new System.Diagnostics.StackTrace(1,false).GetFrames()
+        .Select(f=>f.GetMethod()).Where(m=>m?.DeclaringType?.Namespace is "Barotrauma" or "DDA.EnemyAI"
+            || m?.Name.Contains("HumanAIController")==true)
+        .Take(5).Select(m=>m!.DeclaringType?.Name+"."+m.Name));
+
+    [HarmonyPatch(typeof(Ragdoll),nameof(Ragdoll.TargetMovement),MethodType.Setter)]
+    private static class ReadInput
+    {
+        private static void Prefix(Ragdoll __instance,out Vector2 __state) => __state=__instance.TargetMovement;
+        private static void Postfix(Ragdoll __instance,Vector2 __0,Vector2 __state,bool __runOriginal)
+        {
+            var c=__instance.Character;
+            if (c!=null && seats.ContainsKey(c))
+                Mark(c,__runOriginal ? "input" : "skipped",new {before=XY(__state),value=XY(__0),
+                    after=XY(__instance.TargetMovement),site=Site()});
+        }
+    }
+
+    [HarmonyPatch]
+    private static class ReadSteering
+    {
+        private static readonly FieldInfo buffer=AccessTools.Field(typeof(SteeringManager),"steering");
+        private static IEnumerable<MethodBase> TargetMethods() =>
+            new[]{typeof(SteeringManager),typeof(IndoorsSteeringManager)}
+                .SelectMany(t=>t.GetMethods(BindingFlags.Public|BindingFlags.Instance|BindingFlags.DeclaredOnly))
+                .Where(m=>m.Name=="Update" && m.DeclaringType==typeof(SteeringManager)
+                    || m.Name is "SteeringSeek" or "SteeringSeekSimple" or "SteeringWander"
+                    or "SteeringAvoid" or "SteeringManual" or "Reset" or "ResetX" or "ResetY");
+        private static void Prefix(SteeringManager __instance,MethodBase __originalMethod,out Vector2 __state)
+        {
+            __state=seats.Count==0 ? default : (Vector2)buffer.GetValue(__instance)!;
+            if (__originalMethod.Name=="Update")
+                foreach (var c in seats.Keys)
+                    if (c.AIController?.SteeringManager==__instance) Mark(c,"apply",XY(__state));
+        }
+        private static void Postfix(SteeringManager __instance,MethodBase __originalMethod,Vector2 __state,bool __runOriginal)
+        {
+            foreach (var c in seats.Keys)
+                if (c.AIController?.SteeringManager==__instance)
+                    Mark(c,!__runOriginal ? "skipped" : __originalMethod.Name=="Update" ? "applied" : "steer",new {op=__originalMethod.Name,
+                        before=XY(__state),after=XY((Vector2)buffer.GetValue(__instance)!),site=Site()});
+        }
+    }
+}
