@@ -47,7 +47,7 @@ internal static class BlockOutpostClaimRules
         if (signature == _lastSignature) { return; }
         _lastSignature = signature;
         DebugConsole.NewMessage(blocked.Count > 0
-            ? $"{LogPrefix}{blocked.Count} location type(s) disallow claiming: {signature}"
+            ? $"{LogPrefix}{blocked.Count} location type(s) disallow claiming: {LogSummary.Shorten(signature)}"
             : $"{LogPrefix}no location type sets {AllowClaimAttribute}=\"false\"; outpost claiming stays vanilla.");
     }
 

@@ -45,7 +45,7 @@ internal static class BattlefieldWreckCleanerRules
         if (signature == _lastSignature) { return; }
         _lastSignature = signature;
         DebugConsole.NewMessage(marked.Count > 0
-            ? $"{LogPrefix}{marked.Count} mission(s) marked {CleanWreckAttribute}: {signature}"
+            ? $"{LogPrefix}{marked.Count} mission(s) marked {CleanWreckAttribute}: {LogSummary.Shorten(signature)}"
             : $"{LogPrefix}no mission defines {CleanWreckAttribute}; battlefield wrecks keep corpses and wreck AI.");
     }
 

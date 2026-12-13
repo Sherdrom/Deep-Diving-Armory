@@ -101,7 +101,7 @@ internal static class ResistanceLimitRules
         if (limits.Count != _lastCount)
         {
             DebugConsole.NewMessage(limits.Count > 0
-                ? $"{LogPrefix}{limits.Count} NPC(s) with resistance limits: {string.Join(", ", summary)}"
+                ? $"{LogPrefix}{limits.Count} NPC(s) with resistance limits: {LogSummary.Shorten(string.Join(", ", summary))}"
                 : $"{LogPrefix}no NPC defines <{ElementName}>; resistance stays vanilla.");
             _lastCount = limits.Count;
         }

@@ -70,7 +70,7 @@ internal static class WreckEnemyPatrolRules
         if (signature == _lastSignature) { return; }
         _lastSignature = signature;
         DebugConsole.NewMessage(signature.Length > 0
-            ? $"{LogPrefix}wreck patrol enabled for {AllowEnemyPatrolAttribute} missions: {signature}"
+            ? $"{LogPrefix}wreck patrol enabled for {AllowEnemyPatrolAttribute} missions: {LogSummary.Shorten(signature)}"
             : $"{LogPrefix}no mission defines {AllowEnemyPatrolAttribute}; wreck hostiles stay vanilla.");
     }
 

@@ -116,7 +116,7 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEqui
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoCollisionHoldable.lua")--盾牌不推人(已转为C#插件)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoInjuryShaking.lua")--止痛药，受伤手臂不会乱晃(已转为C#插件,规则改为affliction XML的noarmshaking/nolegdeceleration)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotOnly.lua")--致命爆头only(已转为C#插件,规则改由affliction XML的onlyaffectcharacter/onlyaffectlimbs配置)
-dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DamageFallOffAll.lua")--伤害衰减(伤害数值双端一致,调试命令仅服务端chatMessage)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DamageFallOffAll.lua")--伤害衰减(已转为C#插件,改由子弹XML的DamageFallOffAll决定)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua")--友谊芯片强制伤害为0(伤害修正双端一致,依赖AfflictionHelper)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ResistanceLimit.lua")--抗性限制(已转为C#插件)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/SpawnBlindBox.lua")--随机生成(状态效果钩子双端注册,实际发物仅服务端生效)

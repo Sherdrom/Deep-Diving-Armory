@@ -58,7 +58,7 @@ internal static class GateBeaconStationRules
         {
             _lastSignature = signature;
             DebugConsole.NewMessage(marked.Count > 0
-                ? $"{LogPrefix}{marked.Count} mission(s) marked {FixRoundSpawnAttribute}: {signature}"
+                ? $"{LogPrefix}{marked.Count} mission(s) marked {FixRoundSpawnAttribute}: {LogSummary.Shorten(signature)}"
                 : $"{LogPrefix}no mission defines {FixRoundSpawnAttribute}; unselected missions force their beacon and wreck like vanilla.");
         }
 

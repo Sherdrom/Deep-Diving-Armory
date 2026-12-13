@@ -3,9 +3,8 @@ return {
         blockedByEnemyResistance = true,
         talentMarkers = { "friendly_fire" },
     },
-    ["chip_gun_in_water"] = {
-        talentMarkers = { "deepgun_inwater_detect_chip" },
-    },
+    -- chip_gun_in_water：水中衰减改由子弹的 DamageFallOffAll.inwatermultiplier 决定，
+    -- 芯片本身由 C# DamageFallOff 模块直接读武器容器判定（免除 inwatermultiplier），此处不写标记。
     ["chip_first_aid"] = {
         blockedByEnemyResistance = true,
         statsKey = "chip_first_aid",

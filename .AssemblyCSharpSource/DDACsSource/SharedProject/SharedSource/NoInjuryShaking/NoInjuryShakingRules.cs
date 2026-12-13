@@ -92,7 +92,7 @@ internal static class NoInjuryShakingRules
         if (signature == _lastSignature) { return; }
         _lastSignature = signature;
         DebugConsole.NewMessage(signature.Length > 0
-            ? $"{LogPrefix}{immunities.Count} affliction(s) suppress injury penalties: {signature}"
+            ? $"{LogPrefix}{immunities.Count} affliction(s) suppress injury penalties: {LogSummary.Shorten(signature)}"
             : $"{LogPrefix}no affliction defines {ArmShakingAttribute}/{LegDecelerationAttribute}; injury penalties stay vanilla.");
     }
 

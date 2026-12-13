@@ -94,23 +94,10 @@ add({
     },
 })
 
--- 12号霰弹保留600-1200衰减标记；独头弹(deep_12slug_*)无衰减，不登记。
--- 只登记当前加载的物品；Legacy/shotgun_ammo.xml 未在 filelist 中，旧版弹不写入。
--- deep_three_mag 位于 Supporter Pack，未启用时校验会静默跳过。
-add({
-    "deep_12shell_lead",
-    "deep_12shell_tit",
-    "deep_12shell_phy",
-    "deep_12shell_fu",
-    "deep_12shell_ap",
-    "deep_12shell_du",
-    "shotgunshell",
-    "deep_three_mag",
-}, {
-    talentMarkers = { "deep_damage_fall_off_600_1200_detect" },
-})
+-- 距离衰减已改由子弹物品的 <DamageFallOffAll> 元素声明（DamageFallOff C# 模块），
+-- 这里不再给弹匣/弹药写入 deep_damage_fall_off_* 标记。
 
--- 9x39 30发弹匣：轻型扩容惩罚 + 1500-2300衰减标记合并为一条注册（同一物品只能注册一次）
+-- 9x39 30发弹匣：轻型扩容惩罚（同一物品只能注册一次）
 add({
     "deep_9x39_virtual_30_mod4",
     "deep_9x39_virtual_30_sr3m130",
@@ -121,14 +108,6 @@ add({
         { statType = "WeaponsSkillBonus", value = -10 },
         { statType = "MovementSpeed", value = -0.05 },
     },
-    talentMarkers = { "deep_damage_fall_off_1500_2300_detect" },
-})
-
-add({
-    "deep_9x39_virtual_20_6l25",
-    "deep_9x39_virtual_20_9a91",
-}, {
-    talentMarkers = { "deep_damage_fall_off_1500_2300_detect" },
 })
 
 return items

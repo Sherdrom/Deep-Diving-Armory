@@ -60,7 +60,7 @@ internal static class AfflictionRestrictionRules
         if (rules.Count > 0 || _lastRuleCount > 0)
         {
             DebugConsole.NewMessage(rules.Count > 0
-                ? $"{LogPrefix}{rules.Count} XML rule(s): {string.Join("; ", rules.Values)}"
+                ? $"{LogPrefix}{rules.Count} XML rule(s): {LogSummary.Shorten(string.Join("; ", rules.Values))}"
                 : $"{LogPrefix}no affliction defines onlyaffectcharacter/onlyaffectlimbs; restriction inactive.");
         }
         _lastRuleCount = rules.Count;

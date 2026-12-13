@@ -56,7 +56,7 @@ internal static class AvoidMissionConflictsRules
         if (rules.Count != _lastRuleCount)
         {
             DebugConsole.NewMessage(rules.Count > 0
-                ? $"{LogPrefix}{rules.Count} mission(s) in {groups.Count} conflict group(s): {Format(groups)}"
+                ? $"{LogPrefix}{rules.Count} mission(s) in {groups.Count} conflict group(s): {LogSummary.Shorten(Format(groups))}"
                 : $"{LogPrefix}no mission defines {ConflictTeamAttribute}; mission selection stays vanilla.");
             _lastRuleCount = rules.Count;
             _singleMemberWarned = false;

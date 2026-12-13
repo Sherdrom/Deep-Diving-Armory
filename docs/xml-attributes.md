@@ -600,6 +600,7 @@ adjustpenetration="0"
 | `allowenemypatrol` | 任意任务定义元素（`<SalvageMission>` 等） | `true` / `false` | true = 该任务残骸（按 `wreckTags` 与残骸 MissionTags 交集匹配）内的敌对 NPC 恢复巡逻与索敌；不写 = 原版行为（残骸敌人不巡逻） | `WreckEnemyPatrol` |
 | `noarmshaking` | affliction 定义元素 | `true` / `false` | true = 该 affliction 生效期间角色持械瞄准不因肢体受伤晃动（`AnimController.GetAimWobble` 返回 0）；不写 = 原版抖动 | `NoInjuryShaking` |
 | `nolegdeceleration` | affliction 定义元素 | `true` / `false` | true = 生效期间肢体伤害不再降低移速与手部惩罚（`Character.CalculateMovementPenalty` 返回 0）；不写 = 原版惩罚 | `NoInjuryShaking` |
+| `<DamageFallOffAll>` | `<Item>`（弹药物品）下的子元素 | 属性见 §15.1：`falloffStartDistance` / `falloffEndDistance`（成对，cm）、`minDamageMultiplier`（0–1，默认 0.05）、`inwatermultiplier` / `leviathanmultiplier`（0–1，默认 1） | 该弹药命中时的伤害倍率 = 距离线性衰减 × 水中 × 巨兽；不写 = 任何距离原版伤害 | `DamageFallOff` |
 
 ## 11. 肢体伤害倍率：`<LimbDamageMultiplier>` / `<LimbDamage>`
 
@@ -657,7 +658,7 @@ adjustpenetration="0"
 - 抗性：与 Lua 一致**不做**抗性补偿，引擎的抗性步骤照常在原逻辑之后执行。
 - 启动/回合日志：
   - 安装：`[LimbDamageMultiplier] limb damage multipliers are driven by the LimbDamageMultiplier item XML element.`
-  - 有规则（当前 4 条，按 identifier 字典序）：`[LimbDamageMultiplier] 4 XML rule(s): deep_mac10: x1.5 limbs=[LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot] afflictions=[gunshotwound]; deep_thompson: …; deep_ump45: …; deep_vector: …`（规则之间 `; ` 连接，同一物品多行 ` + ` 连接）
+  - 有规则（当前 4 条，按 identifier 字典序）：`[LimbDamageMultiplier] 4 XML rule(s): deep_mac10: x1.5 limbs=[LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot] afflictions=[gunshotwound]; deep_thompson: …; deep_ump45: …; deep_vector: …`（规则之间 `; ` 连接，同一物品多行 ` + ` 连接；2026-12-14 起超过 160 字符会以 ` ...` 截断，完整列表只参与变更检测）
   - 无规则：`[LimbDamageMultiplier] no item defines a LimbDamageMultiplier element; limb damage multipliers are inactive.`
   - 坏行：`[LimbDamageMultiplier] item "<identifier>" has an invalid <LimbDamage> row: it <具体原因>.`（例如 `is missing the required "targetlimbs" attribute`、`has an unusable "Multiplier" value "0" (expected a positive finite number)`）
 - 实测（2026-12-13，客户端 + 专服，沙盒探针；两端加载的均为当天 18:39 重建的 DLL）：
@@ -853,3 +854,104 @@ adjustpenetration="0"
 - 瞄准抖动一半无法用公开 API 断言（`GetAimWobble` 私有，无公开包装），验收口径为「补丁已挂 + 逻辑与 Lua 逐行对齐」；`GetRightHandPenalty` 走的正是同一个 `CalculateMovementPenalty` 前缀。
 - 构建：三端 Release 0 error（Windows/Linux/macOS × Client/Server 六产物），`approve-sync` 后 `Data/approvedassemblies.xml` 六条哈希一致。
 - 测试注意：专服沙盒回合约 2 分钟自动结束，且受伤 bot 会被治疗，功能断言要在同一角色 ID 上连续完成（用 `Entity.FindEntityByID` 定位，别用列表下标）。
+
+## 15. 弹药伤害衰减：`<DamageFallOffAll>`
+
+实现模块：`SharedProject/SharedSource/DamageFallOff/`（`DamageFallOffRules.cs` 解析与缓存、`DamageFallOffPatch.cs` 挂钩子）。取代 `Lua/Scripts/PeachTechnology/DamageFallOffAll.lua`（已 `do return end`，测试移入 `.UnitTests/Lua/migrated/`）。
+
+旧 Lua 通过 `AdjustEquipmentStatvalue` 写在射手身上的 `deep_damage_fall_off_*_detect` 标记判断距离衰减档位，并用枪的 `deep_condition_100` tag 决定水中/巨兽衰减；现在全部由**射出的弹药本身**声明。
+
+### 15.1 属性
+
+| 属性 | 必填 | 取值 | 语义 |
+|---|---|---|---|
+| `falloffStartDistance` | 与 `falloffEndDistance` 成对 | ≥0 的浮点，单位 cm | 小于该距离不衰减 |
+| `falloffEndDistance` | 同上 | > `falloffStartDistance` | 大于等于该距离按 `minDamageMultiplier` |
+| `minDamageMultiplier` | 否 | 0–1，默认 0.05 | 距离衰减下限 |
+| `inwatermultiplier` | 否 | 0–1，默认 1 | 射手或目标在水中时的额外乘数 |
+| `leviathanmultiplier` | 否 | 0–1，默认 1 | 射手是人形且目标 `Mass ≥ 3000` 时的额外乘数 |
+
+- 生效点：射出的弹药命中角色时的 affliction 强度（`Character.ApplyAttack` → `CharacterHealth.ApplyDamage` 链路）。
+- 距离按射手与目标的 `WorldPosition` 计算；≤150 cm 视为贴脸，不做距离衰减（水中/巨兽乘数仍生效）。
+- 三个乘数相乘；只缩放角色伤害，不改结构/物品伤害。
+- 虚拟弹匣（VCE）按弹匣当前顶部弹种解析到弹药物品；实体弹丸直接读弹药物品。
+- 射手手持的武器里装了 `chip_gun_in_water`（“水中阻力优化”芯片）时忽略 `inwatermultiplier`：距离衰减与 `leviathanmultiplier` 照常，只有水中那一档被免除（同旧 Lua 的 `inWater = false`）。
+
+### 15.2 失败策略
+
+- 只写一个距离属性、`falloffEndDistance ≤ falloffStartDistance`、数值无法解析、乘数超出 0–1、元素里没有任何有效值 → 报错并忽略该物品（不会误衰减）。
+- 写了不存在的属性名不报错（XElement 忽略未知属性）。
+
+### 15.3 示例
+
+12 号霰弹（600–1200 cm，最低 5%，水中与巨兽再乘）：
+
+```xml
+<Item name="" identifier="deep_12shell_lead" ...>
+  <DamageFallOffAll falloffStartDistance="600" falloffEndDistance="1200" minDamageMultiplier="0.05"
+                    inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+</Item>
+```
+
+9x39（1500–2300 cm）：
+
+```xml
+<DamageFallOffAll falloffStartDistance="1500" falloffEndDistance="2300" minDamageMultiplier="0.05"
+                  inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+```
+
+独头弹：不做距离衰减，只保留水中/巨兽乘数（省略距离对即可）：
+
+```xml
+<DamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+```
+
+### 15.4 与旧 Lua 的行为差异
+
+- 不再读取枪的 `deep_condition_100` tag 与 `deepgun_inwater_detect_chip` 标记；`AdjustEquipmentStatvalue` 里对应配置（`WeaponMagazines` 的 falloff 标记、`WeaponChips` 的 `chip_gun_in_water` 标记）已删除。芯片改为 C# 直接读持握武器的 `OwnInventory`，不再经过 Lua 标记（脚本在多人跨巡回可能失效，标记也会残留）。
+- 原版 `shotgunshell` 未声明属性，因此不再有距离衰减。
+- 未声明该元素的弹药（包括其他深潜枪弹药）不再有距离/水中/巨兽衰减；需要时在该弹药物品上补一行即可。
+- 当前登记（共 182 种）：
+  - 主包：全部 `deep_round` 弹药（159 种，各口径各品质）+ `deep_12shell_*`（600–1200）+ `deep_12slug_*`（仅水中/巨兽）+ `9x39round_*`（1500–2300）。
+  - Supporter Pack：`gauss_round`、`izanagi_paidaxing_round_fu` / `_ap`、`deep_12shell_three`、`40mm_meteorite`（仅水中/巨兽）。
+  - 不登记：炮塔弹链 `deep_m2_bolt*`、投掷手雷（`grenade` 标签）、发射器没有 `deep_condition_100` 的 `deep_clustermsl_saint`——它们原本就不受深潜枪衰减影响，保持原版伤害。
+
+### 15.5 实现与性能
+
+- 两个前缀：`Character.ApplyAttack` 记录本发的倍率（线程静态令牌），`CharacterHealth.ApplyDamage` 把倍率乘到 `AttackResult.Afflictions` 的强度上；同一次射击在同一调用栈内同步完成，不需要按角色缓存或 TTL，也不会把上一次射击的倍率带到下一发。
+- 规则表在 `OnContentLoaded` 与 `RoundStarted` 各 `Warm()` 一次，按 `ItemPrefab.UintIdentifier` 建字典；热路径只有一次字典查询与一次距离计算，无分配、无日志。
+- `<DamageFallOffAll>` **必须**有已注册的空宿主组件 `DamageFallOffAll : ItemComponent`（`Plugin.cs` 的 `RegisterItemComponents` 注册），否则每创建一个弹药物品实例都会报 `Could not find the component "DamageFallOffAll"`；宿主不存任何状态，解析全部在 `DamageFallOffRules` 里。
+- 汇总日志只报数量（`182 ammo item(s) declare damage falloff.`）；其他模块的 Warm 明细统一经 `LogSummary.Shorten` 截到 160 字符，避免长列表刷屏（完整列表仍参与变更检测）。
+- 依赖包（如 Supporter Pack）可能晚于本包加载，启动期 `OnContentLoaded` 的 Warm 只覆盖当时已加载的包（日志 177 条）；`RoundStarted` 会重建为全集（182 条），所以实际战斗发生前规则一定是完整的。
+- 双端都打补丁（纯数值改写，不产生世界状态）。
+
+### 15.6 验收（2026-12-14，无头专服 pid 18004 / 客户端 pid 32756）
+
+- 启动日志（双端一致）：`[DamageFallOff] ranged damage follows the DamageFallOffAll element of the fired round.` + `[DamageFallOff] 182 ammo item(s) declare damage falloff.`（2026-12-14 起汇总日志只报数量；其余模块的明细超过 160 字符会以 ` ...` 截断，见 §15.5）。
+- `list_harmony_patches`：`Character.ApplyAttack` 与 `CharacterHealth.ApplyDamage` 的 prefix owner = `Deep-Diving-ArmoryServer` / `Deep-Diving-ArmoryClient`。
+- 功能断言（专服沙盒，射手 2618、目标 2619、弹药物品 2620 `deep_12shell_lead`；用 `Character.ApplyAttack` + `Projectile.Attack` 直接构造命中，目标 `gunshotwound` 每次清零）：
+  - 60 cm、目标在水中：`gunshotwound = 2.5`（基础 5 × 水中 0.5，距离段不衰减）；
+  - 1100 cm、目标在水中：`gunshotwound = 0.5208`（5 × 0.20833 × 0.5，0.20833 = 600–1200 线性段在 1100 cm 的值）；
+  - 对照无属性弹药 `shotgunshell`：60 cm 与 1100 cm 均为 `4`（无元素 → 距离与水中都不生效）。
+- 客户端冷启动直达主菜单（`approvedassemblies.xml` 哈希已同步），日志与补丁登记同专服。
+- 断言注意：沙盒回合约 2 分钟自动结束，实体随后销毁；目标被传送到艇外水中时要在同一秒内完成攻击，否则会溺水消失。
+
+**补齐全部深潜弹药（同日追加）**
+
+- 登记范围扩到 182 种：主包 159 种 `deep_round` 弹药 + 12 号霰弹/独头弹 12 种 + 9x39 6 种 + Supporter Pack 5 种；只写入水中/巨兽乘数（`inwatermultiplier="0.5" leviathanmultiplier="0.1"`），距离档保持原来的只有 12 号霰弹（600–1200）与 9x39（1500–2300）。
+- 无解析错误：XML 全部合法，Warm 报告 `0 invalid`。
+- 规则加载时序（无头专服 pid 3372，回合 seed `eEnubCze`；客户端 pid 32576 测试回合同样）：启动期日志 `177 ammo item(s)`（Supporter Pack 尚未加载），回合开始后 `182 ammo item(s)`（补齐 Supporter Pack 的 5 种）。
+- 运行时单次遍历 `ItemPrefab.Prefabs`（2966 个 prefab）在其中数到 182 个带 `<DamageFallOffAll>` 的 item，与 Warm 结果一致。
+- 复核结论：`deep_clustermsl_saint` 的发射器没有 `deep_condition_100`，原本就不吃水中/巨兽衰减，因此不登记；炮塔弹链与手雷同理。
+
+### 15.7 chip_gun_in_water 适配（2026-12-14 追加）
+
+- 实现：`Character.ApplyAttack` 前缀里，`inwatermultiplier < 1` 且射手或目标在水中时，先用 `PeachCombatHelper.SourceGun.Find(attack.SourceItem)` 定位发射武器，再遍历该武器 `OwnInventory` 找 `chip_gun_in_water`；找到就跳过水中乘数。芯片判定绑定“这一发的发射武器”，不是射手身上任意武器。
+- 触发顺序：`RangedWeapon.Shoot` 在开火前写 `projectile.Launcher`，命中时 `SourceGun.Find` 直接取到该武器；虚拟弹匣的 `VCE_VirtualizedProjectile` 走同一条路径。
+- 与旧 Lua 的差异：旧版靠射手身上的 `deepgun_inwater_detect_chip` 标记，双手各持一把枪时只要其中一把装了芯片就生效；现在只认实际开火的那把。距离衰减与 `leviathanmultiplier` 不受芯片影响（同旧版 `inWater = false`）。
+- 验收（无头专服 pid 32808，回合 seed `Q1QR4ePt`；射手 3015 持 `deep_mac10`（3017）+ 弹药物品 3018 `deep_12shell_lead`，目标 3016 在水中、距离 1959 cm ≥ 1200 满衰减档）：
+  - 武器无芯片：`gunshotwound = 0.125`（5 × 0.05 距离 × 0.5 水中）；
+  - 武器内放入 `chip_gun_in_water` 后：`gunshotwound = 0.25`（5 × 0.05，水中乘数被跳过）；
+  - 两者比值正好 2，说明只取消了 `inwatermultiplier`，距离衰减保持不变。
+  - 同一轮里生成 `deep_12shell_lead` 后控制台没有 `Could not find the component "DamageFallOffAll"`：宿主组件注册生效（否则每创建一个弹药实例都会报一次）。
+- 断言注意：合成命中要手动把 `Projectile.Launcher` 指向武器（真实开火由 `RangedWeapon.Shoot` 自动写入），否则 `SourceGun.Find` 拿不到发射武器。

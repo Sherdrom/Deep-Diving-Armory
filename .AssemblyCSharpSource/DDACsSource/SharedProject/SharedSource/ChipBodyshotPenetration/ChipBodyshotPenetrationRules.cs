@@ -94,7 +94,7 @@ internal static class ChipBodyshotPenetrationRules
         if (signature == _lastSignature) { return; }
         _lastSignature = signature;
         DebugConsole.NewMessage(adjustments.Count > 0
-            ? $"{LogPrefix}{adjustments.Count} item(s) adjust penetration: {signature}"
+            ? $"{LogPrefix}{adjustments.Count} item(s) adjust penetration: {LogSummary.Shorten(signature)}"
             : $"{LogPrefix}no item defines {AdjustPenetrationAttribute}; installed items do not change penetration.");
     }
 

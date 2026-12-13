@@ -425,7 +425,7 @@
       </LightComponent>
     </Holdable>
   </Item>
-  <Item name="" identifier="chip_friendly_fire" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
+  <Item name="" identifier="chip_friendly_fire" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true" friendlydamagemultiplier="0">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="60" />

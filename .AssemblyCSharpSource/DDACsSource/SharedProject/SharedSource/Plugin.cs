@@ -17,7 +17,7 @@ public sealed class Plugin : IBarotraumaPlugin
         var hooks = PluginServiceProvider.GetService<ISimpleHookService>();
         var components = PluginServiceProvider.GetService<IItemComponentRegistrar>();
         components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading),
-            typeof(global::LimbDamageMultiplier.LimbDamageMultiplier));
+            typeof(global::LimbDamageMultiplier.LimbDamageMultiplier), typeof(global::DamageFallOff.DamageFallOffAll));
         Network.RegisterNetworkHeaders<NetworkHeader>();
         // DLCMobileBase 已停用（暂时用不到）：源码目录在 SharedProject.projitems 中排除编译，恢复时两处一起改。
         // DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
@@ -40,6 +40,8 @@ public sealed class Plugin : IBarotraumaPlugin
         GateBeaconStation.GateBeaconStationPatch.Install(patches.GetHarmony());
         NpcMagazineLoadout.NpcMagazineLoadoutPatch.Install(patches.GetHarmony());
         NoInjuryShaking.NoInjuryShakingPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/PeachTechnology/DamageFallOffAll.lua (the Lua side is disabled).
+        DamageFallOff.DamageFallOffPatch.Install(patches.GetHarmony());
         AvoidMissionConflicts.AvoidMissionConflictsPatch.Install(patches.GetHarmony());
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(patches.GetHarmony());
         BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(patches.GetHarmony());
@@ -93,6 +95,8 @@ public sealed class Plugin : IBarotraumaPlugin
         LimbDamageMultiplier.LimbDamageMultiplierRules.Warm();
         // Rebuild the injury immunity table (noarmshaking/nolegdeceleration afflictions).
         NoInjuryShaking.NoInjuryShakingRules.Warm();
+        // Rebuild the ammo falloff table (DamageFallOffAll elements on ammo items).
+        DamageFallOff.DamageFallOffRules.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -124,6 +128,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ChipBodyshotPenetration.ChipBodyshotPenetrationRules.Warm();
         LimbDamageMultiplier.LimbDamageMultiplierRules.Warm();
         NoInjuryShaking.NoInjuryShakingRules.Warm();
+        DamageFallOff.DamageFallOffRules.Warm();
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
     }
@@ -141,6 +146,7 @@ public sealed class Plugin : IBarotraumaPlugin
         HeadShotMultiplier.HeadShotMultiplierPatch.Clear();
         LimbDamageMultiplier.LimbDamageMultiplierPatch.Clear();
         NoInjuryShaking.NoInjuryShakingPatch.Clear();
+        DamageFallOff.DamageFallOffPatch.Clear();
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Clear();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();

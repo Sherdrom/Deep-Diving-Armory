@@ -253,7 +253,7 @@ internal static class LimbDamageMultiplierRules
         _lastSignature = signature;
 
         DebugConsole.NewMessage(sorted.Count > 0
-            ? $"{LogPrefix}{sorted.Count} XML rule(s): {signature}"
+            ? $"{LogPrefix}{sorted.Count} XML rule(s): {LogSummary.Shorten(signature)}"
             : $"{LogPrefix}no item defines a LimbDamageMultiplier element; limb damage multipliers are inactive.");
     }
 

@@ -83,7 +83,7 @@ internal static class NoCollisionHoldableRules
         // report an actual change instead of once per call.
         if (enabled.Count != _lastCount)
         {
-            DebugConsole.NewMessage($"{LogPrefix}{enabled.Count} item(s) with {Attribute}: {string.Join(", ", names)}");
+            DebugConsole.NewMessage($"{LogPrefix}{enabled.Count} item(s) with {Attribute}: {LogSummary.Shorten(string.Join(", ", names))}");
             _lastCount = enabled.Count;
         }
     }
