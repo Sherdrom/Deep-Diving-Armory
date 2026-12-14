@@ -6,39 +6,27 @@
 				<targetaffliction target="gunshotwound" limitmax="0.8" />
 			</ResistanceLimit>
 			<!--6穿武器，2甲，6金属板   由SpawnBlindBox脚本发放制定的随机装备,简化NPC配置-->
-			<ItemSet commonness="100">
-				<!--装备1-->
+			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
-				<Item identifier="6b47_npc" equip="true" />
-				<!--装备-->
-
-				<!--武器-->
-				<Item identifier="deep_pmm">
-					<Item identifier="deep_9x18_virtual_8_9093" loadoutammo="9x18round_lead" />
+				<Item identifier="deep_6b23" equip="true">
+					<Item identifier="deep_plate_metal_6" />
 				</Item>
-				<!--武器-->
-
-				<!--弹药-->
-				<Item identifier="deep_9x18_virtual_8_9093" amount="2" loadoutammo="9x18round_lead" />
-				<!--弹药-->
-
-				<!--医疗品-->
+				<Item identifier="deep_alpha" equip="true">
+				</Item>
+				<Item identifier="6b47_npc" equip="true" />
+				<Item identifier="deep_AK74M">
+					<Item identifier="deep_545x39_virtual_30_6l23" loadoutammo="545x39round_tit" />
+				</Item>
+				<Item identifier="deep_M1911">
+					<Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_tit" />
+				</Item>
 				<Item identifier="antibleeding1" amount="2" />
-				<!--医疗品-->
-
-				<!--近战武器-->
+				<Item identifier="deep_545x39_virtual_30_6l23" amount="4" loadoutammo="545x39round_tit" />
+				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<!--近战武器-->
-
-				<!--天赋-->
 				<Item identifier="deep_talent_separatists_soidier_moderate" />
-				<!--天赋-->
-
-				<!--随机装备(SpawnBlindBox.lua)-->
-				<Item identifier="deep_separatist_soldier_moderate_equipment" />
-				<!--随机装备(SpawnBlindBox.lua)-->
 			</ItemSet>
 		</npc>
 

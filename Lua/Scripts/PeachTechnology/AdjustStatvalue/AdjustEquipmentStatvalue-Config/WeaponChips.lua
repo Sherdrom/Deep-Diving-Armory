@@ -1,8 +1,7 @@
 return {
-    ["chip_friendly_fire"] = {
-        blockedByEnemyResistance = true,
-        talentMarkers = { "friendly_fire" },
-    },
+    -- chip_friendly_fire：友伤缩放改由物品 XML 的 friendlydamagemultiplier 决定，
+    -- 由 C# NoFriendlyDamage 模块只对"装着该芯片的枪射出的子弹"生效，此处不再写标记
+    -- （旧标记会让持有芯片的人给友军治疗时也被清零）。
     -- chip_gun_in_water：水中衰减改由子弹的 DamageFallOffAll.inwatermultiplier 决定，
     -- 芯片本身由 C# DamageFallOff 模块直接读武器容器判定（免除 inwatermultiplier），此处不写标记。
     ["chip_first_aid"] = {

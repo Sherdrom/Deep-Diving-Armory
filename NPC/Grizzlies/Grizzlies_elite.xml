@@ -261,14 +261,14 @@
                     <Item identifier="chip_emergency_defibrillation" amount="1" />
                 </Item>
                 <Item identifier="deep_separatists" equip="true">
-                    <Item identifier="deep_127x99_virtual_10_gm6" amount="4" loadoutammo="127x99round_lead" />
+                    <Item identifier="deep_127x99_virtual_10_gm6" amount="4" loadoutammo="127x99round_phy" />
                     <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
                     <Item identifier="deep_medical_kit_small" amount="1" />
                     <Item identifier="deep_ssd" amount="2" />
                     <Item identifier="deep_grizzlies_formula" />
                 </Item>
                 <Item identifier="deep_gm6" equip="false">
-                    <Item identifier="deep_127x99_virtual_10_gm6" amount="1" loadoutammo="127x99round_lead" />
+                    <Item identifier="deep_127x99_virtual_10_gm6" amount="1" loadoutammo="127x99round_phy" />
                     <!--<Item identifier="focusingflashlight" amount="1" />-->
                     <Item identifier="8x_sight" amount="1" />
                     <!--<Item identifier="cqr_grips" amount="1" />-->

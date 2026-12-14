@@ -4,6 +4,10 @@
 -- target character's inventory (or equips it if configured).
 -- Supports multiple hooks, each with an independent item pool.
 
+-- Moved to C#: SharedProject/SharedSource/SpawnBlindBox (BlindBoxPatch).
+-- The pools now live in the NPC itemsets as <BlindBox>/<Prize> elements; kept as a fallback reference, do not execute twice.
+do return end
+
 local MOD_NAME = "SpawnBlindBox"
 
 -- ==================== Configuration ====================

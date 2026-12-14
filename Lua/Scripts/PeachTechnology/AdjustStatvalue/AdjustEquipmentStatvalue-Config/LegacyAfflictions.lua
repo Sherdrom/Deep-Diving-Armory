@@ -123,7 +123,7 @@ return function(current)
         "deep_sniper_aim_heavy_damage_reduce_1", "deep_sniper_aim_heavy_damage_reduce_2",
         "deep_sniper_aim_heavy_damage_reduce_3", "deep_stable_shooting",
         "deep_sub_hanging_debuff",
-        "extended_barrel", "flash_hider", "friendly_fire", "holographic_sight",
+        "extended_barrel", "flash_hider", "holographic_sight",
         "improved_barrel", "oblique_grips", "red_sight", "smg",
         "thermalgoggles_sight", "thermalgoggles_sight_6x", "vertical_grip",
         "vertical_grip_short", "vertical_grips_hollow_out",

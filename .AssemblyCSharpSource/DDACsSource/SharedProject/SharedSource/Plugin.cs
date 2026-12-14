@@ -42,6 +42,14 @@ public sealed class Plugin : IBarotraumaPlugin
         NoInjuryShaking.NoInjuryShakingPatch.Install(patches.GetHarmony());
         // Ported from Lua/Scripts/PeachTechnology/DamageFallOffAll.lua (the Lua side is disabled).
         DamageFallOff.DamageFallOffPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua (the Lua side is disabled).
+        NoFriendlyDamage.NoFriendlyDamagePatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/PeachTechnology/CarriedItemSyncThrottle.lua (the Lua side is disabled).
+        CarriedItemSyncThrottle.CarriedItemSyncThrottlePatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/PeachTechnology/BlockContainerInsertion.lua (the Lua side is disabled).
+        BlockContainerInsertion.BlockContainerInsertionPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/PeachTechnology/SpawnBlindBox.lua (the Lua side is disabled).
+        SpawnBlindBox.BlindBoxPatch.Install(patches.GetHarmony());
         AvoidMissionConflicts.AvoidMissionConflictsPatch.Install(patches.GetHarmony());
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(patches.GetHarmony());
         BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(patches.GetHarmony());
@@ -97,6 +105,14 @@ public sealed class Plugin : IBarotraumaPlugin
         NoInjuryShaking.NoInjuryShakingRules.Warm();
         // Rebuild the ammo falloff table (DamageFallOffAll elements on ammo items).
         DamageFallOff.DamageFallOffRules.Warm();
+        // Rebuild the friendlydamagemultiplier table (items installed in a gun).
+        NoFriendlyDamage.NoFriendlyDamageRules.Warm();
+        // Resolve the container whitelist of the carried item sync throttle.
+        CarriedItemSyncThrottle.CarriedItemSyncThrottleRules.Warm();
+        // Rebuild the blockedcontainers table (items that must not enter certain containers).
+        BlockContainerInsertion.BlockContainerInsertionRules.Warm();
+        // Parse the BlindBox pools of every NPC itemset.
+        SpawnBlindBox.BlindBoxRules.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -129,6 +145,10 @@ public sealed class Plugin : IBarotraumaPlugin
         LimbDamageMultiplier.LimbDamageMultiplierRules.Warm();
         NoInjuryShaking.NoInjuryShakingRules.Warm();
         DamageFallOff.DamageFallOffRules.Warm();
+        NoFriendlyDamage.NoFriendlyDamageRules.Warm();
+        CarriedItemSyncThrottle.CarriedItemSyncThrottleRules.Warm();
+        BlockContainerInsertion.BlockContainerInsertionRules.Warm();
+        SpawnBlindBox.BlindBoxRules.Warm();
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
     }
@@ -147,6 +167,8 @@ public sealed class Plugin : IBarotraumaPlugin
         LimbDamageMultiplier.LimbDamageMultiplierPatch.Clear();
         NoInjuryShaking.NoInjuryShakingPatch.Clear();
         DamageFallOff.DamageFallOffPatch.Clear();
+        NoFriendlyDamage.NoFriendlyDamagePatch.Clear();
+        CarriedItemSyncThrottle.CarriedItemSyncThrottlePatch.Clear();
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Clear();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();

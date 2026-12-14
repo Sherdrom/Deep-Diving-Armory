@@ -14,3 +14,4 @@ re-enabled.
 | `GiveTalents.test.lua` | `Lua/Scripts/PeachTechnology/GiveTalents.lua` | `SharedSource/GiveTalents/` |
 | `HeadShotMultiplier.test.lua` | `Lua/Scripts/PeachTechnology/HeadShotMultiplier.lua` | `SharedSource/HeadShotMultiplier/` |
 | `DamageFallOffAll.test.lua` | `Lua/Scripts/PeachTechnology/DamageFallOffAll.lua` | `SharedSource/DamageFallOff/` |
+| `NoFriendlyDamage.test.lua` | `Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua` | `SharedSource/NoFriendlyDamage/` |

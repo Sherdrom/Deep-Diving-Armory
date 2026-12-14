@@ -1,0 +1,107 @@
+using Barotrauma.Items.Components;
+
+namespace NoFriendlyDamage;
+
+/// <summary>
+/// Scales gunshot damage against teammates by the <c>friendlydamagemultiplier</c> attribute of the
+/// item installed in the firing weapon (see <see cref="NoFriendlyDamageRules"/>).
+/// Ported from Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua.
+///
+/// Two prefixes, matching the Lua's two hooks:
+///   A. Character.ApplyAttack stores the multiplier of this shot when the source is a fired round
+///      (a <see cref="Projectile"/>) whose launcher holds a qualifying item and the target shares the
+///      shooter's team;
+///   B. CharacterHealth.ApplyDamage scales the non-buff afflictions before they are applied.
+/// The Lua kept a global "attacker stack" armed for every damage producer and gated on a marker carried
+/// by the shooter, so a teammate holding the chip also zeroed medicine it applied. Here the token is
+/// only armed for gunshots and is cleared by an ApplyAttack postfix, so no other damage path can pick
+/// it up.
+/// </summary>
+internal static class NoFriendlyDamagePatch
+{
+    private const string LogPrefix = "[NoFriendlyDamage] ";
+
+    [ThreadStatic] private static float pendingMultiplier;
+    [ThreadStatic] private static bool pending;
+
+    internal static void Install(Harmony harmony)
+    {
+        MethodInfo? applyAttack = AccessTools.DeclaredMethod(typeof(Character), "ApplyAttack",
+            [typeof(Character), typeof(Vector2), typeof(Attack), typeof(float), typeof(Vector2),
+             typeof(bool), typeof(Limb), typeof(float)]);
+        if (applyAttack is null)
+        {
+            DebugConsole.ThrowError(LogPrefix + "Character.ApplyAttack not found; friendly-fire scaling is disabled.");
+            return;
+        }
+
+        MethodInfo? applyDamage = AccessTools.DeclaredMethod(typeof(CharacterHealth), "ApplyDamage",
+            [typeof(Limb), typeof(AttackResult), typeof(bool), typeof(bool)]);
+        if (applyDamage is null)
+        {
+            DebugConsole.ThrowError(LogPrefix + "CharacterHealth.ApplyDamage not found; friendly-fire scaling is disabled.");
+            return;
+        }
+
+        harmony.Patch(applyAttack,
+            prefix: new HarmonyMethod(typeof(NoFriendlyDamagePatch), nameof(RecordShot)),
+            postfix: new HarmonyMethod(typeof(NoFriendlyDamagePatch), nameof(ClearToken)));
+        harmony.Patch(applyDamage, prefix: new HarmonyMethod(typeof(NoFriendlyDamagePatch), nameof(ScaleAfflictions)));
+        DebugConsole.NewMessage(LogPrefix +
+            "gunshots follow the friendlydamagemultiplier attribute of items installed in the firing weapon.");
+    }
+
+    /// <summary>Drops a token left over from an interrupted shot (also called on round end).</summary>
+    internal static void Clear()
+    {
+        pending = false;
+        pendingMultiplier = 1f;
+    }
+
+    private static void RecordShot(Character __instance, Character? attacker, Attack? attack)
+    {
+        pending = false;
+        if (attacker is null || attacker.Removed || __instance.Removed || attacker == __instance) { return; }
+
+        Item? source = attack?.SourceItem;
+        if (source is null || source.Removed) { return; }
+        // A fired round is the only source that counts: medicine, thrown and placed items have no
+        // Projectile component, so they never reach the multiplier.
+        if (source.GetComponent<Projectile>() is not { } projectile) { return; }
+
+        Item? gun = projectile.Launcher;
+        if (gun is null || gun.Removed) { return; }
+        if (!NoFriendlyDamageRules.TryGetMultiplier(gun, out float multiplier) || multiplier >= 1f) { return; }
+
+        if (attacker.TeamID != __instance.TeamID) { return; }
+        if (!attacker.IsHuman) { return; }
+        if (NoFriendlyDamageRules.IsBlocked(attacker)) { return; }
+
+        pendingMultiplier = multiplier;
+        pending = true;
+    }
+
+    /// <summary>
+    /// Runs after ApplyAttack returns. An attack that never reaches ApplyDamage (no limb hit) must not
+    /// leave the multiplier armed for the next unrelated damage on this thread.
+    /// </summary>
+    private static void ClearToken() { pending = false; }
+
+    private static void ScaleAfflictions(AttackResult attackResult)
+    {
+        if (!pending) { return; }
+        pending = false;
+        float multiplier = pendingMultiplier;
+        pendingMultiplier = 1f;
+        if (multiplier >= 1f || attackResult.Afflictions is null) { return; }
+
+        var afflictions = attackResult.Afflictions;
+        for (int i = 0; i < afflictions.Count; i++)
+        {
+            Affliction? affliction = afflictions[i];
+            // Buffs are the medicine: the Lua skipped them too, and they must never be scaled.
+            if (affliction is null || affliction.Prefab.IsBuff) { continue; }
+            affliction.Strength *= multiplier;
+        }
+    }
+}

@@ -3,7 +3,7 @@
 > **本文件是 DDA 所有自定义 XML 属性的唯一登记处。**
 > 以后新增或修改任何自定义 XML 属性，必须在同一次改动里更新本文件：属性名、作用元素、取值、语义、示例、失败策略和验收记录。不要只写在代码注释、提交信息或聊天记录里。
 >
-> 最后更新：2026-12-13
+> 最后更新：2026-12-14
 
 ## 1. 通用约定
 
@@ -601,6 +601,9 @@ adjustpenetration="0"
 | `noarmshaking` | affliction 定义元素 | `true` / `false` | true = 该 affliction 生效期间角色持械瞄准不因肢体受伤晃动（`AnimController.GetAimWobble` 返回 0）；不写 = 原版抖动 | `NoInjuryShaking` |
 | `nolegdeceleration` | affliction 定义元素 | `true` / `false` | true = 生效期间肢体伤害不再降低移速与手部惩罚（`Character.CalculateMovementPenalty` 返回 0）；不写 = 原版惩罚 | `NoInjuryShaking` |
 | `<DamageFallOffAll>` | `<Item>`（弹药物品）下的子元素 | 属性见 §15.1：`falloffStartDistance` / `falloffEndDistance`（成对，cm）、`minDamageMultiplier`（0–1，默认 0.05）、`inwatermultiplier` / `leviathanmultiplier`（0–1，默认 1） | 该弹药命中时的伤害倍率 = 距离线性衰减 × 水中 × 巨兽；不写 = 任何距离原版伤害 | `DamageFallOff` |
+| `friendlydamagemultiplier` | `<Item>` 元素本身（芯片等枪械配件） | 0–1 浮点 | 该物品装在枪的自身物品栏里时，这把枪射出的子弹命中**同队**角色只结算该倍率的非 buff affliction（`0` = 完全挡住友伤，`0.5` = 半伤）；只有真正开火的枪生效，药品/爆炸/近战不受影响 | `NoFriendlyDamage` |
+| `blockedcontainers` | `<Item>` 元素本身 | 容器物品 identifier 逗号列表（大小写不敏感，可写多个别名） | 该物品无法放入列表内任意容器的物品栏（即便原版容量/Containable 允许）；不写 = 不受限 | `BlockContainerInsertion` |
+| `<BlindBox>` / `<Prize>` | `<ItemSet>` 内 / `<BlindBox>` 内 | `rolls`（抽取次数，默认 1）/ `weight`（相对权重，默认 1） | NPC 出生时按权重抽奖，每抽选一个 `<Prize>`，并把其中的 `<Item>` 按原版 itemset 语义生成；空 `<Prize>` = 空奖；不写 = 原版 itemset 行为 | `SpawnBlindBox` |
 
 ## 11. 肢体伤害倍率：`<LimbDamageMultiplier>` / `<LimbDamage>`
 
@@ -703,7 +706,8 @@ adjustpenetration="0"
 - 生效时机：**物品生成瞬间**（`Item` 构造函数返回后、放进角色背包 / `Combine` 进武器之前）一次填满：容量取物品 `MaxCondition`（弹匣 `health`，即 VCE `MaxSize`），把每个空位都压入指定弹药（同一弹药重复填满）。
 - 这是对旧实现的替换：旧实现用 162 个 NPC 身份 + 4 个职业的硬编码表，在生成后 0.5 s 从 update 钩子重扫背包并最多重试 3 次；旧表与 Team1 白名单连同 `NpcMagazineLoadoutRule.cs` 一起删除，没有延迟队列、没有 `Update` 钩子、没有 `ClearRound`。
 - 权威端：专服，或单人客户端（`!GameMain.IsMultiplayer`）；多人客户端不在本地填，依靠 VCE 自带的网络同步。
-- 异步补弹（2026-12-13 增，兼容 `SpawnBlindBox`）：经 `EntitySpawner` 直接生成的弹匣（`SpawnBlindBox` 盲盒池、事件状态效果）没有 itemset 生成上下文，构造期拿不到弹药。补弹路径：① 角色首次从 itemset 学到 `loadoutammo` 时记录「弹匣 prefab → 弹药」hints 与 NPC 身份（`HumanPrefab.Identifier`），并在 0.5 s / 2 s / 5 s 各扫一次角色背包（含枪内）；② 每个无上下文的虚拟弹匣构造后 1 s 按 `Item.GetRootInventoryOwner()` 解析所属角色补填。两条路径都只填**完全空**的弹匣、只对非玩家角色生效。弹药解析顺序：同 prefab 弹匣的 hints 值 → **身份兜底表**（`IdentityAmmo`，覆盖盲盒涉及的 10 个 `deep_*` 身份，解决盲盒武器口径与 itemset 弹匣口径不一致的情况，如幽灵首领 SCAR-H 的 762x51 弹鼓）→ itemset 全部弹药。候选串交给 VCE 兼容性检查，首个兼容项填满、其余拒收。
+- 异步补弹（2026-12-13 增，兼容 `SpawnBlindBox`）：经 `EntitySpawner` 直接生成的弹匣（事件状态效果等）没有 itemset 生成上下文，构造期拿不到弹药。补弹路径：① 角色首次从 itemset 学到 `loadoutammo` 时记录「弹匣 prefab → 弹药」hints，并在 0.5 s / 2 s / 5 s 各扫一次角色背包（含枪内）；② 每个无上下文的虚拟弹匣构造后 1 s 按 `Item.GetRootInventoryOwner()` 解析所属角色补填。两条路径都只填**完全空**的弹匣、只对非玩家角色生效。弹药解析顺序：同 prefab 弹匣的 hints 值 → itemset 全部弹药。候选串交给 VCE 兼容性检查，首个兼容项填满、其余拒收。
+  盲盒奖池现在**不依赖**这条兜底：`<BlindBox>/<Prize>` 内每个虚拟弹匣都写了 `loadoutammo`（2026-12-14 补齐，Ghost 与 GhostElite 共 64 行），走 §12.3 第一条的「生成瞬间」路径。原「NPC 身份 → 弹药」兜底表 `IdentityAmmo` 已随本次改动删除，未写 `loadoutammo` 的弹匣保持空弹。
 - Harmony 目标（install 时找不到就 `ThrowError`）：`HumanPrefab.InitializeItem(Character, ContentXElement, Submarine, HumanPrefab, WayPoint, Item, bool)` 前缀/finalizer、`Job.InitializeJobItem(Character, bool, JobPrefab.JobItem, IEnumerable<JobPrefab.JobItem>, WayPoint, Item)` 前缀/finalizer、`JobPrefab.JobItem(ContentXElement, JobPrefab.JobItem)` 后缀（记录该 item 元素的弹药）、`Item(Rectangle, ItemPrefab, Submarine, bool, ushort)` 后缀（线程静态栈把生成上下文和刚构造的 Item 对上后填弹）。
 - 安装日志原文（英文，逐字）：`[NpcMagazineLoadout] NPC and crew magazines are filled from the loadoutammo item XML attribute on spawn.`
 - 坏配置报错前缀：`[NpcMagazineLoadout] `，一次性（去重）。
@@ -727,11 +731,13 @@ adjustpenetration="0"
 
 玩家 / 受雇船员的开局装备同样在 `NPC\Jobs.xml` 的 `<Item>` 行标注（如 `captain` 的 `deep_45acp_virtual_7_m1911` → `45acpround_lead`），不需要身份表。
 
+**12.7×99 档位约定（2026-12-14）**：按阵营分两档。幽灵（`GhostElite.xml` 盲盒 2 处）与灰熊（`Grizzlies.xml` 2 处、`Grizzlies_elite.xml` 2 处 GM6）用 `127x99round_phy`；联盟（`Coalition.xml` 3 处、`CoalitionElite.xml` 3 处）与分离主义（`SeparatistsHard.xml` 2 处、`SeparatistsElite.xml` 2 处）用 `127x99round_tit`。NPC 目录共 16 处，无其它 127x99 弹药值。
+
 ### 12.5 验收记录
 
 **静态验收（2026-12-13，改造后未提交工作树）**
 
-- 17 个 XML 文件、842 行弹匣 `<Item>` 加了 `loadoutammo`：DDA 主包 15 个文件 679 行（联盟/精英、分离主义三档、海盗/精英、灰熊/精英、幽灵/精英、前哨 NPC、任务 NPC、DeepNPC、Jobs），Supporter-Pack 2 个文件 163 行（Pigcat1 / Pigcat2）。写入为脚本定点插入：「原行 + 一个属性」纯插入、无删改、行数不变、BOM / CRLF 保持；17 个文件全部可被 `XmlDocument` 解析。
+- 17 个 XML 文件、842 行弹匣 `<Item>` 加了 `loadoutammo`：DDA 主包 15 个文件 679 行（联盟/精英、分离主义三档、海盗/精英、灰熊/精英、幽灵/精英、前哨 NPC、任务 NPC、DeepNPC、Jobs），Supporter-Pack 2 个文件 163 行（Pigcat1 / Pigcat2）。2026-12-14 又给 `Ghost.xml` / `GhostElite.xml` 的盲盒奖池补了 64 行（Ghost 28、GhostElite 36），总数 906 行。写入为脚本定点插入：「原行 + 一个属性」纯插入、无删改、行数不变、BOM / CRLF 保持；17 个文件全部可被 `XmlDocument` 解析。
 - 842 个标注值全部按大小写不敏感解析到已定义 item，842 个 `<Item>` 都有 `<ItemSet>` 祖先。旧身份表 162 个 NPC + 4 个职业共 165 个身份全部有对应标注，没有漏标 / 多标（只迁移旧表覆盖的身份；旧表未配置的 NPC 仍不填弹，与原行为一致）。
 - `fast-verify.ps1`（`-Attribute loadoutammo` + 三个 DLL 日志字面量 + docs 登记行 + `.cs`/DLL 时效）：**22 PASS / 0 FAIL**；六个 DLL 均含安装行与两段错误消息字面量。
 - 六个产物 Release 构建 0 error / 278 warning（既有基线 276 + 本模块 2 条 CS8600 可空性警告；不为消警告改代码）。
@@ -955,3 +961,185 @@ adjustpenetration="0"
   - 两者比值正好 2，说明只取消了 `inwatermultiplier`，距离衰减保持不变。
   - 同一轮里生成 `deep_12shell_lead` 后控制台没有 `Could not find the component "DamageFallOffAll"`：宿主组件注册生效（否则每创建一个弹药实例都会报一次）。
 - 断言注意：合成命中要手动把 `Projectile.Launcher` 指向武器（真实开火由 `RangedWeapon.Shoot` 自动写入），否则 `SourceGun.Find` 拿不到发射武器。
+
+## 16. 友伤缩放：`friendlydamagemultiplier`
+
+实现模块：`SharedProject/SharedSource/NoFriendlyDamage/`（`NoFriendlyDamageRules.cs` 解析与缓存属性、`NoFriendlyDamagePatch.cs` 打两个前缀）。移植自 `Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua`（Lua 已 `do return end`，`init.lua` 里的 `dofile` 已注释）。
+
+### 16.1 属性
+
+| 属性 | 作用元素 | 取值 | 语义 |
+|---|---|---|---|
+| `friendlydamagemultiplier` | `<Item>` 元素本身 | 0–1 浮点 | 该物品装在枪的自身物品栏（`OwnInventory`，含芯片槽）里时，这把枪射出的子弹命中同队角色只结算该倍率的非 buff affliction；不写 = 不影响友伤 |
+
+- 生效点：`Character.ApplyAttack` 判定本发倍率 → `CharacterHealth.ApplyDamage` 把倍率乘到 `AttackResult.Afflictions` 上（与 `DamageFallOff` 同一套线程静态令牌交接）。
+- 只认“子弹”：`attack.SourceItem` 必须带 `Projectile` 组件，且 `Projectile.Launcher`（真实开火时由 `RangedWeapon.Shoot` 写入）存在；药品、投掷物、陷阱、近战都不带 Launcher，原版伤害不变。
+- 同队判定 = `attacker.TeamID == target.TeamID`（复制旧 Lua 的 `IsSameTeam`；它的 `TeamID >= 0` 判断因 `CharacterTeamType.None = 0` 恒真，等于没有过滤）。
+- 同一把枪里多件都写了该属性时取**最低**倍率（旧 Lua 的配置表也是“命中一条就用那一条”）；`≥1` 视为不生效。
+- buff affliction（`IsBuff`）永远不缩放，药品/增益不受影响。
+- `deep_enemy_affliction_resistance > 0` 时芯片失效（复制旧配置的 `blockedByEnemyResistance`）。
+- 与旧 Lua 的差异：旧版用一张全局“攻击者栈”覆盖所有伤害来源（`Attack.DoDamage` / `Explosion.Explode` / `FireSource.DamageCharacters` 等），并按射手身上的 `friendly_fire` 标记判定，导致**持有芯片的人给友军治疗时治疗量也被清零（止痛药无效）**；现在只认子弹，且令牌由 `ApplyAttack` 后缀清空，不可能泄漏到其它伤害路径。爆炸/火焰不再被缩放（属有意收窄）。
+
+### 16.2 示例
+
+友谊护盾芯片（完全挡掉友伤）：
+
+```xml
+<Item name="" identifier="chip_friendly_fire" ... friendlydamagemultiplier="0">
+```
+
+半伤芯片：
+
+```xml
+<Item name="" identifier="some_chip" ... friendlydamagemultiplier="0.5">
+```
+
+### 16.3 失败策略
+
+- 值无法解析、非有限数、超出 `[0,1]` → 报错并忽略该物品（不会误改友伤）；同一批坏值只报一次。
+- 写了不存在的属性名不报错（XElement 忽略未知属性）。
+- 属性在 `OnContentLoaded` 与 `RoundStarted` 各 `Warm()` 一次；规则按 `ItemPrefab.UintIdentifier` 缓存，热路径只有“组件查询 + 物品栏扫描 + 枚举比较”。
+
+### 16.4 验收（2026-12-14，无头专服 pid 18872，回合 seed `mtO1dePS`；客户端 pid 32088）
+
+- 启动日志双端一致：`[NoFriendlyDamage] gunshots follow the friendlydamagemultiplier attribute of items installed in the firing weapon.` + `[NoFriendlyDamage] 1 item(s) declare friendly damage scaling: chip_friendly_fire=0.0`。
+- `list_harmony_patches`：`Character.ApplyAttack` 有本模块前缀 + 后缀，`CharacterHealth.ApplyDamage` 有本模块前缀；`ApplyDamage` 上原来的 `LuaCsForBarotrauma` 脚本前缀已消失（Lua 版本停用生效）。
+- 功能断言（专服沙盒，射手 2377 持 `deep_mac10`（2387）、弹药物品 2393 `deep_12shell_lead`、目标 2384，每次清零 `gunshotwound` 后近距离合成命中）：
+  - 武器无芯片：`gunshotwound = 5`；
+  - 武器内放入 `chip_friendly_fire`：`gunshotwound = 0`；
+  - 芯片仍在武器内、但 `Projectile.Launcher = nil`（模拟药品/非枪击来源）：`gunshotwound = 5` —— 即旧版“持有芯片导致止痛药无效”的问题不存在；
+  - 目标改成 `Team2`（非同队）：`gunshotwound = 5`，友伤缩放不触发。
+
+## 17. 容器准入拦截：`blockedcontainers`
+
+实现模块：`SharedProject/SharedSource/BlockContainerInsertion/`（`BlockContainerInsertionRules.cs` 解析与缓存属性、`BlockContainerInsertionPatch.cs` 打两个前缀）。移植自 `Lua/Scripts/PeachTechnology/BlockContainerInsertion.lua`（Lua 已 `do return end`，`init.lua` 的 `dofile` 已注释）。旧 Lua 把规则写在插件内的 Lua 表里（`deep_gunsmith_weapon` 标签 + 两个容器 identifier 别名），现在规则写在物品自己的 XML 上，其他内容包也能直接使用。
+
+### 17.1 属性
+
+| 属性 | 作用元素 | 取值 | 语义 |
+|---|---|---|---|
+| `blockedcontainers` | `<Item>` 元素本身 | 容器物品 identifier 逗号列表（大小写不敏感，允许空格，可写多个别名） | 该物品不能放入列表内任意容器的物品栏；不写 = 不受限 |
+
+- 生效点：`ItemContainer.CanBeContained(Item)` 与 `CanBeContained(Item, int)` 两个实例重载前缀；命中返回 `false`，原版准入逻辑不执行。
+- 覆盖全部实际放入路径：`ItemInventory.FindAllowedSlot` / `CanBePutInSlot`（客户端拖拽预测、服务器权威校验、bot AI、商店入柜、拖到容器实体上）。**不拦截** `CanBeContained(ItemPrefab)` 重载（只用于 UI 预查询与出生内容物判定，不决定实际放入），也不拦截 `ForceToSlot`（引擎交换失败回滚依赖它）。角色背包 `CharacterInventory` 不走 `CanBeContained`，不受影响。
+- 双端各自拦截：客户端拖拽本地即被拒（槽位红框），服务器拦截所有客户端（含未装插件的客户端）与 AI 操作，被拒物品不入柜，服务器随后的纠正事件会同步客户端。
+
+### 17.2 示例
+
+`deep_hk416` 不允许放进 IO 存储终端（两个 identifier 别名覆盖不同版本/分支的内容包）：
+
+```xml
+<Item name="" identifier="deep_hk416" ... blockedcontainers="iostorageterminalfixed,iostorage_terminal_fixed">
+```
+
+### 17.3 失败策略
+
+- 属性为空或只有逗号/空格 → 报错并忽略该物品（不会误拦）。
+- 写了当前未加载内容包的容器 identifier **不报错**，也永不匹配：属性本意就是给可选内容包写别名。该内容包启用后，`Warm()`（`OnContentLoaded` + `RoundStarted`）会重新解析。
+- 规则按 `ItemPrefab.UintIdentifier` 缓存；热路径 = 一次字典查询 + 至多几条 identifier 比较（OrdinalIgnoreCase、零分配）。
+
+### 17.4 验收（2026-12-14，无头专服；seed `block2`）
+
+- 启动日志：`[BlockContainerInsertion] items follow the blockedcontainers attribute of their XML definition; listed containers reject them.` + `[BlockContainerInsertion] 1 item prefab(s) refuse container insertion: deep_hk416 -> iostorageterminalfixed, iostorage_terminal_fixed`。
+- `list_harmony_patches`：`CanBeContained(Item)`、`CanBeContained(Item, int)` 均只有 `Deep-Diving-ArmoryServer` 前缀，旧 LuaCs 条目已消失（Lua 停用生效）。
+- 功能断言：测试服未加载 IO 存储终端内容包，为构造判定临时把 `deep_6sh118` 追加进 `deep_hk416` 的 `blockedcontainers` 并重启一轮，验证后已还原为原始两条别名：
+  - `deep_6sh118` 背包对 `deep_hk416`：`CanBeContained(item) = false`、`CanBeContained(item, 0) = false`、`TryPutItem(hk416, 0, ...) = false`；
+  - 同一容器对无该属性的 `deep_m4`：`true / true / true`（不影响正常物品）；
+  - 真实配置（只写 IO 终端别名）下，hk416 进 `deep_6sh118` 仍为 `true`（不存在误拦）。
+
+## 18. NPC 随机装备池：`<BlindBox>` / `<Prize>`
+
+实现模块：`SharedProject/SharedSource/SpawnBlindBox/`（`BlindBoxRules.cs` 解析与缓存、`BlindBoxPatch.cs` 前缀接管 `HumanPrefab.GiveItems`）。移植自 `Lua/Scripts/PeachTechnology/SpawnBlindBox.lua`（Lua 已 `do return end`，`init.lua` 的 `dofile` 已注释）。旧实现把奖池写在 Lua 表里、靠补给箱 `OnBroken` 的 `<LuaHook>` 触发；现在奖池写在 NPC 的 itemset 里，NPC 出生时就抽奖并发装备。**当前只有幽灵阵营使用盲盒**：`NPC/Ghost/Ghost.xml`（4 个 NPC、11 条池）与 `NPC/Ghost/GhostElite.xml`（5 个 NPC、13 条池），共 24 条；分离士兵已改为纯固定配装。
+
+### 18.1 元素与属性
+
+| 元素/属性 | 位置 | 取值 | 语义 |
+|---|---|---|---|
+| `<BlindBox>` | `<ItemSet>` 的直接子元素 | — | 一个独立奖池，每次触发独立抽奖 |
+| `rolls` | `<BlindBox>` | 非负整数，默认 `1` | 抽奖次数，每次选一个 `<Prize>` 并生成其内容 |
+| `<Prize>` | `<BlindBox>` 的直接子元素 | — | 一个奖项（一次抽取的结果），可含 0..n 个 `<Item>` |
+| `weight` | `<Prize>` | 非负浮点，默认 `1` | 相对权重，`0` = 永不抽中；池内总和必须 > 0 |
+| `<Item>` | `<Prize>` 的直接子元素 | 与原版 itemset 完全一致：`identifier`、`amount`、`equip`、`loadoutammo`、嵌套子 `<Item>` | 该奖项生成的内容 |
+
+- 奖池相互独立：同一条 itemset 里可以并列多个 `<BlindBox>`，各自 `rolls`，互不影响（旧 Lua 的「装备 / 背包 / 武器」三个 hook 即三条 `<BlindBox>`）。
+- `<Prize>` 内多个 `<Item>` = 旧 Lua 的 `bundle`（一次抽奖给一套）；嵌套 `<Item>` = 旧 Lua 的 `contains`；空 `<Prize/>` = 旧 Lua 的空 bundle（抽到但什么都不给）。
+- `equip="true"` 同时覆盖旧 Lua 的 `equip` 与 `forceEquip`：生成时交给原版 `HumanPrefab.InitializeItem`，按物品 `AllowedSlots` 装备，槽位被占时遗留在物品栏。
+- 旧 Lua 的 `tags` / `excludeTags` / `containIn` / `condition` / `quality` **未移植**：现有池都没有用到，需要时按 §10 的约定补。
+
+### 18.2 示例
+
+幽灵追猎者的「服饰 / 背包 / 武器」三个独立池（第二条带空奖）：
+
+```xml
+<ItemSet>
+  <Item identifier="idcard" equip="true" />
+  <Item identifier="deep_fast_helmet_ghost_origin_npc_night4" equip="true" />
+
+  <!-- 服饰池 -->
+  <BlindBox rolls="1">
+    <Prize weight="50">
+      <Item identifier="deep_hpc" equip="true">
+        <Item identifier="deep_plate_composite_7" amount="1" />
+      </Item>
+    </Prize>
+    <Prize weight="50">
+      <Item identifier="deep_Obsidian" equip="true">
+        <Item identifier="deep_plate_composite_7" amount="1" />
+        <Item identifier="deep_plate_composite_arm_7" amount="1" />
+      </Item>
+    </Prize>
+  </BlindBox>
+
+  <!-- 背包池（50% 空奖） -->
+  <BlindBox rolls="1">
+    <Prize weight="50">
+      <Item identifier="deep_ghost_bag" equip="true" />
+    </Prize>
+    <Prize weight="50" />
+  </BlindBox>
+
+  <!-- 武器池：枪直接上手，枪内与备用弹匣用嵌套 Item 表达 -->
+  <BlindBox rolls="1">
+    <Prize weight="50">
+      <Item identifier="deep_hk416" equip="true">
+        <Item identifier="deep_556x45_virtual_30_stanag" amount="1" />
+        <Item identifier="red_sight" amount="1" />
+      </Item>
+      <Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
+    </Prize>
+  </BlindBox>
+</ItemSet>
+```
+
+### 18.3 行为
+
+- 生效点：`HumanPrefab.GiveItems` 前缀。只有该 human prefab 的任一无项声明了 `<BlindBox>` 时才接管，其余 NPC 完全走原版。
+- 接管后按原版顺序执行：用同一个 `ToolBox.SelectWeightedRandom(..., randSync)` 选出 itemset，再按文档顺序遍历子元素——普通 `<Item>` 与抽中的 `<Prize>` 内容都调用 `HumanPrefab.InitializeItem`，因此 `equip`、容器嵌套、IdCard、Wifi、服务端网络事件与原版一致。
+- 抽奖使用调用方传入的 `Rand.RandSync`（NPC 生成通常是 `ServerAndClient`），客户端与服务端抽到同一奖项。
+- `<BlindBox>` 内的虚拟弹匣必须逐个写 `loadoutammo`（与 itemset 的 `<Item>` 完全相同）：奖池弹匣的口径常与 itemset 固定弹匣不同，现在没有身份兜底表，漏写就是空弹匣。
+- 旧 Lua 的「补给箱被破坏才发货」被去掉：NPC 一出生就持有随机装备；`NPC/Equipment/Ghost/item.xml` 与 `NPC/Equipment/Separatists/item.xml` 已删除，`filelist.xml` 同步移除。分离士兵不再使用盲盒，`SeparatistsModerate.xml` 里转换出来的 3 条池已删除（该 NPC 回到纯固定配装）。
+
+### 18.4 失败策略
+
+- `<BlindBox>` 没有 `<Prize>` → 报错并忽略该池（该 itemset 的其它内容照常生成）。
+- 所有 `<Prize>` 的 `weight` 之和 ≤ 0 → 报错并忽略该池。
+- `weight` 为负按 0 处理；`rolls` 为负按 0 处理（不抽）。
+- `<Item>` 的 identifier 不存在由原版 `InitializeItem` 报错，与普通 itemset 相同。
+
+### 18.5 验收（2026-12-14，无头专服；seed `blindbox1`）
+
+- 启动日志：`[SpawnBlindBox] NPC itemsets roll their <BlindBox> pools on spawn; the supply crates are no longer needed.` + `[SpawnBlindBox] 24 blind box pool(s) on 9 NPC prefab(s).`
+- `list_harmony_patches "GiveItems"`：`HumanPrefab.GiveItems(Character, Submarine, WayPoint, RandSync, Boolean)` 只有 `Deep-Diving-ArmoryServer` 前缀，旧 LuaCs 的 LuaHook 派发已随脚本停用消失。
+- `enablecheats` + `spawnnpc deep_separatists_moderate deep_separatist_soldier_moderate inside 2 false`（角色 ID 3152，**该盲盒池已按需求移除**，此条为移除前的验证记录，用于证明同一套代码在三种池组合上都工作）：
+  - 固定条目齐全：`idcard` / `deep_tac_mask` / `green_combat_suit` / `6b47_npc` / `deep_pmm` + 弹匣 / `antibleeding1` / `deep_knife`；
+  - 服饰池命中第二奖：`tanzan_m22` + `deep_6b13`（内含 `deep_plate_metal_6`）；
+  - 背包池命中空奖（无 `deep_bb102`），符合 50% 空奖；
+  - 武器池命中 `deep_AKM`：枪内 `deep_762x39_virtual_30_ak103` condition 30，背包另有 4 个同型弹匣均为 30 发；
+  - itemset 自带 `loadoutammo` 的 `deep_9x18_virtual_8_9093` condition 8，说明 `NpcMagazineLoadout` 未被影响。
+- `spawnnpc deep_ghost deep_ghost_special_forces`（ID 2639）：服饰池命中头奖（`deep_fast_helmet_ghost_origin_npc_thermalgoggles` + `deep_Guardian`）、背包池命中 `deep_t30_black`、武器池命中 `deep_qbz_97`（枪内 stanag condition 30）。
+- `spawnnpc deep_ghost_elite deep_ghost_hunter_elite`（ID 3193）：服饰池命中 `deep_Obsidian`、背包池命中 `deep_ghost_bag`、武器池命中 `deep_hk416`，`equip="true"` 使其直接落在双手槽（5/6），枪内 stanag condition 30。
+- 同一件物品出现在多个槽位（双手武器 5/6，个别被 AI 再登记的 13）时是同一个 entity ID，不是重复发放。
+- 2026-12-14 二次验收（盲盒奖池弹匣改为自带 `loadoutammo`、身份兜底表 `IdentityAmmo` 删除，seed `blindbox3`）：
+  - 精英狙击手（ID 2671）：武器池命中 `deep_m82a1`，枪内与备用 `deep_127x99_virtual_10_m82a1` 均 condition 10（`loadoutammo="127x99round_phy"`；原为 `lead`，2026-12-14 全 NPC 统一改为 `phy`）；
+  - 追猎者（ID 2685）：武器池命中 `deep_hk416`，背包 4 个 `deep_556x45_virtual_30_stanag` 均 condition 30（`loadoutammo="556x45round_phy"`），全部由 XML 驱动，不再经过身份表。
+

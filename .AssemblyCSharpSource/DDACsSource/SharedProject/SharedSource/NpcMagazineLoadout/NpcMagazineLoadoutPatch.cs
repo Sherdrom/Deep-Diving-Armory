@@ -10,13 +10,15 @@ namespace NpcMagazineLoadout;
 /// item is constructed, before it is placed in an inventory or combined into a weapon.
 ///
 /// Magazines that are spawned outside those item sets (SpawnBlindBox and other StatusEffect spawns go through
-/// EntitySpawner, which constructs the item directly) never see a spawn context. For them the patch learns the
-/// ammo hints of every non-player character from the same <c>loadoutammo</c> attributes and fills empty magazines
-/// after they reach the character: the owning character is resolved from the item itself one second after
-/// construction, and the inventory is swept at 0.5 s / 2 s / 5 s after the first hint is learned.
+/// EntitySpawner, which constructs the item directly) never see a spawn context. They must carry the attribute
+/// themselves: every magazine element inside a &lt;BlindBox&gt; prize declares its own <c>loadoutammo</c>. For
+/// hand-written spawns that miss it the patch still learns the ammo hints of every non-player character from
+/// the same attribute and fills empty magazines after they reach the character: the owning character is resolved
+/// from the item itself one second after construction, and the inventory is swept at 0.5 s / 2 s / 5 s after the
+/// first hint is learned.
 ///
-/// Replaces the identity tables of the Lua original: there is no faction/team check, no hardcoded ammo table and
-/// no job lookup. An item only gets filled when the ammo is configured in XML, so unconfigured items stay empty.
+/// There is no faction/team check, no hardcoded ammo table and no job lookup: an item only gets filled when the
+/// ammo is configured in XML, so unconfigured items stay empty.
 /// </summary>
 internal static class NpcMagazineLoadoutPatch
 {
@@ -32,25 +34,6 @@ internal static class NpcMagazineLoadoutPatch
 
     /// <summary>Ammo values learned from the itemset of a spawned character, used to fill magazines spawned later.</summary>
     private static readonly ConditionalWeakTable<Character, AmmoHints> HintsByCharacter = new();
-
-    /// <summary>
-    /// Fallback ammo per NPC identity for magazines whose caliber is not covered by the itemset
-    /// (blind-box weapons spawn magazines of another caliber than the itemset magazines).
-    /// Only used for non-player characters and only when the itemset hints reject every candidate.
-    /// </summary>
-    private static readonly Dictionary<string, string[]> IdentityAmmo = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["deep_separatist_soldier_moderate"] = ["9x18round_lead", "545x39round_tit", "762x39round_tit", "556x45round_tit"],
-        ["deep_ghost_Fearless_Vanguard"] = ["57x28round_phy", "46x30round_phy", "9x19round_FU"],
-        ["deep_ghost_Fearless_Vanguard_elite"] = ["57x28round_phy", "46x30round_phy", "9x19round_FU"],
-        ["deep_ghost_sniper"] = ["57x28round_phy", "338lmround_tit", "762x51round_phy"],
-        ["deep_ghost_sniper_elite"] = ["57x28round_phy", "127x99round_lead", "338lmround_phy", "762x51round_M61"],
-        ["deep_ghost_special_forces"] = ["57x28round_phy", "556x45round_phy"],
-        ["deep_ghost_special_forces_elite"] = ["57x28round_phy", "556x45round_phy"],
-        ["deep_ghost_leader"] = ["45acpround_phy", "762x51round_phy", "556x45round_phy"],
-        ["deep_ghost_leader_elite"] = ["45acpround_phy", "762x51round_phy", "556x45round_phy"],
-        ["deep_ghost_hunter_elite"] = ["57x28round_phy", "46x30round_fu", "556x45round_phy"],
-    };
 
     /// <summary>Delays for rescanning a character inventory after its first hint is learned (EntitySpawner throttles spawns).</summary>
     private static readonly float[] SweepDelays = [0.5f, 2f, 5f];
@@ -73,7 +56,6 @@ internal static class NpcMagazineLoadoutPatch
     {
         internal readonly List<string> Magazines = new();
         internal readonly List<string> Ammos = new();
-        internal string Identity = string.Empty;
         internal bool Scheduled;
     }
 
@@ -140,10 +122,10 @@ internal static class NpcMagazineLoadoutPatch
         }
     }
 
-    private static void BeginHumanPrefabItem(Character character, HumanPrefab humanPrefab, ContentXElement itemElement, out PendingLoadout? __state)
+    private static void BeginHumanPrefabItem(Character character, ContentXElement itemElement, out PendingLoadout? __state)
     {
         __state = BeginItem(itemElement);
-        RememberHints(character, humanPrefab, itemElement);
+        RememberHints(character, itemElement);
     }
 
     private static PendingLoadout? BeginItem(ContentXElement itemElement)
@@ -226,31 +208,17 @@ internal static class NpcMagazineLoadoutPatch
     }
 
     /// <summary>Learns the ammo of an itemset magazine element so later spawns for the same character can reuse it.</summary>
-    private static void RememberHints(Character character, HumanPrefab humanPrefab, ContentXElement itemElement)
+    private static void RememberHints(Character character, ContentXElement itemElement)
     {
         if (!IsAuthoritative || character is null || character.IsPlayer) { return; }
-        Identifier identity = humanPrefab is null ? Identifier.Empty : humanPrefab.Identifier;
         XAttribute? attribute = itemElement.GetAttribute(LoadoutAmmoAttribute);
-        if (attribute is null)
-        {
-            // Keep the identity on the hints even when this element has no ammo, so the blind-box
-            // fallback table can be used once a hint exists.
-            if (!identity.IsEmpty && HintsByCharacter.TryGetValue(character, out AmmoHints? existing) && existing.Identity.Length == 0)
-            {
-                existing.Identity = identity.Value;
-            }
-            return;
-        }
+        if (attribute is null) { return; }
         string ammo = attribute.Value.Trim();
         if (ammo.Length == 0) { return; }
         Identifier identifier = itemElement.GetAttributeIdentifier("identifier", Identifier.Empty);
         if (identifier.IsEmpty) { return; }
 
         AmmoHints hints = HintsByCharacter.GetOrCreateValue(character);
-        if (hints.Identity.Length == 0 && !identity.IsEmpty)
-        {
-            hints.Identity = identity.Value;
-        }
         for (int i = 0; i < hints.Magazines.Count; i++)
         {
             if (hints.Magazines[i] == identifier.Value && hints.Ammos[i] == ammo) { return; }
@@ -319,7 +287,7 @@ internal static class NpcMagazineLoadoutPatch
         property.TrySetValue(container, value);
     }
 
-    /// <summary>Prefers the ammo configured for the same magazine prefab, then the identity table, then every hint in itemset order.</summary>
+    /// <summary>Prefers the ammo configured for the same magazine prefab, then every hint in itemset order.</summary>
     private static string BuildHintValue(Item item, AmmoHints hints, int free)
     {
         StringBuilder builder = new();
@@ -328,13 +296,6 @@ internal static class NpcMagazineLoadoutPatch
             if (hints.Magazines[i] == item.Prefab.Identifier.Value)
             {
                 AppendCandidates(builder, hints.Ammos[i], free);
-            }
-        }
-        if (builder.Length == 0 && hints.Identity.Length > 0 && IdentityAmmo.TryGetValue(hints.Identity, out string[]? identityAmmo))
-        {
-            foreach (string ammo in identityAmmo)
-            {
-                AppendCandidates(builder, ammo, free);
             }
         }
         if (builder.Length == 0)
