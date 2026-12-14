@@ -6022,11 +6022,6 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
 
 <eventtext.quick_move_yes>"What are the quick assault points?"</eventtext.quick_move_yes>
 <eventtext.quick_move_no>"Thanks, but I think I'll stick to the conventional approach."</eventtext.quick_move_no>
-<entityname.deep_separatist_soldier_moderate_equipment>Separatist Soldier Equipment</entityname.deep_separatist_soldier_moderate_equipment>
-<entityname.deep_ghost_Fearless_Vanguard_equipment>Ghost Fearless Vanguard Equipment</entityname.deep_ghost_Fearless_Vanguard_equipment>
-<entityname.deep_ghost_sniper_equipment>Ghost Marksman Equipment</entityname.deep_ghost_sniper_equipment>
-<entityname.deep_ghost_special_forces_equipment>Ghost Special Forces Equipment</entityname.deep_ghost_special_forces_equipment>
-<entityname.deep_ghost_leader_equipment>Ghost Leader Equipment</entityname.deep_ghost_leader_equipment>
 
 <entityname.deep_helmet_ranger>FAST "Ranger" Helmet System</entityname.deep_helmet_ranger>
 <entitydescription.deep_helmet_ranger>The basic protection kit model of the FAST helmet. The FAST "Ranger" adds eye protection and ear cover kits, allowing soldiers to mount tactical equipment.

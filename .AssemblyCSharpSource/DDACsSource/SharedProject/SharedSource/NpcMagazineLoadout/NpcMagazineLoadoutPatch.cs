@@ -9,13 +9,12 @@ namespace NpcMagazineLoadout;
 /// (HumanPrefab.InitializeItem) and job loadouts (Job.InitializeJobItem). The magazine is filled when the
 /// item is constructed, before it is placed in an inventory or combined into a weapon.
 ///
-/// Magazines that are spawned outside those item sets (SpawnBlindBox and other StatusEffect spawns go through
-/// EntitySpawner, which constructs the item directly) never see a spawn context. They must carry the attribute
-/// themselves: every magazine element inside a &lt;BlindBox&gt; prize declares its own <c>loadoutammo</c>. For
-/// hand-written spawns that miss it the patch still learns the ammo hints of every non-player character from
-/// the same attribute and fills empty magazines after they reach the character: the owning character is resolved
-/// from the item itself one second after construction, and the inventory is swept at 0.5 s / 2 s / 5 s after the
-/// first hint is learned.
+/// Magazines constructed outside those item sets never see a spawn context: StatusEffect spawns go through
+/// EntitySpawner, which constructs the item directly. They must carry the attribute themselves: every magazine
+/// element inside a &lt;BlindBox&gt; prize declares its own <c>loadoutammo</c>. For hand-written spawns that miss
+/// it the patch still learns the ammo hints of every non-player character from the same attribute and fills
+/// empty magazines after they reach the character: the owning character is resolved from the item itself one
+/// second after construction, and the inventory is swept at 0.5 s / 2 s / 5 s after the first hint is learned.
 ///
 /// There is no faction/team check, no hardcoded ammo table and no job lookup: an item only gets filled when the
 /// ammo is configured in XML, so unconfigured items stay empty.

@@ -4014,11 +4014,6 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
 <eventtext.quick_move_yes>"有哪些快速进攻点？"</eventtext.quick_move_yes>
 <eventtext.quick_move_no>"谢了，果然我还是常规打法吧"</eventtext.quick_move_no>
 
-<entityname.deep_separatist_soldier_moderate_equipment>分离士兵装备</entityname.deep_separatist_soldier_moderate_equipment>
-<entityname.deep_ghost_Fearless_Vanguard_equipment>幽灵无畏先锋装备</entityname.deep_ghost_Fearless_Vanguard_equipment>
-<entityname.deep_ghost_sniper_equipment>幽灵精确射手装备</entityname.deep_ghost_sniper_equipment>
-<entityname.deep_ghost_special_forces_equipment>幽灵特战队员装备</entityname.deep_ghost_special_forces_equipment>
-<entityname.deep_ghost_leader_equipment>幽灵首领装备</entityname.deep_ghost_leader_equipment>
 <entityname.deep_helmet_ranger>FAST"Ranger"头盔系统</entityname.deep_helmet_ranger>
 <entitydescription.deep_helmet_ranger>FAST头盔的基础防护套件型号，FAST"游骑兵"添加了护目罩与护耳套件，并允许士兵安装战术设备
 ‖color:gui.red‖（可安装神经调整，辅助升级）‖end‖
