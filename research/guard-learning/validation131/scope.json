@@ -1,0 +1,23 @@
+{
+ "schema":"pair-intake-spec/1","batch":"p131-27255-pair-01","step":12,"start":279,
+ "games":["p131-27255-P1-L","p131-27255-P2-L"],
+ "parent":{
+   "name":"native-pair-130V-S062jZVa.zip","root":"native-pair-130V-S062jZVa",
+   "zip":"5542fe87a1b332307788e0b0a2ad7bb7ef721c6bf0bd34c171ca154804d9bff5",
+   "model":"55b41a8e8d57c6b41dd2a75a3971de94a1cc6ab65cfd2b84157b5fd7e979803c",
+   "state":"471cc3921dc700ca75ead86727d767f228d39e1128ddf2dfa693649d4a0b90af",
+   "receipt":"995f594bae03ad5d465e08caa3a86d4ee035cf6cb113bf19d7382814279a4bec",
+   "proof":"d69e63350bb1f0b540a9f411a12f4900cb1fcb44a9342159a583293aa0d726f0"
+ },
+ "review":"ee32749cbfeb35110b162dbfb33974862622e63c6d625475e847b6028ee42523",
+ "pins":{
+  "approval":"abbda556a4c7458689d8f5a1fc109f1d1aa5d25b2ad5197b043517ca9e5c7f68",
+  "plan":"b4be0996a46e3d9711fe9c805218f7027704eab6ab5d1ec68aa56b6252aee661",
+  "permit":"a46f240d0c8ac62734330d0d1d8a23baf93b1466276d2e542bd65e04f92e0acc",
+  "freeze":"4e0867487371a7b7637c01d222669f0c0800bc96f0cbd8e4afc45cc11bf41234",
+  "bindings":"0aa624fad3c694448bf183b9d0c7a47a45543efb8131fb4b02d1d48e5e321779",
+  "signed":"077b547d740c1801facf84ab7b61fe9db23cc657cc9469902a10a13f348936dc",
+  "receipt":"86300f7a9d12dd8287097150d2a7810da8543ec5b6cb82dcbab804d510cadc8f"
+ },
+ "records":["97515535b2a97b0a42aad6b6ee359cf5ba9d4112bdc199f9887c52514b744f77","7725a7be3d01bd34b38d59cb63c3334ebc4a3d5188be1218f2a8cfc33ada96ab"]
+}
