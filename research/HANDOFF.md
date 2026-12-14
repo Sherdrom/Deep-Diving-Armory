@@ -12,6 +12,10 @@
 
 **加载期约定（第 106 轮起）。** 开局加载与正式对局分相。仅在 `start_sub_test` 正常受理后、首次确认 `inRound` 前，每局加载最多等 180 秒墙钟，成功即继续。只在同一归属 PID、同局键、隔离不变且明确返回 `update-timeout` 时，间隔重查只读 `game_status`。缺测不能算零客户端，先核健康、空服与局身份。不重发、不重启，不改插件全局超时。进程退出、换 PID、隔离失效、真人接入、非过渡错误或超限立即停，入局后严格保护不变。保留 `RequireAuthentication=False`。本条不单独授权开服。
 
+**第 108 轮 · [进程内原生 Probe](guard-learning/probe108/README.md) 跑完双局，冻结验收未通过，未迁移。** 本机引擎 1.15.38.1，8 次受限开发探测，正式 1 进程共 57.295 秒，无专服、客户端、MCPHost 和网络服务。正式 195 次外查均无 IP 套接字和子进程。27255 至 5400 帧未胜，840 帧已死的追猎者自 2640 帧缺失，93 个时点仅可一致性诊断。27262 在 3960 帧首次满足追猎方胜利。独立核 181、133 点，旧口径有效决定 5、4 次，仅工程诊断。活动表清零，但退出前两局各有世界、主艇及三角色仍可达。冻结复核器拒绝开发 7 最后一条零 RSS 的 `(Probe)` 路径记录。保留拒绝，不补跑、不签收。9 个 PID 均退出，运行副本已清除。冻结 `f24e2344…`，长期包 `$HOME/Library/Application Support/Deep-Diving-Armory/ResearchArchives/probe108-20261214-uj4IVRne.zip`，SHA-256 `1330f381e6bd5c2a1ba0e744c3909a02eab2d702df1c34ce11aa6331cf0c9e46`，解包只读 `sh verify.sh | cmp - diagnostic.json`，诊断 `c1ee34d1…`。
+
+**106–108 复盘。** 106 分离加载和对局，因状态缺项 STOP。107 用原始行、本人回执和独立终点核回双局。108 证明无网络服务也可驱动原生对局和 N 基线，暴露跨局对象保留、短行覆盖与退出监测不一致。旧双边同步决策、逃脱奖励和历史回放仍有独立依赖，不能凭这两局替换。未训练、晋级或变更默认入口，两项原生胜率验收独立保留。
+
 **第 107 轮 · 真实同局首例通过，已核关服。** [逐次脱敏](guard-learning/duties/harness/raid_wire.py)与[独立重判](guard-learning/duties/harness/raid_audit.py)核回两局。隔离 12/12，预检、宿主、启动各 1。N8 模式 N 双席 27255、27262 各 181 个任务时点至 5400 帧，完整签收 2，两个 `at90.win` 均为 false。六列候选共 435 项，29 次排名、28 次排名实发，旧口径有效决定分别 6、20。匿名首例 27255 h0 序号 1，帧 2 实发、66 闭合、82 向本人送达。短行诊断仅经合成验证，不追认 106。独立核三 PID、四口、口令副本及原路径，耗时 110.955 秒。仅开发证据，不授训练资格，不评强弱，69、105 三表 2048、既有裁决、五人哨站和 90 秒追猎各自验收不动。长期包 `$HOME/Library/Application Support/Deep-Diving-Armory/ResearchArchives/n8-adjudication-20261214-V8P4Knmk.zip`（SHA-256 `7758a1d96ab3b2c76c438a7a85108303ff2e1d855343757c4eb76036c0709825`，收据 `e70b64448810db1368cbe14ee10253f20adb3158d45b896c0e2252b5fe95c415`），解包禁启动只读 `sh verify.sh | cmp - receipt.json`、`python3 -I -B recount.py | cmp - recount.json`。本局部结束。
 
 **第 106 轮长期包。** 评审逐字节保全于 `/Users/sherd/Library/Application Support/Deep-Diving-Armory/ResearchArchives/n8-loading-20261214-IsNDvL3Z.zip`，SHA-256 `c8e9cce45f475450e7aafdc05193a66768ce55c5799f914dd9b0703e6b807249`，收据 `0deac142…`，原判 STOP。
