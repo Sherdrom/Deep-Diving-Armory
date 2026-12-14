@@ -39,7 +39,22 @@ internal static class DamageFallOffPatch
     /// </summary>
     private static readonly Identifier InWaterChipId = new("chip_gun_in_water");
 
+    private readonly struct PendingState
+    {
+        internal readonly bool Active;
+        internal readonly ushort TargetId;
+        internal readonly float Multiplier;
+
+        internal PendingState(bool active, ushort targetId, float multiplier)
+        {
+            Active = active;
+            TargetId = targetId;
+            Multiplier = multiplier;
+        }
+    }
+
     [ThreadStatic] private static float pendingMultiplier;
+    [ThreadStatic] private static ushort pendingTargetId;
     [ThreadStatic] private static bool pending;
 
     internal static void Install(Harmony harmony)
@@ -61,7 +76,9 @@ internal static class DamageFallOffPatch
             return;
         }
 
-        harmony.Patch(applyAttack, prefix: new HarmonyMethod(typeof(DamageFallOffPatch), nameof(RecordShot)));
+        harmony.Patch(applyAttack,
+            prefix: new HarmonyMethod(typeof(DamageFallOffPatch), nameof(RecordShot)),
+            finalizer: new HarmonyMethod(typeof(DamageFallOffPatch), nameof(RestoreToken)));
         harmony.Patch(applyDamage, prefix: new HarmonyMethod(typeof(DamageFallOffPatch), nameof(ScaleAfflictions)));
         DebugConsole.NewMessage(LogPrefix + "ranged damage follows the DamageFallOffAll element of the fired round.");
     }
@@ -70,12 +87,17 @@ internal static class DamageFallOffPatch
     internal static void Clear()
     {
         pending = false;
+        pendingTargetId = 0;
         pendingMultiplier = 1f;
     }
 
-    private static void RecordShot(Character __instance, Character? attacker, Attack? attack)
+    private static void RecordShot(Character __instance, Character? attacker, Attack? attack, out PendingState __state)
     {
+        __state = new PendingState(pending, pendingTargetId, pendingMultiplier);
         pending = false;
+        pendingTargetId = 0;
+        pendingMultiplier = 1f;
+
         if (attacker is null || attacker.Removed || __instance.Removed) { return; }
         if (!TryResolveRule(attack?.SourceItem, out DamageFallOffRule rule)) { return; }
 
@@ -93,8 +115,22 @@ internal static class DamageFallOffPatch
         }
 
         if (multiplier >= 1f) { return; }
+        pendingTargetId = __instance.ID;
         pendingMultiplier = multiplier;
         pending = true;
+    }
+
+    /// <summary>
+    /// Always runs when ApplyAttack exits (including early returns and exceptions) so an attack that
+    /// never reaches ApplyDamage cannot leave a stale multiplier armed for unrelated damage, and
+    /// nested attacks restore their enclosing state.
+    /// </summary>
+    private static Exception? RestoreToken(PendingState __state, Exception? __exception)
+    {
+        pending = __state.Active;
+        pendingTargetId = __state.TargetId;
+        pendingMultiplier = __state.Multiplier;
+        return __exception;
     }
 
     /// <summary>
@@ -140,10 +176,12 @@ internal static class DamageFallOffPatch
         return false;
     }
 
-    private static void ScaleAfflictions(AttackResult attackResult)
+    private static void ScaleAfflictions(CharacterHealth __instance, AttackResult attackResult)
     {
         if (!pending) { return; }
+        if (__instance.Character is not { } target || target.ID != pendingTargetId) { return; }
         pending = false;
+        pendingTargetId = 0;
         float multiplier = pendingMultiplier;
         pendingMultiplier = 1f;
         if (multiplier >= 1f || attackResult.Afflictions is null) { return; }

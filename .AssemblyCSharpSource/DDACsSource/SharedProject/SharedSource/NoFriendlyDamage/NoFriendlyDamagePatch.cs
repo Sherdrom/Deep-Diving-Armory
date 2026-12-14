@@ -21,7 +21,22 @@ internal static class NoFriendlyDamagePatch
 {
     private const string LogPrefix = "[NoFriendlyDamage] ";
 
+    private readonly struct PendingState
+    {
+        internal readonly bool Active;
+        internal readonly ushort TargetId;
+        internal readonly float Multiplier;
+
+        internal PendingState(bool active, ushort targetId, float multiplier)
+        {
+            Active = active;
+            TargetId = targetId;
+            Multiplier = multiplier;
+        }
+    }
+
     [ThreadStatic] private static float pendingMultiplier;
+    [ThreadStatic] private static ushort pendingTargetId;
     [ThreadStatic] private static bool pending;
 
     internal static void Install(Harmony harmony)
@@ -45,7 +60,7 @@ internal static class NoFriendlyDamagePatch
 
         harmony.Patch(applyAttack,
             prefix: new HarmonyMethod(typeof(NoFriendlyDamagePatch), nameof(RecordShot)),
-            postfix: new HarmonyMethod(typeof(NoFriendlyDamagePatch), nameof(ClearToken)));
+            finalizer: new HarmonyMethod(typeof(NoFriendlyDamagePatch), nameof(RestoreToken)));
         harmony.Patch(applyDamage, prefix: new HarmonyMethod(typeof(NoFriendlyDamagePatch), nameof(ScaleAfflictions)));
         DebugConsole.NewMessage(LogPrefix +
             "gunshots follow the friendlydamagemultiplier attribute of items installed in the firing weapon.");
@@ -55,13 +70,21 @@ internal static class NoFriendlyDamagePatch
     internal static void Clear()
     {
         pending = false;
+        pendingTargetId = 0;
         pendingMultiplier = 1f;
     }
 
-    private static void RecordShot(Character __instance, Character? attacker, Attack? attack)
+    private static void RecordShot(Character __instance, Character? attacker, Attack? attack, out PendingState __state)
     {
+        __state = new PendingState(pending, pendingTargetId, pendingMultiplier);
         pending = false;
+        pendingTargetId = 0;
+        pendingMultiplier = 1f;
+
         if (attacker is null || attacker.Removed || __instance.Removed || attacker == __instance) { return; }
+        // Fast reject hostile and non-human hits before touching components or enumerating gun contents.
+        if (attacker.TeamID != __instance.TeamID) { return; }
+        if (!attacker.IsHuman) { return; }
 
         Item? source = attack?.SourceItem;
         if (source is null || source.Removed) { return; }
@@ -72,25 +95,31 @@ internal static class NoFriendlyDamagePatch
         Item? gun = projectile.Launcher;
         if (gun is null || gun.Removed) { return; }
         if (!NoFriendlyDamageRules.TryGetMultiplier(gun, out float multiplier) || multiplier >= 1f) { return; }
-
-        if (attacker.TeamID != __instance.TeamID) { return; }
-        if (!attacker.IsHuman) { return; }
         if (NoFriendlyDamageRules.IsBlocked(attacker)) { return; }
 
+        pendingTargetId = __instance.ID;
         pendingMultiplier = multiplier;
         pending = true;
     }
 
     /// <summary>
-    /// Runs after ApplyAttack returns. An attack that never reaches ApplyDamage (no limb hit) must not
-    /// leave the multiplier armed for the next unrelated damage on this thread.
+    /// Always runs after ApplyAttack exits (normal return or exception) so an attack that never
+    /// reaches ApplyDamage cannot leave the multiplier armed, and nested attacks restore prior state.
     /// </summary>
-    private static void ClearToken() { pending = false; }
+    private static Exception? RestoreToken(PendingState __state, Exception? __exception)
+    {
+        pending = __state.Active;
+        pendingTargetId = __state.TargetId;
+        pendingMultiplier = __state.Multiplier;
+        return __exception;
+    }
 
-    private static void ScaleAfflictions(AttackResult attackResult)
+    private static void ScaleAfflictions(CharacterHealth __instance, AttackResult attackResult)
     {
         if (!pending) { return; }
+        if (__instance.Character is not { } target || target.ID != pendingTargetId) { return; }
         pending = false;
+        pendingTargetId = 0;
         float multiplier = pendingMultiplier;
         pendingMultiplier = 1f;
         if (multiplier >= 1f || attackResult.Afflictions is null) { return; }

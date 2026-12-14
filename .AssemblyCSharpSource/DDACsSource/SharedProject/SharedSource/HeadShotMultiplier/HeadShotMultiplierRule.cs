@@ -18,7 +18,10 @@ internal static class HeadShotMultiplierRule
     /// <summary>Lua CONFIG.bypassResistance: when on, the resistance compensation is skipped.</summary>
     internal const bool BypassResistance = false;
 
-    private static readonly Dictionary<string, AfflictionMultipliers?> Cache = new(StringComparer.Ordinal);
+    private readonly record struct DynamicEntry(int TagsVersion, AfflictionMultipliers? Profile);
+
+    private static Dictionary<uint, AfflictionMultipliers> _prefabRules = new();
+    private static readonly Dictionary<ushort, DynamicEntry> DynamicCache = new();
 
     /// <summary>Immutable parse result of one tags string.</summary>
     internal sealed class AfflictionMultipliers
@@ -50,35 +53,59 @@ internal static class HeadShotMultiplierRule
         internal float MultiplierAt(int index) => multipliers[index];
     }
 
-    /// <summary>Null when the tags carry no valid multiplier. Results are cached, including misses.</summary>
-    internal static AfflictionMultipliers? Get(string? tags)
+    /// <summary>
+    /// Pre-parses prefab tags so the hot path is a single <see cref="ItemPrefab.UintIdentifier"/>
+    /// lookup with zero string allocation. Called after content load and at round start.
+    /// </summary>
+    internal static void Warm()
     {
-        if (string.IsNullOrEmpty(tags)) { return null; }
-        if (Cache.TryGetValue(tags, out AfflictionMultipliers? cached)) { return cached; }
+        var rules = new Dictionary<uint, AfflictionMultipliers>();
+        foreach (ItemPrefab prefab in ItemPrefab.Prefabs)
+        {
+            if (prefab is null || prefab.UintIdentifier == 0) { continue; }
+            AfflictionMultipliers? parsed = Parse(prefab.Tags);
+            if (parsed is not null) { rules[prefab.UintIdentifier] = parsed; }
+        }
+        _prefabRules = rules;
+    }
 
-        AfflictionMultipliers? parsed = Parse(tags);
-        Cache[tags] = parsed;
+    /// <summary>
+    /// Null when the item carries no valid headshot multiplier tag. Unmodified items resolve directly
+    /// from the pre-parsed prefab table without allocating <see cref="Item.Tags"/>; items with dynamic
+    /// runtime tags are parsed from <see cref="Item.GetTags"/> and cached by <see cref="Item.TagsVersion"/>.
+    /// </summary>
+    internal static AfflictionMultipliers? Get(Item source)
+    {
+        if (source.TagsVersion == 0)
+        {
+            return _prefabRules.TryGetValue(source.Prefab.UintIdentifier, out AfflictionMultipliers? prefabProfile)
+                ? prefabProfile
+                : null;
+        }
+
+        if (DynamicCache.TryGetValue(source.ID, out DynamicEntry cached) && cached.TagsVersion == source.TagsVersion)
+        {
+            return cached.Profile;
+        }
+
+        AfflictionMultipliers? parsed = Parse(source.GetTags());
+        DynamicCache[source.ID] = new DynamicEntry(source.TagsVersion, parsed);
         return parsed;
     }
 
-    /// <summary>Drops the per-tags cache; called from Plugin.ClearRound.</summary>
-    internal static void ClearCache() => Cache.Clear();
+    /// <summary>Drops the per-round dynamic tag cache; called from Plugin.ClearRound.</summary>
+    internal static void ClearCache() => DynamicCache.Clear();
 
-    private static AfflictionMultipliers? Parse(string tags)
+    private static AfflictionMultipliers? Parse(IEnumerable<Identifier> tags)
     {
         List<string>? afflictions = null;
         List<float>? multipliers = null;
 
-        int index = 0;
-        while (index < tags.Length)
+        foreach (Identifier tagId in tags)
         {
-            int end = tags.IndexOf(',', index);
-            if (end < 0) { end = tags.Length; }
-
-            ReadOnlySpan<char> tag = tags.AsSpan(index, end - index).Trim();
-            index = end + 1;
-
-            if (!TryParseTag(tag, out string affliction, out float multiplier)) { continue; }
+            string value = tagId.Value;
+            if (string.IsNullOrEmpty(value)) { continue; }
+            if (!TryParseTag(value.AsSpan().Trim(), out string affliction, out float multiplier)) { continue; }
             (afflictions ??= []).Add(affliction);
             (multipliers ??= []).Add(multiplier);
         }

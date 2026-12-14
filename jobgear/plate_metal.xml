@@ -14,6 +14,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.15" />
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+      </Effect>
+    </EquipEffects>
   </Item>
 
   <Item name="" identifier="deep_plate_metal_4" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_travel_light_torso" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
@@ -31,6 +37,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+      </Effect>
+    </EquipEffects>
   </Item>
 
   <Item name="" identifier="deep_plate_metal_5" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_travel_light_torso" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
@@ -48,6 +60,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.25" />
+        <Stat stattype="WeaponsSkillBonus" value="-25" />
+      </Effect>
+    </EquipEffects>
   </Item>
 
   <Item name="" identifier="deep_plate_metal_6" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_travel_light_torso" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
@@ -67,6 +85,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.3" />
+        <Stat stattype="WeaponsSkillBonus" value="-30" />
+      </Effect>
+    </EquipEffects>
   </Item>
 
   <Item name="" identifier="deep_plate_metal_7" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_travel_light_torso" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
@@ -86,6 +110,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.35" />
+        <Stat stattype="WeaponsSkillBonus" value="-35" />
+      </Effect>
+    </EquipEffects>
   </Item>
 
 
@@ -107,6 +137,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.4" />
+        <Stat stattype="WeaponsSkillBonus" value="-40" />
+      </Effect>
+    </EquipEffects>
   </Item>
 
   <Item name="" identifier="deep_plate_metal_9" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_travel_light_torso" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
@@ -126,6 +162,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.45" />
+        <Stat stattype="WeaponsSkillBonus" value="-45" />
+      </Effect>
+    </EquipEffects>
   </Item>
 
   <Item name="" identifier="deep_plate_metal_10" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_travel_light_torso,legend_supply_create_16" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
@@ -145,5 +187,11 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.5" />
+        <Stat stattype="WeaponsSkillBonus" value="-50" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

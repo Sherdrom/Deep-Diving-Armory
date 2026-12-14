@@ -604,6 +604,7 @@ adjustpenetration="0"
 | `friendlydamagemultiplier` | `<Item>` 元素本身（芯片等枪械配件） | 0–1 浮点 | 该物品装在枪的自身物品栏里时，这把枪射出的子弹命中**同队**角色只结算该倍率的非 buff affliction（`0` = 完全挡住友伤，`0.5` = 半伤）；只有真正开火的枪生效，药品/爆炸/近战不受影响 | `NoFriendlyDamage` |
 | `blockedcontainers` | `<Item>` 元素本身 | 容器物品 identifier 逗号列表（大小写不敏感，可写多个别名） | 该物品无法放入列表内任意容器的物品栏（即便原版容量/Containable 允许）；不写 = 不受限 | `BlockContainerInsertion` |
 | `<BlindBox>` / `<Prize>` | `<ItemSet>` 内 / `<BlindBox>` 内 | `rolls`（抽取次数，默认 1）/ `weight`（相对权重，默认 1） | NPC 出生时按权重抽奖，每抽选一个 `<Prize>`，并把其中的 `<Item>` 按原版 itemset 语义生成；空 `<Prize>` = 空奖；不写 = 原版 itemset 行为 | `SpawnBlindBox` |
+| `<EquipEffects>` / `<Effect>` | `<Item>` 下 / `<EquipEffects>` 内 | 见 §19.1：`source` / `statgroup` / `statskey` / `blockstatgroups` / `condition` / `interval` / `blockedbydeepenemy` | 物品被穿戴或装进手持武器时，按效果改角色属性（Stat / Flag / TalentMarker / Resistance / Affliction）；不写 = 原版属性 | `AdjustEquipmentStat` |
 
 ## 11. 肢体伤害倍率：`<LimbDamageMultiplier>` / `<LimbDamage>`
 
@@ -1142,4 +1143,48 @@ adjustpenetration="0"
 - 2026-12-14 二次验收（盲盒奖池弹匣改为自带 `loadoutammo`、身份兜底表 `IdentityAmmo` 删除，seed `blindbox3`）：
   - 精英狙击手（ID 2671）：武器池命中 `deep_m82a1`，枪内与备用 `deep_127x99_virtual_10_m82a1` 均 condition 10（`loadoutammo="127x99round_phy"`；原为 `lead`，2026-12-14 全 NPC 统一改为 `phy`）；
   - 追猎者（ID 2685）：武器池命中 `deep_hk416`，背包 4 个 `deep_556x45_virtual_30_stanag` 均 condition 30（`loadoutammo="556x45round_phy"`），全部由 XML 驱动，不再经过身份表。
+
+## 19. 装备属性：`<EquipEffects>` / `<Effect>`
+
+实现模块：`SharedProject/SharedSource/AdjustEquipmentStat/`（`EquipEffects.cs` 空宿主组件、`AdjustEquipmentStatRules.cs` 解析与缓存、`AdjustEquipmentStatPatch.cs` 生命周期）。已完整替代 `Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua` 全部本包及赞助包分类配置（共 **276 件物品 / 419 条 `<Effect>`**；仅可选外部 DLC 物品 `deep_ten_star_general_assist_upgrading` 与旧存档 `LegacyAfflictions` 兼容表留在 Lua）。
+
+### 19.1 元素与属性
+
+| 项 | 内容 |
+|---|---|
+| 作用元素 | `<Item>` 下的 `<EquipEffects>` 块；块内一个 `<Effect>` = 一个独立效果，可并列多个 |
+| `source` | 可选。`held` = 物品本体被**持握**在左/右手时生效；`worn` = 物品本体被**穿戴**在非手部装备槽（含 `Bag` 背负槽及 `DeepSlotExpanded` 自定义槽）时生效；`weapon` = 该物品装在**手持武器**的自身物品栏内才生效；`wearable` = 装在**穿戴物**（不含 `Bag` 背包，自动兼容 `DeepSlotExpanded` 弹挂/目镜/头套槽）内才生效；不写 = 物品本体被穿戴或持握时均生效 |
+| `statgroup` | 可选。效果所属组名；被其他生效效果的 `blockstatgroups` 屏蔽时，该效果的 `<Stat>` 不应用 |
+| `statskey` | 可选。同键多个来源只应用一次（原 Lua 的引用计数语义） |
+| `blockstatgroups` | 可选。逗号分隔组名；本效果生效期间屏蔽这些组的 `<Stat>` |
+| `condition` | 可选。逗号分隔的逻辑与（AND）条件列表，支持：`crouched`、`inside`、`vitality<=N`、`vitalityratio<=N`、`speed>=N`、`speed<N`、`hostcondition<N`、`hastalent=id1\|id2`、`hasaffliction=id`、`hasitemtag=tag`、`hosttag=tag`、`firemode=N`、`projectile=N`、`hostslot<idx>=id`；未知条件在加载期报错并忽略该效果 |
+| `interval` | 可选，正数秒，默认 0.5；动态条件的检查间隔，实际最小粒度 0.25 s |
+| `blockedbydeepenemy` | 可选，true/false。**职业门控**：只对 `deep_medicaldoctor_enemy` 与 `deep_securityofficer_enemy` 两个深潜特殊职业屏蔽该效果（这两个职业的天赋给予 `deep_enemy_affliction_resistance`），其他角色忽略此属性 |
+| `<Stat stattype value>` | `stattype` 必须是 `StatTypes` 成员（不区分大小写），`value` 为有限浮点；`Character.ChangeStat` 累加 |
+| `<Flag name>` | `AbilityFlags` 成员名；`AddAbilityFlag` / 卸下时 `RemoveAbilityFlag` |
+| `<TalentMarker name>` | 天赋标记 identifier；装卸时对 `CharacterInfo.ChangeSavedStatValue(StatTypes.None, 1/0, id, …)` |
+| `<Resistance id multiplier source?>` | 能力抗性；`source` 缺省取 `id`，装卸时 `ChangeAbilityResistance` / `RemoveAbilityResistance` |
+| `<Affliction id strength?>` | 施加到 Head 肢体（缺失时回退 `MainLimb`），`strength` 默认 1；卸下时 `ReduceAfflictionOnAllLimbs` 等量撤销 |
+
+### 19.2 行为与失败策略
+
+- 无 `<EquipEffects>` 的物品完全走原版，不产生任何补丁开销；已注册空宿主组件 `EquipEffects : ItemComponent`，生成物品时不会报组件缺失。
+- 解析失败（未知 `stattype`/`flag`、非法/非有限数值、未知子元素、不支持的 `condition`）→ `DebugConsole.ThrowError`，该条效果不生效，绝不静默改数值；错误按签名去重，跨包 `<Affliction>` 缺失延迟到 `RoundStarted`（`contentFinal: true`）再报错。
+- 生命周期钩子：`Item.Equip` / `Item.Unequip` + `CharacterInventory.PutItem`（非 `Any` 槽）/ `CharacterInventory.RemoveItem` + `ItemContainer.OnItemContained` / `OnItemRemoved`，完整覆盖穿戴、丢弃、拖拽移出与联机同步；按 `Item` 实例去重，双手武器不会被重复计算；遍历 `CharacterInventory.SlotTypes` 自动覆盖 `DeepSlotExpanded` 的 `chestrig`/`goggles`/`mask` 自定义槽。
+- 重算模型为「门控与动态条件筛选 → 仅对生效项收集 `blockstatgroups` → 汇总目标值并按真 Diff 增量更新」，动态检查结果未变时零写入、无浮点漂移；死亡自动撤销，复活自动恢复；`ChangeStat` 等均为角色本地状态，双端各自计算，与原 Lua 一致。
+
+### 19.3 已迁移物品（2026-12-14）
+
+- **全量迁移（276 件物品 / 419 条 `<Effect>`，覆盖 DDA 主包 + Supporter-Pack 共 137 个 XML 文件）**：
+  - 武器芯片（7）、握把（7）、瞄具与激光（13）、枪口件（5）、下挂件（4）、扩容弹匣/弹鼓（37）
+  - 护甲升级（4）、神经调整与友军指示器（10）、辅助升级（15，外部可选 DLC `deep_ten_star_general_assist_upgrading` 保留在 `AssistUpgrades.lua`）
+  - 全部钢/陶瓷/复合插板（54，`statgroup="deep_plate_debuff"`，受 `chip_heavy_defender` 的 `blockstatgroups` 屏蔽）
+  - 背负重武器（4，`source="worn"`）与全部手持武器本体/连发模式/下挂霰弹/钛钢升级效果（115，`source="held"`）
+- Lua 侧 10 个已迁移分类文件均已清空为 `return {}`（`MainItems.lua` 移除 4 条背负武器数值）；旧存档兼容表通过 `LegacyProfiles.lua` + `LegacyAfflictions.lua` 无损保留（`legacy=115`）。
+
+验收（2026-12-14，无头专服，seed `fsAznqol`/`qEhe8YdD`）：
+- 启动日志 `[AdjustEquipmentStat] 7 item prefab(s) declare 7 equip effect(s).`；无 invalid 行；`legacy=115`、芯片在 Lua 配置中计数 0。
+- assistant（ID 2662）+ `deep_FN57`（ID 2795）装右手，基线 `RangedSpreadReduction=0`；`spawn_item{chip_rapid_receiver, containerEntityId:2795}` 后 1 s 读到 `-0.3000…` 与 `RangedAttackSpeed +0.1500…`；移除芯片后下一帧回到 0。
+- 作用域反证：把枪放进背包槽后再插芯片，两项属性均保持 0（背包内武器不是 weapon host）。
+- 已知细节：撤销在下一个 `Character.Update` 帧生效（不是同帧同步），对玩家无感。
 

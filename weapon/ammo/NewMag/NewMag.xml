@@ -45,6 +45,12 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <Stat stattype="MovementSpeed" value="-0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_556x45_virtual_60_d60" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="2" scale="0.25" health="60" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_556x45_mag,556mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -67,6 +73,12 @@
     <VirtualizedMagazine MaxSize="60" AllowedAmmoTags="deep_556x45_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_556x45_virtual_60_stanag" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="2" scale="0.25" health="60" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_556x45_mag,556mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -89,6 +101,12 @@
     <VirtualizedMagazine MaxSize="60" AllowedAmmoTags="deep_556x45_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_556x45_virtual_100_beta_cmag" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.22" health="100" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_556x45_mag,556mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -111,6 +129,12 @@
     <VirtualizedMagazine MaxSize="100" AllowedAmmoTags="deep_556x45_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-30" />
+        <Stat stattype="MovementSpeed" value="-0.2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_556x45_virtual_100_stanag" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.25" health="100" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_556x45_mag,556mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -133,6 +157,12 @@
     <VirtualizedMagazine MaxSize="100" AllowedAmmoTags="deep_556x45_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-30" />
+        <Stat stattype="MovementSpeed" value="-0.2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_556x45_virtual_100_m249" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.2" health="100" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_m249_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -200,6 +230,12 @@
     <VirtualizedMagazine MaxSize="45" AllowedAmmoTags="deep_545x39_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <Stat stattype="MovementSpeed" value="-0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_545x39_virtual_60_6l31" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="2" scale="0.25" health="60" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_545x39_mag,545mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -222,6 +258,12 @@
     <VirtualizedMagazine MaxSize="60" AllowedAmmoTags="deep_545x39_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_545x39_virtual_95_rpk16" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.25" health="95" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_545x39_mag,545mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -244,6 +286,12 @@
     <VirtualizedMagazine MaxSize="95" AllowedAmmoTags="deep_545x39_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-30" />
+        <Stat stattype="MovementSpeed" value="-0.2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--5.8x42-->
   <Item name="" identifier="deep_58x42_virtual_30_qbz" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="4" scale="0.23" health="30" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_58x42_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
@@ -289,6 +337,12 @@
     <VirtualizedMagazine MaxSize="75" AllowedAmmoTags="deep_58x42_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_58x42_virtual_100_qbz" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.23" health="100" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_58x42_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -311,6 +365,12 @@
     <VirtualizedMagazine MaxSize="100" AllowedAmmoTags="deep_58x42_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-30" />
+        <Stat stattype="MovementSpeed" value="-0.2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--7.62x39-->
   <Item name="" identifier="deep_762x39_virtual_10_sks" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="6" scale="0.23" health="10" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_sks_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
@@ -378,6 +438,12 @@
     <VirtualizedMagazine MaxSize="40" AllowedAmmoTags="deep_762x39_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <Stat stattype="MovementSpeed" value="-0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x39_virtual_50_x47" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="2" scale="0.23" health="50" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_762x39_mag,762mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -400,6 +466,12 @@
     <VirtualizedMagazine MaxSize="50" AllowedAmmoTags="deep_762x39_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x39_virtual_73_aka16" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.23" health="73" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_762x39_mag,762mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -422,6 +494,12 @@
     <VirtualizedMagazine MaxSize="73" AllowedAmmoTags="deep_762x39_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x39_virtual_75_molot" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.23" health="75" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_762x39_mag,762mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -444,6 +522,12 @@
     <VirtualizedMagazine MaxSize="75" AllowedAmmoTags="deep_762x39_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--7.62x51 NATO-->
   <Item name="" identifier="deep_762x51_virtual_5_m700" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="6" scale="0.25" health="5" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_m700_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
@@ -489,6 +573,12 @@
     <VirtualizedMagazine MaxSize="10" AllowedAmmoTags="deep_762x51_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+        <Stat stattype="MovementSpeed" value="-0.05" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x51_virtual_20_m700" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.25" health="20" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_m700_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -511,6 +601,12 @@
     <VirtualizedMagazine MaxSize="20" AllowedAmmoTags="deep_762x51_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <Stat stattype="MovementSpeed" value="-0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x51_virtual_10_r93" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="3" scale="0.2" health="10" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_r93_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -533,6 +629,12 @@
     <VirtualizedMagazine MaxSize="10" AllowedAmmoTags="deep_762x51_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+        <Stat stattype="MovementSpeed" value="-0.05" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x51_virtual_20_kac" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="4" scale="0.25" health="20" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_762x51_mag,762_51mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -577,6 +679,12 @@
     <VirtualizedMagazine MaxSize="25" AllowedAmmoTags="deep_762x51_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+        <Stat stattype="MovementSpeed" value="-0.05" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x51_virtual_50_x25" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="2" scale="0.25" health="50" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_762x51_mag,762_51mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -599,6 +707,12 @@
     <VirtualizedMagazine MaxSize="50" AllowedAmmoTags="deep_762x51_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x51_virtual_20_m14" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="4" scale="0.2" health="20" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_m14_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -643,6 +757,12 @@
     <VirtualizedMagazine MaxSize="50" AllowedAmmoTags="deep_762x51_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x51_virtual_100_m60" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.22" health="100" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_m60_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -710,6 +830,12 @@
     <VirtualizedMagazine MaxSize="10" AllowedAmmoTags="deep_762x54r_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+        <Stat stattype="MovementSpeed" value="-0.05" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_762x54r_virtual_47_dp" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="2" scale="0.2" health="47" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_dp_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -888,6 +1014,12 @@
     <VirtualizedMagazine MaxSize="75" AllowedAmmoTags="deep_792x57_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_792x57_virtual_300_mg" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.2" health="300" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_mg42_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -910,6 +1042,12 @@
     <VirtualizedMagazine MaxSize="300" AllowedAmmoTags="deep_792x57_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-30" />
+        <Stat stattype="MovementSpeed" value="-0.2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--7.92x33-->
   <!--.303 British-->
@@ -1024,6 +1162,12 @@
     <VirtualizedMagazine MaxSize="30" AllowedAmmoTags="deep_9x39_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+        <Stat stattype="MovementSpeed" value="-0.05" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_9x39_virtual_30_sr3m130" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="4" scale="0.22" health="30" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_9x39_common_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -1046,6 +1190,12 @@
     <VirtualizedMagazine MaxSize="30" AllowedAmmoTags="deep_9x39_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+        <Stat stattype="MovementSpeed" value="-0.05" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--.338NM-->
   <!--.338LM-->
@@ -1092,6 +1242,12 @@
     <VirtualizedMagazine MaxSize="10" AllowedAmmoTags="deep_338lm_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <Stat stattype="MovementSpeed" value="-0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--12.7x55-->
   <Item name="" identifier="deep_127x55_virtual_20_ash" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="4" scale="0.22" health="20" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_127x55_mag,127_55mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
@@ -1182,6 +1338,12 @@
     <VirtualizedMagazine MaxSize="20" AllowedAmmoTags="deep_127x99_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-30" />
+        <Stat stattype="MovementSpeed" value="-0.2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--9*19-->
   <Item name="" identifier="deep_9x19_virtual_15_cz75" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="10" scale="0.2" health="15" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_9x19_cz75_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
@@ -1271,6 +1433,12 @@
     <VirtualizedMagazine MaxSize="50" AllowedAmmoTags="deep_9x19_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <Stat stattype="MovementSpeed" value="-0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_9x19_virtual_17_glock" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="10" scale="0.4" health="17" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_9x19_glock_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -1315,6 +1483,12 @@
     <VirtualizedMagazine MaxSize="33" AllowedAmmoTags="deep_9x19_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <Stat stattype="MovementSpeed" value="-0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_9x19_virtual_50_glock" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="2" scale="0.35" health="50" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_9x19_glock_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -1337,6 +1511,12 @@
     <VirtualizedMagazine MaxSize="50" AllowedAmmoTags="deep_9x19_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--9x18-->
   <Item name="" identifier="deep_9x18_virtual_8_9093" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="10" scale="0.2" health="8" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_9x18_pmm_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
@@ -1427,6 +1607,12 @@
     <VirtualizedMagazine MaxSize="11" AllowedAmmoTags="deep_45acp_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+        <Stat stattype="MovementSpeed" value="-0.05" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_45acp_virtual_25_ump" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="6" scale="0.22" health="25" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_45acp_ump_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -1515,6 +1701,12 @@
     <VirtualizedMagazine MaxSize="40" AllowedAmmoTags="deep_45acp_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <Stat stattype="MovementSpeed" value="-0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_45acp_virtual_30_tom30" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="6" scale="0.18" health="30" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_45acp_tom_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -1559,6 +1751,12 @@
     <VirtualizedMagazine MaxSize="50" AllowedAmmoTags="deep_45acp_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_45acp_virtual_50_tom100" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="1" scale="0.17" health="100" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_45acp_tom_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
     <!--
@@ -1581,6 +1779,12 @@
     <VirtualizedMagazine MaxSize="100" AllowedAmmoTags="deep_45acp_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-30" />
+        <Stat stattype="MovementSpeed" value="-0.2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--4.6x30-->
   <Item name="" identifier="deep_46x30_virtual_30_mp7" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="6" scale="0.15" health="30" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_46x30_mag,tsm_46_smgmag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
@@ -1626,6 +1830,12 @@
     <VirtualizedMagazine MaxSize="40" AllowedAmmoTags="deep_46x30_round" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <Stat stattype="MovementSpeed" value="-0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <!--5.7x28-->
   <Item name="" identifier="deep_57x28_virtual_20_fn57" subcategory="deep_virtual_mag" allowdroppingonswap="false" maxstacksize="32" maxstacksizecharacterinventory="10" scale="0.2" health="20" category="Weapon" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,deep_57x28_fn57_mag,deep_virtualmagazine" impactsoundtag="impact_metal_light">
@@ -1787,5 +1997,11 @@
     <VirtualizedMagazine MaxSize="25" AllowedAmmoTags="deep_shotgun_ammo" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <ManualMagazineLoading />
+    <EquipEffects>
+      <Effect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Stat stattype="MovementSpeed" value="-0.15" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

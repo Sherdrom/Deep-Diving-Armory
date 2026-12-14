@@ -28,7 +28,7 @@ internal static class AfflictionRestrictionRules
     // Swap the whole dictionary instead of mutating it: readers on the main thread always see a
     // complete rule set, even while a content reload rebuilds it.
     private static Dictionary<uint, AfflictionRestrictionRule> _rules = new();
-    private static int _lastRuleCount = -1;
+    private static string? _lastSignature;
     private static bool _legacyFallbackReported;
 
     internal static bool TryGet(uint prefabId, out AfflictionRestrictionRule rule)
@@ -56,14 +56,20 @@ internal static class AfflictionRestrictionRules
 
         _rules = rules;
 
-        // Install() runs before content is loaded, so stay quiet on the empty first pass.
-        if (rules.Count > 0 || _lastRuleCount > 0)
-        {
-            DebugConsole.NewMessage(rules.Count > 0
-                ? $"{LogPrefix}{rules.Count} XML rule(s): {LogSummary.Shorten(string.Join("; ", rules.Values))}"
-                : $"{LogPrefix}no affliction defines onlyaffectcharacter/onlyaffectlimbs; restriction inactive.");
-        }
-        _lastRuleCount = rules.Count;
+        // Install() runs before content is loaded, so stay quiet on the empty first pass; also
+        // deduplicate repeated Warm() calls at RoundStarted when rules have not changed.
+        if (rules.Count == 0 && _lastSignature is null) { return; }
+
+        var entries = new List<string>(rules.Count);
+        foreach (AfflictionRestrictionRule rule in rules.Values) { entries.Add(rule.ToString()); }
+        entries.Sort(StringComparer.OrdinalIgnoreCase);
+        string signature = string.Join("; ", entries);
+        if (signature == _lastSignature) { return; }
+        _lastSignature = signature;
+
+        DebugConsole.NewMessage(rules.Count > 0
+            ? $"{LogPrefix}{rules.Count} XML rule(s): {LogSummary.Shorten(signature)}"
+            : $"{LogPrefix}no affliction defines onlyaffectcharacter/onlyaffectlimbs; restriction inactive.");
     }
 
     private static void BuildLegacyFallback(Dictionary<uint, AfflictionRestrictionRule> rules)

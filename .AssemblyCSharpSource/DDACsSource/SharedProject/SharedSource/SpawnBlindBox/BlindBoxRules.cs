@@ -75,6 +75,13 @@ internal static class BlindBoxRules
     /// <summary>Lazily parses (and caches) the pools of a human prefab; used by the GiveItems prefix.</summary>
     internal static Sheet GetOrBuild(HumanPrefab prefab) => _sheets.GetValue(prefab, Build);
 
+    /// <summary>Releases cached prefab associations so plugin unload can reclaim this AssemblyLoadContext.</summary>
+    internal static void Clear()
+    {
+        _sheets.Clear();
+        _lastSignature = string.Empty;
+    }
+
     /// <summary>
     /// Rebuilds every cache after a content load or hot reload. NPC sets from packages loaded after ours
     /// only exist by round start, so this runs there too.
@@ -131,23 +138,25 @@ internal static class BlindBoxRules
         var prizes = new List<ContentXElement[]>();
         var weights = new List<float>();
         float totalWeight = 0f;
+        bool sawPrize = false;
         foreach (ContentXElement prize in element.GetChildElements(PrizeElement))
         {
+            sawPrize = true;
             float weight = prize.GetAttributeFloat(WeightAttribute, 1f);
-            if (weight < 0f) { weight = 0f; }
+            if (!float.IsFinite(weight) || weight <= 0f) { continue; }
             prizes.Add(prize.GetChildElements("item").ToArray());
             weights.Add(weight);
             totalWeight += weight;
         }
 
-        if (prizes.Count == 0)
+        if (!sawPrize)
         {
             DebugConsole.ThrowError(
                 $"{LogPrefix}the blind box on NPC \"{prefab.Identifier}\" has no <{PrizeElement}> element; ignored.",
                 contentPackage: element.ContentPackage);
             return null;
         }
-        if (totalWeight <= 0f)
+        if (prizes.Count == 0 || totalWeight <= 0f)
         {
             DebugConsole.ThrowError(
                 $"{LogPrefix}the blind box on NPC \"{prefab.Identifier}\" has no prize with a positive " +

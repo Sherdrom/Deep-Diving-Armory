@@ -157,10 +157,10 @@ internal static class DamageFallOffRules
             }
         }
 
-        if (!hasStart && !hasMin && !hasWater && !hasLeviathan)
+        if (!hasStart && !hasWater && !hasLeviathan)
         {
             reason = "no usable attribute (expected a falloffStartDistance/falloffEndDistance pair, " +
-                $"{MinAttribute}, {InWaterAttribute} or {LeviathanAttribute})";
+                $"{InWaterAttribute} or {LeviathanAttribute})";
             return false;
         }
 

@@ -46,8 +46,7 @@ internal static class HeadShotMultiplierPatch
 
         harmony.Patch(applyAttack,
             prefix: new HarmonyMethod(typeof(HeadShotMultiplierPatch), nameof(RecordHit)),
-            postfix: new HarmonyMethod(typeof(HeadShotMultiplierPatch), nameof(DropHit)),
-            finalizer: new HarmonyMethod(typeof(HeadShotMultiplierPatch), nameof(DropHitOnFault)));
+            finalizer: new HarmonyMethod(typeof(HeadShotMultiplierPatch), nameof(DropHit)));
         harmony.Patch(addAffliction, prefix: new HarmonyMethod(typeof(HeadShotMultiplierPatch), nameof(ScaleAffliction)));
 
         DebugConsole.NewMessage($"{LogPrefix}head hits scale tagged afflictions " +
@@ -71,18 +70,16 @@ internal static class HeadShotMultiplierPatch
         Item? source = attack?.SourceItem;
         if (source is null || source.Removed) { return; }
 
-        HeadShotMultiplierRule.AfflictionMultipliers? profile = HeadShotMultiplierRule.Get(source.Tags);
+        HeadShotMultiplierRule.AfflictionMultipliers? profile = HeadShotMultiplierRule.Get(source);
         if (profile is null) { return; }
 
         Pending[__instance.ID] = new PendingHit(profile, 0UL);
     }
 
-    private static void DropHit(Character __instance) => Pending.Remove(__instance.ID);
-
-    /// <summary>A finalizer still runs when the original throws, where the postfix is skipped.</summary>
-    private static Exception? DropHitOnFault(Character __instance, Exception? __exception)
+    /// <summary>Always runs on ApplyAttack exit (normal return or exception), ensuring no pending hit leaks.</summary>
+    private static Exception? DropHit(Character __instance, Exception? __exception)
     {
-        if (__exception is not null) { Pending.Remove(__instance.ID); }
+        Pending.Remove(__instance.ID);
         return __exception;
     }
 

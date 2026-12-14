@@ -81,7 +81,7 @@ internal static class CarriedItemSyncThrottlePatch
         {
             harmony.Patch(characterUpdate,
                 prefix: new HarmonyMethod(typeof(CarriedItemSyncThrottlePatch), nameof(MarkCharacterUpdate)),
-                postfix: new HarmonyMethod(typeof(CarriedItemSyncThrottlePatch), nameof(UnmarkCharacterUpdate)));
+                finalizer: new HarmonyMethod(typeof(CarriedItemSyncThrottlePatch), nameof(UnmarkCharacterUpdate)));
         }
 
         if (setTransform is null && positionsIfNeeded is null && positions is null && characterUpdate is null) { return; }
@@ -109,7 +109,11 @@ internal static class CarriedItemSyncThrottlePatch
         _updateStamp = Timing.TotalTime;
     }
 
-    private static void UnmarkCharacterUpdate() => _inCharacterUpdate = false;
+    private static Exception? UnmarkCharacterUpdate(Exception? __exception)
+    {
+        _inCharacterUpdate = false;
+        return __exception;
+    }
 
     private static bool ThrottleCarriedItemTransform(Item __instance)
     {
@@ -158,8 +162,12 @@ internal static class CarriedItemSyncThrottlePatch
         PhysicsBody? body = container.body;
         if (body is null || body.Enabled)
         {
-            // Realtime sync (handheld container): stamp the frame so nested containers follow it.
-            PassStamps[container.ID] = now;
+            // Realtime sync (handheld/world container): stamp the frame so nested containers follow it.
+            // Skip stamping static submarine containers (no physics body and not inside any inventory).
+            if (body is not null || container.ParentInventory is not null)
+            {
+                PassStamps[container.ID] = now;
+            }
             return true;
         }
 

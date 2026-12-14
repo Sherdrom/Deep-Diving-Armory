@@ -25,10 +25,18 @@ internal static class GateBeaconStationPatch
     private static readonly bool DebugLogging = false;
 
     /// <summary>Level data as it was before the first forced write.</summary>
-    private readonly record struct Snapshot(bool HasBeaconStation, SubmarineInfo? Beacon, SubmarineInfo? Wreck);
+    private readonly record struct Snapshot(bool HasBeaconStation, bool IsBeaconActive, SubmarineInfo? Beacon, SubmarineInfo? Wreck);
 
+    /// <summary>Baseline snapshot per LevelData.Seed so multiple marked missions on one connection never clobber each other.</summary>
     private static readonly Dictionary<string, Snapshot> Snapshots = [];
     private static readonly HashSet<string> Forced = [];
+
+    /// <summary>Drops retained LevelData snapshots and SubmarineInfo references on plugin unload.</summary>
+    internal static void Clear()
+    {
+        Snapshots.Clear();
+        Forced.Clear();
+    }
 
     internal static void Install(Harmony harmony)
     {
@@ -89,9 +97,9 @@ internal static class GateBeaconStationPatch
         LevelData? target = levelData ?? (origin is null ? null : GetLevelData(origin, __instance));
         if (target is null) { return true; }
 
-        string key = GetStateKey(__instance, target);
-        TakeSnapshot(key, target);
-        Forced.Add(key);
+        string stateKey = GetStateKey(__instance, target);
+        TakeSnapshot(target.Seed, target);
+        Forced.Add(stateKey);
         return true;
     }
 
@@ -108,54 +116,68 @@ internal static class GateBeaconStationPatch
 
         Trace($"reconcile location={location.NameIdentifier} selected={selected.Count}");
 
+        HashSet<LevelData>? restoredLevels = null;
+        List<Mission>? selectedMarked = null;
+
         foreach (Mission mission in location.AvailableMissions)
         {
             if (!GateBeaconStationRules.IsMarked(mission)) { continue; }
-            ApplyMissionState(location, mission, selected.Contains(mission.Prefab.Identifier));
+            if (selected.Contains(mission.Prefab.Identifier))
+            {
+                (selectedMarked ??= []).Add(mission);
+                continue;
+            }
+
+            LevelData? levelData = GetLevelData(location, mission);
+            if (levelData is null) { continue; }
+
+            string stateKey = GetStateKey(mission, levelData);
+            if (!Forced.Remove(stateKey)) { continue; }
+            if (!Snapshots.TryGetValue(levelData.Seed, out Snapshot snapshot)) { continue; }
+
+            RestoreSnapshot(levelData, snapshot);
+            (restoredLevels ??= []).Add(levelData);
+            Trace($"restored {stateKey}");
+        }
+
+        if (selectedMarked is null) { return; }
+
+        foreach (Mission mission in selectedMarked)
+        {
+            LevelData? levelData = GetLevelData(location, mission);
+            if (levelData is null) { continue; }
+
+            string stateKey = GetStateKey(mission, levelData);
+            TakeSnapshot(levelData.Seed, levelData);
+            bool needsReapply = restoredLevels is not null && restoredLevels.Contains(levelData);
+            if (!needsReapply && Forced.Contains(stateKey)) { continue; }
+
+            // Ensure the forced write is in place; AdjustLevelData itself re-enters the prefix above.
+            mission.AdjustLevelData(levelData);
+            Forced.Add(stateKey);
+            Trace($"forced {stateKey}");
         }
     }
 
-    /// <summary>Returns whether anything changed; both directions are idempotent.</summary>
-    private static bool ApplyMissionState(Location location, Mission mission, bool isSelected)
+    /// <summary>The snapshot is taken once per LevelData, before anything is forced, so vanilla rolls stay intact.</summary>
+    private static void TakeSnapshot(string levelKey, LevelData levelData)
     {
-        LevelData? levelData = GetLevelData(location, mission);
-        if (levelData is null) { return false; }
+        if (Snapshots.ContainsKey(levelKey)) { return; }
 
-        string key = GetStateKey(mission, levelData);
+        Snapshots[levelKey] = new Snapshot(
+            levelData.HasBeaconStation,
+            levelData.IsBeaconActive,
+            levelData.ForceBeaconStation,
+            levelData.ForceWreck);
+        Trace($"snapshot {levelKey}: has={levelData.HasBeaconStation}, active={levelData.IsBeaconActive}");
+    }
 
-        if (isSelected)
-        {
-            // Ensure the forced write is in place; AdjustLevelData itself re-enters the prefix above.
-            TakeSnapshot(key, levelData);
-            if (Forced.Contains(key)) { return false; }
-
-            mission.AdjustLevelData(levelData);
-            Forced.Add(key);
-            Trace($"forced {key}");
-            return true;
-        }
-
-        if (!Forced.Contains(key)) { return false; }
-        if (!Snapshots.TryGetValue(key, out Snapshot snapshot)) { return false; }
-
-        // Restore all three fields: BeaconMission only writes the beacon ones, SalvageMission only the
-        // wreck, so restoring the untouched fields is a no-op for each type.
+    private static void RestoreSnapshot(LevelData levelData, Snapshot snapshot)
+    {
         levelData.HasBeaconStation = snapshot.HasBeaconStation;
+        levelData.IsBeaconActive = snapshot.IsBeaconActive;
         levelData.ForceBeaconStation = snapshot.Beacon;
         levelData.ForceWreck = snapshot.Wreck;
-
-        Forced.Remove(key);
-        Trace($"restored {key}");
-        return true;
-    }
-
-    /// <summary>The snapshot is taken once, before anything is forced, so vanilla rolls stay intact.</summary>
-    private static void TakeSnapshot(string key, LevelData levelData)
-    {
-        if (Snapshots.ContainsKey(key)) { return; }
-
-        Snapshots[key] = new Snapshot(levelData.HasBeaconStation, levelData.ForceBeaconStation, levelData.ForceWreck);
-        Trace($"snapshot {key}: has={levelData.HasBeaconStation}");
     }
 
     /// <summary>Selected on the map, or already active in the campaign (loaded save / current round).</summary>

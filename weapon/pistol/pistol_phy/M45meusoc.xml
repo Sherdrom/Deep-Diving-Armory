@@ -163,5 +163,11 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="80" />
+    <EquipEffects>
+      <Effect source="held" statskey="deep_pistol_mozambique_aff" condition="hastalent=deep_talent_all, vitalityratio&lt;=0.5" blockedbydeepenemy="true">
+        <Stat stattype="AttackMultiplier" value="0.5" />
+        <Stat stattype="RangedAttackSpeed" value="0.1" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

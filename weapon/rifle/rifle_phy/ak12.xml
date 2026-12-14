@@ -249,5 +249,14 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="80" />
+    <EquipEffects>
+      <Effect source="held" statgroup="deep_Semi" statskey="deep_Semi" condition="firemode=1" interval="0.9">
+        <Stat stattype="RangedAttackMultiplier" value="0.3" />
+        <Stat stattype="RangedSpreadReduction" value="0.7" />
+      </Effect>
+      <Effect source="held" condition="projectile=1, hostslot1=deep_sub_hanging_master_key" interval="0.5">
+        <TalentMarker name="deep_shotgun_damgage_balance" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

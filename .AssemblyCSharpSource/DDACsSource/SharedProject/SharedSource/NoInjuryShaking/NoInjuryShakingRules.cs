@@ -58,6 +58,8 @@ internal static class NoInjuryShakingRules
     private static string _lastSignature = string.Empty;
     private static bool _legacyFallbackReported;
 
+    internal static bool HasAny => _immunities.Count > 0;
+
     internal static bool TryGet(uint prefabId, out InjuryImmunity immunity)
         => _immunities.TryGetValue(prefabId, out immunity);
 

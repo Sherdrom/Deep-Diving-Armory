@@ -17,7 +17,8 @@ public sealed class Plugin : IBarotraumaPlugin
         var hooks = PluginServiceProvider.GetService<ISimpleHookService>();
         var components = PluginServiceProvider.GetService<IItemComponentRegistrar>();
         components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading),
-            typeof(global::LimbDamageMultiplier.LimbDamageMultiplier), typeof(global::DamageFallOff.DamageFallOffAll));
+            typeof(global::LimbDamageMultiplier.LimbDamageMultiplier), typeof(global::DamageFallOff.DamageFallOffAll),
+            typeof(global::AdjustEquipmentStat.EquipEffects));
         Network.RegisterNetworkHeaders<NetworkHeader>();
         // DLCMobileBase 已停用（暂时用不到）：源码目录在 SharedProject.projitems 中排除编译，恢复时两处一起改。
         // DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
@@ -50,6 +51,8 @@ public sealed class Plugin : IBarotraumaPlugin
         BlockContainerInsertion.BlockContainerInsertionPatch.Install(patches.GetHarmony());
         // Ported from Lua/Scripts/PeachTechnology/SpawnBlindBox.lua (the Lua side is disabled).
         SpawnBlindBox.BlindBoxPatch.Install(patches.GetHarmony());
+        // Weapon chips moved from AdjustEquipmentStatvalue's Lua config to the <EquipEffects> item XML.
+        AdjustEquipmentStat.AdjustEquipmentStatPatch.Install(patches.GetHarmony());
         AvoidMissionConflicts.AvoidMissionConflictsPatch.Install(patches.GetHarmony());
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(patches.GetHarmony());
         BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(patches.GetHarmony());
@@ -113,6 +116,10 @@ public sealed class Plugin : IBarotraumaPlugin
         BlockContainerInsertion.BlockContainerInsertionRules.Warm();
         // Parse the BlindBox pools of every NPC itemset.
         SpawnBlindBox.BlindBoxRules.Warm();
+        // Pre-parse prefab headshot multiplier tags so the combat hot path does not allocate Item.Tags.
+        HeadShotMultiplier.HeadShotMultiplierRule.Warm();
+        // Rebuild the EquipEffects table (equipment stats declared on item XML elements).
+        AdjustEquipmentStat.AdjustEquipmentStatRules.Warm();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -134,6 +141,7 @@ public sealed class Plugin : IBarotraumaPlugin
         PatchOptionalMods();
 #endif
         // Prefabs and NPC sets from packages loaded after ours only exist by now, so rebuild their caches here.
+        AfflictionRestriction.AfflictionRestrictionRules.Warm();
         NoCollisionHoldable.NoCollisionHoldableRules.Warm();
         ResistanceLimit.ResistanceLimitRules.Warm(contentFinal: true);
         AvoidMissionConflicts.AvoidMissionConflictsRules.Warm(contentFinal: true);
@@ -149,6 +157,8 @@ public sealed class Plugin : IBarotraumaPlugin
         CarriedItemSyncThrottle.CarriedItemSyncThrottleRules.Warm();
         BlockContainerInsertion.BlockContainerInsertionRules.Warm();
         SpawnBlindBox.BlindBoxRules.Warm();
+        AdjustEquipmentStat.AdjustEquipmentStatRules.Warm(contentFinal: true);
+        HeadShotMultiplier.HeadShotMultiplierRule.Warm();
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
     }
@@ -170,6 +180,7 @@ public sealed class Plugin : IBarotraumaPlugin
         NoFriendlyDamage.NoFriendlyDamagePatch.Clear();
         CarriedItemSyncThrottle.CarriedItemSyncThrottlePatch.Clear();
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Clear();
+        AdjustEquipmentStat.AdjustEquipmentStatPatch.Clear();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();
 #if CLIENT
@@ -190,6 +201,8 @@ public sealed class Plugin : IBarotraumaPlugin
     public void Dispose()
     {
         ClearRound();
+        SpawnBlindBox.BlindBoxRules.Clear();
+        GateBeaconStation.GateBeaconStationPatch.Clear();
         DeepSlotExpanded.SlotRegistry.ClearForReload();
         DDA.AmmoLoading.Plugin.Dispose();
         // DLCMobileBase 已停用（暂时用不到）。

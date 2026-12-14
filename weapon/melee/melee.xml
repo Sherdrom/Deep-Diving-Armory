@@ -40,5 +40,11 @@
       <QualityStat stattype="StrikingPowerMultiplier" value="0.1" />
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
+    <EquipEffects>
+      <Effect source="held" statskey="deep_knife_detect_1" condition="hastalent=deep_talent_all, hasaffliction=m18_smoke" blockedbydeepenemy="true">
+        <Stat stattype="MeleeAttackMultiplier" value="20" />
+        <Stat stattype="MeleeAttackSpeed" value="-0.5" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

@@ -129,14 +129,14 @@ internal static class ResistanceLimitRules
             if (entry.NameAsIdentifier() != EntryElementName) { continue; }
             sawEntry = true;
 
-            string target = entry.Attribute(TargetAttribute)?.Value?.Trim() ?? "";
+            string target = entry.GetAttribute(TargetAttribute)?.Value?.Trim() ?? "";
             if (target.Length == 0)
             {
                 ReportError(prefab, $"<{EntryElementName}> has no {TargetAttribute} attribute.");
                 continue;
             }
 
-            string? limitValue = entry.Attribute(LimitAttribute)?.Value;
+            string? limitValue = entry.GetAttribute(LimitAttribute)?.Value;
             if (!float.TryParse(limitValue, NumberStyles.Float, CultureInfo.InvariantCulture, out float cap)
                 || float.IsNaN(cap) || float.IsInfinity(cap))
             {

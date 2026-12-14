@@ -45,7 +45,7 @@ internal static class BlockContainerInsertionPatch
             "items follow the blockedcontainers attribute of their XML definition; listed containers reject them.");
     }
 
-    private static bool BlockInsertion(ItemContainer __instance, Item? item)
+    private static bool BlockInsertion(ItemContainer __instance, Item? item, ref bool __result)
     {
         if (item is null) { return true; }
         if (!BlockContainerInsertionRules.TryGet(item.Prefab.UintIdentifier, out Identifier[] blocked)) { return true; }
@@ -56,7 +56,11 @@ internal static class BlockContainerInsertionPatch
         Identifier containerId = container.Prefab.Identifier;
         for (int i = 0; i < blocked.Length; i++)
         {
-            if (blocked[i] == containerId) { return false; }
+            if (blocked[i] == containerId)
+            {
+                __result = false;
+                return false;
+            }
         }
         return true;
     }

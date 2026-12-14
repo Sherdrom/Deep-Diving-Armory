@@ -1,0 +1,721 @@
+using System.Globalization;
+using System.Xml.Linq;
+
+namespace AdjustEquipmentStat;
+
+/// <summary>
+/// XML-driven equipment stats. Replaces the category tables of
+/// Lua/Scripts/PeachTechnology/AdjustStatvalue so rules travel with each item prefab.
+///
+/// Item XML schema (one element per item, any number of independent effects):
+/// <code>
+/// &lt;EquipEffects&gt;
+///   &lt;Effect source="weapon" statgroup="deep_plate_debuff" statskey="plate_metal_3"
+///           blockstatgroups="deep_Semi" condition="hastalent=deep_talent_all, crouched" interval="0.9"
+///           blockedbydeepenemy="true"&gt;
+///     &lt;Stat stattype="MovementSpeed" value="-0.15" /&gt;
+///     &lt;Flag name="MoveNormallyWhileDragging" /&gt;
+///     &lt;TalentMarker name="chip_headshot_detect" /&gt;
+///     &lt;Resistance id="burn" multiplier="0.5" source="chip_x" /&gt;
+///     &lt;Affliction id="chip_bodyshot_detect" strength="20" /&gt;
+///   &lt;/Effect&gt;
+/// &lt;/EquipEffects&gt;
+/// </code>
+/// Without the element the item behaves exactly like vanilla. A malformed effect is reported once
+/// and skipped, it never changes stats silently.
+/// <para>
+/// <c>source</c> scopes where the item must be equipped for the effect to apply:
+/// <list type="bullet">
+///   <item><description>omitted: the item itself is worn or held in any equipment slot;</description></item>
+///   <item><description><c>held</c>: the item itself is held in LeftHand or RightHand;</description></item>
+///   <item><description><c>worn</c>: the item itself is worn in a non-hand equipment slot (including Bag and DeepSlotExpanded slots);</description></item>
+///   <item><description><c>weapon</c>: the item is inside a held weapon's own inventory;</description></item>
+///   <item><description><c>wearable</c>: the item is inside a worn non-bag item's own inventory (including DeepSlotExpanded chest rigs/goggles/masks).</description></item>
+/// </list>
+/// </para>
+/// </summary>
+internal enum EffectSource
+{
+    None,
+    Held,
+    Worn,
+    Weapon,
+    Wearable,
+}
+
+internal enum EffectConditionKind
+{
+    Crouched,
+    Inside,
+    VitalityAtMost,
+    VitalityRatioAtMost,
+    SpeedAtLeast,
+    SpeedBelow,
+    HostConditionBelow,
+    HasTalent,
+    HasAffliction,
+    HasItemTag,
+    HostTag,
+    FireMode,
+    Projectile,
+    HostSlotItem,
+}
+
+internal readonly struct ConditionTerm
+{
+    internal readonly EffectConditionKind Kind;
+    internal readonly float FloatValue;
+    internal readonly int IntValue;
+    internal readonly Identifier Identifier;
+    internal readonly Identifier[]? Identifiers;
+
+    internal ConditionTerm(EffectConditionKind kind, float floatValue = 0f, int intValue = 0,
+        Identifier identifier = default, Identifier[]? identifiers = null)
+    {
+        Kind = kind;
+        FloatValue = floatValue;
+        IntValue = intValue;
+        Identifier = identifier;
+        Identifiers = identifiers;
+    }
+}
+
+internal readonly struct StatDelta
+{
+    internal readonly StatTypes Stat;
+    internal readonly float Value;
+
+    internal StatDelta(StatTypes stat, float value)
+    {
+        Stat = stat;
+        Value = value;
+    }
+}
+
+internal readonly struct ResistanceDelta
+{
+    internal readonly TalentResistanceIdentifier Identifier;
+    internal readonly float Multiplier;
+
+    internal ResistanceDelta(TalentResistanceIdentifier identifier, float multiplier)
+    {
+        Identifier = identifier;
+        Multiplier = multiplier;
+    }
+}
+
+internal readonly struct AfflictionDelta
+{
+    internal readonly Identifier Identifier;
+    internal readonly float Strength;
+
+    internal AfflictionDelta(Identifier identifier, float strength)
+    {
+        Identifier = identifier;
+        Strength = strength;
+    }
+}
+
+/// <summary>One parsed &lt;Effect&gt;. Immutable once built, so the cache can be swapped atomically.</summary>
+internal sealed class EffectRule
+{
+    internal readonly EffectSource Source;
+    internal readonly string? StatGroup;
+    internal readonly string? StatsKey;
+    internal readonly string[] BlockedGroups;
+    internal readonly ConditionTerm[] Conditions;
+    internal readonly float Interval;
+    internal readonly bool BlockedByDeepEnemy;
+    internal readonly StatDelta[] Stats;
+    internal readonly AbilityFlags[] Flags;
+    internal readonly Identifier[] TalentMarkers;
+    internal readonly ResistanceDelta[] Resistances;
+    internal readonly AfflictionDelta[] Afflictions;
+
+    internal EffectRule(EffectSource source, string? statGroup, string? statsKey, string[] blockedGroups,
+        ConditionTerm[] conditions, float interval, bool blockedByDeepEnemy,
+        StatDelta[] stats, AbilityFlags[] flags, Identifier[] talentMarkers,
+        ResistanceDelta[] resistances, AfflictionDelta[] afflictions)
+    {
+        Source = source;
+        StatGroup = statGroup;
+        StatsKey = statsKey;
+        BlockedGroups = blockedGroups;
+        Conditions = conditions;
+        Interval = interval;
+        BlockedByDeepEnemy = blockedByDeepEnemy;
+        Stats = stats;
+        Flags = flags;
+        TalentMarkers = talentMarkers;
+        Resistances = resistances;
+        Afflictions = afflictions;
+    }
+
+    internal bool IsDynamic => Conditions.Length > 0;
+}
+
+/// <summary>
+/// Parses the <c>&lt;EquipEffects&gt;</c> element of every item prefab. Replaces the category tables
+/// of the Lua loader (mainItems / subItems / weaponAccessories / heldWeapons), so an item can no
+/// longer be registered twice by mistake and the rules travel with the item itself.
+/// </summary>
+internal static class AdjustEquipmentStatRules
+{
+    private const string LogPrefix = "[AdjustEquipmentStat] ";
+    private const string EffectsElement = "equipeffects";
+    private const string EffectElement = "effect";
+
+    private const string StatGroupAttribute = "statgroup";
+    private const string StatsKeyAttribute = "statskey";
+    private const string SourceAttribute = "source";
+    private const string BlockedGroupsAttribute = "blockstatgroups";
+    private const string ConditionAttribute = "condition";
+    private const string IntervalAttribute = "interval";
+    private const string BlockedByDeepEnemyAttribute = "blockedbydeepenemy";
+
+    private const float DefaultInterval = 0.5f;
+
+    // Swap the whole dictionary instead of mutating it: readers always see a complete rule set.
+    private static Dictionary<uint, EffectRule[]> _rules = new();
+    private static string _lastSignature = string.Empty;
+    private static string _lastInvalidSignature = string.Empty;
+
+    internal static bool HasAny => _rules.Count > 0;
+
+    internal static EffectRule[]? Get(uint prefabId) =>
+        _rules.TryGetValue(prefabId, out EffectRule[]? rules) ? rules : null;
+
+    /// <summary>
+    /// Rebuilds the cache. Called from OnContentLoaded and RoundStarted: content packages loaded after
+    /// ours only exist at round start.
+    /// </summary>
+    /// <param name="contentFinal">
+    /// True once every content package is loaded (round start). Suppresses missing-affliction errors on
+    /// earlier passes where afflictions from later packages do not exist yet.
+    /// </param>
+    internal static void Warm(bool contentFinal = false)
+    {
+        var rules = new Dictionary<uint, EffectRule[]>();
+        var invalid = new List<(ItemPrefab Prefab, string Reason)>();
+        var labels = new List<string>();
+        int effectCount = 0;
+
+        foreach (ItemPrefab prefab in ItemPrefab.Prefabs)
+        {
+            if (prefab is null || prefab.UintIdentifier == 0) { continue; }
+            ContentXElement? element = prefab.ConfigElement;
+            if (element is null) { continue; }
+
+            XElement? container = FindChild(element, EffectsElement);
+            if (container is null) { continue; }
+
+            var parsed = new List<EffectRule>();
+            foreach (XElement effectElement in container.Elements())
+            {
+                if (!effectElement.Name.LocalName.Equals(EffectElement, StringComparison.OrdinalIgnoreCase)) { continue; }
+                if (TryParse(effectElement, contentFinal, out EffectRule? rule, out string reason, out bool deferred))
+                {
+                    parsed.Add(rule!);
+                }
+                else if (!deferred)
+                {
+                    invalid.Add((prefab, reason));
+                }
+            }
+
+            if (parsed.Count == 0) { continue; }
+            rules[prefab.UintIdentifier] = parsed.ToArray();
+            effectCount += parsed.Count;
+            labels.Add($"{prefab.Identifier}x{parsed.Count}");
+        }
+
+        _rules = rules;
+        ReportInvalid(invalid);
+
+        labels.Sort(StringComparer.Ordinal);
+        string signature = string.Join(';', labels);
+        if (signature == _lastSignature) { return; }
+        _lastSignature = signature;
+        DebugConsole.NewMessage(effectCount > 0
+            ? $"{LogPrefix}{rules.Count} item prefab(s) declare {effectCount} equip effect(s)."
+            : $"{LogPrefix}no item declares {EffectsElement}; equipment keeps vanilla stats.");
+    }
+
+    private static bool TryParse(XElement element, bool contentFinal, out EffectRule? rule, out string reason, out bool deferred)
+    {
+        rule = null;
+        reason = string.Empty;
+        deferred = false;
+
+        if (!TryReadSource(element, out EffectSource source, out reason)) { return false; }
+
+        string? statGroup = ReadString(element, StatGroupAttribute);
+        string? statsKey = ReadString(element, StatsKeyAttribute);
+        string[] blockedGroups = ReadList(element, BlockedGroupsAttribute);
+
+        if (!TryReadBool(element, BlockedByDeepEnemyAttribute, out bool blockedByDeepEnemy, out reason)) { return false; }
+
+        float interval = DefaultInterval;
+        XAttribute? intervalAttribute = element.GetAttribute(IntervalAttribute);
+        if (intervalAttribute is not null)
+        {
+            if (!float.TryParse(intervalAttribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out interval) ||
+                !float.IsFinite(interval))
+            {
+                reason = $"\"{IntervalAttribute}\" is \"{intervalAttribute.Value}\", expected a finite number";
+                return false;
+            }
+            if (!(interval > 0f))
+            {
+                reason = $"\"{IntervalAttribute}\" must be positive, got {Format(interval)}";
+                return false;
+            }
+        }
+
+        if (!TryReadConditions(element, out ConditionTerm[] conditions, out reason)) { return false; }
+
+        var stats = new List<StatDelta>();
+        var flags = new List<AbilityFlags>();
+        var markers = new List<Identifier>();
+        var resistances = new List<ResistanceDelta>();
+        var afflictions = new List<AfflictionDelta>();
+
+        foreach (XElement child in element.Elements())
+        {
+            string name = child.Name.LocalName;
+            if (name.Equals("stat", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryParseStat(child, out StatDelta stat, out reason)) { return false; }
+                stats.Add(stat);
+            }
+            else if (name.Equals("flag", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryParseFlag(child, out AbilityFlags flag, out reason)) { return false; }
+                flags.Add(flag);
+            }
+            else if (name.Equals("talentmarker", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryParseIdentifier(child, "name", out Identifier marker, out reason)) { return false; }
+                markers.Add(marker);
+            }
+            else if (name.Equals("resistance", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryParseResistance(child, out ResistanceDelta resistance, out reason)) { return false; }
+                resistances.Add(resistance);
+            }
+            else if (name.Equals("affliction", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryParseAffliction(child, contentFinal, out AfflictionDelta affliction, out reason, out deferred)) { return false; }
+                afflictions.Add(affliction);
+            }
+            else
+            {
+                reason = $"unknown element <{name}>";
+                return false;
+            }
+        }
+
+        if (stats.Count == 0 && flags.Count == 0 && markers.Count == 0 &&
+            resistances.Count == 0 && afflictions.Count == 0)
+        {
+            reason = "declares no stat, flag, talentmarker, resistance or affliction";
+            return false;
+        }
+
+        rule = new EffectRule(source, statGroup, statsKey, blockedGroups, conditions, interval,
+            blockedByDeepEnemy, stats.ToArray(), flags.ToArray(), markers.ToArray(),
+            resistances.ToArray(), afflictions.ToArray());
+        return true;
+    }
+
+    private static bool TryReadSource(XElement element, out EffectSource source, out string reason)
+    {
+        source = EffectSource.None;
+        reason = string.Empty;
+
+        string? raw = ReadString(element, SourceAttribute);
+        if (raw is null) { return true; }
+        if (raw.Equals("held", StringComparison.OrdinalIgnoreCase))
+        {
+            source = EffectSource.Held;
+            return true;
+        }
+        if (raw.Equals("worn", StringComparison.OrdinalIgnoreCase))
+        {
+            source = EffectSource.Worn;
+            return true;
+        }
+        if (raw.Equals("weapon", StringComparison.OrdinalIgnoreCase))
+        {
+            source = EffectSource.Weapon;
+            return true;
+        }
+        if (raw.Equals("wearable", StringComparison.OrdinalIgnoreCase))
+        {
+            source = EffectSource.Wearable;
+            return true;
+        }
+
+        reason = $"\"{SourceAttribute}\" is \"{raw}\", expected held, worn, weapon or wearable";
+        return false;
+    }
+
+    private static bool TryParseStat(XElement element, out StatDelta stat, out string reason)
+    {
+        stat = default;
+        reason = string.Empty;
+
+        string? raw = ReadString(element, "stattype");
+        if (raw is null)
+        {
+            reason = "<Stat> is missing \"stattype\"";
+            return false;
+        }
+        if (!Enum.TryParse(raw, true, out StatTypes statType) || !Enum.IsDefined(statType))
+        {
+            reason = $"\"stattype\" is \"{raw}\", not a StatTypes member";
+            return false;
+        }
+        if (!TryReadFloat(element, "value", out float value, out reason)) { return false; }
+
+        stat = new StatDelta(statType, value);
+        return true;
+    }
+
+    private static bool TryParseFlag(XElement element, out AbilityFlags flag, out string reason)
+    {
+        flag = default;
+        reason = string.Empty;
+
+        string? raw = ReadString(element, "name");
+        if (raw is null)
+        {
+            reason = "<Flag> is missing \"name\"";
+            return false;
+        }
+        if (!Enum.TryParse(raw, true, out flag) || !Enum.IsDefined(flag))
+        {
+            reason = $"\"name\" is \"{raw}\", not an AbilityFlags member";
+            return false;
+        }
+        return true;
+    }
+
+    private static bool TryParseResistance(XElement element, out ResistanceDelta resistance, out string reason)
+    {
+        resistance = default;
+        reason = string.Empty;
+
+        if (!TryParseIdentifier(element, "id", out Identifier id, out reason)) { return false; }
+        if (!TryReadFloat(element, "multiplier", out float multiplier, out reason)) { return false; }
+        if (multiplier < 0f)
+        {
+            reason = $"\"multiplier\" must not be negative, got {Format(multiplier)}";
+            return false;
+        }
+
+        string source = ReadString(element, "source") ?? id.Value;
+        resistance = new ResistanceDelta(new TalentResistanceIdentifier(id, new Identifier(source)), multiplier);
+        return true;
+    }
+
+    private static bool TryParseAffliction(XElement element, bool contentFinal, out AfflictionDelta affliction, out string reason, out bool deferred)
+    {
+        affliction = default;
+        reason = string.Empty;
+        deferred = false;
+
+        if (!TryParseIdentifier(element, "id", out Identifier id, out reason)) { return false; }
+        if (!AfflictionPrefab.Prefabs.ContainsKey(id))
+        {
+            if (!contentFinal)
+            {
+                deferred = true;
+                return false;
+            }
+            reason = $"affliction \"{id}\" does not exist";
+            return false;
+        }
+
+        float strength = 1f;
+        XAttribute? attribute = element.GetAttribute("strength");
+        if (attribute is not null)
+        {
+            if (!float.TryParse(attribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out strength) ||
+                !float.IsFinite(strength) || !(strength > 0f))
+            {
+                reason = $"\"strength\" is \"{attribute.Value}\", expected a positive finite number";
+                return false;
+            }
+        }
+
+        affliction = new AfflictionDelta(id, strength);
+        return true;
+    }
+
+    private static bool TryParseIdentifier(XElement element, string attribute, out Identifier identifier, out string reason)
+    {
+        identifier = Identifier.Empty;
+        reason = string.Empty;
+
+        string? raw = ReadString(element, attribute);
+        if (raw is null)
+        {
+            reason = $"<{element.Name.LocalName}> is missing \"{attribute}\"";
+            return false;
+        }
+        identifier = new Identifier(raw);
+        return true;
+    }
+
+    /// <summary>
+    /// Parses a comma-separated AND list of declarative condition terms. Unknown terms are rejected at
+    /// load time so a typo can never silently keep an effect active.
+    /// </summary>
+    private static bool TryReadConditions(XElement element, out ConditionTerm[] conditions, out string reason)
+    {
+        conditions = Array.Empty<ConditionTerm>();
+        reason = string.Empty;
+
+        string? raw = ReadString(element, ConditionAttribute);
+        if (raw is null) { return true; }
+
+        string[] parts = raw.Split(',');
+        var terms = new List<ConditionTerm>(parts.Length);
+        for (int i = 0; i < parts.Length; i++)
+        {
+            string text = parts[i].Trim();
+            if (text.Length == 0) { continue; }
+            if (!TryParseConditionTerm(text, out ConditionTerm term, out reason))
+            {
+                return false;
+            }
+            terms.Add(term);
+        }
+
+        if (terms.Count == 0)
+        {
+            reason = $"\"{ConditionAttribute}\" is empty";
+            return false;
+        }
+
+        conditions = terms.ToArray();
+        return true;
+    }
+
+    private static bool TryParseConditionTerm(string text, out ConditionTerm term, out string reason)
+    {
+        term = default;
+        reason = string.Empty;
+
+        if (text.Equals("crouched", StringComparison.OrdinalIgnoreCase))
+        {
+            term = new ConditionTerm(EffectConditionKind.Crouched);
+            return true;
+        }
+        if (text.Equals("inside", StringComparison.OrdinalIgnoreCase))
+        {
+            term = new ConditionTerm(EffectConditionKind.Inside);
+            return true;
+        }
+        if (TrySplitFloat(text, "vitalityratio<=", out float ratio))
+        {
+            term = new ConditionTerm(EffectConditionKind.VitalityRatioAtMost, floatValue: ratio);
+            return true;
+        }
+        if (TrySplitFloat(text, "vitality<=", out float vitality))
+        {
+            term = new ConditionTerm(EffectConditionKind.VitalityAtMost, floatValue: vitality);
+            return true;
+        }
+        if (TrySplitFloat(text, "speed>=", out float minSpeed))
+        {
+            term = new ConditionTerm(EffectConditionKind.SpeedAtLeast, floatValue: minSpeed);
+            return true;
+        }
+        if (TrySplitFloat(text, "speed<", out float maxSpeed))
+        {
+            term = new ConditionTerm(EffectConditionKind.SpeedBelow, floatValue: maxSpeed);
+            return true;
+        }
+        if (TrySplitFloat(text, "hostcondition<", out float maxCondition))
+        {
+            term = new ConditionTerm(EffectConditionKind.HostConditionBelow, floatValue: maxCondition);
+            return true;
+        }
+        if (TrySplitInt(text, "firemode=", out int fireMode))
+        {
+            term = new ConditionTerm(EffectConditionKind.FireMode, intValue: fireMode);
+            return true;
+        }
+        if (TrySplitInt(text, "projectile=", out int projectile))
+        {
+            term = new ConditionTerm(EffectConditionKind.Projectile, intValue: projectile);
+            return true;
+        }
+        if (TrySplitString(text, "hastalent=", out string talentList))
+        {
+            string[] talentParts = talentList.Split('|');
+            var ids = new List<Identifier>(talentParts.Length);
+            for (int i = 0; i < talentParts.Length; i++)
+            {
+                string id = talentParts[i].Trim();
+                if (id.Length > 0) { ids.Add(new Identifier(id)); }
+            }
+            if (ids.Count > 0)
+            {
+                term = new ConditionTerm(EffectConditionKind.HasTalent, identifiers: ids.ToArray());
+                return true;
+            }
+        }
+        if (TrySplitString(text, "hasaffliction=", out string afflictionId))
+        {
+            term = new ConditionTerm(EffectConditionKind.HasAffliction, identifier: new Identifier(afflictionId));
+            return true;
+        }
+        if (TrySplitString(text, "hasitemtag=", out string itemTag))
+        {
+            term = new ConditionTerm(EffectConditionKind.HasItemTag, identifier: new Identifier(itemTag));
+            return true;
+        }
+        if (TrySplitString(text, "hosttag=", out string hostTag))
+        {
+            term = new ConditionTerm(EffectConditionKind.HostTag, identifier: new Identifier(hostTag));
+            return true;
+        }
+        if (text.StartsWith("hostslot", StringComparison.OrdinalIgnoreCase))
+        {
+            int eq = text.IndexOf('=');
+            if (eq > 8 &&
+                int.TryParse(text.AsSpan(8, eq - 8), NumberStyles.Integer, CultureInfo.InvariantCulture, out int slotIndex) &&
+                slotIndex >= 0)
+            {
+                string itemId = text[(eq + 1)..].Trim();
+                if (itemId.Length > 0)
+                {
+                    term = new ConditionTerm(EffectConditionKind.HostSlotItem, intValue: slotIndex, identifier: new Identifier(itemId));
+                    return true;
+                }
+            }
+        }
+
+        reason = $"unsupported condition term \"{text}\"";
+        return false;
+    }
+
+    private static bool TrySplitFloat(string text, string prefix, out float value)
+    {
+        value = 0f;
+        if (!text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { return false; }
+        return float.TryParse(text.AsSpan(prefix.Length).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+            && float.IsFinite(value);
+    }
+
+    private static bool TrySplitInt(string text, string prefix, out int value)
+    {
+        value = 0;
+        if (!text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { return false; }
+        return int.TryParse(text.AsSpan(prefix.Length).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+    }
+
+    private static bool TrySplitString(string text, string prefix, out string value)
+    {
+        value = string.Empty;
+        if (!text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { return false; }
+        value = text[prefix.Length..].Trim();
+        return value.Length > 0;
+    }
+
+    private static bool TryReadBool(XElement element, string attribute, out bool value, out string reason)
+    {
+        value = false;
+        reason = string.Empty;
+
+        XAttribute? found = element.GetAttribute(attribute);
+        if (found is null) { return true; }
+        if (bool.TryParse(found.Value.Trim(), out value)) { return true; }
+
+        reason = $"\"{attribute}\" is \"{found.Value}\", expected true or false";
+        return false;
+    }
+
+    private static bool TryReadFloat(XElement element, string attribute, out float value, out string reason)
+    {
+        value = 0f;
+        reason = string.Empty;
+
+        XAttribute? found = element.GetAttribute(attribute);
+        if (found is null)
+        {
+            reason = $"<{element.Name.LocalName}> is missing \"{attribute}\"";
+            return false;
+        }
+        if (float.TryParse(found.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+            float.IsFinite(value))
+        {
+            return true;
+        }
+
+        reason = $"\"{attribute}\" is \"{found.Value}\", expected a finite number";
+        return false;
+    }
+
+    private static string? ReadString(XElement element, string attribute)
+    {
+        XAttribute? found = element.GetAttribute(attribute);
+        string? value = found?.Value.Trim();
+        return string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    private static string[] ReadList(XElement element, string attribute)
+    {
+        string? raw = ReadString(element, attribute);
+        if (raw is null) { return Array.Empty<string>(); }
+
+        string[] parts = raw.Split(',');
+        var list = new List<string>(parts.Length);
+        foreach (string part in parts)
+        {
+            string item = part.Trim();
+            if (item.Length > 0) { list.Add(item); }
+        }
+        return list.ToArray();
+    }
+
+    private static XElement? FindChild(XElement parent, string name)
+    {
+        foreach (XElement child in parent.Elements())
+        {
+            if (child.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase)) { return child; }
+        }
+        return null;
+    }
+
+    private static void ReportInvalid(List<(ItemPrefab Prefab, string Reason)> invalid)
+    {
+        if (invalid.Count == 0)
+        {
+            _lastInvalidSignature = string.Empty;
+            return;
+        }
+
+        var entries = new List<string>(invalid.Count);
+        foreach ((ItemPrefab prefab, string reason) in invalid)
+        {
+            entries.Add($"{prefab.Identifier.Value}: {reason}");
+        }
+        entries.Sort(StringComparer.Ordinal);
+        string signature = string.Join(';', entries);
+        if (signature == _lastInvalidSignature) { return; }
+        _lastInvalidSignature = signature;
+
+        foreach ((ItemPrefab prefab, string reason) in invalid)
+        {
+            DebugConsole.ThrowError(
+                $"{LogPrefix}item \"{prefab.Identifier}\" has an invalid equip effect ({reason}); it is ignored.",
+                contentPackage: prefab.ContentPackage);
+        }
+    }
+
+    private static string Format(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+}

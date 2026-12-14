@@ -23,50 +23,46 @@ internal static class CarriedItemSyncThrottleRules
     /// </summary>
     private static readonly Identifier[] Whitelist = { new("deep_6sh118") };
 
-    private static readonly List<ItemPrefab> WhitelistPrefabs = new();
+    // Swap the whole set instead of mutating it, and store UintIdentifier so no ItemPrefab is rooted.
+    private static HashSet<uint> _whitelist = new();
     private static string _lastWhitelistSignature = string.Empty;
 
     /// <summary>
-    /// Resolves the whitelist to prefab instances so the hot path compares references instead of
-    /// identifiers. Runs after content load and at every round start (a content reload swaps prefabs).
+    /// Resolves the whitelist to prefab numeric ids so the hot path avoids identifier comparisons and
+    /// holds no ItemPrefab references. Runs after content load and at every round start.
     /// </summary>
     internal static void Warm()
     {
-        WhitelistPrefabs.Clear();
+        var whitelist = new HashSet<uint>();
+        var labels = new List<string>(Whitelist.Length);
         for (int i = 0; i < Whitelist.Length; i++)
         {
-            if (ItemPrefab.Prefabs.TryGet(Whitelist[i], out ItemPrefab? prefab) && prefab is not null)
+            if (ItemPrefab.Prefabs.TryGet(Whitelist[i], out ItemPrefab? prefab) && prefab is not null && prefab.UintIdentifier != 0)
             {
-                WhitelistPrefabs.Add(prefab);
+                if (whitelist.Add(prefab.UintIdentifier))
+                {
+                    labels.Add(prefab.Identifier.Value);
+                }
             }
         }
 
-        var labels = new List<string>(WhitelistPrefabs.Count);
-        foreach (ItemPrefab prefab in WhitelistPrefabs) { labels.Add(prefab.Identifier.Value); }
+        _whitelist = whitelist;
         labels.Sort(StringComparer.OrdinalIgnoreCase);
         string signature = string.Join(", ", labels);
         if (signature == _lastWhitelistSignature) { return; }
         _lastWhitelistSignature = signature;
 
-        if (WhitelistPrefabs.Count == 0)
+        if (whitelist.Count == 0)
         {
             DebugConsole.NewMessage(LogPrefix +
                 "no whitelisted container loaded; every container keeps the window throttle.");
             return;
         }
         DebugConsole.NewMessage(LogPrefix +
-            $"{WhitelistPrefabs.Count} container prefab(s) never sync contained items: {signature}");
+            $"{whitelist.Count} container prefab(s) never sync contained items: {signature}");
     }
 
     /// <summary>True when the container prefab is whitelisted (its contents stay where they were put).</summary>
     internal static bool IsWhitelisted(Item container)
-    {
-        if (WhitelistPrefabs.Count == 0) { return false; }
-        ItemPrefab prefab = container.Prefab;
-        for (int i = 0; i < WhitelistPrefabs.Count; i++)
-        {
-            if (ReferenceEquals(prefab, WhitelistPrefabs[i])) { return true; }
-        }
-        return false;
-    }
+        => _whitelist.Count > 0 && _whitelist.Contains(container.Prefab.UintIdentifier);
 }

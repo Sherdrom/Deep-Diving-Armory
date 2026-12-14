@@ -51,8 +51,7 @@ internal static class ResistanceLimitPatch
 
         harmony.Patch(target,
             prefix: new HarmonyMethod(typeof(ResistanceLimitPatch), nameof(OnAttackBegin)),
-            postfix: new HarmonyMethod(typeof(ResistanceLimitPatch), nameof(OnAttackEnd)),
-            finalizer: new HarmonyMethod(typeof(ResistanceLimitPatch), nameof(OnAttackFaulted)));
+            finalizer: new HarmonyMethod(typeof(ResistanceLimitPatch), nameof(OnAttackEnd)));
     }
 
     private static void InstallResistanceCap(Harmony harmony)
@@ -69,10 +68,15 @@ internal static class ResistanceLimitPatch
     }
 
     /// <summary>__instance is the target being attacked.</summary>
-    private static void OnAttackBegin(Character __instance, Character? attacker)
+    private static void OnAttackBegin(Character __instance, Character? attacker, out bool __state)
     {
-        if (!TryGetAttackerLimits(attacker, out ResistanceLimits limits)) { return; }
+        if (!TryGetAttackerLimits(attacker, out ResistanceLimits limits))
+        {
+            __state = false;
+            return;
+        }
 
+        __state = true;
         if (ActiveTargets.TryGetValue(__instance.ID, out ActiveTarget active))
         {
             // Nested attack: keep the outer limits, only deepen the counter.
@@ -85,21 +89,10 @@ internal static class ResistanceLimitPatch
         }
     }
 
-    private static void OnAttackEnd(Character __instance, Character? attacker)
+    /// <summary>Always runs on ApplyAttack exit (normal return or exception), avoiding a second dictionary lookup.</summary>
+    private static Exception? OnAttackEnd(Character __instance, bool __state, Exception? __exception)
     {
-        if (!TryGetAttackerLimits(attacker, out _)) { return; }
-
-        Release(__instance.ID);
-    }
-
-    /// <summary>Keeps the counter balanced when the original throws (postfix is skipped then).</summary>
-    private static Exception? OnAttackFaulted(Character __instance, Character? attacker, Exception? __exception)
-    {
-        if (__exception is not null && TryGetAttackerLimits(attacker, out _))
-        {
-            Release(__instance.ID);
-        }
-
+        if (__state) { Release(__instance.ID); }
         return __exception;
     }
 

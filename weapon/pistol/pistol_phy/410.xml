@@ -106,5 +106,10 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="50" />
+    <EquipEffects>
+      <Effect source="held">
+        <TalentMarker name="deep_shotgun_damgage_balance" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

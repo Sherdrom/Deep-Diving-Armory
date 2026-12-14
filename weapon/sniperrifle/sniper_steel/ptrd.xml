@@ -143,5 +143,24 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="80" />
+    <EquipEffects>
+      <Effect source="held" statskey="deep_sniper_aim_heavy_damage_reduce_1" condition="hastalent=deep_talent_all, vitalityratio&lt;=0.8" blockedbydeepenemy="true">
+        <Stat stattype="AttackMultiplier" value="-0.1" />
+        <Stat stattype="RangedSpreadReduction" value="-0.3" />
+      </Effect>
+      <Effect source="held" statskey="deep_sniper_aim_heavy_damage_reduce_2" condition="hastalent=deep_talent_all, vitalityratio&lt;=0.5" blockedbydeepenemy="true">
+        <Stat stattype="AttackMultiplier" value="-0.1" />
+        <Stat stattype="RangedSpreadReduction" value="-0.3" />
+      </Effect>
+      <Effect source="held" statskey="deep_sniper_aim_heavy_damage_reduce_3" condition="hastalent=deep_talent_all, vitalityratio&lt;=0.2" blockedbydeepenemy="true">
+        <Stat stattype="AttackMultiplier" value="-0.1" />
+        <Stat stattype="RangedSpreadReduction" value="-0.3" />
+      </Effect>
+      <Effect source="held" statskey="deep_upgrade_sniper" condition="hosttag=deep_upgrade_tool_steel_tit_confirm" interval="0.25">
+        <Stat stattype="RangedAttackMultiplier" value="0.3" />
+        <Stat stattype="RangedAttackSpeed" value="0.1" />
+        <Stat stattype="RangedSpreadReduction" value="0.5" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

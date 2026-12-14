@@ -170,5 +170,22 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="80" />
+    <EquipEffects>
+      <Effect source="held" statskey="deep_machinegun_crouch" condition="hastalent=deep_talent_all, crouched" blockedbydeepenemy="true">
+        <Stat stattype="RangedSpreadReduction" value="0.7" />
+      </Effect>
+      <Effect source="held" blockedbydeepenemy="true">
+        <TalentMarker name="deep_machinegunner_light_detect" />
+      </Effect>
+      <Effect source="held" statgroup="deep_Semi" statskey="deep_Semi" condition="firemode=1" interval="0.9">
+        <Stat stattype="RangedAttackMultiplier" value="0.3" />
+        <Stat stattype="RangedSpreadReduction" value="0.7" />
+      </Effect>
+      <Effect source="held" statskey="deep_upgrade_machinegun" condition="hosttag=deep_upgrade_tool_steel_tit_confirm" interval="0.25">
+        <Stat stattype="RangedAttackMultiplier" value="0.3" />
+        <Stat stattype="RangedAttackSpeed" value="0.1" />
+        <Stat stattype="RangedSpreadReduction" value="0.5" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

@@ -21,6 +21,14 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="vertical_grip" blockedbydeepenemy="true">
+        <Stat stattype="FlowResistance" value="1" />
+        <Stat stattype="WeaponsSkillBonus" value="5" />
+        <Stat stattype="WalkingSpeed" value="-0.1" />
+        <Resistance id="stun" multiplier="0.7" source="vertical_grip" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="vertical_grips_short" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_grip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -43,6 +51,13 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="vertical_grip_short" blockedbydeepenemy="true">
+        <Stat stattype="FlowResistance" value="0.5" />
+        <Stat stattype="WeaponsSkillBonus" value="10" />
+        <Resistance id="stun" multiplier="0.8" source="vertical_grip_short" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="vertical_grips_hollow_out" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_grip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -65,6 +80,14 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="vertical_grips_hollow_out" blockedbydeepenemy="true">
+        <Stat stattype="WeaponsSkillGainSpeed" value="1" />
+        <Stat stattype="WeaponsSkillBonus" value="15" />
+        <Stat stattype="ExperienceGainMultiplier" value="0.3" />
+        <Resistance id="stun" multiplier="0.9" source="vertical_grips_hollow_out" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="cqr_grips" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_grip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -87,6 +110,13 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="cqr_grips" condition="inside" interval="0.9" blockedbydeepenemy="true">
+        <Stat stattype="WalkingSpeed" value="0.1" />
+        <Stat stattype="WeaponsSkillBonus" value="10" />
+        <Resistance id="stun" multiplier="0.2" source="cqr_grips" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="oblique_grips" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_grip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -109,6 +139,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="oblique_grips" condition="hostcondition&lt;1" interval="0.9" blockedbydeepenemy="true">
+        <Stat stattype="WalkingSpeed" value="0.2" />
+        <Resistance id="stun" multiplier="0.5" source="oblique_grips" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="corner_grip" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_grip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -131,6 +167,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="corner_grip" blockedbydeepenemy="true">
+        <Stat stattype="WalkingSpeed" value="0.15" />
+        <Stat stattype="WeaponsSkillBonus" value="25" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_ar15_handle_rear_sight_grip" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_grip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -281,6 +323,13 @@
       </Button>
     </CustomInterface>
     <Wearable slots="Any,Head" armorvalue="0" msg="ItemMsgPickUpSelect"></Wearable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="deep_laser_1" blockedbydeepenemy="true">
+        <Stat stattype="RangedSpreadReduction" value="0.1" />
+        <Stat stattype="WeaponsSkillBonus" value="10" />
+        <Stat stattype="TeamAttackMultiplier" value="-0.5" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="focusingflashlight_p" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,flashlight,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.12" impactsoundtag="impact_metal_light" hideinmenus="true">
     <InventoryIcon texture="%ModDir%/weapon/sight/accessory.png" sourcerect="48,575,112,51" />
@@ -412,6 +461,13 @@
       </Button>
     </CustomInterface>
     <Wearable slots="Any,Head" armorvalue="0" msg="ItemMsgPickUpSelect"></Wearable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="deep_laser_1" blockedbydeepenemy="true">
+        <Stat stattype="RangedSpreadReduction" value="0.1" />
+        <Stat stattype="WeaponsSkillBonus" value="10" />
+        <Stat stattype="TeamAttackMultiplier" value="-0.5" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="spreadflashlight_p" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,flashlight,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.12" impactsoundtag="impact_metal_light" hideinmenus="true">
     <InventoryIcon texture="%ModDir%/weapon/sight/accessory.png" sourcerect="47,630,112,60" />
@@ -503,6 +559,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" blockedbydeepenemy="true" statskey="chip_first_aid">
+        <Stat stattype="MovementSpeed" value="0.1" />
+        <Flag name="MoveNormallyWhileDragging" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_rapid_receiver" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -519,6 +581,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" blockedbydeepenemy="true" statskey="chip_rapid_receiver">
+        <Stat stattype="RangedAttackSpeed" value="0.15" />
+        <Stat stattype="RangedSpreadReduction" value="-0.3" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_unstable_gunpowder" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -535,6 +603,11 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" blockedbydeepenemy="true" statskey="chip_unstable_gunpowder">
+        <Stat stattype="RangedAttackMultiplier" value="0.2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_improved_barrel" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -554,6 +627,11 @@
         <Conditional Condition="gt 1" />
       </StatusEffect>
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" blockedbydeepenemy="true" statskey="improved_barrel">
+        <Stat stattype="RangedSpreadReduction" value="0.2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_oc_gun" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -570,6 +648,13 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" blockedbydeepenemy="true" statskey="chip_oc_gun">
+        <Stat stattype="RangedSpreadReduction" value="-0.8" />
+        <Stat stattype="RangedAttackMultiplier" value="0.3" />
+        <Stat stattype="RangedAttackSpeed" value="0.3" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_headshot" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -586,6 +671,11 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon">
+        <TalentMarker name="chip_headshot_detect" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_bodyshot" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip,deep_accessory" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light" setactive="true" adjustpenetration="0.1">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -602,6 +692,11 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon">
+        <Affliction id="chip_bodyshot_detect" strength="20" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="extended_barrel" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_muzzle,deep_muzzle_long,deep_muzzle_no_mute_long" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -627,6 +722,18 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
       <!-- 有长枪口件时，极大增加枪口距离-->
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="extended_barrel" blockedbydeepenemy="true">
+        <Stat stattype="RangedSpreadReduction" value="0.3" />
+        <Stat stattype="RangedAttackMultiplier" value="0.2" />
+        <Stat stattype="RangedAttackSpeed" value="-0.15" />
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+      </Effect>
+      <Effect source="weapon">
+        <Affliction id="deep_muzzle_long_detect" strength="2" />
+        <Affliction id="deep_muzzle_none_detect" strength="2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_flash_hider" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_muzzle_short,deep_muzzle_no_mute" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -651,6 +758,17 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
       <!-- 有短枪口件时，略微增加枪口距离-->
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="flash_hider" condition="speed&gt;=1" interval="0.9" blockedbydeepenemy="true">
+        <Stat stattype="RangedSpreadReduction" value="0.1" />
+        <Stat stattype="RangedAttackMultiplier" value="0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="10" />
+      </Effect>
+      <Effect source="weapon">
+        <Affliction id="deep_muzzle_short_detect" strength="2" />
+        <Affliction id="deep_muzzle_none_detect" strength="2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_compensator" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_muzzle_short,deep_muzzle_no_mute" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -675,6 +793,18 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
       <!-- 有短枪口件时，略微增加枪口距离-->
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="deep_compensator" condition="speed&lt;1" interval="0.9" blockedbydeepenemy="true">
+        <Stat stattype="MaximumHealthMultiplier" value="0.25" />
+        <Stat stattype="RangedSpreadReduction" value="0.1" />
+        <Stat stattype="RangedAttackMultiplier" value="0.1" />
+        <Stat stattype="WeaponsSkillBonus" value="10" />
+      </Effect>
+      <Effect source="weapon">
+        <Affliction id="deep_muzzle_short_detect" strength="2" />
+        <Affliction id="deep_muzzle_none_detect" strength="2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_muzzle_brake" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_muzzle_short,deep_muzzle_no_mute" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -699,6 +829,16 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
       <!-- 有短枪口件时，略微增加枪口距离-->
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="deep_muzzle_brake" blockedbydeepenemy="true">
+        <Stat stattype="RangedSpreadReduction" value="0.3" />
+        <Stat stattype="WeaponsSkillBonus" value="20" />
+      </Effect>
+      <Effect source="weapon">
+        <Affliction id="deep_muzzle_short_detect" strength="2" />
+        <Affliction id="deep_muzzle_none_detect" strength="2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_muffler" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_muzzle,deep_muzzle_long,deep_muzzle_mute" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.1" impactsoundtag="impact_metal_light">
     <Price baseprice="900" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
@@ -723,6 +863,18 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
       <!-- 有长枪口件时，极大增加枪口距离-->
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="deep_muffler" blockedbydeepenemy="true">
+        <Stat stattype="SoundRangeMultiplier" value="-0.8" />
+        <Stat stattype="RangedSpreadReduction" value="0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="-15" />
+        <TalentMarker name="deep_muffler" />
+      </Effect>
+      <Effect source="weapon">
+        <Affliction id="deep_muzzle_long_detect" strength="2" />
+        <Affliction id="deep_muzzle_none_detect" strength="2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="shotgun_ammo_bag" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,shotgun_ammo_bag" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.07" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="1" spawnprobability="0.02" />
@@ -758,6 +910,12 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory.png" sourcerect="709,711,131,124" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Stat stattype="MovementSpeed" value="0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="20" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_heavy_armor" subcategory="deep_chip_armor" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip_armor" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -773,6 +931,13 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory.png" sourcerect="845,714,129,123" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Stat stattype="MovementSpeed" value="-0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="-20" />
+        <Affliction id="chip_heavy_armor" strength="1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_strengthening_of_limbs" subcategory="deep_chip_armor" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip_armor" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -788,6 +953,11 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory.png" sourcerect="710,581,129,123" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Affliction id="chip_strengthening_of_limbs" strength="1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_emergency_defibrillation" subcategory="deep_chip_armor" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_chip_armor" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -803,6 +973,11 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory.png" sourcerect="843,579,128,123" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <TalentMarker name="chip_emergency_defibrillation_detect" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_cqb" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -818,6 +993,13 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory_head.png" sourcerect="16,195,104,103" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Stat stattype="MovementSpeed" value="0.2" />
+        <Stat stattype="AttackMultiplier" value="0.1" />
+        <Resistance id="stun" multiplier="0.75" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_frogman" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -833,6 +1015,11 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory_head.png" sourcerect="496,198,104,103" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <TalentMarker name="chip_frogman_1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_marksman" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -848,6 +1035,14 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory_head.png" sourcerect="145,195,104,103" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Stat stattype="AttackMultiplier" value="0.5" />
+        <Stat stattype="RangedSpreadReduction" value="0.5" />
+        <Stat stattype="RangedAttackSpeed" value="-0.2" />
+        <TalentMarker name="deep_chip_marksman_1" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_commando" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -863,6 +1058,15 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory_head.png" sourcerect="264,196,104,103" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Stat stattype="MovementSpeed" value="0.2" />
+        <Stat stattype="RangedSpreadReduction" value="-0.5" />
+        <TalentMarker name="deep_commando_1" />
+        <Resistance id="stun" multiplier="0.75" />
+        <Resistance id="damage" multiplier="0.75" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_heavy_defender" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -878,6 +1082,13 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory_head.png" sourcerect="608,197,104,103" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable" blockstatgroups="deep_plate_debuff">
+        <Stat stattype="AttackMultiplier" value="-0.3" />
+        <Stat stattype="RangedAttackSpeed" value="-0.3" />
+        <TalentMarker name="deep_chip_heavy_defender" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_blaster" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -893,6 +1104,13 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory_head.png" sourcerect="712,197,104,103" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Stat stattype="ExplosionDamageMultiplier" value="0.5" />
+        <Stat stattype="ExplosionRadiusMultiplier" value="0.2" />
+        <Affliction id="deep_chip_blaster" strength="2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_machinegunner" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -908,6 +1126,11 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory_head.png" sourcerect="816,197,104,103" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Affliction id="deep_machinegunner_detect" strength="2" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_striker" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -923,6 +1146,16 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory_head.png" sourcerect="917,197,104,103" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Stat stattype="RangedSpreadReduction" value="-0.3" />
+        <Stat stattype="RangedAttackSpeed" value="-0.2" />
+        <Stat stattype="WalkingSpeed" value="0.2" />
+        <TalentMarker name="deep_chip_striker" />
+        <Resistance id="damage" multiplier="0.75" />
+        <Resistance id="stun" multiplier="0.75" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="chip_doc" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -937,6 +1170,15 @@
     <Sprite texture="%ModDir%/weapon/sight/accessory_head.png" sourcerect="381,196,103,103" depth="0.45" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <EquipEffects>
+      <Effect source="wearable">
+        <Stat stattype="MedicalSkillOverride" value="60" />
+        <Stat stattype="WeaponsSkillOverride" value="60" />
+        <Stat stattype="MovementSpeed" value="0.2" />
+        <Stat stattype="DebuffDurationMultiplier" value="0.5" />
+        <Flag name="MoveNormallyWhileDragging" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_laser" setactive="true" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,red_laser" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.11" impactsoundtag="impact_metal_light">
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" minamount="1" maxamount="2" spawnprobability="0.02" />
@@ -964,6 +1206,13 @@
         </StatusEffect>
       </Button>
     </CustomInterface>
+    <EquipEffects>
+      <Effect source="weapon" statskey="deep_laser_1" blockedbydeepenemy="true">
+        <Stat stattype="RangedSpreadReduction" value="0.1" />
+        <Stat stattype="WeaponsSkillBonus" value="10" />
+        <Stat stattype="TeamAttackMultiplier" value="-0.5" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_laser_R" setactive="true" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,red_laser" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.11" impactsoundtag="impact_metal_light">
     <Deconstruct time="5">
@@ -985,6 +1234,13 @@
         </StatusEffect>
       </Button>
     </CustomInterface>
+    <EquipEffects>
+      <Effect source="weapon" statskey="deep_laser_1" blockedbydeepenemy="true">
+        <Stat stattype="RangedSpreadReduction" value="0.1" />
+        <Stat stattype="WeaponsSkillBonus" value="10" />
+        <Stat stattype="TeamAttackMultiplier" value="-0.5" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_18c_buttstock" category="Weapon" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_accessory,deep_18c_stock" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" subcategory="accessory" scale="0.4" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -1000,5 +1256,12 @@
     <Body width="130" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <EquipEffects>
+      <Effect source="weapon" statskey="deep_18c_buttstock">
+        <Stat stattype="WalkingSpeed" value="-0.1" />
+        <Stat stattype="RangedSpreadReduction" value="0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="10" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

@@ -194,5 +194,13 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="100" />
+    <EquipEffects>
+      <Effect source="held" statskey="deep_machinegun_crouch" condition="hastalent=deep_talent_all, crouched" blockedbydeepenemy="true">
+        <Stat stattype="RangedSpreadReduction" value="0.7" />
+      </Effect>
+      <Effect source="held" blockedbydeepenemy="true">
+        <TalentMarker name="deep_machinegunner_heavy_detect" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

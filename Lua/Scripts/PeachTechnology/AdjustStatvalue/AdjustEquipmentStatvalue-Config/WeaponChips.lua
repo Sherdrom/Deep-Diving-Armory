@@ -1,46 +1,9 @@
-return {
-    -- chip_friendly_fire：友伤缩放改由物品 XML 的 friendlydamagemultiplier 决定，
-    -- 由 C# NoFriendlyDamage 模块只对"装着该芯片的枪射出的子弹"生效，此处不再写标记
-    -- （旧标记会让持有芯片的人给友军治疗时也被清零）。
-    -- chip_gun_in_water：水中衰减改由子弹的 DamageFallOffAll.inwatermultiplier 决定，
-    -- 芯片本身由 C# DamageFallOff 模块直接读武器容器判定（免除 inwatermultiplier），此处不写标记。
-    ["chip_first_aid"] = {
-        blockedByEnemyResistance = true,
-        statsKey = "chip_first_aid",
-        stats = { { statType = "MovementSpeed", value = 0.1 } },
-        flags = { "MoveNormallyWhileDragging" },
-    },
-    ["chip_rapid_receiver"] = {
-        blockedByEnemyResistance = true,
-        statsKey = "chip_rapid_receiver",
-        stats = {
-            { statType = "RangedAttackSpeed", value = 0.15 },
-            { statType = "RangedSpreadReduction", value = -0.3 },
-        },
-    },
-    ["chip_unstable_gunpowder"] = {
-        blockedByEnemyResistance = true,
-        statsKey = "chip_unstable_gunpowder",
-        stats = { { statType = "RangedAttackMultiplier", value = 0.2 } },
-    },
-    ["chip_improved_barrel"] = {
-        blockedByEnemyResistance = true,
-        statsKey = "improved_barrel",
-        stats = { { statType = "RangedSpreadReduction", value = 0.2 } },
-    },
-    ["chip_oc_gun"] = {
-        blockedByEnemyResistance = true,
-        statsKey = "chip_oc_gun",
-        stats = {
-            { statType = "RangedSpreadReduction", value = -0.8 },
-            { statType = "RangedAttackMultiplier", value = 0.3 },
-            { statType = "RangedAttackSpeed", value = 0.3 },
-        },
-    },
-    ["chip_headshot"] = {
-        talentMarkers = { "chip_headshot_detect" },
-    },
-    ["chip_bodyshot"] = {
-        affliction = { id = "chip_bodyshot_detect", strength = 20 },
-    },
-}
+-- Weapon chips migrated to item XML: every effect now lives in <EquipEffects> on the chip item
+-- (weapon/sight/accessory.xml) and is applied by the C# AdjustEquipmentStat module.
+-- Do not add chip entries here again: they would be applied a second time.
+--
+-- chip_friendly_fire: friendly fire scaling is the friendlydamagemultiplier item attribute,
+-- handled by the C# NoFriendlyDamage module (a legacy marker also zeroed friendly healing).
+-- chip_gun_in_water: the in-water multiplier is the inwatermultiplier ammo attribute, and the
+-- C# DamageFallOff module reads the chip directly from the held weapon's container.
+return {}

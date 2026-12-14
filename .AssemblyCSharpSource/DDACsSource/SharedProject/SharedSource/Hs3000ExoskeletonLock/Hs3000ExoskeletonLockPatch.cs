@@ -50,15 +50,21 @@ internal static class Hs3000ExoskeletonLockPatch
     }
 
     /// <summary>False rejects the insertion (= Lua's PreventExecution + return false).</summary>
-    private static bool RequireExoskeleton(CharacterInventory __instance, Item? item, int i)
+    private static bool RequireExoskeleton(CharacterInventory __instance, Item? item, int i, ref bool __result)
     {
         if (item is null || item.Removed) { return true; }
         if (!Hs3000ExoskeletonLockRule.IsLockedItem(item.Prefab.Identifier)) { return true; }
         if (!__instance.IsHandSlot(i)) { return true; }
 
-        return __instance.Owner is Character owner
+        if (__instance.Owner is Character owner
             && !owner.Removed
-            && Hs3000ExoskeletonLockRule.WearsUnlockItem(owner);
+            && Hs3000ExoskeletonLockRule.WearsUnlockItem(owner))
+        {
+            return true;
+        }
+
+        __result = false;
+        return false;
     }
 
     private static void DropWhenExoskeletonRemoved(CharacterInventory __instance, Item? item)
@@ -71,6 +77,8 @@ internal static class Hs3000ExoskeletonLockPatch
         if (GameMain.IsMultiplayer) { return; }
 #endif
         if (__instance.Owner is not Character owner) { return; }
+        // Removing a spare exoskeleton from a pocket/hand must not drop HS-3000 while one is still worn.
+        if (Hs3000ExoskeletonLockRule.WearsUnlockItem(owner)) { return; }
 
         DropLockedItemsInHands(owner);
     }

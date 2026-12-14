@@ -84,7 +84,7 @@ internal static class NoInjuryShakingPatch
     private static void Refresh(Character character, CharacterState state, double now)
     {
         InjuryImmunity immunity = InjuryImmunity.None;
-        if (character.CharacterHealth is { } health)
+        if (NoInjuryShakingRules.HasAny && character.CharacterHealth is { } health)
         {
             foreach (Affliction affliction in health.GetAllAfflictions())
             {

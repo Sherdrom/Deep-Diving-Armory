@@ -26,6 +26,12 @@
         <sound file="%ModDir%/jobgear/sound/armor_de.ogg" range="2000.0" loop="false" volume="1" />
       </StatusEffect>
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_plate_composite_7" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_composite,composite_repair_tool_40" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -52,6 +58,12 @@
         <sound file="%ModDir%/jobgear/sound/armor_de.ogg" range="2000.0" loop="false" volume="1" />
       </StatusEffect>
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_plate_composite_8" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_composite,composite_repair_tool_50" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -80,6 +92,12 @@
         <sound file="%ModDir%/jobgear/sound/armor_de.ogg" range="2000.0" loop="false" volume="1" />
       </StatusEffect>
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_plate_composite_9" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_composite,deep_travel_light_torso,composite_repair_tool_66" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -108,6 +126,12 @@
         <sound file="%ModDir%/jobgear/sound/armor_de.ogg" range="2000.0" loop="false" volume="1" />
       </StatusEffect>
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+      </Effect>
+    </EquipEffects>
   </Item>
   <Item name="" identifier="deep_plate_composite_10" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_composite,deep_travel_light_torso,composite_repair_tool_100,legend_supply_create_16" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -136,5 +160,11 @@
         <sound file="%ModDir%/jobgear/sound/armor_de.ogg" range="2000.0" loop="false" volume="1" />
       </StatusEffect>
     </Holdable>
+    <EquipEffects>
+      <Effect source="wearable" statgroup="deep_plate_debuff">
+        <Stat stattype="MovementSpeed" value="-0.2" />
+        <Stat stattype="WeaponsSkillBonus" value="-10" />
+      </Effect>
+    </EquipEffects>
   </Item>
 </Items>

@@ -36,10 +36,13 @@ internal static class NoCollisionHoldablePatch
     }
 
     /// <summary>False skips vanilla and reports "no collision"; true lets vanilla decide.</summary>
-    private static bool IgnoreCharacters(Holdable __instance, Fixture other)
+    private static bool IgnoreCharacters(Holdable __instance, Fixture other, ref bool __result)
     {
         ItemPrefab? prefab = __instance.Item?.Prefab;
         if (prefab is null || !NoCollisionHoldableRules.IsEnabled(prefab.UintIdentifier)) { return true; }
-        return other?.Body?.UserData is not Character;
+        if (other?.Body?.UserData is not Character) { return true; }
+
+        __result = false;
+        return false;
     }
 }
