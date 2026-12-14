@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Items>
   <Item name="" identifier="deep_plate_ceramic_arm_4" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm,deep_plate_ceramic_arm,ceramic_repair_tool_22" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -18,6 +18,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-10" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="ceramic" level="4" ricochetchance="0.15" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
   <Item name="" identifier="deep_plate_ceramic_arm_5" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm,deep_plate_ceramic_arm,ceramic_repair_tool_25" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -37,6 +38,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-10" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="ceramic" level="5" ricochetchance="0.2" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
   <Item name="" identifier="deep_plate_ceramic_arm_6" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm,deep_plate_ceramic_arm,ceramic_repair_tool_28_5" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -57,6 +59,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-10" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="ceramic" level="6" ricochetchance="0.25" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
   <Item name="" identifier="deep_plate_ceramic_arm_7" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm,deep_plate_ceramic_arm,ceramic_repair_tool_33" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -78,6 +81,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-10" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="ceramic" level="7" ricochetchance="0.3" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
   <Item name="" identifier="deep_plate_ceramic_arm_8" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm,deep_plate_ceramic_arm,ceramic_repair_tool_40" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -101,6 +105,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-10" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="ceramic" level="8" ricochetchance="0.35" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
   <Item name="" identifier="deep_plate_ceramic_arm_9" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm,deep_plate_ceramic_arm,deep_travel_light_arm,ceramic_repair_tool_50" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -123,5 +128,6 @@
         <Stat stattype="WeaponsSkillBonus" value="-10" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="ceramic" level="9" ricochetchance="0.4" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
 </Items>

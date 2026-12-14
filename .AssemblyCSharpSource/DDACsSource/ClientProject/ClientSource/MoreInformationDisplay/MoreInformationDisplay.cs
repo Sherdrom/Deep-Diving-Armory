@@ -787,13 +787,20 @@ namespace MoreInformationDisplay
         private static Dictionary<string, Dictionary<string, string>> armorConfigs;
         private static bool armorConfigsLoaded;
 
-        // 深潜护甲配置信息（VCE 护甲系统以物品 identifier 作为配置键）
+        // 深潜护甲配置信息：优先直读原生 C# DeepArmorRules（O(1) 零磁盘解析），兼容外部未迁移的 armorconfigs.lua
         internal static string BuildArmorConfigInfo(Item item)
-            => BuildArmorConfigInfoById(item.Prefab.Identifier.Value);
+        {
+            if (global::DeepArmor.DeepArmorRules.TryGet(item.Prefab.UintIdentifier, out var rule))
+                return FormatDeepArmorRule(rule);
+            return BuildArmorConfigInfoById(item.Prefab.Identifier.Value);
+        }
 
         // prefab 版本：加工台配方没有物品实例，直接用 identifier 查配置
         internal static string BuildArmorConfigInfoById(string identifier)
         {
+            if (global::DeepArmor.DeepArmorRules.TryGet(new Identifier(identifier), out var rule))
+                return FormatDeepArmorRule(rule);
+
             EnsureArmorConfigsLoaded();
             if (armorConfigs == null ||
                 !armorConfigs.TryGetValue(identifier, out var fields)) return "";
@@ -825,6 +832,26 @@ namespace MoreInformationDisplay
             if (fields.TryGetValue("enablecorrection", out var enable) && enable == "true" &&
                 fields.TryGetValue("correctionaffliction", out var affliction) && !affliction.IsNullOrWhiteSpace())
                 sb.AppendLine($"‖color:gui.red‖未击穿施加的伤害: {Patch_WearableTooltip.ResolveAfflictionName(new Identifier(affliction))}‖color:end‖");
+
+            return sb.ToString().TrimEnd();
+        }
+
+        private static string FormatDeepArmorRule(global::DeepArmor.DeepArmorRule rule)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine($"防护等级: {rule.Level}");
+
+            if (rule.RicochetChance > 0f)
+            {
+                int crushLevel = rule.Level + rule.ForcePenOverride;
+                sb.AppendLine($"跳弹率: {rule.RicochetChance * 100f:F0}%    ‖color:gui.red‖会被≥{crushLevel}穿的子弹碾压，无视跳弹率‖color:end‖");
+            }
+
+            sb.AppendLine($"子弹击穿后效: {rule.AfterEffectMultiplier:F2}    ‖color:gui.green‖越低越好‖color:end‖");
+            sb.AppendLine($"子弹未击穿伤害系数: {rule.CorrectionMultiplier:F2}    ‖color:gui.green‖越低越好‖color:end‖");
+
+            if (rule.EnableCorrection && !rule.CorrectionAfflictionId.IsEmpty)
+                sb.AppendLine($"‖color:gui.red‖未击穿施加的伤害: {Patch_WearableTooltip.ResolveAfflictionName(rule.CorrectionAfflictionId)}‖color:end‖");
 
             return sb.ToString().TrimEnd();
         }

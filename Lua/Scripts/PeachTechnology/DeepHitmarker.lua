@@ -1,3 +1,9 @@
+-- 已重写并迁移至 C# 插件：
+--   SharedProject/SharedSource/DeepHitmarker/HitmarkerSync.cs
+--   ClientProject/ClientSource/DeepHitmarker/HitmarkerHud.cs
+-- 本脚本保留作历史参考，不再执行。
+do return end
+
 local HIT_HINT_SIZE = 10
 local KILL_HINT_SIZE = 30
 local CROSSHAIR_DISTANCE = 12

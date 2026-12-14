@@ -1,3 +1,9 @@
+-- 已完整移植并重构为 C# 原生插件（SharedProject/SharedSource/ClaymoreAutoArm/）：
+--   - 触发阵营/范围/耐久/周期改由 <Item autoarmmode/autoarmwidth/autoarmheight/autoarmcondition/autoarminterval> 驱动；
+--   - 未布置（全在容器/背包内）零角色扫描 + 宽相包围盒与阵营掩码预裁剪 + 零分配缓冲。
+-- 此文件保留作历史参考，不再执行。
+do return end
+
 -- DeepClaymoreAutoArm: 阔剑地雷敌近自动布防
 --
 -- 功能:

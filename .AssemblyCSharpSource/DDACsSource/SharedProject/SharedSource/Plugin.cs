@@ -1,6 +1,6 @@
 namespace DeepDivingArmory;
 
-internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice }
+internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet }
 
 public sealed class Plugin : IBarotraumaPlugin
 {
@@ -18,7 +18,8 @@ public sealed class Plugin : IBarotraumaPlugin
         var components = PluginServiceProvider.GetService<IItemComponentRegistrar>();
         components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading),
             typeof(global::LimbDamageMultiplier.LimbDamageMultiplier), typeof(global::DamageFallOff.DamageFallOffAll),
-            typeof(global::AdjustEquipmentStat.EquipEffects));
+            typeof(global::AdjustEquipmentStat.EquipEffects), typeof(global::ConditionTransfer.ConditionTransfer),
+            typeof(global::SpinningBarrels.SpinningBarrels), typeof(global::DeepArmor.DeepArmor));
         Network.RegisterNetworkHeaders<NetworkHeader>();
         // DLCMobileBase 已停用（暂时用不到）：源码目录在 SharedProject.projitems 中排除编译，恢复时两处一起改。
         // DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
@@ -51,16 +52,32 @@ public sealed class Plugin : IBarotraumaPlugin
         BlockContainerInsertion.BlockContainerInsertionPatch.Install(patches.GetHarmony());
         // Ported from Lua/Scripts/PeachTechnology/SpawnBlindBox.lua (the Lua side is disabled).
         SpawnBlindBox.BlindBoxPatch.Install(patches.GetHarmony());
-        // Weapon chips moved from AdjustEquipmentStatvalue's Lua config to the <EquipEffects> item XML.
+        // Ported from Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua (the Lua side is disabled).
         AdjustEquipmentStat.AdjustEquipmentStatPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/PeachTechnology/DeepClaymoreAutoArm.lua (the Lua side is disabled).
+        ClaymoreAutoArm.ClaymoreAutoArmPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua (the Lua side is disabled).
+        ConditionTransfer.ConditionTransferPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua (the Lua side is disabled).
+        EnemyBattleBehavior.EnemyBattleBehaviorPatch.Install(patches.GetHarmony());
+        // Ported and redesigned from Lua/Scripts/PeachTechnology/KillNotification.lua (the Lua side is disabled).
+        KillNotification.KillNotificationSync.Install(patches.GetHarmony());
+        // Ported and rewritten from Lua/Scripts/PeachTechnology/DeepHitmarker.lua (the Lua side is disabled).
+        DeepHitmarker.HitmarkerSync.Install(patches.GetHarmony());
+        // Ported and optimized from Lua/Scripts/AliceTechnology/armorMain.lua (the Lua side is disabled).
+        DeepArmor.DeepArmorPatch.Install(patches.GetHarmony());
         AvoidMissionConflicts.AvoidMissionConflictsPatch.Install(patches.GetHarmony());
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(patches.GetHarmony());
         BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(patches.GetHarmony());
         BlockOutpostClaim.BlockOutpostClaimPatch.Install(patches.GetHarmony());
         // WreckEnemyPatrol polls a 1 s report tick, like the Lua think hook it replaces.
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(WreckEnemyPatrol.WreckEnemyPatrolPatch.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(ClaymoreAutoArm.ClaymoreAutoArmPatch.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(ConditionTransfer.ConditionTransferPatch.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(EnemyBattleBehavior.EnemyBattleBehaviorPatch.Update);
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::KillNotification.KillNotificationHud.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerUI.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerServer.Update);
         hooks.RegisterHook<PluginHandleEscapeKeyDelegate>(RecyclerMerchant.RecyclerUI.HandleEscape);
@@ -68,12 +85,18 @@ public sealed class Plugin : IBarotraumaPlugin
         PluginSettings.Register(Package, PluginServiceProvider.GetService<ISettingsService>());
         DeepVisionPatch.DeepVisionPatch.RegisterActions(PluginServiceProvider.GetService<IStatusEffectService>());
         ThermalVisablePatch.ThermalVisablePatch.Register();
+        AdjustEquipmentStat.AdjustEquipmentStatPatch.RegisterNetwork();
+        global::KillNotification.KillNotificationSync.RegisterNetwork();
+        global::DeepHitmarker.HitmarkerSync.RegisterNetwork();
+        global::DeepArmor.DeepArmorPatch.RegisterNetwork();
+        global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.Install(patches.GetHarmony());
         WeaponSyncFix.WeaponUseFeedback.Register();
 #else
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(EntitySpawnerBudget.Plugin.OnUpdate);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerServer.Update);
         RecyclerMerchant.RecyclerServer.Init();
         hooks.RegisterHook<PluginClientJoinedRoundDelegate>(ThermalVisablePatch.ThermalVisablePatch.SyncClient);
+        hooks.RegisterHook<PluginClientJoinedRoundDelegate>(AdjustEquipmentStat.AdjustEquipmentStatPatch.SyncLegacyToClient);
 #endif
     }
 
@@ -120,6 +143,14 @@ public sealed class Plugin : IBarotraumaPlugin
         HeadShotMultiplier.HeadShotMultiplierRule.Warm();
         // Rebuild the EquipEffects table (equipment stats declared on item XML elements).
         AdjustEquipmentStat.AdjustEquipmentStatRules.Warm();
+        ClaymoreAutoArm.ClaymoreAutoArmRules.Warm();
+        ConditionTransfer.ConditionTransferRules.Warm();
+        EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
+        DeepArmor.DeepArmorRules.Warm();
+#if CLIENT
+        global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
+        global::SpinningBarrels.SpinningBarrels.Warm();
+#endif
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
         DDA.AmmoLoading.Plugin.PatchWeapons(patches.GetHarmony());
@@ -158,6 +189,17 @@ public sealed class Plugin : IBarotraumaPlugin
         BlockContainerInsertion.BlockContainerInsertionRules.Warm();
         SpawnBlindBox.BlindBoxRules.Warm();
         AdjustEquipmentStat.AdjustEquipmentStatRules.Warm(contentFinal: true);
+        ClaymoreAutoArm.ClaymoreAutoArmRules.Warm();
+        ClaymoreAutoArm.ClaymoreAutoArmPatch.OnRoundStarted();
+        ConditionTransfer.ConditionTransferRules.Warm();
+        ConditionTransfer.ConditionTransferPatch.OnRoundStarted();
+        EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
+        DeepArmor.DeepArmorRules.Warm(contentFinal: true);
+#if CLIENT
+        global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
+        global::SpinningBarrels.SpinningBarrels.Warm();
+#endif
+        EnemyBattleBehavior.EnemyBattleBehaviorPatch.OnRoundStarted();
         HeadShotMultiplier.HeadShotMultiplierRule.Warm();
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
@@ -181,6 +223,11 @@ public sealed class Plugin : IBarotraumaPlugin
         CarriedItemSyncThrottle.CarriedItemSyncThrottlePatch.Clear();
         WreckEnemyPatrol.WreckEnemyPatrolPatch.Clear();
         AdjustEquipmentStat.AdjustEquipmentStatPatch.Clear();
+        ClaymoreAutoArm.ClaymoreAutoArmPatch.Clear();
+        ConditionTransfer.ConditionTransferPatch.Clear();
+        EnemyBattleBehavior.EnemyBattleBehaviorPatch.Clear();
+        global::KillNotification.KillNotificationSync.ClearRound();
+        global::DeepHitmarker.HitmarkerSync.ClearRound();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();
 #if CLIENT
@@ -190,6 +237,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DDA.AmmoLoading.ManualMagazineLoading.ResetClient();
         ThermalVisablePatch.ThermalVisablePatch.ClearRound();
         global::MissionEnemyRadar.EnemyRadar.Clear();
+        global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.ClearRound();
         RecyclerMerchant.RecyclerUI.ClearRound();
         RecyclerMerchant.RecyclerServer.ClearRound();
 #else
@@ -203,6 +251,10 @@ public sealed class Plugin : IBarotraumaPlugin
         ClearRound();
         SpawnBlindBox.BlindBoxRules.Clear();
         GateBeaconStation.GateBeaconStationPatch.Clear();
+        ClaymoreAutoArm.ClaymoreAutoArmRules.Clear();
+        ConditionTransfer.ConditionTransferRules.Clear();
+        EnemyBattleBehavior.EnemyBattleBehaviorRules.Clear();
+        DeepArmor.DeepArmorRules.Clear();
         DeepSlotExpanded.SlotRegistry.ClearForReload();
         DDA.AmmoLoading.Plugin.Dispose();
         // DLCMobileBase 已停用（暂时用不到）。
@@ -212,6 +264,12 @@ public sealed class Plugin : IBarotraumaPlugin
         PluginSettings.Clear();
         DeepLaser.DeepLaser.DisposeGraphics();
         DeepVisionPatch.DeepVisionPatch.DisposeTextures();
+        global::KillNotification.KillNotificationHud.DisposeGraphics();
+        global::DeepHitmarker.HitmarkerHud.DisposeGraphics();
+        global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.Clear();
+        global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Clear();
+        global::SpinningBarrels.SpinningBarrels.DisposeGraphics();
+        global::DeepArmor.DeepArmorPatch.DisposeGraphics();
 #endif
     }
 }

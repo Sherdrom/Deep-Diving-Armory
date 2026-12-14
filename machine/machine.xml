@@ -190,7 +190,7 @@
     </ItemContainer>
   </Item>
 
-  <Item name="" identifier="deep_plate_repairtable" subcategory="deep_machine" category="Machine" linkable="false" damagedbyexplosions="true" tags="deep_condition_transfer,donttakeitems,dontsellitems" explosiondamagemultiplier="0.2" scale="0.25" CanFlipX="false">
+  <Item name="" identifier="deep_plate_repairtable" subcategory="deep_machine" category="Machine" linkable="false" damagedbyexplosions="true" tags="deep_condition_transfer,donttakeitems,dontsellitems" explosiondamagemultiplier="0.2" scale="0.25" CanFlipX="false" conditiontransfer="true">
     <Fabricate suitablefabricators="fabricator" requiredtime="10">
       <RequiredSkill identifier="electrical" level="20" />
       <RequiredSkill identifier="mechanical" level="30" />

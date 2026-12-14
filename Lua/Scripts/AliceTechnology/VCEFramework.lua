@@ -1,3 +1,6 @@
+-- 已由原生 C# 插件 DeepArmor 替代，本脚本不再执行。
+do return end
+
 -- VCE Legacy 护甲框架命名空间引导(移植自 VCE Legacy)。
 -- VCE.Path 指向深潜目录, 跳弹音效等资源随深潜分发, 不再依赖 VCE Legacy 模组。
 -- 注意: 本模组已内置该框架, 启用深潜时应停用 VCE Legacy,

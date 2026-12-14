@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Items>
   <Item name="" identifier="6b47" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Upgrade gameversion="0.9.6.0" scale="0.325" />
@@ -653,6 +653,7 @@
 				</Containable>
 			</SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="4" ricochetchance="0.4" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.1" protectionarea="Head" />
   </Item>
   <Item name="" identifier="deep_helmet_striker" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Price baseprice="750" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -781,6 +782,7 @@
 				</Containable>
 			</SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="6" ricochetchance="0.5" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.1" protectionarea="Head" />
   </Item>
   <Item name="" identifier="deep_helmet_heavy_trooper" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Upgrade gameversion="0.9.6.0" scale="0.325" />
@@ -1000,6 +1002,7 @@
 				</Containable>
 			</SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="5" ricochetchance="0.4" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.1" protectionarea="Head" />
   </Item>
   <Item name="" identifier="deep_helmet_sledge_hammer" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Upgrade gameversion="0.9.6.0" scale="0.325" />
@@ -1219,6 +1222,7 @@
 				</Containable>
 			</SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="7" ricochetchance="0.7" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.1" protectionarea="Head" />
   </Item>
   <Item name="" identifier="deep_fast_helmet_black" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Upgrade gameversion="0.9.6.0" scale="0.325" />
@@ -1437,7 +1441,7 @@
 			</SubContainer>
     </ItemContainer>
   </Item>
-  <Item name="" identifier="deep_fast_helmet_ghost_origin" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
+  <Item name="" identifier="deep_fast_helmet_ghost_origin" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325" footstepvolumemult="2.2" footsteprangemult="3.2" selffootstepvolumemult="1.0" footstepdoorpenetration="0.4" footsteppriority="20">
     <Price baseprice="800" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
       <Price storeidentifier="merchantoutpost" multiplier="1" />
       <Price storeidentifier="merchantcity" multiplier="1" />
@@ -1646,7 +1650,7 @@
       </SubContainer>
     </ItemContainer>
   </Item>
-  <Item name="" identifier="deep_fast_helmet_ghost" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
+  <Item name="" identifier="deep_fast_helmet_ghost" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325" footstepvolumemult="2.2" footsteprangemult="3.2" selffootstepvolumemult="1.0" footstepdoorpenetration="0.4" footsteppriority="10">
     <Price baseprice="1000" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
       <Price storeidentifier="merchantoutpost" multiplier="1" />
       <Price storeidentifier="merchantcity" multiplier="1" />
@@ -1762,6 +1766,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="5" ricochetchance="0.5" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.1" protectionarea="Head" />
   </Item>
   <Item name="" identifier="deep_altyn" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible,ObstructVision,ObstructVision_45" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Price baseprice="1500" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1918,6 +1923,7 @@
 				</Containable>
 			</SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="7" ricochetchance="0.7" aftereffectmultiplier="0.5" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.05" ishelmet="true" protectionarea="Head" />
   </Item>
   <Item name="" identifier="deep_maska" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible,ObstructVision,ObstructVision_30" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Price baseprice="1800" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -2074,6 +2080,7 @@
 				</Containable>
 			</SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="7" ricochetchance="0.8" aftereffectmultiplier="0.4" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.05" ishelmet="true" protectionarea="Head" />
   </Item>
   <Item name="" identifier="deep_kiver_m" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Price baseprice="600" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -2211,6 +2218,7 @@
 				</Containable>
 			</SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="4" ricochetchance="0.5" aftereffectmultiplier="0.6" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.05" protectionarea="Head" />
   </Item>
   <Item name="" identifier="deep_Fearless_Vanguard" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Price baseprice="900" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -2349,6 +2357,7 @@
 				</Containable>
 			</SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="6" ricochetchance="0.6" aftereffectmultiplier="0.5" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.05" protectionarea="Head" />
   </Item>
   <Item name="" identifier="deep_zsh_1_2_m" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Price baseprice="700" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -2487,6 +2496,7 @@
 				</Containable>
 			</SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="5" ricochetchance="0.5" aftereffectmultiplier="0.6" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_headshot_deadly" correctionmultiplier="0.05" protectionarea="Head" />
   </Item>
   <Item name="" identifier="steel_helmet" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
     <Upgrade gameversion="0.9.6.0" scale="0.325" />

@@ -6847,6 +6847,8 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
   <dda.ammoloader.dragorder>Drag the name to reorder</dda.ammoloader.dragorder>
   <deep-diving-armory.missionenemyradar.displayname>Show Last Remaining Enemies in Combat Zone</deep-diving-armory.missionenemyradar.displayname>
   <deep-diving-armory.missionenemyradar.tooltip>When 2 or fewer enemies remain in the combat zone, indicate their positions.</deep-diving-armory.missionenemyradar.tooltip>
+  <deep-diving-armory.deephitmarker.displayname>Tactical Hitmarker</deep-diving-armory.deephitmarker.displayname>
+  <deep-diving-armory.deephitmarker.tooltip>Display tactical crosshair feedback for hits, headshots, armor blocks/ricochets, and kills.</deep-diving-armory.deephitmarker.tooltip>
   <deep-recycler.title>Recycling Specialist</deep-recycler.title>
   <deep-recycler.unlock.prompt>Spend 1 SSD to unlock the equipment recycling service?</deep-recycler.unlock.prompt>
   <deep-recycler.unlock.denied>Sorry, you do not have enough SSDs.</deep-recycler.unlock.denied>

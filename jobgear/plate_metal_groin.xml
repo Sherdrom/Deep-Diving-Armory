@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Items>
   <Item name="" identifier="deep_plate_metal_groin_4" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -19,6 +19,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-10" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="metal" level="4" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_5" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -39,6 +40,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-15" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="metal" level="5" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_6" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -60,6 +62,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-20" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="metal" level="6" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_7" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -82,6 +85,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-25" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="metal" level="7" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_8" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -105,6 +109,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-30" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="metal" level="8" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_9" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin,deep_travel_light" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -127,5 +132,6 @@
         <Stat stattype="WeaponsSkillBonus" value="-35" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="metal" level="9" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
   </Item>
 </Items>

@@ -1,3 +1,10 @@
+-- 已完整移植并重构为 C# 原生插件（SharedProject/SharedSource/EnemyBattleBehavior/）：
+--   - 职业规则改由 <Job> XML 属性驱动（attackdistancelimit/canreport/forceoffensive/spotenemiesinterval/nocrouch 等）；
+--   - 指令伤病改由 <Affliction aiorder/aiforceorder> 事件驱动（零全服定时轮询）；
+--   - 手雷逃离改由 <Item aifleerange/aifleethreshold> 增量追踪；后脑勺视野与随机换武器同步迁移并零分配优化。
+-- 此文件保留作历史参考，不再执行。
+do return end
+
 if not SERVER and Game.IsMultiplayer then return end
 
 local AH = AfflictionHelper

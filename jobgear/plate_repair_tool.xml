@@ -54,6 +54,16 @@
         <Remove />
       </StatusEffect>
     </Holdable>
+    <ConditionTransfer>
+      <Transfer target="ceramic_repair_tool_22" gain="100" drain="22" full="100" />
+      <Transfer target="ceramic_repair_tool_25" gain="100" drain="25" full="100" />
+      <Transfer target="ceramic_repair_tool_28_5" gain="100" drain="28.5" full="100" />
+      <Transfer target="ceramic_repair_tool_33" gain="100" drain="33" full="100" />
+      <Transfer target="ceramic_repair_tool_40" gain="100" drain="40" full="100" />
+      <Transfer target="ceramic_repair_tool_50" gain="100" drain="50" full="100" />
+      <Transfer target="ceramic_repair_tool_66" gain="100" drain="66" full="100" />
+      <Transfer target="ceramic_repair_tool_100" gain="100" drain="100" full="100" />
+    </ConditionTransfer>
   </Item>
   <Item name="" identifier="deep_plate_repair_tool_composite" subcategory="deep_tac" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_repair_tool" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -72,5 +82,13 @@
         <Remove />
       </StatusEffect>
     </Holdable>
+    <ConditionTransfer>
+      <Transfer target="composite_repair_tool_28_5" gain="100" drain="28.5" full="100" />
+      <Transfer target="composite_repair_tool_33" gain="100" drain="33" full="100" />
+      <Transfer target="composite_repair_tool_40" gain="100" drain="40" full="100" />
+      <Transfer target="composite_repair_tool_50" gain="100" drain="50" full="100" />
+      <Transfer target="composite_repair_tool_66" gain="100" drain="66" full="100" />
+      <Transfer target="composite_repair_tool_100" gain="100" drain="100" full="100" />
+    </ConditionTransfer>
   </Item>
 </Items>

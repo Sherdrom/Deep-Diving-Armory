@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Items>
   <Item name="" identifier="deep_plate_composite_groin_6" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin,deep_plate_composite_groin,composite_repair_tool_28_5" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -19,6 +19,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-15" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="composite" level="6" aftereffectmultiplier="0.5" maxhits="80" maxcondition="100" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.05" />
   </Item>
   <Item name="" identifier="deep_plate_composite_groin_7" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin,deep_plate_composite_groin,composite_repair_tool_33" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -39,6 +40,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-15" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="composite" level="7" aftereffectmultiplier="0.45" maxhits="80" maxcondition="100" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.05" />
   </Item>
   <Item name="" identifier="deep_plate_composite_groin_8" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin,deep_plate_composite_groin,composite_repair_tool_40" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -61,6 +63,7 @@
         <Stat stattype="WeaponsSkillBonus" value="-15" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="composite" level="8" aftereffectmultiplier="0.4" maxhits="80" maxcondition="100" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.05" />
   </Item>
   <Item name="" identifier="deep_plate_composite_groin_9" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin,deep_plate_composite_groin,composite_repair_tool_50" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -83,5 +86,6 @@
         <Stat stattype="WeaponsSkillBonus" value="-15" />
       </Effect>
     </EquipEffects>
+    <DeepArmor type="composite" level="9" aftereffectmultiplier="0.35" maxhits="80" maxcondition="100" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.05" />
   </Item>
 </Items>

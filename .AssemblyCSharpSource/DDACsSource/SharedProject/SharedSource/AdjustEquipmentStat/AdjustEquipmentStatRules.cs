@@ -152,6 +152,22 @@ internal sealed class EffectRule
     }
 
     internal bool IsDynamic => Conditions.Length > 0;
+
+    /// <summary>Creates a legacy-affliction copy (unscoped by slot, optionally keeping character conditions).</summary>
+    internal EffectRule AsLegacy(bool keepConditions) =>
+        new(
+            source: EffectSource.None,
+            statGroup: StatGroup,
+            statsKey: StatsKey,
+            blockedGroups: BlockedGroups,
+            conditions: keepConditions ? Conditions : Array.Empty<ConditionTerm>(),
+            interval: Interval,
+            blockedByDeepEnemy: BlockedByDeepEnemy,
+            stats: Stats,
+            flags: Flags,
+            talentMarkers: TalentMarkers,
+            resistances: Resistances,
+            afflictions: Afflictions);
 }
 
 /// <summary>
@@ -175,15 +191,21 @@ internal static class AdjustEquipmentStatRules
 
     private const float DefaultInterval = 0.5f;
 
-    // Swap the whole dictionary instead of mutating it: readers always see a complete rule set.
+    // Swap the whole dictionaries instead of mutating them: readers always see a complete rule set.
     private static Dictionary<uint, EffectRule[]> _rules = new();
+    private static Dictionary<Identifier, EffectRule[]> _legacyRules = new();
     private static string _lastSignature = string.Empty;
     private static string _lastInvalidSignature = string.Empty;
 
     internal static bool HasAny => _rules.Count > 0;
+    internal static bool HasLegacyRules => _legacyRules.Count > 0;
+    internal static int LegacyCount => _legacyRules.Count;
 
     internal static EffectRule[]? Get(uint prefabId) =>
         _rules.TryGetValue(prefabId, out EffectRule[]? rules) ? rules : null;
+
+    internal static bool TryGetLegacy(Identifier afflictionId, out EffectRule[] rules) =>
+        _legacyRules.TryGetValue(afflictionId, out rules!);
 
     /// <summary>
     /// Rebuilds the cache. Called from OnContentLoaded and RoundStarted: content packages loaded after
@@ -196,6 +218,7 @@ internal static class AdjustEquipmentStatRules
     internal static void Warm(bool contentFinal = false)
     {
         var rules = new Dictionary<uint, EffectRule[]>();
+        var byItemId = new Dictionary<string, EffectRule[]>(StringComparer.OrdinalIgnoreCase);
         var invalid = new List<(ItemPrefab Prefab, string Reason)>();
         var labels = new List<string>();
         int effectCount = 0;
@@ -224,20 +247,37 @@ internal static class AdjustEquipmentStatRules
             }
 
             if (parsed.Count == 0) { continue; }
-            rules[prefab.UintIdentifier] = parsed.ToArray();
-            effectCount += parsed.Count;
-            labels.Add($"{prefab.Identifier}x{parsed.Count}");
+            EffectRule[] ruleArray = parsed.ToArray();
+            rules[prefab.UintIdentifier] = ruleArray;
+            byItemId[prefab.Identifier.Value] = ruleArray;
+            effectCount += ruleArray.Length;
+            labels.Add($"{prefab.Identifier}x{ruleArray.Length}");
         }
 
+        // Optional external DLC chip fallback: if installed without <EquipEffects> XML, still honor it.
+        if (ItemPrefab.Prefabs.TryGet(AdjustEquipmentStatLegacy.TenStarGeneralId, out ItemPrefab? dlcPrefab) &&
+            dlcPrefab is not null && dlcPrefab.UintIdentifier != 0 &&
+            !rules.ContainsKey(dlcPrefab.UintIdentifier))
+        {
+            EffectRule[] fallback = [AdjustEquipmentStatLegacy.TenStarGeneralRule];
+            rules[dlcPrefab.UintIdentifier] = fallback;
+            byItemId[dlcPrefab.Identifier.Value] = fallback;
+            effectCount += 1;
+            labels.Add($"{dlcPrefab.Identifier}x1");
+        }
+
+        Dictionary<Identifier, EffectRule[]> legacyRules = AdjustEquipmentStatLegacy.Build(byItemId);
+
         _rules = rules;
+        _legacyRules = legacyRules;
         ReportInvalid(invalid);
 
         labels.Sort(StringComparer.Ordinal);
-        string signature = string.Join(';', labels);
+        string signature = $"{string.Join(';', labels)}|legacy={legacyRules.Count}";
         if (signature == _lastSignature) { return; }
         _lastSignature = signature;
         DebugConsole.NewMessage(effectCount > 0
-            ? $"{LogPrefix}{rules.Count} item prefab(s) declare {effectCount} equip effect(s)."
+            ? $"{LogPrefix}{rules.Count} item prefab(s) declare {effectCount} equip effect(s) ({legacyRules.Count} legacy affliction(s))."
             : $"{LogPrefix}no item declares {EffectsElement}; equipment keeps vanilla stats.");
     }
 

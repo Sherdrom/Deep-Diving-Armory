@@ -605,6 +605,9 @@ adjustpenetration="0"
 | `blockedcontainers` | `<Item>` 元素本身 | 容器物品 identifier 逗号列表（大小写不敏感，可写多个别名） | 该物品无法放入列表内任意容器的物品栏（即便原版容量/Containable 允许）；不写 = 不受限 | `BlockContainerInsertion` |
 | `<BlindBox>` / `<Prize>` | `<ItemSet>` 内 / `<BlindBox>` 内 | `rolls`（抽取次数，默认 1）/ `weight`（相对权重，默认 1） | NPC 出生时按权重抽奖，每抽选一个 `<Prize>`，并把其中的 `<Item>` 按原版 itemset 语义生成；空 `<Prize>` = 空奖；不写 = 原版 itemset 行为 | `SpawnBlindBox` |
 | `<EquipEffects>` / `<Effect>` | `<Item>` 下 / `<EquipEffects>` 内 | 见 §19.1：`source` / `statgroup` / `statskey` / `blockstatgroups` / `condition` / `interval` / `blockedbydeepenemy` | 物品被穿戴或装进手持武器时，按效果改角色属性（Stat / Flag / TalentMarker / Resistance / Affliction）；不写 = 原版属性 | `AdjustEquipmentStat` |
+| `footstepvolumemult` / `footsteprangemult` / `selffootstepvolumemult` / `footstepdoorpenetration` / `footsteppriority` | `<Item>` 元素本身（耳机 / 战术头盔等穿戴装备） | 见 §23.1 | 纯客户端：本地玩家佩戴该装备时放大他人人类脚步声的音量与可闻范围、可选缩放自身脚步音量，并在直线距离 `p * range` 内解除门后闷音 | `HeadsetFootstepAmplifier` |
+| `<SpinningBarrels>` | `<Item>` 下的子元素（已注册原生 `ItemComponent` + 客户端 `IDrawableComponent`） | 见 §24.1：`texture` / `sourcerect` / `origin` / `barrelcount` / `muzzleattop` / `pivot` / `spindistance` / `depthdelta` / `maxspinspeed` / `spinupaccel` / `spindownaccel` / `triggertimeout` | 纯客户端：手持武器伪 3D 旋转枪管，扣扳机升速、松手惯性停转；零 Harmony 补丁、走原版视锥剔除与深度直传 | `SpinningBarrels` |
+| `<DeepArmor>` | `<Item>` 下的子元素（已注册空宿主 `ItemComponent`，加 `Deep` 前缀避免与 VCE 本体冲突） | 见 §25.1：`type` / `level` / `ricochetchance` / `forcepenoverride` / `aftereffectmultiplier` / `penresistance` / `ignoredamage` / `maxhits` / `maxcondition` / `enablecorrection` / `correctionaffliction` / `correctionmultiplier` / `isplatecarrier` / `ishelmet` / `clamppen` / `protectionarea` / `targetidentifiers` / `playsound` / `ricochetsound` / `soundrange` | 权威端防弹护甲系统（跳弹、穿深等级、插板耐久、钝击修正、客户端共享跳弹音效与 `DeepHitmarker` 直连）；不写 = 原版护甲 | `DeepArmor` |
 
 ## 11. 肢体伤害倍率：`<LimbDamageMultiplier>` / `<LimbDamage>`
 
@@ -1146,7 +1149,7 @@ adjustpenetration="0"
 
 ## 19. 装备属性：`<EquipEffects>` / `<Effect>`
 
-实现模块：`SharedProject/SharedSource/AdjustEquipmentStat/`（`EquipEffects.cs` 空宿主组件、`AdjustEquipmentStatRules.cs` 解析与缓存、`AdjustEquipmentStatPatch.cs` 生命周期）。已完整替代 `Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua` 全部本包及赞助包分类配置（共 **276 件物品 / 419 条 `<Effect>`**；仅可选外部 DLC 物品 `deep_ten_star_general_assist_upgrading` 与旧存档 `LegacyAfflictions` 兼容表留在 Lua）。
+实现模块：`SharedProject/SharedSource/AdjustEquipmentStat/`（`EquipEffects.cs` 空宿主组件、`AdjustEquipmentStatRules.cs` 解析与缓存、`AdjustEquipmentStatLegacy.cs` 旧伤病派生与外部 DLC 兜底、`AdjustEquipmentStatPatch.cs` 生命周期与联机同步）。已**完全替代并停用** `Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua`（`init.lua` 已注释，脚本顶部已加 `do return end`），涵盖全部 **276 件物品 / 419 条 `<Effect>`**、无阵营原生属性抵消、115 条旧存档伤病兼容（含联机同步）、客户端 VCE/Gunsmith 前置检测及可选外部 DLC 兜底。
 
 ### 19.1 元素与属性
 
@@ -1170,21 +1173,206 @@ adjustpenetration="0"
 
 - 无 `<EquipEffects>` 的物品完全走原版，不产生任何补丁开销；已注册空宿主组件 `EquipEffects : ItemComponent`，生成物品时不会报组件缺失。
 - 解析失败（未知 `stattype`/`flag`、非法/非有限数值、未知子元素、不支持的 `condition`）→ `DebugConsole.ThrowError`，该条效果不生效，绝不静默改数值；错误按签名去重，跨包 `<Affliction>` 缺失延迟到 `RoundStarted`（`contentFinal: true`）再报错。
-- 生命周期钩子：`Item.Equip` / `Item.Unequip` + `CharacterInventory.PutItem`（非 `Any` 槽）/ `CharacterInventory.RemoveItem` + `ItemContainer.OnItemContained` / `OnItemRemoved`，完整覆盖穿戴、丢弃、拖拽移出与联机同步；按 `Item` 实例去重，双手武器不会被重复计算；遍历 `CharacterInventory.SlotTypes` 自动覆盖 `DeepSlotExpanded` 的 `chestrig`/`goggles`/`mask` 自定义槽。
+- 生命周期钩子：`Item.Equip` / `Item.Unequip` + `CharacterInventory.PutItem`（非 `Any` 槽）/ `CharacterInventory.RemoveItem` + `ItemContainer.OnItemContained` / `OnItemRemoved` + `Character.set_TeamID` + `CharacterHealth.AddLimbAffliction`，完整覆盖穿戴、丢弃、拖拽移出、阵营切换、旧伤病触发与联机同步；按 `Item` 实例去重，双手武器不会被重复计算；遍历 `CharacterInventory.SlotTypes` 自动覆盖 `DeepSlotExpanded` 的 `chestrig`/`goggles`/`mask` 自定义槽。
 - 重算模型为「门控与动态条件筛选 → 仅对生效项收集 `blockstatgroups` → 汇总目标值并按真 Diff 增量更新」，动态检查结果未变时零写入、无浮点漂移；死亡自动撤销，复活自动恢复；`ChangeStat` 等均为角色本地状态，双端各自计算，与原 Lua 一致。
+- **`TeamID == None` 门控与原生属性抵消**：当角色（含 `Character.Info?.TeamID`）为 `CharacterTeamType.None` 时，跳过所有 `<EquipEffects>` 与旧伤病效果，调用 `Character.OnWearablesChanged()` 并对已穿戴/手持 DDA 物品的原生 `Wearable.WearableStatValues`、`Wearable.SkillModifiers`（映射至 `Electrical/Helm/Mechanical/Medical/WeaponsSkillBonus`）与 `Holdable.HoldableStatValues` 施加等量取反 `ChangeStat`；阵营恢复后自动撤回抵消并恢复自定义效果。
+- **旧存档 Affliction 兼容（115 条）与联机同步**：`AdjustEquipmentStatLegacy.Build()` 从已解析的 XML 规则自动派生 115 条旧伤病映射（单一数据源，XML 改数值旧伤病同步生效）；权威端（服务端/单机）拦截 `CharacterHealth.AddLimbAffliction`，命中后激活 1.25 s 超时窗口并在服务端通过 `NetworkHeader.LegacyEquipEffect` 广播给客户端（中途加入玩家由 `PluginClientJoinedRoundDelegate` 补发全量快照）。
+- **客户端缺失前置检测（`#if CLIENT`）**：本地控制角色装备/手持 DDA 物品时，若带 `gun` 标签却缺失 `RangedWeapon` 与 `SwitchableRangedWeapon`，或带 `deep_gunsmith` 标签却缺失 `GunsmithData`，弹出非堆叠的 `GUIMessageBox` 提示安装 VCE / GunsmithFramework。
+- **可选外部 DLC 兜底**：若外部加载了 `deep_ten_star_general_assist_upgrading` 且其 XML 未声明 `<EquipEffects>`，自动为其注册 `Wearable` 槽位的 `SkillGainSpeed +10` 与 `TalentMarker`。
 
 ### 19.3 已迁移物品（2026-12-14）
 
 - **全量迁移（276 件物品 / 419 条 `<Effect>`，覆盖 DDA 主包 + Supporter-Pack 共 137 个 XML 文件）**：
   - 武器芯片（7）、握把（7）、瞄具与激光（13）、枪口件（5）、下挂件（4）、扩容弹匣/弹鼓（37）
-  - 护甲升级（4）、神经调整与友军指示器（10）、辅助升级（15，外部可选 DLC `deep_ten_star_general_assist_upgrading` 保留在 `AssistUpgrades.lua`）
+  - 护甲升级（4）、神经调整与友军指示器（10）、辅助升级（15；可选外部 DLC `deep_ten_star_general_assist_upgrading` 由 C# 兜底自动注册）
   - 全部钢/陶瓷/复合插板（54，`statgroup="deep_plate_debuff"`，受 `chip_heavy_defender` 的 `blockstatgroups` 屏蔽）
   - 背负重武器（4，`source="worn"`）与全部手持武器本体/连发模式/下挂霰弹/钛钢升级效果（115，`source="held"`）
-- Lua 侧 10 个已迁移分类文件均已清空为 `return {}`（`MainItems.lua` 移除 4 条背负武器数值）；旧存档兼容表通过 `LegacyProfiles.lua` + `LegacyAfflictions.lua` 无损保留（`legacy=115`）。
+- Lua 侧 `AdjustEquipmentStatvalue.lua` 已完全停用（`init.lua` 注释 + 顶部 `do return end`），旧配置目录保留作历史参考。
 
 验收（2026-12-14，无头专服，seed `fsAznqol`/`qEhe8YdD`）：
 - 启动日志 `[AdjustEquipmentStat] 7 item prefab(s) declare 7 equip effect(s).`；无 invalid 行；`legacy=115`、芯片在 Lua 配置中计数 0。
 - assistant（ID 2662）+ `deep_FN57`（ID 2795）装右手，基线 `RangedSpreadReduction=0`；`spawn_item{chip_rapid_receiver, containerEntityId:2795}` 后 1 s 读到 `-0.3000…` 与 `RangedAttackSpeed +0.1500…`；移除芯片后下一帧回到 0。
 - 作用域反证：把枪放进背包槽后再插芯片，两项属性均保持 0（背包内武器不是 weapon host）。
 - 已知细节：撤销在下一个 `Character.Update` 帧生效（不是同帧同步），对玩家无感。
+- 全量迁移与 Lua 退役验收（2026-12-14，无头专服 Dugong，seed `wmIpp6vm`）：
+  - 启动日志：`OnContentLoaded` 输出 `257 item prefab(s) declare 382 equip effect(s) (114 legacy affliction(s))`，`RoundStarted` 补齐 Supporter-Pack 后输出 `276 item prefab(s) declare 419 equip effect(s) (115 legacy affliction(s))`；`AdjustEquipmentStatvalue` Lua 零输出、全流程零插件报错。
+  - `TeamID == None` 原生抵消与门控：角色（ID 3125）穿戴 `deep_Obsidian`（原生 `MovementSpeed -0.2`、`SkillModifiers.weapons -20`）并装入 `deep_plate_metal_6`（`<EquipEffects>` `MovementSpeed -0.3`、`WeaponsSkillBonus -30`）；`Team1` 下 `MovementSpeed = -0.5 / WeaponsSkillBonus = -30 / weapons = 0`；切换为 `CharacterTeamType.None` 后变为 `MovementSpeed = 0 / WeaponsSkillBonus = +20 / weapons = 21.57`（插板屏蔽且原生双项抵消）；切回 `Team1` 后完整恢复 `-0.5 / -30 / 0`。
+  - 旧存档伤病兼容：纯净角色（ID 3141）施加 `deep_plate_metal_6_debuff` 后 2 帧激活 `MovementSpeed = -0.3 / WeaponsSkillBonus = -30`，超过 1.25 s 无刷新后自动归零 `0 / 0`。
 
+
+## 20. 敌我识别地雷近距触发：`autoarmmode` 系列属性
+
+实现模块：`SharedProject/SharedSource/ClaymoreAutoArm/`（`ClaymoreAutoArmRules.cs`、`ClaymoreAutoArmPatch.cs`）。已完全替代并停用 `Lua/Scripts/PeachTechnology/DeepClaymoreAutoArm.lua`（`init.lua` 已注释，脚本顶部已加 `do return end`）。
+
+### 20.1 属性
+
+| 属性名 | 位置 | 取值 | 缺省 | 语义 |
+|---|---|---|---|---|
+| `autoarmmode` | `<Item>` | `nonteam1` / `team1` / `any`（大小写不敏感） | 不写 = 不启用 | 触发阵营模式：`nonteam1` 仅非 Team1 生物触发、`team1` 仅 Team1 生物触发、`any` 任意存活未失能生物触发 |
+| `autoarmwidth` | `<Item>` | 正有限浮点（世界像素） | `102` | 检测矩形宽度 |
+| `autoarmheight` | `<Item>` | 正有限浮点（世界像素） | `37` | 检测矩形高度 |
+| `autoarmcondition` | `<Item>` | 有限浮点 | `0` | 命中后写入的耐久值（`0` 触发 `OnBroken` 立即引爆） |
+| `autoarminterval` | `<Item>` | 正有限浮点（秒） | `0.25` | 最小扫描周期（下限 `0.05` 秒） |
+
+### 20.2 行为与性能
+
+- 仅权威端（专服 / 单人）运行；仅处理未收纳（`ParentInventory == null`）且耐久尚未等于目标值的已布置物品。
+- 增量追踪：`Item` 构造函数与 `Item.Remove` 维护 `TrackedMines`（回合开始全扫一次兜底）。当场上无未收纳地雷时**完全不遍历角色与肢体**；有已布置地雷时先构建全局宽相包围盒与所需阵营掩码，远距离/不匹配阵营角色 O(1) 跳过，全程复用值类型缓冲零堆分配。
+- 已配置物品（`weapon/explosive/explosive.xml`，6 枚）：`deep_claymore` / `deep_claymore_left`（`nonteam1`）、`deep_claymore_enemy` / `deep_claymore_left_enemy`（`team1`）、`deep_claymore_dangerous_right` / `deep_claymore_dangerous_left`（`any`）。
+
+## 21. 同容器耐久转移：`conditiontransfer` 与 `<ConditionTransfer>` / `<Transfer>`
+
+实现模块：`SharedProject/SharedSource/ConditionTransfer/`（`ConditionTransfer.cs` 空宿主组件、`ConditionTransferRules.cs`、`ConditionTransferPatch.cs`）。已完全替代并停用 `Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua`（`init.lua` 已注释，脚本顶部已加 `do return end`）。
+
+### 21.1 元素与属性
+
+| 项 | 位置 | 取值 | 缺省 | 语义 |
+|---|---|---|---|---|
+| `conditiontransfer` | `<Item>` | `true` / `false` | `false` | 标记该物品为允许执行同容器耐久转移的容器（如 `deep_plate_repairtable`） |
+| `conditiontransferinterval` | `<Item>` | 正有限浮点（秒） | `0.25` | 可选，调整转移步进周期（下限 `0.05` 秒） |
+| `<ConditionTransfer>` | `<Item>` 子元素 | 可选 `interval`、`containeronly="true"` | `containeronly="false"` | 配方声明块（已注册空宿主组件）；写在修理包等来源物品上默认对所有启用容器生效，`containeronly="true"` 则仅限当前容器自身生效并自动启用该容器 |
+| `<Transfer>` | `<ConditionTransfer>` 子元素 | `target`（必填，物品 `identifier` 或 `tag`）、`source`（可选，默认当前声明物品 `identifier`）、`gain`（必填，正数/秒）、`drain`（非负数/秒，默认 `0`）、`full`（正数，默认 `100`） | — | 一条耐久转移配方；增量与减量严格按 `drain / gain` 比例同步钳制 |
+
+### 21.2 行为与性能
+
+- 仅权威端（专服 / 单人）运行；加载期将全部 `target`/`source` 引用预编译为 `ItemPrefab.UintIdentifier` O(1) 整数查表。
+- 纯事件驱动唤醒（`ItemContainer.OnItemContained` + 回合开始全扫兜底）+ **自动休眠**：容器内所有未满目标修满或来源耗尽后，下一拍立刻移出活跃集，静置容器 0 CPU 占用；全程复用定长数组缓冲零分配。
+- 已配置：`machine/machine.xml`（`deep_plate_repairtable` 加 `conditiontransfer="true"`）与 `jobgear/plate_repair_tool.xml`（`deep_plate_repair_tool_ceramic` 8 条、`deep_plate_repair_tool_composite` 6 条，共 14 条配方）。
+
+## 22. 敌人 AI 战斗行为（职业 / 伤病 / 威胁逃离）
+
+实现模块：`SharedProject/SharedSource/EnemyBattleBehavior/`（`EnemyBattleBehaviorRules.cs`、`EnemyBattleBehaviorPatch.cs`）。已完全替代并停用 `Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua`（含手雷逃离 `HumanAiFleeGrenade`、后脑勺视野 `HumanAiVision`、战斗随机换武器 `AIRandomWeapon`；`init.lua` 已注释，脚本顶部已加 `do return end`）。
+
+### 22.1 `<Job>` 属性（`NPC/deep_jobs.xml`）
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `attackdistancelimit` | 正有限浮点（世界像素） | 不限制 | 远程武器最大开火距离（拦截 `AIObjectiveCombat.UseWeapon`，兼容 NFF） |
+| `attackdistancelimitbypassaffliction` | 伤病 `identifier` | 空 | 拥有该伤病（强度 > 0.1）时临时解除射程限制 |
+| `canreport` | `true` / `false` | `true` | `false` 时拦截 `HumanAIController.RespondToAttack` 不向同伴呼救，改为立即对非友军攻击者添加 `CombatMode.Offensive` 反击 |
+| `forceoffensive` | `true` / `false` | `false` | `true` 时在 `Character.get_ForceOffensiveCombatBehavior` 按需返回 `true`（零定时轮询） |
+| `targetupdatetimemultiplier` | 正有限浮点 | 原版 `0.2` | 覆写 `AIObjectiveFightIntruders.TargetUpdateTimeMultiplier`（如 `1.0` 降低 80% 扫描频率） |
+| `spotenemiesinterval` | 正有限浮点（秒） | 原版无节流 | 节流 `HumanAIController.SpotEnemies()` 最小执行间隔 |
+| `nocrouch` | `true` / `false` | `false` | `true` 时禁止该职业 AI 蹲姿（兼容旧 `deep_enemy_affliction_resistance` 伤病） |
+| `visionfov` | 正有限浮点（度） | `180` | 敌对 HumanAI 对玩家队伍的身体朝向水平视野角；`>= 360` 表示不限制 |
+| `randomweaponswitch` | `true` / `false` | `true` | 是否允许该职业 AI 在 `TryArm` 战斗中周期性随机切换武器（优先级 >= 30，> 1000 锁定） |
+| `weaponswitchinterval` | 正有限浮点（秒） | `4` | 随机切换武器冷却间隔 |
+
+### 22.2 `<Affliction>` 属性（`Afflictions/afflictions.xml`）
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `aiorder` | `dismiss` 或 `OrderPrefab` identifier（如 `fightintruders`） | 不启用 | 伤病强度 > 0.5 时经 `AddLimbAffliction` 即时触发对应 AI 指令，并在小活跃集内按 1 s 复查至伤病消退（无伤病时零开销） |
+| `aiforceorder` | `true` / `false` | `false` | 下达指令时是否同时设 `force: true` 并调用 `HumanAIController.SetForcedOrder` |
+| `aimlimb` | `head` / `thigh` / `legs` / `torso` | `torso` | AI 攻击时强制瞄准目标指定肢体（兼容旧 ID `deep_aim_head_detect` / `deep_aim_thigh_detect` / `deep_aim_legs_detect`） |
+| `executeplayers` | `true` / `false` | `false` | `true` 时攻击未死玩家不放弃目标且最低优先级提至 `91`（兼容旧 ID `deep_execute_detect`） |
+
+### 22.3 `<Item>` 手雷逃离属性（`weapon/explosive/explosive.xml`）
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `aifleerange` | 正有限浮点（世界像素） | 不启用（仅标 `deep_ai_escape` tag 兼容默认 `1300`） | 人类 AI 感知并倒退逃离该威胁物品的半径，逃离期间同步抑制 `UseWeapon` 开火 |
+| `aifleethreshold` | 有限浮点 | `90` | `Item.Condition < aifleethreshold` 视为已激活威胁 |
+
+### 22.4 验收（2026-12-14，无头专服 Dugong，seed `oHKHAipB`）
+
+- 启动日志（全模块零插件错误、对应 3 份旧 Lua 均未运行）：
+  - `[ClaymoreAutoArm] 6 item prefab(s) define autoarmmode (scan interval 0.25s).`
+  - `[ConditionTransfer] 1 container(s), 14 recipe(s), 36 participating item prefab(s) (interval 0.25s).`
+  - `[EnemyBattleBehavior] installed 15 hook(s)` + `loaded 2 job rule(s), 2 order affliction(s), 0 aim-limb rule(s), 0 execute rule(s), 7 flee-threat item(s).`
+- `ConditionTransfer`：向 `deep_plate_repairtable` 放入 `deep_plate_ceramic_4`（`50`）与 `deep_plate_repair_tool_ceramic`（`100`），实测修复后精准停在 `100` 与 `87.5`（严格 `drainRatio = 0.25` 无多扣）。
+- `ClaymoreAutoArm`：Team1 角色脚下放 `deep_claymore`（`nonteam1`）历经 21 s 保持 `Condition = 99` 未误炸；同位置放 `deep_claymore_enemy`（`team1`）当秒触发归零引爆并击杀目标。
+- `EnemyBattleBehavior`：`deep_securityofficer_enemy` 实时返回 `ForceOffensiveCombatBehavior = true`；施加 `deep_hunting_order_detect` 立即写入 `ForcedOrder = fightintruders`；敌对 NPC 背对/面向 Team1 船员时 `AIObjectiveFightIntruders.IsValidTarget` 分别为 `false` / `true`；在船员右侧 `+80` 处生成 `deep_f1_ammo`（`Condition = 50`）立即触发 `TargetMovement.X = -4.66`、`TargetDir = Right` 面向威胁倒退撤离。
+
+## 23. 耳机脚步声放大与门后穿透：`footstepvolumemult` 系列属性
+
+实现模块：`ClientProject/ClientSource/HeadsetFootstepAmplifier/`（`HeadsetFootstepAmplifierRules.cs`、`HeadsetFootstepAmplifierPatch.cs`）。已完全替代并停用 `Lua/Scripts/PeachTechnology/HeadsetFootstepAmplifier.lua`（`init.lua` 已注释，脚本顶部已加 `do return end`）。
+
+### 23.1 属性（写在 `<Item>` 元素本身）
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `footstepvolumemult` | 非负有限浮点 | `1.0` | 本地玩家佩戴时，放大**其他人类角色**脚步声的音量倍率 |
+| `footsteprangemult` | 非负有限浮点 | `1.0` | 放大**其他人类角色**脚步声的可闻范围倍率（在原版距离剔除上游生效） |
+| `selffootstepvolumemult` | 非负有限浮点 | `1.0` | 调整**本地玩家自身**脚步声音量倍率（`1.0` = 原版不变） |
+| `footstepdoorpenetration` | 非负有限浮点 | `0.0` | 门后穿透半径比例：`0` 原版闷音；`0 < p < 1` 在直线距离 `p * far` 内解除门后闷音；`>= 1` 全范围解除门后闷音；水下与 `LowPassMultiplier < 0.5` 闷音始终保留 |
+| `footsteppriority` | 整数 | `0` | 同时佩戴多个带此属性的装备（如战术耳机 + 幽灵头盔）时的优先级，数值越大越优先 |
+
+### 23.2 行为与性能
+
+- 纯客户端逻辑，单人与多人均独立按本地 `Character.Controlled` 判定，服务器零参与。
+- **事件驱动零轮询**：通过 `CharacterInventory.PutItem` / `RemoveItem` 标记脏位，仅在本地玩家切换装备、切换控制角色或复活时按 `UintIdentifier` O(1) 重算当前生效配置（消除原 Lua 0.5 s `think` 轮询，换装 0 ms 生效）。
+- **零重复查表与免 BFS 穿透**：`Ragdoll.PlayImpactSound` 提前按人类/自身筛选生产者，`SoundPlayer.PlaySound(string, ...)` 仅校验 `"footstep"` 前缀，实际倍率修改与门后穿透放在内层 `SoundPlayer.PlaySound(Sound, ...)` 前缀中：
+  - 直接读取已解析 `Sound.BaseGain` / `Sound.BaseFar`，**彻底消除二次 `SoundPlayer.GetSound` LINQ 全表扫描**；
+  - 满足门后穿透条件且未处水下/低通伤病时直接置 `ignoreMuffling = true`，**彻底省去 `SoundPlayer.ShouldMuffleSound` Harmony 补丁与原版 `Hull.FindHull` / `Hull.GetApproximateDistance` 房间图 BFS**；
+  - 所有作用域状态均经 `Prefix + Finalizer` 嵌套保存/还原，热路径零堆分配。
+- 已配置物品：
+  - `jobgear/headset.xml`：`gssh01_headset`（`v=3.0, r=3.5, s=2.0, d=0.2, p=50`）、`m32_headset`（`v=2.0, r=3.0, s=1.0, d=0.4, p=40`）、`walker_headset`（`v=2.0, r=3.0, s=0.5, d=0.5, p=30`）；
+  - `jobgear/helmet.xml`：`deep_fast_helmet_ghost_origin`（`v=2.2, r=3.2, s=1.0, d=0.4, p=20`）、`deep_fast_helmet_ghost`（`v=2.2, r=3.2, s=1.0, d=0.4, p=10`）。
+
+## 24. 手持武器旋转枪管：`<SpinningBarrels>`
+
+实现模块：`SharedProject/SharedSource/SpinningBarrels/SpinningBarrels.cs`（已注册为原生 `ItemComponent`，客户端同时实现 `IDrawableComponent`）。已完全替代并停用 `Lua/Scripts/PeachTechnology/SpinningBarrels.lua`（`init.lua` 已注释，脚本顶部已加 `do return end`）。
+
+### 24.1 元素与属性（`<SpinningBarrels>` 作为 `<Item>` 子元素）
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `texture` | 贴图路径（支持 `%ModDir%`，按所在内容包自动解析） | 必填 | 枪管条带贴图 |
+| `sourcerect` | `x,y,w,h` | 全图 | 单根枪管条带裁剪区域 |
+| `origin` | `ox,oy`（相对 `sourcerect` 比例，允许 `> 1`） | `0.5,0.5` | 旋转锚点（如 `0.5,1.4` 使轴心位于条带近端外侧 `0.4h`） |
+| `barrelcount` | `1..32` 整数 | `6` | 旋转枪管根数 |
+| `muzzleattop` | `true` / `false` | `false` | `true` 表示枪口在条带顶端；`false` 自动垂直翻转条带（`SpriteEffects.FlipVertically`） |
+| `pivot` | `px,py`（物品贴图像素偏移） | `0,0` | 枪管簇轴心相对物品 Sprite 原点的偏移 |
+| `spindistance` | 非负浮点 | `45` | 伪 3D 垂直摆动幅度（实际乘 `Item.Scale`） |
+| `depthdelta` | 浮点（>= -0.5） | `0` | 相对枪体最终绘制深度的额外偏移 |
+| `maxspinspeed` | 非负浮点（度/秒） | `1800` | 满转速 |
+| `spinupaccel` | 正浮点（度/秒²） | `2700` | 扣住扳机时的升速加速度 |
+| `spindownaccel` | 正浮点（度/秒²） | `900` | 松开扳机后的惯性减速度 |
+| `triggertimeout` | 正浮点（秒） | `0.1` | 两次 `Use` 调用间判定仍在扣扳机的最大间隔 |
+
+### 24.2 行为与性能
+
+- **零 Harmony 补丁、零轮询、零全表扫描**：
+  - 服务端为空宿主组件（0 逻辑、0 贴图加载、XML 解析零报错）；
+  - 客户端作为原生 `IDrawableComponent`，由 `Item.Draw` 仅对**屏幕可见且未收纳/未背负**的该类物品直接调用 `Draw(...)`（同步支持潜艇编辑器静态预览），并复用原版已算好的 `itemDepth`（含手持深度与穿戴物遮挡）和 `overrideColor`，彻底消除原 Lua 的 `Submarine.DrawPaintedColors` 补丁、`Item.Use` 补丁、手持深度复刻及 3 秒一次的 `Item.ItemList` 全表扫描；
+  - 重写 `ItemComponent.Use(...)` 返回 `false` 记录扳机时间，不干扰武器自身开火/音效/StatusEffect；
+  - 渲染热路径极致化：静止空闲时跳过速度/相位积分；利用三角恒等式将每帧三角计算减半至单次 `MathF.SinCos`；循环外预计算阴影基准色并用直接 `SpriteBatch.Draw` 替代多层 `Sprite.Draw` 虚调用；按 `ItemPrefab.UintIdentifier` 共享单个懒加载 `Sprite`，每帧零堆分配，插件卸载时于 `DisposeGraphics()` 调 `Sprite.Remove()` 彻底释放。
+- 已配置物品：`Deep-Diving-Armory-Supporter-Pack/SupporterPack/Weapon/machinegun/machinegun_tun/hs3000.xml`（`deep_hs3000`）。
+- 验收（2026-12-14，全平台 6 目标 Release 零错零警告构建 + 无头专服 Dugong）：生成 `deep_hs3000` 及 5 件耳机/头盔均零报错零警告，`deep_hs3000` 正常挂载 `SpinningBarrels` 原生组件。
+
+## 25. 深潜防弹护甲系统：`<DeepArmor>`
+
+实现模块：`SharedProject/SharedSource/DeepArmor/`（`DeepArmor.cs` 空宿主组件、`DeepArmorRules.cs` 解析与缓存、`DeepArmorPatch.cs` 权威弹道护甲拦截与客户端跳弹音效同步）。采用 `Deep` 前缀与 VCE 本体 `VCE_ArmorSystem` / `ArmorPrefab` 完全隔离。已完全替代并停用 `Lua/Scripts/AliceTechnology/armorMain.lua`、`armorconfigs.lua`、`CL_PlayRicochetSound.lua`、`VCEFramework.lua`、`configmisc.lua`（`init.lua` 已注释，脚本顶部已加 `do return end`）。
+
+### 25.1 元素与属性（`<DeepArmor>` 作为 `<Item>` 子元素）
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `type` | `metal` / `composite` / `ceramic` | `metal` | 耐久损耗公式类型：金属按固定步长、复合按伤害强度线性、陶瓷按伤害强度与当前耐久反比加速破损 |
+| `level` | 整数 | `0` | 防护等级（与子弹 `penetration * 10` 比较） |
+| `ricochetchance` | `0..1` 浮点 | `0` | 跳弹概率；`penLevel - level >= forcepenoverride` 时被碾压无视跳弹；`playSound == false`（如后坐力 `StatusEffect`）、自身伤害或 `blunttrauma` 不触发跳弹与音效 |
+| `forcepenoverride` | 正整数 | `2` | 碾压穿深差值阈值 |
+| `aftereffectmultiplier` | 非负浮点 | `1.0` | 击穿后残留伤害倍率 |
+| `penresistance` | 非负浮点 | `0.0` | 击穿后穿深衰减系数（扣减 `floor(level * penresistance)`） |
+| `ignoredamage` | `true` / `false` | `false` | `true` 时不扣护甲耐久 |
+| `maxhits` | 非负浮点 | `0` | 满耐久可承受标准命中次数（`ignoredamage="false"` 时生效） |
+| `maxcondition` | 非负浮点 | `0` | 满耐久基准值（`ignoredamage="false"` 时生效） |
+| `enablecorrection` | `true` / `false` | `false` | 未击穿或跳弹时是否施加钝击修正伤病 |
+| `correctionaffliction` | Affliction identifier | 空 | 未击穿/跳弹施加的修正伤病 ID（如 `deep_bullet_injury`、`deep_headshot_deadly`） |
+| `correctionmultiplier` | 非负浮点 | `0.0` | 未击穿修正伤病强度系数 |
+| `isplatecarrier` | `true` / `false` | `false` | 是否允许内部插板槽位（胸/臂/裆）生效 |
+| `ishelmet` | `true` / `false` | `false` | 带可掀面罩头盔：`LightComponent.IsOn == true` 时视为掀开面罩不提供防护 |
+| `clamppen` | `true` / `false` | `false` | 是否将穿深钳制在 `0..1`（等级 `0..10`） |
+| `protectionarea` | 逗号分隔 `LimbType` 列表 | 空（内插板） | 外衣/头盔/外骨骼覆盖的肢体集合（加载期编译为 64 位位掩码） |
+| `targetidentifiers` | 逗号分隔伤病 ID/类型，或 `Any` | `gunshotwound` | 触发护甲拦截的伤病标识或 `AfflictionType` |
+| `playsound` | `true` / `false` | `true` | 跳弹时是否播放音效 |
+| `ricochetsound` | 音频路径（支持 `%ModDir%`） | `%ModDir%/jobgear/sound/ricochet.ogg` | 跳弹音效文件（按规范路径去重，全局共享单个 OpenAL 缓冲区） |
+| `soundrange` | 非负浮点 | `3200` | 跳弹音效传播距离（多人仅向该范围内客户端单播） |
+
+### 25.2 行为与极致性能
+
+- **热路径零分配**：`LimbType -> (InvSlotType, PlateSlotIndex)` 采用静态数组 O(1) 映射；装备配置按 `ItemPrefab.UintIdentifier` O(1) 查表；`protectionarea` 编译为 `ulong` 位掩码单周期位判；单目标伤病快速路径零循环；`IList<Affliction>` 索引遍历零装箱；耐久公式系数与 `CorrectionPrefab` 均于 `Warm()` 预计算。
+- **直连下游零冗余补丁**：未击穿/跳弹结果直接内存内调用 `DeepHitmarker.HitmarkerSync.OnArmorOutcome(...)`，彻底移除 `HitmarkerSync` 对 `Character.DamageLimb` 的后置补丁；`MoreInformationDisplay` 优先 O(1) 直读 `DeepArmorRules`，消除启动时扫描解析 `armorconfigs.lua` 的开销。
+- **音效内存减负 89 倍**：客户端按规范路径去重懒加载 `Sound`，89 件护甲共享 1 个 OpenAL 音频实例，插件卸载于 `DisposeGraphics()` 释放防 ALC 泄漏；多人仅向 `SoundRange` 范围内的客户端单播 `NetworkHeader.DeepArmorRicochet`。
+- **已迁移物品**：DDA 主包（13 个 XML）+ Supporter-Pack（3 个 XML）共 **88 件**现存护甲/插板/头盔/外骨骼全量迁移至 `<DeepArmor>`（旧表残留的外部/更名 ID `deep_zhenli_Suit` 无对应本地 XML 实体）。

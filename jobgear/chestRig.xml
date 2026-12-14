@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Items>
   <Item name="" identifier="tanzan_m22" InvulnerabletoDamage="true" subcategory="deep_rig" scale="0.35" category="Equipment" tags="mediumitem,deep_rig,deep_cloth_invisible,headset,deep_chestrig" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
     <Price baseprice="200" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -514,6 +514,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="2" aftereffectmultiplier="0.9" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.1" isplatecarrier="true" protectionarea="Torso,Waist" />
   </Item>
   <Item name="" identifier="deep_m1" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="450" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -649,6 +650,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="2" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.1" isplatecarrier="true" protectionarea="Torso,Waist" />
   </Item>
   <Item name="" identifier="deep_osprey" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="800" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -852,6 +854,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="2" aftereffectmultiplier="0.9" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="deep_osprey_protection" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="900" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1057,6 +1060,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.9" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="deep_bagariy" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="800" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1265,6 +1269,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.7" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="deep_Obsidian" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="1000" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1471,5 +1476,6 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
+    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.7" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
   </Item>
 </Items>

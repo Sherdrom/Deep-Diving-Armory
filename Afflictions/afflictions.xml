@@ -872,12 +872,12 @@
       </Effect>
     </Affliction>
 
-    <Affliction identifier="deep_hunting_order_detect" description="" isbuff="true" type="deep_hunting_order_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="3">
+    <Affliction identifier="deep_hunting_order_detect" description="" isbuff="true" type="deep_hunting_order_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="3" aiorder="fightintruders" aiforceorder="true">
       <Effect minstrength="0" maxstrength="3" strengthchange="-1">
       </Effect>
     </Affliction>
 
-    <Affliction identifier="deep_cancel_order_detect" description="" isbuff="true" type="deep_cancel_order_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="5">
+    <Affliction identifier="deep_cancel_order_detect" description="" isbuff="true" type="deep_cancel_order_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="5" aiorder="dismiss">
       <Effect minstrength="0" maxstrength="5" strengthchange="-1">
       </Effect>
     </Affliction>

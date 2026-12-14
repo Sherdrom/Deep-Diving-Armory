@@ -34,7 +34,7 @@ if (-not (Test-Path $path)) {
     exit 0
 }
 
-if (Get-Process -Name 'Barotrauma', 'DedicatedServer' -ErrorAction SilentlyContinue) {
+if (Get-Process -Name 'Barotrauma', 'DedicatedServer' -ErrorAction SilentlyContinue | Where-Object { $_.Threads.Count -gt 0 }) {
     Write-Output 'approve-sync: game is running, skipped (restart reloads the list).'
     exit 0
 }
