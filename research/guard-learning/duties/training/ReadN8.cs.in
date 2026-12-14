@@ -1,0 +1,83 @@
+// Metadata-only inspection. Never resolve or load the target or its dependencies.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
+using System.Text.Json;
+using var file=File.OpenRead(args.Single());
+using var pe=new PEReader(file);
+var m=pe.GetMetadataReader();
+string TypeName(TypeDefinitionHandle t)
+{
+    var def=m.GetTypeDefinition(t);
+    var outer=def.GetDeclaringType();
+    return (outer.IsNil?"":TypeName(outer)+"/")+m.GetString(def.Name);
+}
+string Name(MethodDefinitionHandle h)
+{
+    var def=m.GetMethodDefinition(h);
+    return TypeName(def.GetDeclaringType())+"."+m.GetString(def.Name);
+}
+var codes=typeof(OpCodes).GetFields(BindingFlags.Static|BindingFlags.Public)
+    .Select(f=>(OpCode)f.GetValue(null)!).ToDictionary(v=>unchecked((ushort)v.Value));
+var edges=new SortedSet<string>(StringComparer.Ordinal);
+foreach(var method in m.MethodDefinitions)
+{
+    var md=m.GetMethodDefinition(method);
+    if (md.RelativeVirtualAddress==0) continue;
+    var caller=Name(method);
+    if (!new[]{"GuardController","GuardDutyController","GuardSystem","HunterPatrol","PatrolBridge","PatrolRoute",
+              "ActionExecutor","RouteCapture"}.Any(x=>caller.StartsWith(x,StringComparison.Ordinal))) continue;
+    var reader=pe.GetMethodBody(md.RelativeVirtualAddress).GetILReader();
+    while(reader.RemainingBytes>0)
+    {
+        ushort n=reader.ReadByte();
+        if (n==254) n=(ushort)(0xfe00+reader.ReadByte());
+        var op=codes[n];
+        if(op.OperandType==OperandType.InlineMethod)
+        {
+            var token=MetadataTokens.EntityHandle(reader.ReadInt32());
+            if(token.Kind==HandleKind.MethodSpecification)
+                token=m.GetMethodSpecification((MethodSpecificationHandle)token).Method;
+            if(token.Kind==HandleKind.MethodDefinition)
+                edges.Add(caller+" "+op.Name+" "+Name((MethodDefinitionHandle)token));
+            if(token.Kind==HandleKind.MemberReference)
+            {
+                var member=m.GetMemberReference((MemberReferenceHandle)token);
+                if(member.Parent.Kind==HandleKind.TypeReference)
+                {
+                    var owner=m.GetTypeReference((TypeReferenceHandle)member.Parent);
+                    var target=m.GetString(owner.Name)+"."+m.GetString(member.Name);
+                    if (target=="Action.Invoke" || target.EndsWith(".SteeringSeek",StringComparison.Ordinal))
+                        edges.Add(caller+" "+op.Name+" "+target);
+                }
+            }
+            continue;
+        }
+        reader.Offset+=op.OperandType switch {
+            OperandType.InlineNone => 0,
+            OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+            OperandType.InlineVar => 2,
+            OperandType.InlineI8 or OperandType.InlineR => 8,
+            OperandType.InlineSwitch => 4+4*reader.ReadInt32(),
+            _ => 4
+        };
+    }
+}
+var resources=new SortedDictionary<string,string>();
+foreach(var handle in m.ManifestResources)
+{
+    var r=m.GetManifestResource(handle);
+    var dir=pe.PEHeaders.CorHeader!.ResourcesDirectory;
+    var data=pe.GetSectionData(dir.RelativeVirtualAddress+(int)r.Offset).GetReader();
+    resources.Add(m.GetString(r.Name),Convert.ToHexString(SHA256.HashData(data.ReadBytes(data.ReadInt32()))).ToLowerInvariant());
+}
+Console.WriteLine(JsonSerializer.Serialize(new {edges,resources,
+    types=m.TypeDefinitions.Select(TypeName).ToArray(),
+    refs=m.AssemblyReferences.Select(h=>m.GetString(m.GetAssemblyReference(h).Name)).ToArray()}));

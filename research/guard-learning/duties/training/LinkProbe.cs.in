@@ -1,0 +1,152 @@
+// Standalone synthetic engine surface. No game reference, patch loader or pathfinder.
+global using System;
+global using System.Collections.Generic;
+global using System.Linq;
+global using System.Numerics;
+global using System.Runtime.CompilerServices;
+using System.Reflection;
+using System.Text.Json;
+namespace DDA.EnemyAI;
+
+internal sealed class HarmonyPatch(Type t, string member) : Attribute
+{
+    public override string ToString() => t.Name + member;
+}
+internal class GameSession { public void Update() {} }
+internal class GameScreen { public void Update() {} }
+internal enum GuardAction { Guard, Patrol }
+internal enum CueKind { None }
+internal record GuardObservation(CueKind Cue,int Contact);
+internal class Submarine { public Vector2 WorldPosition => Vector2.Zero; }
+internal record Hull(int ID, Submarine Submarine)
+{
+    public bool Removed => false;
+    public Vector2 WorldPosition => new(ID*200,0);
+    public (int X,int Width) Rect => (ID*200-100,200);
+}
+internal enum SpawnType { Path }
+internal class WayPoint(Hull hull)
+{
+    public static readonly List<WayPoint> WayPointList=new();
+    public List<object> linkedTo { get; }=new();
+    public bool IsDisabled => false;
+    public object? Ladders => null;
+    public object? ConnectedGap => null;
+    public SpawnType SpawnType => SpawnType.Path;
+    public Hull CurrentHull => hull;
+    public Vector2 WorldPosition => hull.WorldPosition;
+}
+internal record SyntheticPath(bool Unreachable,bool Finished);
+internal class IndoorsSteeringManager { public SyntheticPath? CurrentPath => null; }
+internal class HumanAIController { public object? SteeringManager => null; }
+internal class Character(int id,Hull h)
+{
+    public static readonly List<Character> CharacterList=new();
+    public int ID => id;
+    public int TeamID => 0;
+    public bool IsBot => true;
+    public bool Removed => false;
+    public bool IsDead => false;
+    public bool IsIncapacitated => false;
+    public Hull CurrentHull=h;
+    public Submarine Submarine => CurrentHull.Submarine;
+    public Vector2 WorldPosition => CurrentHull.WorldPosition;
+    public object? AIController => null;
+}
+internal static class GuardSenses { internal static bool CanSee(Character c,Character d)=>false; }
+internal static class GuardSystem
+{
+    internal static bool SameSquad(Character c,Character d)=>true;
+    internal static int ReportPatrol(Character c,Hull h,Hull? goal,double now)=>0;
+}
+
+// Same additive taps in both lanes. One line per event in actual call order, including nested calls.
+internal static partial class PatrolBridge
+{
+    private static void Mirror<T>(string channel,T data) =>
+        Console.WriteLine(JsonSerializer.Serialize(new {episode,frame,channel,data},json));
+    private static string Who(Character c) => c==recipient ? "h0" : "h1";
+    private static ActionResult? Seen(Character c,ActionResult? previous)
+    {
+        Mirror("before",new {seat=Who(c),previous});
+        return previous;
+    }
+    private static void Opened(Character c,ActionExecutor ex,int origin,int[]? legal) =>
+        Mirror("execution",new {seat=Who(c),seq=ex.Active,origin,goal=ex.Target,legal});
+    private static Action Hook(string name,string method) => typeof(PatrolBridge)
+        .GetNestedType(name,BindingFlags.NonPublic)!.GetMethod(method,BindingFlags.NonPublic|BindingFlags.Static)!
+        .CreateDelegate<Action>();
+    internal static void Main()
+    {
+        var tick=Hook("Clock","Prefix");
+        var post=Hook("Progress","Postfix");
+        using var input=JsonDocument.Parse(Console.In.ReadToEnd());
+        foreach(var g in input.RootElement.EnumerateArray())
+        {
+            var sub=new Submarine();
+            var graph=g.GetProperty("links").Deserialize<int[][]>()!;
+            var rooms=Enumerable.Range(0,graph.Length).Select(i=>new Hull(101+i,sub)).ToArray();
+            var points=rooms.Select(h=>new WayPoint(h)).ToArray();
+            WayPoint.WayPointList.Clear();
+            WayPoint.WayPointList.AddRange(points);
+            for(int i=0;i<graph.Length;i++)
+                foreach(int j in graph[i]) points[i].linkedTo.Add(points[j]);
+            var actors=new[]{new Character(31,rooms[0]),new Character(52,rooms[1])};
+            Character.CharacterList.Clear();
+            Character.CharacterList.AddRange(actors);
+            var patrol=actors.Select(c=>new HunterPatrol(c,PatrolStyle.Coordinated)).ToArray();
+            var targets=new Hull?[2];
+            var calls=new int[2];
+            var script=g.GetProperty("ops").EnumerateArray().ToArray();
+            int index=0;
+            int end=g.GetProperty("end").GetInt32();
+            Start(g.GetProperty("game").GetString()!,actors);
+            Arm("N",actors);
+            while(frame<end)
+            {
+                tick();
+                double now=frame/60.0;
+                while(index<script.Length && script[index][0].GetInt32()==frame)
+                {
+                    var op=script[index++];
+                    int slot=op[1].GetInt32();
+                    var c=actors[slot];
+                    var p=patrol[slot];
+                    var seat=Who(c);
+                    Mirror("world",new {index,op});
+                    switch(op[2].GetString())
+                    {
+                        case "visit":
+                        case "arrive":
+                            c.CurrentHull=op[2].GetString()=="arrive" ? targets[slot]! : rooms[op[3].GetInt32()];
+                            p.Observe(c.CurrentHull,now);
+                            Observe(c);
+                            break;
+                        case "mail":
+                            p.Receive(actors[1-slot].CurrentHull,targets[1-slot],now);
+                            break;
+                        case "clear": p.Broadcast(false,now); break;
+                        case "yield": Yield(c,"policy_change"); break;
+                        case "choose":
+                            Context(c,CueKind.None,false,GuardAction.Guard,false);
+                            Sense(c,new GuardObservation(CueKind.None,0));
+                            Mirror("enter",new {seat,call=++calls[slot],origin=c.CurrentHull.ID});
+                            targets[slot]=p.Choose(now);
+                            Mirror("return",new {seat,call=calls[slot],target=targets[slot]?.ID});
+                            break;
+                        case "seek":
+                            int goal=targets[slot]!.ID;
+                            Seek(c,goal,()=>Mirror("callback",new {seat,seq=seats[c].Active,goal}));
+                            Mirror("seek_return",new {seat,seq=seats[c].Active,goal});
+                            break;
+                        default: throw new InvalidOperationException();
+                    }
+                }
+                post();
+            }
+            if(index!=script.Length) throw new InvalidOperationException("Unconsumed world event");
+            Stop(g.GetProperty("lost").GetBoolean());
+            Mirror("endpoint",g.GetProperty("endpoint"));
+        }
+    }
+}

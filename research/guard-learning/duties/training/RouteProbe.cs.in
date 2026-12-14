@@ -1,0 +1,80 @@
+global using System;
+global using System.Linq;
+global using System.Collections.Generic;
+using System.Text.Json;
+using DDA.EnemyAI;
+
+// The same driver is compiled against each source separately. No game references.
+internal static class Probe
+{
+    static void Main(string[] args)
+    {
+        string mode = args.Single();
+#if OBS
+        if (mode != "off" && mode != "on") throw new ArgumentException();
+#else
+        if (mode != "native") throw new ArgumentException();
+#endif
+        var plan = JsonDocument.Parse(Console.In.ReadToEnd()).RootElement;
+        var w = plan.GetProperty("weights").Deserialize<float[]>()!;
+        foreach (var game in plan.GetProperty("cases").EnumerateArray())
+        {
+            var links = game.GetProperty("links").Deserialize<int[][]>()!;
+            var ids = game.GetProperty("ids").Deserialize<int[]>()!;
+            var dist = PatrolRoute.Distances(links);
+            var route = new[] {new PatrolRoute(ids.Length),new PatrolRoute(ids.Length)};
+            var seq = new int[2];
+            var call = new int[2];
+            var last = new int[] {-1,-1};
+            var mail = new Dictionary<int,(int from,int dest,int to)>();
+            int frame = 0;
+            foreach (var e in game.GetProperty("events").EnumerateArray())
+            {
+                frame++;
+                int s=e[1].GetInt32();
+                double now=e[2].GetDouble();
+                var actor=route[s];
+                switch (e[0].GetString())
+                {
+                    case "visit": actor.Visit(e[3].GetInt32(),now); break;
+                    case "follow": actor.Visit(last[s],now); break;
+                    case "post": mail.Add(e[3].GetInt32(),(e[4].GetInt32(),e[5].GetInt32(),1-s)); break;
+                    case "receive":
+                        if (!mail.Remove(e[3].GetInt32(),out var message) || message.to!=s)
+                            throw new InvalidOperationException();
+                        actor.Receive(message.from,message.dest,now);
+                        break;
+                    case "choose":
+                        int at=e[3].GetInt32(), salt=e[4].GetInt32();
+                        if (at<0) at=last[s];
+                        // Baseline Choose returns only an index. Record its public loop domain
+                        // separately. In the enabled arm Snapshot also checks actual iteration.
+                        int[] legal=Enumerable.Range(0,links.Length)
+                            .Where(i=>i!=at && dist[at,i] is >=1 and <=6 && links[i].Length!=0)
+                            .Select(i=>ids[i]).ToArray();
+                        object? packet=null, scores=null;
+#if OBS
+                        RouteCapture? buffer=mode=="on" ? new() : null;
+                        int picked=actor.Choose(at,links,dist,now,salt,w,buffer);
+                        packet=buffer?.Snapshot(i=>ids[i],legal);
+                        scores=buffer?.Scores;
+#else
+                        int picked=actor.Choose(at,links,dist,now,salt,w);
+#endif
+                        var context=new {
+                            game=game.GetProperty("game").GetString(),
+                            geometry=game.GetProperty("geometry").GetString(),
+                            opening=game.GetProperty("opening").GetString(),
+                            frame,seat="h"+s,seq=seq[s]+1,call=++call[s],origin=ids[at],legal
+                        };
+                        int? target=picked<0 ? null : ids[picked];
+                        Console.WriteLine(JsonSerializer.Serialize(new {observation=RouteCapture.Seal(context,packet),target,scores}));
+                        if (picked>=0) seq[s]++;
+                        last[s]=picked;
+                        break;
+                    default: throw new ArgumentException();
+                }
+            }
+        }
+    }
+}

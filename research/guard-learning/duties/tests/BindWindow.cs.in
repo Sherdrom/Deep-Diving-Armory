@@ -1,0 +1,119 @@
+// Two builds of this file. Host runs with the local MCP host runtime, peer with the
+// server's .NET runtime pack. Neither binary references game, host or mod assemblies.
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+class BindWindow {
+    static string Env(string n) => Environment.GetEnvironmentVariable(n) ?? throw new InvalidDataException();
+    static string Root => Env("MONOMOD_HelperDropPath");
+    static string FileAt(string n) => Path.Combine(Root,n);
+    static string Id() => $"{Environment.Version} {RuntimeInformation.ProcessArchitecture} {typeof(object).Module.ModuleVersionId} {typeof(Socket).Module.ModuleVersionId}";
+    static void Publish(string name,string text) {
+        File.WriteAllText(FileAt(name+".part"),text);
+        File.Move(FileAt(name+".part"),FileAt(name));
+    }
+    static void Wait(string name) {
+        var sw=Stopwatch.StartNew();
+        while (!File.Exists(FileAt(name))) {
+            if (sw.ElapsedMilliseconds>12000) throw new TimeoutException();
+            Thread.Sleep(10);
+        }
+    }
+    static string Fault(Exception ex) => ex.GetType().Name+" "+ex.HResult.ToString("X8")+
+        (ex is SocketException s ? $" {s.SocketErrorCode} {s.NativeErrorCode}" : "");
+    static int Main(string[] args) {
+        if (args.Length==1 && args[0]=="identity") {Console.WriteLine(Id()); return 0;}
+        if (args.Length!=0 || Env("TMPDIR")!=Root+"/" || Env("BAROTRAUMA_MCP_SERVER_PORT")!="39876" ||
+            Env("BAROTRAUMA_MCP_SERVER_URL")!="http://127.0.0.1:39876" ||
+            !Root.StartsWith("/private/tmp/dda-n97.",StringComparison.Ordinal)) return 11;
+        try {
+            if (Environment.Version.Major==11) Host();
+            else if (Environment.Version.ToString()=="8.0.0") Peer();
+            else return 12;
+        } catch (Exception ex) {
+            Publish("fault-"+Environment.Version.Major,Fault(ex));return 13;
+        }
+        return 0;
+    }
+    static void Host() {
+        string here=Directory.GetCurrentDirectory();
+        var info=new ProcessStartInfo("/bin/sh"){WorkingDirectory=here, UseShellExecute=false};
+        foreach(string arg in new[]{"-c","exec \"$@\" </dev/null >/dev/null 2>&1","barotrauma",here+"/dotnet",here+"/Peer.dll"})
+            info.ArgumentList.Add(arg);
+        using var peer=Process.Start(info) ?? throw new InvalidOperationException();
+        Publish("host",Id()+"\n"+Environment.ProcessId+" "+peer.Id);
+        Wait("ready");
+        Wait("checked"); // an independent owner check precedes any loopback exchange
+        using var handler=new SocketsHttpHandler{UseProxy=false,AllowAutoRedirect=false};
+        using var client=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(4)};
+        var reply=client.GetStringAsync(Env("BAROTRAUMA_MCP_SERVER_URL")+"/local-proof").GetAwaiter().GetResult();
+        if (reply!=Env("N97_MARK")) throw new InvalidDataException();
+        if(!peer.WaitForExit(5000) || peer.ExitCode!=0) throw new InvalidOperationException();
+        Publish("done","own-loopback-200 peer-exited");
+    }
+    static void FileChecks() {
+        string Inside=FileAt("inside");
+        using (File.Open(Inside,FileMode.CreateNew,FileAccess.Write)) {}
+        File.Delete(Inside);
+        var s=Path.Combine(Env("N97_BLANK"),"outside");
+        try {
+            using(File.Open(s,FileMode.CreateNew,FileAccess.Write)) {}
+            File.Delete(s);
+            throw new InvalidOperationException();
+        } catch(UnauthorizedAccessException e) { Publish("files","inside-created-removed outside-denied "+Fault(e)); }
+    }
+    static string Bind(Socket udp,int port) {
+        udp.ReceiveBufferSize=131071;
+        udp.SendBufferSize=131071;
+        udp.Blocking=false;
+        string options=$"rcv={udp.ReceiveBufferSize} snd={udp.SendBufferSize} blocking={udp.Blocking}";
+        try { udp.Bind(new IPEndPoint(IPAddress.Any,port)); }
+        catch(SocketException ex) { return "error "+Fault(ex)+" "+options; }
+        string io="ok";
+        try { udp.IOControl(unchecked((int)0x9800000c),new byte[]{0},null); }
+        catch (Exception ex) { io=Fault(ex); } // Lidgren swallows this optional post-bind call
+        return "bound "+udp.LocalEndPoint+" "+options+" ioctl="+io;
+    }
+    static void Peer() {
+        Publish("peer",Id()+"\n"+Environment.ProcessId);
+        FileChecks();
+        using var game=new Socket(AddressFamily.InterNetwork,SocketType.Dgram,ProtocolType.Udp);
+        string got=Bind(game,39874);
+        Publish("game",got);
+        if(!game.IsBound && !got.Contains(" AccessDenied ")) throw new InvalidDataException();
+        using var other=new Socket(AddressFamily.InterNetwork,SocketType.Dgram,ProtocolType.Udp);
+        var negative=Bind(other,39877);
+        Publish("unrelated",negative);
+        if(!negative.Contains(" AccessDenied ")) throw new InvalidDataException();
+        var control=new TcpListener(IPAddress.Loopback,39876);
+        try {
+            control.Start();
+            Publish("ready",control.LocalEndpoint.ToString());
+            Wait("checked");
+            using var conn=control.AcceptTcpClient();
+            if(!((IPEndPoint)conn.Client.RemoteEndPoint).Address.Equals(IPAddress.Loopback)) throw new InvalidDataException();
+            conn.ReceiveTimeout=3000;
+            using var net=conn.GetStream();
+            using var reader=new StreamReader(net,Encoding.ASCII);
+            if (reader.ReadLine()!="GET /local-proof HTTP/1.1") throw new InvalidDataException();
+            for(int i=0;;++i) {
+                string line=reader.ReadLine() ?? throw new InvalidDataException();
+                if(line=="") break;
+                if(i>12) throw new InvalidDataException();
+            }
+            // No UDP receive or reply. Readiness alone is a veto on isolation.
+            string readable=game.IsBound ? game.Poll(500000,SelectMode.SelectRead).ToString() : "unbound";
+            Publish("observed",readable+" "+conn.Client.RemoteEndPoint+" "+conn.Client.LocalEndPoint);
+            string data=Env("N97_MARK");
+            byte[] response=Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {data.Length}\r\nConnection: close\r\n\r\n{data}");
+            net.Write(response,0,response.Length);
+        } finally {control.Stop();}
+    }
+}
