@@ -15,9 +15,29 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Install Lua
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y lua5.4
+          set -euo pipefail
+          apt_flags=(-o Acquire::Retries=5 -o Acquire::http::Timeout=30)
+
+          install_lua() {
+            # A transient mirror failure in apt-get update must not abort the
+            # run: the image ships usable package lists, so try the install
+            # with whatever lists are on disk.
+            sudo apt-get "${apt_flags[@]}" update || echo "apt-get update failed; falling back to cached package lists" >&2
+            sudo apt-get "${apt_flags[@]}" install -y --no-install-recommends lua5.4
+          }
+
+          for attempt in 1 2 3; do
+            if install_lua; then
+              lua5.4 -v
+              exit 0
+            fi
+            echo "::warning::Lua install attempt ${attempt}/3 failed; retrying in 15s" >&2
+            sleep 15
+          done
+          echo "::error::Could not install lua5.4 after 3 attempts" >&2
+          exit 1
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
