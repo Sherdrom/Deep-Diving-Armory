@@ -1,0 +1,50 @@
+{
+  "archives": {
+    "native-resume-118V-EFN3iXHO": "3cb786ab08b1762f47beb316e54bed18ae6111b1c3ba71239be23d66364ea4f0",
+    "policy110-20261214-8FdRtjJx": "0db9e89df6bbcd409c725f043dbf2bb243964b6686278937e2584d7c5e7c7996",
+    "probe115-pass-20261214-JN9StBSI": "01ff56c8ddd7d17f8afac54f7c311026efbbe1daf4da46971f79e6b8bef1fa75",
+    "probe117-pass-20261214-OpTZKo3I": "c040bbcdcae409bb637259800dcf1ebbe26a8d00e692d7fc50d095e65724d6d2",
+    "probe118-offline-20261214-r9X7F7Pz": "cb43855d759e1c45c17d236cb66706f127a3da2552371da961827f9622652d6c",
+    "team-feedback-116V-cQUVwmb9": "0e0a62e3e99a5cfb9701c70acf82b7c61992f59ed5ec10a4cd45fc085025489c"
+  },
+  "commit": "83cf881936fc35afe776c4001a2362f686cb4b8d",
+  "draft": "35881eee6c4968d0496eb88d186a2b28726995859edf3877567342899b450956",
+  "edges": [
+    {
+      "game": "probe115-pass-20261214-JN9StBSI",
+      "pin": "4b5796724a08a509e9e49d5bb22aa2cfad82d681d3f38cef50fa168df06fcb92",
+      "update": "team-feedback-116V-cQUVwmb9"
+    },
+    {
+      "game": "probe117-pass-20261214-OpTZKo3I",
+      "pin": "e87b394672184f66d3253a5644b6ad8735d6e20a1d5231724b55e735ee95dba9",
+      "update": "native-resume-118V-EFN3iXHO"
+    }
+  ],
+  "fixture": {
+    "authority": "4234790d3ba5879518d0777df4515301a852464bd7bcb739eb452dca4bb4ca3a",
+    "episode": "fixture-only-119",
+    "jobs": "35031dceb14c7281428bfe7dceb6b4cefb23caabbd942bb67acb1fe854f1cfe0",
+    "plan": "4bc6e6615c6a3e2ec2df0ed2bcdf860f5d0a70c5fab957372567bb1ec8f558a8"
+  },
+  "history": "probe118-offline-20261214-r9X7F7Pz",
+  "lineage": "004df3684c989f37be8bb1a1811a6b92484d93bacc361906a5399b7f96dc39a9",
+  "model": "adccd5fc672b6a8698bd0ebd7d9f476f0d8a0d07fe380bf8d9f2bff62ea93265",
+  "native": {
+    "authority": "1d0a41f503952d6ce00f15af25283521ab0c42afd4b66916dad18003ba028897",
+    "episode": "p119-27255-01",
+    "jobs": "791010dcdd0456b6bc62bc38e8c5f288bb160e09e44c57a48f8ec417874634d1",
+    "plan": "d480cda7b4dd7f8b7889c65d015ef437dda08a4a469b2fd5c11a98d3f2b1db56"
+  },
+  "receipts": {
+    "native-resume-118V-EFN3iXHO": "ebbb78bea91197748faf678537a95e99f9c59fbb1a8d578920895979cdf47f2c",
+    "policy110-20261214-8FdRtjJx": "e01bed9357ac39b51cd03dc696ebd5246e18f076fac999b6b090568404b64d91",
+    "probe115-pass-20261214-JN9StBSI": "0bbd807f1d25351f5da2b71dbf162ff1c937c56e48ea3093b6bf09e7fcea09cb",
+    "probe117-pass-20261214-OpTZKo3I": "fb56582d4bb3fd056f955aeffb2ee4b137e528bd3d6680c5af4d00757c33294a",
+    "probe118-offline-20261214-r9X7F7Pz": "776fd2844581e27fbca6fca8bd54696717fad16c11adbc2b03599ef8d7cbd469",
+    "team-feedback-116V-cQUVwmb9": "74f278aaba54ed3baf6dcc1d7f93980853a5d1675a87b55b7eab34c91a9d7068"
+  },
+  "root": "policy110-20261214-8FdRtjJx",
+  "state": "77ca2fc889f95d31877b6d11b7f9feae745af37821cd91051eb4a72481755e84",
+  "template": "probe117-pass-20261214-OpTZKo3I"
+}
