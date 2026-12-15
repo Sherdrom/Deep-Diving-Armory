@@ -2,6 +2,16 @@
 
 **长期目标**是建立一套能够自主训练、自主对抗、自主评估和持续进化的 AI 系统。阶段复盘看系统能否自动生成对局、训练新版本、对固定及历史对手独立评估，并依据结果晋级或回退。五人哨站和 90 秒追猎仍须分别通过下文的独立实服验收。
 
+**2026-12-16，G3 首批已离线就绪，到此停止。** 适用用户最新边界。没有启动首批、真实准备、批准、占号、优化、写权重或写游标。旧版续训仍为第 349 批、下一抽号 12441。早先的隔离开发许可不能授权 G3 采集或更新。只有用户重新明确要求启动后，才按[评审入口](guard-learning/validation_g3/README.md)核准程序、全新工作区与实际请求。采集和参数更新各自独立批准，一次性使用，首错即停。不得从禁用演练目录续开或把旧局、合成终点转为训练输入。
+
+[方案](guard-learning/intent_batch/PLAN.md) `abd0e875`、[行为复核](guard-learning/validation_g3/g3_reader.py) `1ef98613`、[采集](guard-learning/g3_host/README.md) `e210cbfb`、[训练器](guard-learning/g3_learning/README.md) `621036c6`、[独立终审](guard-learning/validation_g3/receipt.json) `26dba76a`。首批键 `g3-first-001`，采集键 `ig31b44721aadff`。仅原 G1、G2、空间头和第 219 步零抽数。两进程各两局，均为 27255，同一父版。整批签收后才可能申请一次 65 项读出更新，不自动发布。实际执行、防重落盘、首个子版复载和效果均待授权实测。
+
+**离线复建。** 36 组 152 次决定、24 次合成采样、51 张排名，四主组 29 次决定中仅 4 项采样。四组人工终点组合独立重算，65 维最大绝对差 6.18e-17，裁剪与不裁剪均覆盖。9 组独立检查、11 项训练器检查和零步复载通过。长期库为本机 `~/Library/Application Support/Deep-Diving-Armory/ResearchArchives`，保留 `g3-offline-20261216-69c55458.zip`、`g3-learning-zero-20261216-b06add0d.zip` 和终审 `g3-review-offline-20261216-4f880ca1.zip`（SHA-256 `4f880ca14b7d427013ae2cac37880bc4622091b7264c0ec8fc95bc46f6de59ce`，对应 `26dba76a`）。登记后只用 audit_offline.py 复核旧包，收据 `00f89e50e48016258595ef08e4506b0a440da22de5228171480eda3ccb54bc39`。本次交接已纠正前两条命令检查空登记的说明。
+
+**前序取证已结束。** [整任务读者](guard-learning/intent_trajectory/README.md) `6d776679`、`6ed9704c` 核回 57 张可保持也可换舱的旧票、617 次机会，仅一次主动放弃。跨任务复读附于 `trace-bridge-20261216-92b38012.zip`，29 段入口单次清历史未改变下一首选，不能推断其他历史无效。[原生只读取证](guard-learning/validation_authority/RESULT.md) `e5daf660` 确认四局清场、两进程退出。59 个任务中 12 个核到同梯原生成功、下一帧攀爬和同任务再决定，G2 额外交互机会为零，保留原生优先。生效窗口已关闭，无续局。与本轮 G3 零启动分开记账。
+
+**地点记忆只接受受限读取的离线结论。** [独立复核](guard-learning/validation_recall/README.md) `9b9e57e8` 及设计、模型、工程 `794aecb6`、`5d940ef7`、`efa6323a`。合成确证新线索情形中，无限制读取 114/128 次改回旧线索，受限读取为 0。未接原生，未用于 G3。五人哨站、90 秒追猎与同档主动手写的独立验收仍保留。
+
 **2026-12-16，整网条件诊断与复盘。** [单拍诊断](guard-learning/intent_effects/README.md) `a101f8b0`、[角色网络与协作例](guard-learning/CHARACTER.md) `54dca2b5`、[独立复算及长期复建](guard-learning/validation_effects/README.md) `cbf973ee`。在 research/guard-learning 用装好依赖的解释器运行 `PYTHON=python3 sh validation_effects/rebuild.sh`，无需原临时目录。清空历史在 671 次合格决定中改变 2 次首选，快行建议变化去重后涉及 114/659 个同目标上游决定。只省略一条预留的四步对照到第 98 帧才出现分歧，只有原支有实际后继。旧四局未新增交互证据。下一步见[只读取证预案](guard-learning/validation_authority/PLAN.md)，尚未签发。
 
 **2026-12-16，G1 与 G2 首次联合原生开发验证完成。** [宿主](guard-learning/modules_host/README.md) `bcb30504`、[独立检查](guard-learning/validation_modules/WINDOW.md) `6abd884f`、[四局结果](guard-learning/validation_modules/RESULT.md) `036c5346`、[单拍复核](guard-learning/validation_modules/TRACE.md) `44f035f0`。批次 `igm4acbf74c773d` 许可已耗，两个进程四局全部签收，退出与清场复核通过。四局均为已见开局且引擎随机量不同，均追猎成功，不能据此评强弱。没有训练、改权重、动游标或晋级。

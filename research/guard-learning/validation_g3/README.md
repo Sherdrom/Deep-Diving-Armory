@@ -18,7 +18,7 @@ python3 -I -B -S validation_g3/test_review.py "$H" "$L" -v
 python3 -I -B -S validation_g3/audit_offline.py "$H" "$L" | cmp - validation_g3/receipt.json
 ```
 
-第一条同时查登记区未占用，只适用于首次启动前。其余两条可用来核对封存版本。工程若按[离线复建](../g3_host/README.md)在空目录生成默认禁用的 M、B，可给最后一条的两个包路径后面追加 `"$M" "$B"`，额外核 8 份投影、双编结果、36 组 BCL 文件及审查输出。轮询数和耗时独立记录，不要求耗时相同。若仅复建合成输入，B 也可取工程包的 evidence/bcl 目录。
+前两条 Python 命令都会查登记区未占用，只适用于首次启动前。第三条 audit_offline.py 可复核旧封存版本。工程若按[离线复建](../g3_host/README.md)在空目录生成默认禁用的 M、B，可给最后一条的两个包路径后面追加 `"$M" "$B"`，额外核 8 份投影、双编结果、36 组 BCL 文件及审查输出。轮询数和耗时独立记录，不要求耗时相同。若仅复建合成输入，B 也可取工程包的 evidence/bcl 目录。
 
 ```sh
 python3 -I -B -S validation_g3/export_batch.py "$B" 8122346219f3d172660a4b13530c7e4f8a735dc19b90c0e09837ed0058bbd39a | shasum -a 256
