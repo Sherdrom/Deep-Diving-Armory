@@ -1,0 +1,88 @@
+{
+  "schema": "dda.intent-modules-architecture/1",
+  "modelSchema": "patrol-modules/1",
+  "slot": "dda.patrol.intent_modules/1",
+  "origin": "synthetic-modules/1",
+  "parent": "2bec95e1b172dfed03bc45cfe7858a90d8e2e991ee47c984982516fa40942688",
+  "events": "intent-modules/1",
+  "modes": [
+    "off",
+    "shadow",
+    "active"
+  ],
+  "order": [
+    "space",
+    "cooperation",
+    "state",
+    "interaction"
+  ],
+  "input": [
+    "fused64",
+    "selectedG32",
+    "local8"
+  ],
+  "features": {
+    "space": [
+      "localX",
+      "localY",
+      "absX",
+      "absY",
+      "travel",
+      "links",
+      "hops",
+      "clearance"
+    ],
+    "cooperation": [
+      "ownAge",
+      "peerAge",
+      "peerKnown",
+      "claimAge",
+      "claimKnown",
+      "inverseHops",
+      "confirmed",
+      "covered"
+    ],
+    "state": [
+      "vitality",
+      "vitalityKnown",
+      "oxygen",
+      "oxygenKnown",
+      "distance",
+      "inverseHops",
+      "blocked",
+      "confirmed"
+    ],
+    "interaction": [
+      "vitality",
+      "vitalityKnown",
+      "oxygen",
+      "oxygenKnown",
+      "dx",
+      "absDy",
+      "up",
+      "progress"
+    ]
+  },
+  "layers": {
+    "hidden": [
+      104,
+      16,
+      "tanh"
+    ],
+    "score": [
+      16,
+      1,
+      "linear"
+    ]
+  },
+  "parametersPerHead": 1697,
+  "totalParameters": 6788,
+  "reduction": {
+    "space": "first_legal_max",
+    "cooperation": "positive_includes_goal",
+    "state": "positive_requests_run",
+    "interaction": "positive_requests_ladder"
+  },
+  "memory": "read_only",
+  "activeRequires": "graph_active"
+}
