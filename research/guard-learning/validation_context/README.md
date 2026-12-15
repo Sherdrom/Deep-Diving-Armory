@@ -24,4 +24,4 @@ python3 -I -B -S research/guard-learning/validation_context/test_audit.py -v
 - six 和 seven 分别以同一票内数值精确相同的六元组、追加原位第七列后的七元组分组。Distinct 为各票类别数之和。WithDuplicates 为出现任一同值组的票数，ChosenTied 为实际所选仍有同值替身的票数，分母均为 multi。
 - TiedItems 为非单例组内候选总数，分母 multiCandidates。TiedPairs 为各组大小 m 的 m(m−1)/2 之和，分母 possiblePairs。resolved 为对应六列计数减七列计数。同分异向量不算同类。第七列不进入选择，不推断改选、胜率、因果或使用资格。
 
-当前没有正式诊断 ZIP。手写覆盖内存整包、分母、精度、六跳、部分拆分、错票、错抽值、串局、缺行、错角色、重排和改列等。真实归档的文件形状、计数和联调仍待首份完整外钉包验证。
+[独立核验真实观察包](../route_context_trial/RESULT.md)通过。手写覆盖内存整包、分母、精度、六跳、部分拆分、错票、错抽值、串局、缺行、错角色、重排和改列等。实测四局中一局没有新请求，仍计入整局观察。
