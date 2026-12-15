@@ -56,7 +56,7 @@
     <aitarget sightrange="2500" soundrange="3000" fadeouttime="6" />
   </Item>
 
-  <Item identifier="deep_saintpredator" subcategory="deep_special" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount,zoom3x" scale="0.3" impactsoundtag="impact_metal_light" hideinmenus="false">
+  <Item identifier="deep_saintpredator" subcategory="deep_special" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount" zoommultiplier="0.3" scale="0.3" impactsoundtag="impact_metal_light" hideinmenus="false">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="100" />
       <RequiredItem identifier="tungsten_phy_part" amount="4" />
@@ -426,7 +426,7 @@
     <aitarget sightrange="2500" soundrange="3000" fadeouttime="6" />
   </Item>
 
-  <Item identifier="deep_fgm172a" category="Weapon" subcategory="deep_launchers" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount,zoom3x" scale="0.1" impactsoundtag="impact_metal_light" hideinmenus="false">
+  <Item identifier="deep_fgm172a" category="Weapon" subcategory="deep_launchers" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount" zoommultiplier="0.3" scale="0.1" impactsoundtag="impact_metal_light" hideinmenus="false">
     <InventoryIcon texture="%ModDir%/weapon/explosive/launchers/fgm172/fgm172a.png" sourcerect="47,440,1129,373" origin="0.5,0.5" />
     <Sprite texture="%ModDir%/weapon/explosive/launchers/fgm172/fgm172a.png" sourcerect="47,440,1129,373" depth="0.55" origin="0.5,0.5" />
     <Body width="550" height="140" density="60" />
@@ -470,7 +470,7 @@
     <aitarget sightrange="2500" soundrange="3000" fadeouttime="6" />
   </Item>
 
-  <Item identifier="deep_fgm172b" category="Weapon" subcategory="deep_launchers" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount,zoom3x" scale="0.1" impactsoundtag="impact_metal_light" hideinmenus="false">
+  <Item identifier="deep_fgm172b" category="Weapon" subcategory="deep_launchers" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount" zoommultiplier="0.3" scale="0.1" impactsoundtag="impact_metal_light" hideinmenus="false">
     <InventoryIcon texture="%ModDir%/weapon/explosive/launchers/fgm172/fgm172a.png" sourcerect="47,440,1129,373" origin="0.5,0.5" />
     <Sprite texture="%ModDir%/weapon/explosive/launchers/fgm172/fgm172a.png" sourcerect="47,440,1129,373" depth="0.55" origin="0.5,0.5" />
     <Body width="550" height="140" density="60" />

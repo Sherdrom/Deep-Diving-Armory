@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item identifier="deep_xm25" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount,zoom3x,exotic_supply_create_4,deep_upgrade_tool_tun_phy" scale="0.32" impactsoundtag="impact_metal_light">
+  <Item identifier="deep_xm25" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount,exotic_supply_create_4,deep_upgrade_tool_tun_phy" zoommultiplier="0.3" scale="0.32" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="80" />
       <RequiredItem identifier="tungsten_phy_barrel" amount="4" />

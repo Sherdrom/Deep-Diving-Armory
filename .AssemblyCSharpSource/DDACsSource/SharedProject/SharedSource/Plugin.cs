@@ -91,6 +91,8 @@ public sealed class Plugin : IBarotraumaPlugin
         global::DeepHitmarker.HitmarkerSync.RegisterNetwork();
         global::DeepArmor.DeepArmorPatch.RegisterNetwork();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/BenzeneTechnology/zoom.lua (the Lua side is disabled).
+        global::SightZoom.SightZoomPatch.Install(patches.GetHarmony());
         WeaponSyncFix.WeaponUseFeedback.Register();
 #else
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(EntitySpawnerBudget.Plugin.OnUpdate);
@@ -151,6 +153,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
+        global::SightZoom.SightZoomRules.Warm();
         global::SpinningBarrels.SpinningBarrels.Warm();
 #endif
         // DLCMobileBase 已停用（暂时用不到）。
@@ -200,6 +203,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
+        global::SightZoom.SightZoomRules.Warm();
         global::SpinningBarrels.SpinningBarrels.Warm();
 #endif
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.OnRoundStarted();
@@ -241,6 +245,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ThermalVisablePatch.ThermalVisablePatch.ClearRound();
         global::MissionEnemyRadar.EnemyRadar.Clear();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.ClearRound();
+        global::SightZoom.SightZoomPatch.ClearRound();
         RecyclerMerchant.RecyclerUI.ClearRound();
         RecyclerMerchant.RecyclerServer.ClearRound();
 #else
@@ -271,6 +276,8 @@ public sealed class Plugin : IBarotraumaPlugin
         global::DeepHitmarker.HitmarkerHud.DisposeGraphics();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.Clear();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Clear();
+        global::SightZoom.SightZoomPatch.Clear();
+        global::SightZoom.SightZoomRules.Clear();
         global::SpinningBarrels.SpinningBarrels.DisposeGraphics();
         global::DeepArmor.DeepArmorPatch.DisposeGraphics();
 #endif

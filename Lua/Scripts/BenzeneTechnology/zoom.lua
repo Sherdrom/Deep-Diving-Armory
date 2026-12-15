@@ -1,3 +1,8 @@
+-- Moved to C#: ClientProject/ClientSource/SightZoom/ (SightZoomPatch + SightZoomRules).
+-- Driven by item XML attributes zoomoffset/zoommultiplier/zoomminmultiplier/zoommaxmultiplier/zoomstep.
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 if SERVER then return end
 
 -- 状态存储表

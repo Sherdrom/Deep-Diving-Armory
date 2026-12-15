@@ -3,7 +3,7 @@
 > **本文件是 DDA 所有自定义 XML 属性的唯一登记处。**
 > 以后新增或修改任何自定义 XML 属性，必须在同一次改动里更新本文件：属性名、作用元素、取值、语义、示例、失败策略和验收记录。不要只写在代码注释、提交信息或聊天记录里。
 >
-> 最后更新：2026-12-14
+> 最后更新：2026-12-15
 
 ## 1. 通用约定
 
@@ -608,6 +608,7 @@ adjustpenetration="0"
 | `footstepvolumemult` / `footsteprangemult` / `selffootstepvolumemult` / `footstepdoorpenetration` / `footsteppriority` | `<Item>` 元素本身（耳机 / 战术头盔等穿戴装备） | 见 §23.1 | 纯客户端：本地玩家佩戴该装备时放大他人人类脚步声的音量与可闻范围、可选缩放自身脚步音量，并在直线距离 `p * range` 内解除门后闷音 | `HeadsetFootstepAmplifier` |
 | `<SpinningBarrels>` | `<Item>` 下的子元素（已注册原生 `ItemComponent` + 客户端 `IDrawableComponent`） | 见 §24.1：`texture` / `sourcerect` / `origin` / `barrelcount` / `muzzleattop` / `pivot` / `spindistance` / `depthdelta` / `maxspinspeed` / `spinupaccel` / `spindownaccel` / `triggertimeout` | 纯客户端：手持武器伪 3D 旋转枪管，扣扳机升速、松手惯性停转；零 Harmony 补丁、走原版视锥剔除与深度直传 | `SpinningBarrels` |
 | `<DeepArmor>` | `<Item>` 下的子元素（已注册空宿主 `ItemComponent`，加 `Deep` 前缀避免与 VCE 本体冲突） | 见 §25.1：`type` / `level` / `ricochetchance` / `forcepenoverride` / `aftereffectmultiplier` / `penresistance` / `ignoredamage` / `maxhits` / `maxcondition` / `enablecorrection` / `correctionaffliction` / `correctionmultiplier` / `isplatecarrier` / `ishelmet` / `clamppen` / `protectionarea` / `targetidentifiers` / `playsound` / `ricochetsound` / `soundrange` | 权威端防弹护甲系统（跳弹、穿深等级、插板耐久、钝击修正、客户端共享跳弹音效与 `DeepHitmarker` 直连）；不写 = 原版护甲 | `DeepArmor` |
+| `zoomoffset` / `zoommultiplier` / `zoomminmultiplier` / `zoommaxmultiplier` / `zoomstep` | `<Item>` 元素本身（瞄具 / 自带倍率的枪械） | 见 §26.1 | 纯客户端：本地玩家瞄准且手持（或枪内安装）带这些属性的物品时，按倍率插值缩放相机 `OffsetAmount`；`zoommultiplier` 为固定倍率，`zoomminmultiplier` + `zoommaxmultiplier` 为滚轮可调区间；不写 = 原版视野 | `SightZoom` |
 
 ## 11. 肢体伤害倍率：`<LimbDamageMultiplier>` / `<LimbDamage>`
 
@@ -1376,3 +1377,83 @@ adjustpenetration="0"
 - **直连下游零冗余补丁**：未击穿/跳弹结果直接内存内调用 `DeepHitmarker.HitmarkerSync.OnArmorOutcome(...)`，彻底移除 `HitmarkerSync` 对 `Character.DamageLimb` 的后置补丁；`MoreInformationDisplay` 优先 O(1) 直读 `DeepArmorRules`，消除启动时扫描解析 `armorconfigs.lua` 的开销。
 - **音效内存减负 89 倍**：客户端按规范路径去重懒加载 `Sound`，89 件护甲共享 1 个 OpenAL 音频实例，插件卸载于 `DisposeGraphics()` 释放防 ALC 泄漏；多人仅向 `SoundRange` 范围内的客户端单播 `NetworkHeader.DeepArmorRicochet`。
 - **已迁移物品**：DDA 主包（13 个 XML）+ Supporter-Pack（3 个 XML）共 **88 件**现存护甲/插板/头盔/外骨骼全量迁移至 `<DeepArmor>`（旧表残留的外部/更名 ID `deep_zhenli_Suit` 无对应本地 XML 实体）。
+
+## 26. 瞄具瞄准缩放：`zoomoffset` / `zoommultiplier` / `zoomminmultiplier` / `zoommaxmultiplier` / `zoomstep`
+
+实现模块：`ClientProject/ClientSource/SightZoom/`（`SightZoomRules.cs` 解析与缓存、`SightZoomPatch.cs` 补丁）。已完全替代并停用 `Lua/Scripts/BenzeneTechnology/zoom.lua`（`init.lua` 已注释，脚本顶部已加 `do return end`）。
+
+### 26.1 属性（写在 `<Item>` 元素本身）
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `zoommultiplier` | 正有限浮点 | 不启用（固定模式） | 固定倍率模式：瞄准时每帧 `OffsetAmount = lerp(OffsetAmount, zoomoffset, zoommultiplier)`，鼠标滚轮不改变倍率 |
+| `zoomminmultiplier` | 非负有限浮点 | `0` | 可变倍率模式下界；也是首次瞄准时的初始倍率 |
+| `zoommaxmultiplier` | 非负有限浮点 | 不启用（可变模式） | 可变倍率模式：与 `zoomminmultiplier` 组成区间，滚轮每格加减 `zoomstep` 并夹在区间内 |
+| `zoomoffset` | 非负有限浮点 | `900` | 瞄准时相机 `OffsetAmount` 趋近的目标值 |
+| `zoomstep` | 正有限浮点 | `0.07` | 可变倍率模式每格滚轮增量（滚轮上 = 减小，滚轮下 = 增大） |
+
+- 同一物品同时写 `zoommultiplier` 与 `zoommaxmultiplier` 时，可变模式优先（与旧 Lua 先查 multiZoom 再查 zoomLevels 的优先级一致）。
+- 只写 `zoomoffset` / `zoomstep` 不会启用缩放。
+- 规则查找范围：手持物品自身及其自身物品栏（`OwnInventory`，如枪内安装的瞄具）递归查找；任意可变规则优先于固定规则，与旧 Lua 一致。
+- 可变倍率状态按**手持物品**的 `ItemPrefab.UintIdentifier` 保存（对应旧 Lua 的 `stateKey = item.Prefab.Identifier.value`），每回合结束清空。
+- 端侧与性能：纯客户端，`Character.ControlLocalPlayer(float, Camera, bool)`（3 参）后置补丁；无规则时热路径首行短路；规则按 `UintIdentifier` O(1) 查表，递归扫描零堆分配；手持判定保持 Lua 的右手优先、左手兜底，且仅在 `AnimController.IsAiming` 时生效。
+  - 热路径命中解析缓存时只做 1 次引用比较 + 2 次 `uint` 版本比较 + 1 次相机乘加（`OffsetAmount += (Offset - OffsetAmount) * multiplier`），不再扫描物品栏或查倍率字典；滚轮只读 1 次 `PlayerInput.ScrollWheelSpeed`。
+  - 规则解析缓存仅在手持物品变化、规则版本 `SightZoomRules.Version` 变化（内容重载/回合开始）或物品容器版本变化时刷新；容器版本由 `Inventory.PutItem` / `RemoveItem` / `ForceToSlot` / `ForceRemoveFromSlot` / 客户端联机 `ApplyReceivedState`（仅 `Owner is Item`）与 `TrySwapping` 的轻量前缀递增，装/卸瞄具下一帧即生效，多人同步同样覆盖。
+  - 可变倍率保存在当前缓存并在切枪/失效时按手持物品 prefab 回写字典（对应 Lua `zoomStates`）；`Warm()` 属性解析为单遍 `FirstAttribute/NextAttribute` 链表遍历，无 LINQ/闭包/迭代器分配。
+- 日志：
+  - 安装：`[SightZoom] sight zoom is driven by zoomoffset/zoommultiplier/zoomminmultiplier/zoommaxmultiplier/zoomstep item XML attributes.`
+  - 有规则：`[SightZoom] N item prefab(s) declare sight zoom: ...`（按 identifier 字典序，超过 160 字符截断）
+  - 无规则：`[SightZoom] no item defines zoommultiplier or zoommaxmultiplier; sight zoom is inactive.`
+
+### 26.2 失败策略
+
+- `zoomoffset` 无法解析 / 非有限 / 为负 → 告警并使用默认 `900`，规则保留。
+- 固定 `zoommultiplier` 无法解析 / 非有限 / `<=0` → 告警并忽略该物品的缩放规则（fail-closed）。
+- 可变模式任一值非法（`zoomminmultiplier < 0`、`zoommaxmultiplier < 0`、`zoommaxmultiplier < zoomminmultiplier`、`zoomstep <= 0`、无法解析 / 非有限）→ 告警并忽略该物品的缩放规则。
+- 告警按问题签名去重，不会每回合刷屏。
+
+### 26.3 已迁移物品
+
+| 物品 | 属性 |
+|---|---|
+| `2x_sight` | `zoommultiplier="0.2"` |
+| `2.5x_sight` | `zoommultiplier="0.25"` |
+| `3x_sight` | `zoommaxmultiplier="0.6"` |
+| `thermalgoggles_sight_6x` | `zoommultiplier="0.6"` |
+| `8x_sight` | `zoommultiplier="0.8"` |
+| `1_3x_sight` | `zoommaxmultiplier="0.3"` |
+| `deep_8x_telescope` | `zoommaxmultiplier="0.8"` |
+| `deep_xm25` / `deep_saintpredator` / `deep_fgm172a` / `deep_fgm172b` | `zoommultiplier="0.3"` |
+| `deep_izanagi_paidaxing` / `deep_Gauss_Benzoyl_Peroxide` | `zoommultiplier="0.8"` |
+| `deep_vhs_d3_baka` / `deep_LYXN` / `deep_g36c_roger` | `zoommultiplier="0.3"` |
+| `deep_sa58_sheep` | `zoommaxmultiplier="0.3"` |
+
+DDA 主包与 Supporter-Pack 中重复的 `deep_saintpredator` 均已同步更新；旧 `zoom2x` / `zoom1-8x` 等标签已从对应物品的 `tags` 中删除（全仓无其他引用）。
+
+### 26.4 示例
+
+固定 3 倍（等同旧 `zoom3x`：offset 900、multiplier 0.3）：
+
+```xml
+<Item identifier="example_scope_3x" ... zoommultiplier="0.3">
+```
+
+可变 1–8 倍（等同旧 `zoom1-8x`：范围 0..0.8、步长 0.07）：
+
+```xml
+<Item identifier="example_scope_1_8x" ... zoommaxmultiplier="0.8">
+```
+
+自定义偏移与步长：
+
+```xml
+<Item identifier="example_scope_custom" ... zoomoffset="1200" zoomminmultiplier="0.05" zoommaxmultiplier="0.5" zoomstep="0.05">
+```
+
+### 26.5 行为与验收
+
+- 钩子：`Character.ControlLocalPlayer(float, Camera, bool)` 后置补丁（仅客户端程序集存在该方法）；直接使用传入的 `cam`，与原 Lua 的 `Screen.Selected.Cam` 等价。
+- 行为对齐旧 Lua：固定倍率每帧向 `zoomoffset` 插值；可变倍率滚轮上减 `zoomstep`、滚轮下加 `zoomstep` 并夹在 `[zoomminmultiplier, zoommaxmultiplier]`；手持枪械内安装的可变瞄具优先于枪身固定倍率；`WHEEL_COOLDOWN = 0` 无节流的原行为保持一致（`PlayerInput.ScrollWheelSpeed` 为每帧增量，不会连发）。
+- 编译验收（2026-12-15）：`WindowsSolution.slnf` / `LinuxSolution.slnf` / `OSXSolution.slnf` Release 三端构建均 0 error，`SightZoom` 两个文件无任何 warning；6 个部署产物已刷新（Client DLL 含 `SightZoom` 类型，Server DLL 不编译该客户端模块），Windows 两个 DLL 的 MD5 与 `Data/approvedassemblies.xml` 一致。
+- **验收边界**：镜头 `OffsetAmount` 缩放与鼠标滚轮属于客户端实时输入/渲染表现，无头专服无法构造；客户端内验收需人工开镜观察（或连接带 MCP 的客户端检查 `list_harmony_patches` 命中 `Character.ControlLocalPlayer` owner = `Deep-Diving-ArmoryClient`）。规则解析与车载瞄具/可变瞄具的物品属性已按上述表格全量核对。
+- 无头专服验收（2026-12-15，Dugong 沙盒，MCP `target: server`）：进程 PID 30920 冷启动到大厅，DDA 插件加载且 0 warning、0 error（仅有既有第三方 `clientpermissions.xml`/`health.lua` 噪音）；回合启动后 `[ResistanceLimit]` / `[DamageFallOff]` / `[AdjustEquipmentStat]` / `[DeepArmor]` 等汇总行正常。`spawn_item` 逐一生成当前生效的迁移物品全部成功且无日志报错：`2x_sight`、`2.5x_sight`、`3x_sight`、`8x_sight`、`1_3x_sight`、`thermalgoggles_sight_6x`、`deep_8x_telescope`、`deep_saintpredator`、`deep_sa58_sheep`、`deep_izanagi_paidaxing`、`deep_Gauss_Benzoyl_Peroxide`、`deep_vhs_d3_baka`、`deep_LYXN`、`deep_g36c_roger`。`deep_xm25` / `deep_fgm172a` / `deep_fgm172b` 在 `weapon/explosive/launchers.xml` 与 `weapon/grenadelauncher/gl_tun/xm25.xml` 中已同步属性，但这两个文件未被 `filelist.xml` 引用，属历史未加载内容，因此 `spawn_item` 返回 Unknown item prefab。Server DLL 不编译 `SightZoom`、专服无 `Character.ControlLocalPlayer`，`list_harmony_patches` 在专服无对应条目属预期。
