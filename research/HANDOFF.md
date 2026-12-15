@@ -2,6 +2,8 @@
 
 **长期目标**是建立一套能够自主训练、自主对抗、自主评估和持续进化的 AI 系统。阶段复盘看系统能否自动生成对局、训练新版本、对固定及历史对手独立评估，并依据结果晋级或回退。五人哨站和 90 秒追猎仍须分别通过下文的独立实服验收。
 
+**2026-12-16，整网条件诊断与复盘。** [单拍诊断](guard-learning/intent_effects/README.md) `a101f8b0`、[角色网络与协作例](guard-learning/CHARACTER.md) `54dca2b5`、[独立复算及长期复建](guard-learning/validation_effects/README.md) `cbf973ee`。在 research/guard-learning 用装好依赖的解释器运行 `PYTHON=python3 sh validation_effects/rebuild.sh`，无需原临时目录。清空历史在 671 次合格决定中改变 2 次首选，快行建议变化去重后涉及 114/659 个同目标上游决定。只省略一条预留的四步对照到第 98 帧才出现分歧，只有原支有实际后继。旧四局未新增交互证据。下一步见[只读取证预案](guard-learning/validation_authority/PLAN.md)，尚未签发。
+
 **2026-12-16，G1 与 G2 首次联合原生开发验证完成。** [宿主](guard-learning/modules_host/README.md) `bcb30504`、[独立检查](guard-learning/validation_modules/WINDOW.md) `6abd884f`、[四局结果](guard-learning/validation_modules/RESULT.md) `036c5346`、[单拍复核](guard-learning/validation_modules/TRACE.md) `44f035f0`。批次 `igm4acbf74c773d` 许可已耗，两个进程四局全部签收，退出与清场复核通过。四局均为已见开局且引擎随机量不同，均追猎成功，不能据此评强弱。没有训练、改权重、动游标或晋级。
 
 **执行反馈链已核回。** b0 角色 6929 从 309 选 235，按点 1126 实发，读到先负后正的进展后维持，第 1163 帧进舱，第 1275 帧距点 68.21。独立读者在 1914 个原始观察上单拍清零记忆有两处首选变化，实际任务一次到点一次超时。617 次可同时维持与改选，只有一次主动改派。G2 执行侧改变旧点 15/27，协作可选时 85/85 建议预留，真实梯子交互机会 0。仅建议后续只读对照原生交互前后，暂无新批。长期库 `ResearchArchives/patrol-modules-20261216-4acbf74c.zip` SHA-256 `9e0a24bb99ba55fdc5ab5300f04c1b645940906da582e96d9de2452e8c69692d`，解包按 `evidence/RECHECK.md` 禁启动全量复核，单拍复算另见上方链接。
