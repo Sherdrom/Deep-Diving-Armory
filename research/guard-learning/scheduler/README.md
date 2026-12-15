@@ -1,0 +1,77 @@
+# 常驻训练调度器
+
+一个前台 Python 进程持续管理一个已审的有限计划。每一批完成后自动复核、归档、派下一批，不需要在两批间发送聊天消息。默认没有计划、许可、后台服务或开机项。运行目录和证据留在仓库外。
+
+## 当前能运行什么
+
+| 入口 | 每批进程和局数 | 能力 |
+|---|---|---|
+| `run` | 双槽并行，每个进程 1 局 | 27255 开发场景的 L 模型。复用原 129、132、134、135 的原生采集、一次整批更新和验证入口 |
+| `replay` | 不启动引擎 | 按长期库第 139 批到第 142 批验证连续接续。只在临时目录暂存并核对执行器，不调用其执行命令 |
+| `resident-check` | 不启动引擎 | 从已封存的 bench2 重新核对 N 基线的 12 个进程、24 局和 3 个并行波次。无模型、无抽号、无更新 |
+
+**调度器常驻与引擎常驻分开管理。** `pool.py` 引用引擎自己的 `schedule`，按进程槽、局序号、PID 和唯一局键接收回执。两进程的结果按固定槽序汇合，允许先完成第二槽。相同 PID 的第二局须有第一局的放行，整波回收后才可交付。引擎的原验证器仍负责判定清场、释放、资源与身份。当前 N 常驻接口明确禁止训练。切换为 L 常驻前，工程接口还要支持冻结模型绑定、两槽跨局唯一抽号、完整训练凭据和更新后的版本切换。无需改派批循环，需替换 `Training.execute/verify` 所接的执行与验收适配器，并为新能力重新冻结计划。不可把 N 的第 2 局算作 L 的下一批。
+
+## 禁启动验收
+
+从仓库根运行。前两项只用临时夹具，后两项另需本机已核对的历史归档。只使用受信原包，原 134 复核会执行原包内的只读脚本。
+
+```sh
+set -eo pipefail
+s=research/guard-learning/scheduler
+lib="$HOME/Library/Application Support/Deep-Diving-Armory/ResearchArchives"
+python3 -I -B -S "$s/test_scheduler.py"
+python3 -I -B -S "$s/test_cold.py"
+python3 -I -B -S "$s/dispatch.py" replay
+z="$lib/dda-resident-s1fbhzA2.zip"
+echo "0321287a524b0df25a3ea44223e6bd4d42e2523ecdfa83a819cd7255f75945c7  $z" | shasum -a 256 -c -
+d=$(mktemp -d /private/tmp/dda-check.XXXXXXXX)
+unzip -q "$z" -d "$d"
+python3 -I -B -S "$s/dispatch.py" resident-check "$d/evidence/bench2"
+```
+
+回放应显示 `READ_ONLY_REPLAY`、6 局、91 抽、35 退役、`verifiedPriorUpdates=3`、`updates=0`，终点 step 23、cursor 793。回放时间只代表核查开销。常驻复核应为 `CHECKED_N_ONLY`，训练资格 0。
+
+## 准备和独立评审
+
+`plan` 只生成未批准草案。示例使用已确认的第 142 批，示例预算仅用于说明。后续请换用最新的已签收完批文件名和独立取得的摘要。只允许连续后继。
+
+```sh
+s=research/guard-learning/scheduler
+d=$(mktemp -d /private/tmp/dda-plan.XXXXXXXX)
+python3 -I -B -S "$s/dispatch.py" plan finished-142V-yPgQgaF6.json \
+  b0cbc7f205d8dcb83755b26014a5461291db3ae49bf0be4c694a50da0dcab301 \
+  --batches 3 --seconds 1800 --out "$d/plan.json"
+```
+
+评审在用户已放行训练的范围内核定父模型、检查点、起始游标、实现摘要、最大批数、总时限、最多对局和更新数。计划不允许重试、晋级或部署。计划文件的 SHA-256 是运行 ID。批准只覆盖该计划和一条连续谱系。每次签发具体窗口前重建真实父链、完整复核三包、检查候选占用，使用原有 `limit=1` 的窗口和独占登记。未产生的权重无法预签。
+
+评审方单独在长期库 `scheduler-approvals/<运行ID>.json` 写入四字段 JSON，文件内容按 Python `json.dumps(sort_keys=True, separators=(',', ':'), allow_nan=False)` 编码，末尾一个 LF。
+
+| 字段 | 值 |
+|---|---|
+| schema | `bounded-pair-approval/1` |
+| plan | 64 位运行 ID |
+| scope | `collect-and-update-only` |
+| expires | 整数 Unix UTC 到期秒 |
+
+执行方从独立评审获取批准文件的 SHA-256。工具不创建该批准。文件和摘要用于本机受信工作流的范围绑定，不提供同账户恶意写入防护。缺件、撤销、过期、改代码或改计划均不能启动下一批。保留原有系统权限与资源限制。
+
+## 运行、查看与停止
+
+确认新授权后，从项目根设置 `PLAN` 为计划文件路径、`ID` 为运行 ID、`GRANT` 为独立批准摘要。下列各命令分别执行。运行前台进程需保持会话存活。查看和控制可在另一终端执行。
+
+```sh
+s=research/guard-learning/scheduler
+python3 -I -B -S "$s/dispatch.py" run "$PLAN" "$ID" "$GRANT"
+python3 -I -B -S "$s/dispatch.py" status "$ID"
+python3 -I -B -S "$s/dispatch.py" pause "$ID"
+python3 -I -B -S "$s/dispatch.py" resume "$ID"
+python3 -I -B -S "$s/dispatch.py" stop "$ID"
+```
+
+- 暂停在安全批次边界生效，进程驻留，时间预算继续计时。恢复时重新提案。若前台进程已退出，用完全相同的 `run` 命令恢复。
+- `stop` 不可撤销。也可由评审在批准目录放置同名 `<运行ID>.revoked`。限时约束新的派发，已启动的原生窗口按原超时和资源保护规则收尾。预检后再次检查批准、撤销、停止和预算，撤销时不启动引擎。优先使用控制命令，避免直接杀进程。
+- 全局文件锁和独占占用记录防止两个计划争用同一机器。每批开始之前持久化意图。已封存的 `SEALED` 重入仅进行验收和幂等归档。若只有 `RUNNING` 而缺少封存，重入转为 `UNCERTAIN`。首错进入 `FAILED`。保留当批目录、已有登记、六个防重标记和未解决的全局占用。需独立核对进程、锁及输出后处置，禁止自动清锁补局或重跑更新。无训练信号的 `SKIPPED` 保留实际游标并结束本计划。
+- 在长期库 `scheduler/<运行ID>/` 查看 `state.json`，各批子目录保留精确窗口、输出路径和分阶段时钟。只在验证通过后依次发布采集包、证明包、可用的更新包，最后发布 `finished-*.json`。目标同名字节不一致就停止。私有执行临时目录只在确认退出、归档内容和原签收一致后清除对应大目录。
+- `acceptedPerHour` 和 `validPerHour` 以首批开始复核父版至末批签收为窗，含批间等待。`gapSeconds` 记录上批签收到下批提案准备完成。具体原生阶段使用各批 `clock.json`。单独记录新多选、有效决定、抽数和退役号。固定开发场景的任务结果不能用于独立胜率验收。
