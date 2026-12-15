@@ -29,8 +29,14 @@ def core(ref):
     return {k:ref[k] for k in ('state','model','cursor','step')}
 
 
-def check_chain(plans, partial=False):
-    require(plans and plans[0]==raw.PLAN and len(set(plans))==len(plans), 'wrong or repeated plan')
+def check_chain(plans, partial=False, *, initial=None):
+    """Use the historical trial by default, or a caller-pinned new 100-game trial."""
+    first_id, first_grant, first_state, begin = initial or (raw.PLAN,raw.GRANT,raw.FIRST,START)
+    require(plans and plans[0]==first_id and len(set(plans))==len(plans), 'wrong or repeated plan')
+    if initial is not None:
+        require(all(raw.HASH.fullmatch(v) for v in (first_id,first_grant,first_state))
+                and type(begin) is int and begin>=150 and first_id!=raw.PLAN and first_state!=raw.FIRST,
+                'invalid new trial anchors')
     seen, normal, discarded, spans = set(), [], [], []
     prior = start = None
     for i, pid in enumerate(plans):
@@ -42,18 +48,18 @@ def check_chain(plans, partial=False):
         permit = read(LIB/'scheduler-approvals'/(pid+'.json'),grant)
         subset(permit,'scope',plan=pid,scope='collect-and-update-only')
         if not i:
-            require(grant==raw.GRANT and plan['parent']['state']==raw.FIRST, 'initial anchors')
+            require(grant==first_grant and plan['parent']['state']==first_state, 'initial anchors')
             start = prior = plan['parent']
         left = LIMIT-len(seen)
-        first = START+len(seen)//2
+        first = begin+len(seen)//2
         subset(plan,'budget',schema='bounded-resident/1',maxGames=left,maxUpdates=left//2,
                firstBatch=first,pairBatches=left//2,batches=(left+3)//4,scenario=27255,
                retries=0,promotion=False,deployment=False,parent=prior)
         require(left>0 and state['id']==pid and state['phase'] in ('FAILED','COMPLETE'), 'unsettled plan')
         require(not spans or state['started']>=spans[-1]['end'], 'plans overlap')
         rows = state['history']
-        segment = raw.Segment(prior['state'],first,last_batch=START+LIMIT//2-1,
-                              cursor=prior['cursor'],step=prior['step'],plan=pid,grant=grant) if i else None
+        segment = raw.Segment(prior['state'],first,last_batch=begin+LIMIT//2-1,
+                              cursor=prior['cursor'],step=prior['step'],plan=pid,grant=grant) if i or initial is not None else None
         packs = [LIB/row['archive']['file'] for row in rows]
         require(all(p.parent==LIB and not p.is_symlink() for p in packs), 'archive paths')
         report = raw.audit(packs,expect_waves=len(rows),segment=segment) if rows else None
@@ -140,5 +146,8 @@ if __name__=='__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('plans',nargs='+')
     ap.add_argument('--prefix',action='store_true',help='check a closed prefix without claiming completion')
+    ap.add_argument('--initial',nargs=4,metavar=('PLAN','GRANT','STATE','FIRST_BATCH'),
+                    help='independent anchors for another bounded 100-game trial')
     args = ap.parse_args()
-    sys.stdout.buffer.write(raw.encoded(check_chain(args.plans,args.prefix)))
+    initial=(*args.initial[:3],int(args.initial[3])) if args.initial is not None else None
+    sys.stdout.buffer.write(raw.encoded(check_chain(args.plans,args.prefix,initial=initial)))
