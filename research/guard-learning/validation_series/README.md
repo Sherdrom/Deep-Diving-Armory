@@ -107,3 +107,20 @@ python3 -I -B -S "$V/effect.py" --head "$PUBLISHED_NAME" "$PUBLISHED_SHA"
 对于带有 `cold-join.json` 的双进程、每进程两局的完整计划，在本目录运行 `python3 -I -B -S startup.py PLAN_SHA GRANT_SHA`。配合 `clearance.py` 使用。在各波原 ZIP 上核资源与监护顺序，按原始时点重判内存压力，比较每个 PID 的独立监护日志、汇总中的同一采样、资源表计数与退出状态。两个引擎各自的前五条事件确定就绪时刻与内容摘要。两边就绪后才可签发首包，逐一核对当时的存活采样、首包字节、父模型、抽号与实际首局绑定。进程时钟和调度器的墙钟分别计算。
 
 结果中 `minHeadroom` 为到达布置确认后距原 177 秒冷启上限的最小余量，`maxPairWait` 含进程自身就绪后等到签发的全部时间，`peakSampled` 用同一条资源检查的两槽观测和。检查内存压力采用核对过的原版本规则，常规与警告允许，准入遇严重立即拒绝，运行中连续严重满 5 秒拒绝。该读者不启动运行环境、不签发许可、不修改检查点。离线例见 `python3 -I -B -S test_startup.py -v`。
+
+## 计算一轮连续训练的实际用时
+
+只处理已完整签收的双进程计划，每波各跑两局。传入启动时的计划和许可摘要，以及上述 `summary.py --segment` 对这一计划所有原包生成的原始 JSON 与已核对的摘要。
+
+```sh
+python3 -I -B -S research/guard-learning/validation_series/timing.py "$PLAN" "$GRANT" "$AUDIT" "$AUDIT_SHA256"
+python3 -I -B -S research/guard-learning/validation_series/test_timing.py
+```
+
+分母为调度器从启动到签收完成的墙钟，包含构建、布置、推进、换版、清场、封包和每波复核。事后统计另计。每个进程的推进取同一时钟上的 `stage` 到 `life_endpoint`。两槽推进的并集为 `anyPlay`，交集为 `bothPlay`，其余时间为 `neitherPlay`。读者核对逐局身份、原时间戳、监护签收和外层波次边界。每波各段互斥，合计等于实际秒数。
+
+- `firstBind` 从原生窗口开启计到两槽中最早的首局绑定，包含布置和等待。两槽都已就绪才会收到首局权重。`secondBind` 从最晚的首局终点到最早的续局绑定，包含清场和换版。
+- `Setup` 从最早绑定到首个进程开始推进。`Solo`、`Both` 分别为仅一槽和两槽推进的秒数。若一槽已结束、另一槽尚未开始，间隔归入 `Between`。`afterFinal` 从最晚续局终点计到原生窗口关闭。
+- `build` 取请求实测值。`otherBeforeSeal` 包括封包及签收前其他开销，扣去构建和原生窗口。`verificationAndPublish` 从已封包到正式签收。`outsideWaves` 包含波间派发和调度器首尾零散时间。
+
+这些区间按实际时间划分。某槽推进时另一槽可能在清场，不能把某段秒数直接当成可省时间。
