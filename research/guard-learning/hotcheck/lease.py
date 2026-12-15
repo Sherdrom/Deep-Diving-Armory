@@ -37,7 +37,8 @@ class Lease:
         n = a['wave']
         require(p['schema'] == 'bounded-resident/1' and 1 <= n <= p['batches']
                 and p['pairsPerWindow'] == 2 and a['firstBatch'] == p['firstBatch']+2*(n-1)
-                and request['groups'] == [['a','b']] and request['officialUpdates'] == 2
+                and request['groups'] == [['a','b']] and request['officialUpdates'] == request['cap']
+                and request['cap'] == min(2,p['pairBatches']-2*(n-1))
                 and request['privateUpdates'] == 0, 'wrong lease')
         self.identity = read(self.run.parent/'in-flight.json')
         self.folder = self.run/('batch-%05d' % n)

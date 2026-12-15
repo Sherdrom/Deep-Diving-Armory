@@ -177,6 +177,8 @@ class Dispatcher:
                 and verified['start'] == parent['cursor'], 'unexpected result')
         passed = verified['status'] == 'PASS'
         width = self.plan.get('pairsPerWindow', 1)
+        if 'pairBatches' in self.plan:
+            width = min(width, self.plan['pairBatches']-width*len(self.state['history']))
         require(verified.get('pairs', 1) == width and (width == 1 or passed), 'partial window')
         require(child['step'] == parent['step'] + width * int(passed)
                 and child['cursor'] == parent['cursor'] + verified['draws'] + verified['retired']

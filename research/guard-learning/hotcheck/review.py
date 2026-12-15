@@ -61,13 +61,13 @@ def _scope(v, cp):
     """The external request pin binds the authorization, never a grant minted by this reader."""
     official = v['schema'] == 'resident-training/1'
     check(official or v['schema'] == 'local-hotcheck/1', 'unknown request')
-    check(v['mode'] == 'series' and v['model'] == 'hot/1' and v['cap'] == 2
+    check(v['mode'] == 'series' and v['model'] == 'hot/1' and type(v['cap']) is int and v['cap'] in (1,2)
           and v['fork'] == v['files']['fork.json'] == head.digest(cp)
           and type(v['privateUpdates']) is type(v['officialUpdates']) is int, 'resident scope')
     if official:
         auth = v.get('authorization')
         check(v['groups'] == [['a', 'b']] and set(v['table']) == {'a', 'b'}
-              and v['privateUpdates'] == 0 and v['officialUpdates'] == 2
+              and v['privateUpdates'] == 0 and v['officialUpdates'] == v['cap']
               and v['parent'] == v['fork'], 'official wave')
         check(type(auth) is dict and type(auth.get('plan')) is str and auth['plan'].strip()
               and head.valid_sha(auth.get('grant')) and type(auth.get('wave')) is int and auth['wave'] >= 1
@@ -76,7 +76,7 @@ def _scope(v, cp):
               and 793 <= cp['cursor'] < 2**44 and (cp['step'] > 23 or v['parent'] == ORIGINAL),
               'official parent')
     else:
-        check(v['parent'] == ORIGINAL and v['privateUpdates'] == 6 and v['officialUpdates'] == 0
+        check(v['parent'] == ORIGINAL and v['cap']==2 and v['privateUpdates'] == 6 and v['officialUpdates'] == 0
               and len(v['groups']) == 3 and all(len(g) == 2 for g in v['groups'])
               and head.digest(dict(cp, cursor=793)) == ORIGINAL and cp['cursor'] >= 2**44, 'validation fork')
     return official
@@ -94,7 +94,8 @@ def review(t, pin):
     v = read(t/'pending/request.json', pin)
     cp = read(t/'pending/fork.json', v['fork'])
     official = _scope(v, cp)
-    batches = 2 if official else 6
+    cap = v['cap']
+    batches = cap if official else 6
     scope = 'resident-training' if official else 'disposable-validation'
     for f, sha in v['files'].items():
         path = t/'pending'/f
@@ -108,7 +109,7 @@ def review(t, pin):
         check(historical or digest(f.read_bytes()) == v['files']['source/'+f.name], 'implementation drift')
     engine, rows = _replay(t)
     check(engine['request'] == pin and engine['status'] == 'PASS' and engine['jobs'] == 2*batches
-          and len(engine['workers']) == len(set(engine['workers'])) == batches, 'short window')
+          and len(engine['workers']) == len(set(engine['workers'])) == 2*len(v['groups']), 'short window')
     log = read(t/'hot/result.json')
     check(head.valid_sha(log['id']), 'dispatcher id')
     folder = t/'hot'/log['id']
@@ -130,17 +131,17 @@ def review(t, pin):
     preceding, rejected = None, 0
     totals = dict(cache=0, freshIssued=0, freshFeedback=0, closed=0, callbackRows=0)
     for w, names in enumerate(v['groups']):
-        wave = Wave({n:v['table'][n]['keys'] for n in names}, 2)
+        wave = Wave({n:v['table'][n]['keys'] for n in names}, cap)
         paths = [t/'output'/name for name in names]
         signed = read(t/('wave-'+'-'.join(names))/'signed.json')
         check(signed['overlap'] >= 0 and (official or signed['overlap'] > 0), 'no concurrent advancement')
         elapsed = signed['end']-signed['begin']
         check(elapsed > 0, 'wave duration')
-        waves.append(dict(seconds=elapsed, overlap=signed['overlap'], perHour=14400/elapsed))
+        waves.append(dict(seconds=elapsed, overlap=signed['overlap'], perHour=7200*cap/elapsed))
         first_ends, second_starts = [], []
         for name,p in zip(names,paths):
             result = read(p/'result.json')
-            check(result['pid'] == engine['workers'][len(switches)] and len(result['decisions']) == 2,
+            check(result['pid'] == engine['workers'][2*w+names.index(name)] and len(result['decisions']) == cap,
                   'worker or decision count')
             events = rows(p/'capture/events.jsonl')
             binds = [e for e in events if e['kind']=='binding']
@@ -148,14 +149,15 @@ def review(t, pin):
             acks = [e for e in events if e['kind']=='ack']
             kinds = ('binding', 'round_end', 'ack')
             check([(e['kind'], e['data']['index']) for e in events if e['kind'] in kinds] ==
-                  [(kind, i) for i in range(2) for kind in kinds] and
-                  binds[0]['data']['packet'] != binds[1]['data']['packet'] and
-                  ends[0]['mono'] < acks[0]['mono'] <= binds[1]['mono'] and
+                  [(kind, i) for i in range(cap) for kind in kinds] and
+                  len({b['data']['packet'] for b in binds}) == cap and
+                  (cap==1 or ends[0]['mono'] < acks[0]['mono'] <= binds[1]['mono']) and
                   all(e['pid']==result['pid'] for e in events), 'switch clock')
             first_ends.append(ends[0]['mono'])
-            second_starts.append(binds[1]['mono'])
-            switches.append(dict(worker=name, pid=result['pid'],
-                                 gap=binds[1]['mono']-ends[0]['mono']))
+            if cap==2:
+                second_starts.append(binds[1]['mono'])
+                switches.append(dict(worker=name, pid=result['pid'],
+                                     gap=binds[1]['mono']-ends[0]['mono']))
             for i,d in enumerate(result['decisions']):
                 for k in totals:
                     totals[k] += d['stats'][k]
@@ -170,9 +172,9 @@ def review(t, pin):
                       and d['guard']['liveCount']==0, 'clear or gate')
                 wave.accept(name, result['pid'], i, d['job'], d, released=ack['record']==head.digest(d))
             wave.retire(name, result['pid'], result['deleted'] and result['exit']==0)
-        check(len(wave.collect())==4, 'wave capacity')
-        check(max(first_ends) < min(second_starts), 'early second binding')
-        for i in range(2):
+        check(len(wave.collect())==2*cap, 'wave capacity')
+        check(cap==1 or max(first_ends) < min(second_starts), 'early second binding')
+        for i in range(cap):
             n = 2*w+i
             row = state['history'][n]
             check(row['began'] <= row['prepared'] <= row['sealed'] <= row['ended']
@@ -215,7 +217,8 @@ def review(t, pin):
                              scoreError=metrics['maxScoreError'], probabilityError=metrics['maxProbabilityError']))
             last, cp = cp, child
     checks = [k for pair in comp for k in pair['switches']]
-    check(hot.anchor(cp)==log['parent'] and len(checks)==batches and len(all_games)==2*batches and
+    check(hot.anchor(cp)==log['parent'] and len(checks)==len(switches)==2*(cap-1)*len(v['groups'])
+          and len(all_games)==2*batches and
           (official or all(k['differentScores'] > 0 for k in checks)), 'unobservable switch')
     clock = read(t/'window.json')
     total = clock['end']-clock['begin']

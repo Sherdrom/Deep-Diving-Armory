@@ -20,6 +20,7 @@ import learner
 
 SCHEMA = 'bounded-resident/1'
 FINISHED = r'resident-finished-(\d+)-[0-9a-f]{16}\.json'
+RETIRED = r'resident-retired-(\d+)-[0-9a-f]{16}\.json'
 
 
 def source_pin():
@@ -40,7 +41,13 @@ def load_parent(name, pin, *, check_cold=False):
     f = read(ARCH/name, pin) if Path(name).name == name else None
     require(f is not None, 'invalid parent name')
     match = re.fullmatch(FINISHED, name)
-    if not match:
+    retired = re.fullmatch(RETIRED, name)
+    if retired:
+        number = int(retired[1])
+        require(f['schema']=='resident-retired/1' and f['lastBatch']==number, 'retired anchor')
+        ref = dict(f['head'], file=name, pin=pin, receipt=f['receipt'])
+        pack, member = f['archive'], 'evidence/cursor.json'
+    elif not match:
         tag, anchor = pairs.HISTORY[-1]
         require((name, pin) == ('finished-'+tag+'.json', anchor), 'unregistered cold parent')
         ref = pairs.reference(name, pin)
@@ -52,7 +59,7 @@ def load_parent(name, pin, *, check_cold=False):
     else:
         number = int(match[1])
         require(f['schema']=='resident-finished/1' and f['status']=='PASS' and
-                f['lastBatch']==number and f['authorization']['firstBatch']==number-1 and
+                f['lastBatch']==number and number-f['authorization']['firstBatch'] in (0,1) and
                 f['authorization']['plan'][:16]==name[-21:-5], 'resident parent')
         pack, member = f['archive'], f['member']
         ref = dict(f['head'], file=name, pin=pin, receipt=f['receipt'])
@@ -67,27 +74,41 @@ def load_parent(name, pin, *, check_cold=False):
             require(digest(raw)==ref['receipt'] and r['status']=='PASS_RESIDENT_TRAINING'
                     and r['training']['parent']==f['head'] and r['authorization']==f['authorization']
                     and r['parent']==f['previous']['state'] and r['request']==f['request']
-                    and r['officialUpdates']==2, 'published head')
+                    and r['officialUpdates']==number-f['authorization']['firstBatch']+1
+                    and ref['step']==f['previous']['step']+r['officialUpdates'], 'published head')
+        if retired:
+            data = z.read('evidence/diagnostic.json')
+            stop = pairs.review.canon(data)
+            old = z.read('evidence/run/pending/fork.json')
+            previous = f['previous']
+            require(digest(data)==f['receipt'] and stop['previous']==previous and
+                    stop['status']=='QUARANTINED' and stop['updates']==stop['accepted']==0
+                    and stop['authorization']['firstBatch']==number
+                    and stop['authorization']['plan'][:16]==name[-21:-5] and
+                    stop['state']==ref['state'] and stop['next']==ref['cursor']>previous['cursor']
+                    and sorted(stop['used']+stop['skipped'])==list(range(previous['cursor'],ref['cursor']))
+                    and digest(old)==previous['state'] and dict(pairs.review.canon(old),cursor=ref['cursor'])==cp,
+                    'quarantine changed model or reused counters')
     require((key(cp), cp['policy'], cp['step'], cp['cursor']) ==
-            (ref['state'], ref['model'], ref['step'], ref['cursor']) and cp['step']==number-119
+            (ref['state'], ref['model'], ref['step'], ref['cursor']) and cp['step']<=number-119
             and 793 <= cp['cursor'] < 2**44, 'checkpoint identity')
     return ref, cp, number
 
 
 def plan(name, pin, batches, seconds):
-    require(type(batches) is int and batches>0 and not batches%2 and
-            type(seconds) is int and seconds>0, 'resident training requires whole four-game waves')
+    require(type(batches) is int and batches>0 and
+            type(seconds) is int and seconds>0, 'positive pair count and time required')
     parent, _, number = load_parent(name, pin)
     return dict(schema=SCHEMA, parent=parent, code=source_pin(), backend='resident',
                 algorithm='132-V', scenario=27255, firstBatch=number+1,
                 topology=dict(mode='series', waves=[['a','b']], maxGamesPerProcess=2,
                               maxParallel=2, policy='L', stagger=4),
-                batches=batches//2, pairsPerWindow=2, pairBatches=batches, seconds=seconds,
+                batches=(batches+1)//2, pairsPerWindow=2, pairBatches=batches, seconds=seconds,
                 maxGames=2*batches, maxUpdates=batches, retries=0, deployment=False, promotion=False)
 
 
-def verify_locks(folder, request, auth, start):
-    for i in range(2):
+def verify_locks(folder, request, auth, start, count=2):
+    for i in range(count):
         batch = folder/('batch-%05d' % (i+1))
         window = read(batch/'window.json')
         r = lease.reservation(auth, window, request)
@@ -106,6 +127,7 @@ def replay(path, seal, window):
     """Re-extract the sealed files, recheck all hashes and repeat the release reader offline."""
     pin = seal['request']
     auth = window['authorization']
+    width = window['pairs']
     require(not path.is_symlink() and digest(path.read_bytes())==seal['sha256'], 'changed wave')
     with tempfile.TemporaryDirectory(dir=path.parent) as work:
         root = Path(work)/'evidence'
@@ -126,11 +148,11 @@ def replay(path, seal, window):
         r = pairs.review.canon(raw)
         require(r['status']=='PASS_RESIDENT_TRAINING' and r['request']==pin
                 and r['authorization']==auth and r['parent']==window['state']
-                and r['officialUpdates']==2 and r['distinctGames']==4, 'partial training')
+                and r['officialUpdates']==width and r['distinctGames']==2*width, 'partial training')
         log = r['training']
         folder = root/'run/hot'/log['id']
-        require(verify_locks(folder,pin,auth,r['parent'])==log['parent']['state'], 'last state')
-        child = folder/'batch-00002/child.json'
+        require(verify_locks(folder,pin,auth,r['parent'],width)==log['parent']['state'], 'last state')
+        child = folder/('batch-%05d'%width)/'child.json'
         return r, str(child.relative_to(work))
 
 
@@ -147,8 +169,9 @@ class Training(pairs.Training):
         require(not os.path.lexists(ARCH/'scheduler-claims'/(ref['state']+'.json')) and
                 not os.path.lexists(lease.TMP/('dda-pair-update-'+ref['state'])), 'spent parent')
         auth = dict(plan=self.pin, grant=self.grant_pin, wave=index+1, firstBatch=first)
+        width = min(2,self.plan['pairBatches']-2*index)
         w = dict(state=ref['state'], model=ref['model'], step=ref['step'], start=ref['cursor'],
-                 batch='p%d-%d-27255-L' % (first,first+1), authorization=auth)
+                 batch='p%d-%d-27255-L' % (first,first+width-1), pairs=width, authorization=auth)
         return dict(window=w, checkpoint=cp)
 
     def execute(self, proposal, job, before):
@@ -161,7 +184,8 @@ class Training(pairs.Training):
         tag = 'w%03d' % w['authorization']['wave']
         t = self.workspace/tag
         save(job/'work.json', dict(path=str(t)))
-        config = dict(checkpoint=proposal['checkpoint'], state=w['state'], authorization=w['authorization'])
+        config = dict(checkpoint=proposal['checkpoint'], state=w['state'], authorization=w['authorization'],
+                      pairs=w['pairs'])
         save(job/'input.json', config)
         before()
         subprocess.run(PY+[HOT/'prepare.py',self.workspace,tag,job/'input.json',key(config)],
@@ -169,7 +193,7 @@ class Training(pairs.Training):
         pin = digest((t/'pending/request.json').read_bytes())
         req = read(t/'pending/request.json',pin)
         require(req['authorization']==w['authorization'] and req['parent']==w['state']
-                and req['officialUpdates']==2 and req['groups']==[['a','b']], 'release scope')
+                and req['officialUpdates']==w['pairs'] and req['groups']==[['a','b']], 'release scope')
         save(job/'release.json', dict(request=pin))
         before()
         subprocess.run(PY+[t/'pending/source/run.py',pin], check=True, stdout=sys.stderr, timeout=960)
@@ -185,6 +209,8 @@ class Training(pairs.Training):
         w = item['window']
         auth = w['authorization']
         first = self.plan['firstBatch']+2*(item['identity']['index']-1)
+        width = min(2, self.plan['pairBatches']-2*(item['identity']['index']-1))
+        require(w['pairs']==width, 'pair capacity')
         require(Path(item['path'])==job/'seal.json' and auth==dict(plan=self.pin, grant=self.grant_pin,
                 wave=item['identity']['index'], firstBatch=first), 'wave identity')
         seal = read(job/'seal.json',item['hash'])
@@ -193,14 +219,14 @@ class Training(pairs.Training):
         r, member = replay(archive, seal, w)
         s = r['training']
         head = s['parent']
-        require(head['step']==w['step']+2 and head['cursor']==w['start']+s['draws']+s['retired']
-                and s['updates']==s['batches']==2 and s['accepted']==4, 'incomplete pair chain')
-        suffix = '%04d-%s' % (first+1,self.pin[:16])
+        require(head['step']==w['step']+width and head['cursor']==w['start']+s['draws']+s['retired']
+                and s['updates']==s['batches']==width and s['accepted']==2*width, 'incomplete pair chain')
+        suffix = '%04d-%s' % (first+width-1,self.pin[:16])
         name = 'resident-finished-'+suffix+'.json'
         pack = dict(file='resident-wave-'+suffix+'.zip',sha256=seal['sha256'])
         info = dict(schema='resident-finished/1',status='PASS',previous=item['parent'],head=head,
                     authorization=auth,archive=pack,member=member,receipt=key(r),request=r['request'],
-                    lastBatch=first+1)
+                    lastBatch=first+width-1)
         # Use one inode for the staging and durable copies. A crash can re-read a sealed wave.
         if not os.path.lexists(ARCH/pack['file']):
             os.link(archive, ARCH/pack['file'])
@@ -217,7 +243,7 @@ class Training(pairs.Training):
             if t.exists() and not list(t.glob('unit-*')):
                 shutil.rmtree(t)
         return dict(batch=w['batch'], previous=w['state'], start=w['start'], status='PASS',
-                    pairs=2,child=ref,archive=pack,draws=s['draws'],retired=s['retired'],
+                    pairs=width,child=ref,archive=pack,draws=s['draws'],retired=s['retired'],
                     multi=s['multi'],valid=s['valid'],frames=r['engine']['trial']['frames'],
                     outcomes=outcomes,reviewSeconds=time.monotonic()-begin)
 

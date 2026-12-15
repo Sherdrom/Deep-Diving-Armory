@@ -9,6 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from controller import Dispatcher, read, require, save, summary
 import series
+import quarantine
 from series import lease, key
 
 
@@ -22,7 +23,7 @@ class Fake:
                      scope='collect-and-update-only')
         self.grant_pin = key(grant)
         self.grants = arch/'scheduler-approvals'
-        self.grants.mkdir()
+        self.grants.mkdir(exist_ok=True)
         save(self.grants/(self.id+'.json'),grant)
 
     def prepare(self, parent, index):
@@ -35,12 +36,13 @@ class Fake:
         before()
         self.calls += 1
         w = proposal['window']
-        request = dict(authorization=w['authorization'], parent=w['state'], fork=w['state'],
-                       officialUpdates=2,privateUpdates=0,groups=[['a','b']])
+        cap = min(2, read(job.parent/'plan.json')['pairBatches']-2*(self.calls-1))
+        request = dict(authorization=w['authorization'], parent=w['state'], fork=w['state'], cap=cap,
+                       officialUpdates=cap,privateUpdates=0,groups=[['a','b']])
         save(job/'release.json',dict(request=key(request)))
         gate = lease.Lease(request)
         state = w['state']
-        for i in (0,1):
+        for i in range(cap):
             games = [f'{self.calls}-{i}-{g}' for g in 'ab']
             local = dict(n=i,state=state,games=games,step=w['step']+i,model=w['model'],start=w['start']+4*i)
             path = job/('batch-%05d'%(i+1))
@@ -53,16 +55,17 @@ class Fake:
             save(path/'child.json', child)
             state = key(child)
         self.gate,self.w,self.job = gate,local,path
-        result = dict(state=state,step=w['step']+2,cursor=w['start']+8,model=key(state))
+        result = dict(state=state,step=w['step']+cap,cursor=w['start']+4*cap,model=key(state))
         save(job/'seal.json',result)
         return job/'seal.json'
 
     def verify(self,item,job):
         w = item['window']
         child = read(job/'seal.json',item['hash'])
-        require(series.verify_locks(job, self.gate.release,w['authorization'],w['state'])==child['state'], 'head')
-        return dict(batch=w['batch'],status='PASS',pairs=self.width,start=w['start'],previous=w['state'],
-                    child=child,draws=7,retired=1,multi=6,valid=5)
+        cap = child['step']-w['step']
+        require(series.verify_locks(job, self.gate.release,w['authorization'],w['state'],cap)==child['state'], 'head')
+        return dict(batch=w['batch'],status='PASS',pairs=min(cap,self.width),start=w['start'],previous=w['state'],
+                    child=child,draws=4*cap-1,retired=1,multi=2*cap,valid=2*cap)
 
     def check_code(self):
         pass
@@ -80,7 +83,7 @@ class Test(unittest.TestCase):
             task.start()
             self.addCleanup(task.stop)
         p = dict(schema=series.SCHEMA,parent=dict(state=key(1),model=key(2),step=23,cursor=793),
-                 pairsPerWindow=2,firstBatch=143,batches=2,seconds=300)
+                 pairsPerWindow=2,firstBatch=143,batches=2,pairBatches=4,seconds=300)
         self.backend = Fake(self.arch,p)
         self.d = Dispatcher(self.arch/'scheduler',p,self.backend)
 
@@ -100,6 +103,16 @@ class Test(unittest.TestCase):
         self.assertEqual(self.d.drive()['phase'],'FAILED')
         self.assertEqual(self.backend.calls,1)
 
+    def test_declared_last_pair(self):
+        p = dict(self.d.plan, pairBatches=3)
+        backend = Fake(self.arch,p)
+        d = Dispatcher(self.arch/'scheduler',p,backend)
+        s = summary(d.drive())
+        self.assertEqual((s['phase'],s['accepted'],s['updates'],s['parent']['cursor']), ('COMPLETE',6,3,805))
+        self.assertEqual(len(list(self.arch.glob('dda-*'))),18)
+        self.assertEqual(summary(d.drive()),s)
+        self.assertEqual(backend.calls,2)
+
     def test_revocation_or_reuse(self):
         self.d.drive()
         with self.assertRaisesRegex(ValueError,'expired lease'):
@@ -111,10 +124,41 @@ class Test(unittest.TestCase):
                 self.backend.gate.consume(self.backend.w,self.backend.job,key(1))
 
     def test_unknown_parent_and_odd_budget(self):
-        with self.assertRaisesRegex(ValueError,'whole four-game'):
-            series.plan('x','x',3,60)
+        with patch.object(series,'load_parent',return_value=({},None,149)):
+            p = series.plan('x','x',43,60)
+            self.assertEqual((p['batches'],p['maxGames'],p['firstBatch']), (22,86,150))
         with self.assertRaisesRegex(ValueError,'parent name'):
             series.plan('../x','x',2,60)
+
+    def test_retiring_a_failed_pair_requires_complete_accounting(self):
+        p = self.arch/'slot'
+        p.mkdir()
+        (p/'capture').mkdir()
+        cp = dict(state=key('s'),model=key('m'),cursor=121)
+        sample = dict(pid=57,ip=0,children=0,code=0,exe='test')
+        save(p/'observed.json',dict(pid=57,waitPid=57,gone=True,exit=-9,samples=[sample],fault='aborted'))
+        save(p/'finish.json',dict(pid=57,deleted=True,absent=dict(code=1),first=dict(admitted=0),base='f'))
+        save(p/'freeze.json',dict(base='f',exe='test'))
+        a=dict(slot=1,game='example',model=cp['model'],state=cp['state'],start=121)
+        save(p/'packet0.json',a)
+        def event(k, at, **data):
+            return series.encode(dict(kind=k,pid=57,game='example',tick=at,mono=at,data=data))
+        start=event('binding',0,packet=key(a),episode='example')
+        end=event('life_endpoint',30,terminal=True,decisions=2)
+        log=p/'capture/events.jsonl'
+        def proposals(x,y):
+            return event('proposal',2,sample=dict(counter=x))+event('proposal',6,sample=dict(counter=y))
+        log.write_bytes(start+proposals(122,124)+end)
+        self.assertEqual(quarantine.verify_slot(p,1,'example',cp)['counter'],[122,124])
+        for invalid in (proposals(121,123)+end, proposals(122,126)+end, proposals(122,122)+end,
+                        end+proposals(122,124)+event('ack',31)):
+            log.write_bytes(start+invalid)
+            with self.assertRaises(ValueError):
+                quarantine.verify_slot(p,1,'example',cp)
+        log.write_bytes(start+proposals(122,124)+end)
+        save(p/'packet1.json',a)
+        with self.assertRaisesRegex(ValueError,'already released'):
+            quarantine.verify_slot(p,1,'example',cp)
 
 
 if __name__ == '__main__':

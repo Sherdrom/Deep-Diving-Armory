@@ -14,7 +14,7 @@ class Broker:
         self.t = t
         self.request = request
         self.keys = request['table']
-        self.pairs = [g for g in request['groups'] for _ in range(2)]
+        self.pairs = [g for g in request['groups'] for _ in range(request['cap'])]
         self.arrived = [set() for _ in self.pairs]
         self.condition = threading.Condition()
         self.failure = None
@@ -97,7 +97,7 @@ class Broker:
             need(queue.read(host.p/f'decision{i}.json') == records[-1], 'decision changed')
             self.arrived[n].add(host.name)
             self.condition.notify_all()
-        if i == 0:
+        if i == 0 and self.request['cap'] == 2:
             # Keep monitoring while the other slot and the update complete.
             def poll():
                 host.check('host.before_sample')

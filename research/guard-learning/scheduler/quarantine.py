@@ -1,0 +1,193 @@
+"""Explicit review of an aborted first pair. Never retry, learn or certify the rejected games."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from controller import digest, encode, exclusive, read, require, save, sync
+import series
+from series import ARCH, lease, key
+
+
+def verify_slot(p, slot, game, parent):
+    obs = read(p/'observed.json')
+    end = read(p/'finish.json')
+    f = read(p/'freeze.json')
+    pid = obs['pid']
+    require(pid==end['pid']==obs['waitPid'] and obs['gone'] and end['deleted']
+            and end['base']==f['base'] and end['absent']['code']==1 and end['first']['admitted']==0
+            and obs['samples'] and all(x['pid']==pid and x['ip']==x['children']==x['code']==0
+                                        and x['exe']==f['exe'] for x in obs['samples']), 'process retirement')
+    require(not any(p.glob('release*.json')) and not (p/'packet1.json').exists(), 'already released')
+    pack = read(p/'packet0.json')
+    require(pack['slot']==slot and pack['game']==game and pack['state']==parent['state']
+            and pack['model']==parent['model'] and pack['start']==parent['cursor'], 'wrong packet')
+    log = [json.loads(line) for line in (p/'capture/events.jsonl').read_bytes().splitlines()]
+    require(all(e['pid']==pid for e in log) and not any(e['kind']=='ack' for e in log), 'actor or ack')
+    binding, = [e for e in log if e['kind']=='binding']
+    endpoint, = [e for e in log if e['kind']=='life_endpoint']
+    draws = [e['data']['sample']['counter'] for e in log if e['kind']=='proposal']
+    require(binding['data']['packet']==key(pack) and binding['data']['episode']==game
+            and all(e['game']==game and binding['mono']<=e['mono']<=endpoint['mono']
+                    for e in log if e['kind']=='proposal')
+            and endpoint['data']['terminal'] and endpoint['data']['decisions']==len(draws)
+            and draws==[parent['cursor']+slot+2*j for j in range(len(draws))], 'partial counter range')
+    return dict(pid=pid, exit=obs['exit'], samples=len(obs['samples']), game=game,
+                counter=draws, end=endpoint['tick'], error=obs['fault'])
+
+
+def analyze(t, parent, auth, release):
+    require(not list(t.glob('unit-*')) and not (t/'summary.json').exists(), 'unretired or complete')
+    v = read(t/'pending/request.json',release)
+    cp = read(t/'pending/fork.json',parent['state'])
+    require(v['parent']==v['fork']==parent['state'] and v['authorization']==auth
+            and read(t/'spent.json')['request']==release and read(t/'failed.json')['admitted']==0,
+            'wrong failed request')
+    inner, = (t/'hot').glob('*/state.json')
+    state = read(inner)
+    job = inner.parent/'batch-00001'
+    w = read(job/'window.json')
+    require(state['phase']=='FAILED' and not state['history'] and state['pending']['window']==w
+            and state['parent']['state']==parent['state'] and w['n']==0
+            and not list((t/'hot').rglob('consumption.json')) and not list((t/'hot').rglob('child.json'))
+            and not (inner.parent/'batch-00002').exists(), 'ambiguous update')
+    claim = lease.reservation(auth,w,release)
+    require(read(job/'reservation.json')==claim, 'claim')
+    slots = [verify_slot(t/'output'/k,i,w['games'][i],parent) for i,k in enumerate(('a','b'))]
+    require(len({s['pid'] for s in slots})==2 and len(set(w['games']))==2, 'duplicate')
+    used = sorted(j for s in slots for j in s['counter'])
+    next_ = parent['cursor']+2*max(len(s['counter']) for s in slots)
+    require(next_>parent['cursor'] and next_<2**44, 'counter boundary')
+    retired = sorted(set(range(parent['cursor'],next_))-set(used))
+    cp = dict(cp,cursor=next_)
+    return dict(status='QUARANTINED',authorized=False,updates=0,accepted=0,attempted=2,
+                authorization=auth,release=release,reason=read(t/'wave-a-b/first.json'),reservation=claim,
+                previous=parent,slots=slots,used=used,skipped=retired,next=next_,state=key(cp)), cp
+
+
+def inspect(root, plan_id):
+    folder=root/plan_id
+    p=read(folder/'plan.json',plan_id)
+    state=read(folder/'state.json')
+    item=state['pending']
+    require(state['id']==plan_id and state['phase']=='FAILED' and state['failurePhase']=='RUNNING'
+            and read(root/'in-flight.json')==item['identity'] and item['identity']['run']==plan_id
+            and item['identity']['index']==len(state['history'])+1, 'not a locked failure')
+    job=folder/item['name']
+    w=read(job/'window.json',item['identity']['window'])
+    require(w==item['window'] and w['state']==state['parent']['state'] and
+            w['authorization']['grant']==state['grant'] and p['backend']=='resident', 'mismatched dispatch')
+    t=Path(read(job/'work.json')['path'])
+    require(t.resolve()==t and t.parent.parent==Path('/private/tmp') and
+            t.parent.name.startswith('dda-resident.'), 'private evidence')
+    pin=read(job/'release.json')['request']
+    parent=state['parent']
+    ref,original,number=series.load_parent(parent['file'],parent['pin'])
+    result,cp=analyze(t,parent,w['authorization'],pin)
+    require(ref==parent and number+1==result['authorization']['firstBatch']
+            and dict(original,cursor=result['next'])==cp,'weight change')
+    claim=result['reservation']
+    names=lease.markers(claim)
+    require(read(ARCH/'scheduler-claims'/(parent['state']+'.json'))==claim and
+            all(read(lease.TMP/k)==claim for k in names[:-1]) and
+            not os.path.lexists(lease.TMP/names[-1]), 'ambiguous locks')
+    result['remaining']=p['maxGames']-4*len(state['history'])-result['attempted']
+    result['fence']=item['identity']
+    return result,cp,t,job
+
+
+def archive(result,cp,t,job):
+    path=job/'rejected.zip'
+    if not path.exists():
+        files={'diagnostic.json':encode(result),'cursor.json':encode(cp)}
+        for name in ('failed.json','spent.json','pending','output','hot','wave-a-b'):
+            top=t/name
+            for f in ([top] if top.is_file() else top.rglob('*')):
+                if not f.is_file() or f.name=='dispatcher.lock':
+                    continue
+                raw=f.read_bytes()
+                require(not f.is_symlink() and f.suffix in {'.cs','.c','.py','.registration','.sb','.json','.jsonl','.ready'}
+                        and '\x00' not in raw.decode() and b'/Users/' not in raw and
+                        b'PRIVATE KEY-----' not in raw,'not portable '+str(f))
+                files['run/'+str(f.relative_to(t))]=raw
+        files['SHA256SUMS']=''.join(digest(v)+'  '+k+'\n' for k,v in sorted(files.items())).encode()
+        with zipfile.ZipFile(path,'x',compression=zipfile.ZIP_DEFLATED) as z:
+            for k,v in files.items():
+                z.writestr('evidence/'+k,v)
+    with zipfile.ZipFile(path) as z:
+        require(z.testzip() is None and z.read('evidence/diagnostic.json')==encode(result)
+                and z.read('evidence/cursor.json')==encode(cp),'stop archive')
+        for line in z.read('evidence/SHA256SUMS').decode().splitlines():
+            sha,k=line.split('  ',1)
+            raw=z.read('evidence/'+k)
+            require(digest(raw)==sha and (not k.startswith('run/') or raw==(t/k[4:]).read_bytes()),
+                    'quarantine bytes')
+    return path
+
+
+def commit(root, plan_id, pin):
+    with exclusive(root):
+        result,cp,t,job=inspect(root,plan_id)
+        require(key(result)==pin, 'inspect and pin the rejection before retiring any counters')
+        z=archive(result,cp,t,job)
+        n=result['authorization']['firstBatch']
+        suffix='%04d-%s'%(n,plan_id[:16])
+        pack=dict(file='resident-abort-'+suffix+'.zip',sha256=digest(z.read_bytes()))
+        series.pairs.publish(z,ARCH/pack['file'],pack['sha256'])
+        name='resident-retired-'+suffix+'.json'
+        doc=dict(schema='resident-retired/1',archive=pack,receipt=pin,previous=result['previous'],
+                 lastBatch=n,head=dict(state=key(cp),model=cp['policy'],step=cp['step'],cursor=cp['cursor']))
+        for path, data in ((ARCH/name,doc),(job/'quarantined.json',result)):
+            if not path.exists():
+                save(path,data)
+            require(read(path)==data,'collision')
+        require(series.load_parent(name,key(doc))[1]==cp,'retirement readback')
+        # Retain the failed state, its input claims and original fence. Never clear other runs.
+        fence=root/'in-flight.json'
+        require(read(fence)==result['fence'] and not (job/'rejected-fence.json').exists(), 'changed fence')
+        os.rename(fence,job/'rejected-fence.json')
+        sync(job)
+        sync(root)
+        print(name,key(doc),pack)
+
+
+def readback(path, pin):
+    """Rebuild the negative receipt using only the pinned, portable archive."""
+    require(not path.is_symlink() and digest(path.read_bytes())==pin,'rejected archive pin')
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(path) as z:
+        members=z.namelist()
+        require(len(members)==len(set(members)) and all(
+                m.startswith('evidence/') and '..' not in Path(m).parts for m in members), 'archive paths')
+        z.extractall(tmp)
+        base=Path(tmp)/'evidence'
+        listed={k:v for v,k in (l.split('  ',1) for l in (base/'SHA256SUMS').read_text().splitlines())}
+        actual={str(p.relative_to(base)):digest(p.read_bytes()) for p in base.rglob('*')
+                if p.is_file() and p!=base/'SHA256SUMS'}
+        require(listed==actual,'manifest')
+        r=read(base/'diagnostic.json')
+        result,cp=analyze(base/'run',r['previous'],r['authorization'],r['release'])
+        require(result=={k:v for k,v in r.items() if k not in ('remaining','fence')} and
+                cp==read(base/'cursor.json',r['state']), 'negative readback')
+        return r
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('id',help='plan ID, or ZIP path with --check-archive')
+    group=cli.add_mutually_exclusive_group()
+    group.add_argument('--retire',help='SHA-256 of the previously inspected failure report')
+    group.add_argument('--check-archive',help='review only, with the ZIP SHA-256')
+    args=cli.parse_args()
+    root=ARCH/'scheduler'
+    if args.check_archive:
+        sys.stdout.buffer.write(encode(readback(Path(args.id),args.check_archive)))
+    elif args.retire:
+        commit(root,args.id,args.retire)
+    else:
+        report=inspect(root,args.id)[0]
+        print(key(report),file=sys.stderr)
+        sys.stdout.buffer.write(encode(report))

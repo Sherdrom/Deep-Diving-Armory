@@ -81,11 +81,11 @@ def native(d, t, trust):
     return src
 
 
-def readers(s, official=False):
+def readers(s, official=False, cap=2):
     groups = [['a', 'b']] if official else GROUPS
     schema = 'resident-training/1' if official else 'local-hotcheck/1'
     scope = 'resident-training' if official else 'disposable-validation'
-    budget = ("v['privateUpdates']==0 and v['officialUpdates']==2" if official else
+    budget = ("v['privateUpdates']==0 and v['officialUpdates']==v['cap']" if official else
               "v['privateUpdates']==6 and v['officialUpdates']==0")
     if official:
         shutil.copyfile(HERE/'lease.py', s/'lease.py')
@@ -94,9 +94,9 @@ def readers(s, official=False):
         need(not (s/f.name).exists(), 'reader collision '+f.name)
         shutil.copyfile(f, s/f.name)
     alter(s/'run.py', [
-        ('def schedule(mode):', "def schedule(mode):\n    if mode=='series':return "+repr(groups)+",2"),
+        ('def schedule(mode):', "def schedule(mode):\n    if mode=='series':return "+repr(groups)+","+str(cap)),
         ("'local-engineering/1'", repr(schema)),
-        ("v['model'] is None and v['cap'] in (1,2)", "v['mode']=='series' and v['model']=='hot/1' and v['cap']==2 and "
+        ("v['model'] is None and v['cap'] in (1,2)", "v['mode']=='series' and v['model']=='hot/1' and v['cap']=="+str(cap)+" and "
          "v['fork']==v['files']['fork.json'] and "+budget),
         ('-{n}-{i}-N','-{n}-{i}-L')])
     alter(s/'control.py', [
@@ -149,6 +149,7 @@ def main(w, tag, config=None):
     need(tpl['archives'] == base.boot.prior.ARCHIVES and tpl['projected'] == c.hashes(d/'projected')
          and tpl['sources'] == c.hashes(d/'source') and tpl['original'] == c.key(c.baseline()), 'template')
     if config is None:
+        cap = 2
         cp = parent()
         cp['cursor'] = 2**44 + int(c.key([w.name, tag])[:8], 16)*2**16
         groups, scope, schema = GROUPS, 'disposable-validation', 'local-hotcheck/1'
@@ -156,9 +157,11 @@ def main(w, tag, config=None):
     else:
         cp = learner._snapshot(config['checkpoint'])
         auth = config['authorization']
+        cap = config['pairs']
+        need(type(cap) is int and cap in (1,2), 'pair capacity')
         need(config['state'] == c.key(cp) and auth['wave'] >= 1, 'formal checkpoint')
         groups, scope, schema = [['a','b']], 'resident-training', 'resident-training/1'
-        fields = ("privateUpdates=0,officialUpdates=2,parent=files['fork.json'],"
+        fields = ("privateUpdates=0,officialUpdates="+str(cap)+",parent=files['fork.json'],"
                   "authorization="+repr(auth)+",")
     p = t/'pending'
     p.mkdir(parents=True)
@@ -170,7 +173,7 @@ def main(w, tag, config=None):
          "model='hot/1',stream=dict(slot=wave.index(label))"),
         ("schema='resident-n/1'", "schema='resident-l-check/1',model='hot/1'"),
         ('training=False,model=None', "training=False,model='hot/1'")])
-    trust, table = plan(d, t, groups, 2)
+    trust, table = plan(d, t, groups, cap)
     subprocess.run(['/bin/cp', '-cR', w/'tree', t/'tree'], check=True, timeout=45)
     shutil.copytree(w/'bin', t/'bin')
     src = native(d, t, trust)
@@ -179,8 +182,8 @@ def main(w, tag, config=None):
         ("schema='local-engineering/1'", "schema="+repr(schema)),
         ('model=None,files=files', "model='hot/1',"+fields+"fork=files['fork.json'],files=files"),
         ('    from protocol import profile', "    patch(s)\n    from protocol import profile")])
-    release.__globals__['patch'] = lambda s: readers(s, config is not None)
-    release(t, d, 'series', groups, 2, table, begin)
+    release.__globals__['patch'] = lambda s: readers(s, config is not None, cap)
+    release(t, d, 'series', groups, cap, table, begin)
 
 
 if __name__ == '__main__':

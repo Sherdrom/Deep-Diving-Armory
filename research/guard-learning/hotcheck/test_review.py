@@ -84,7 +84,7 @@ class Review(unittest.TestCase):
     def build(self, no_signal=False):
         cp = self.cp
         history, decisions, events = [], [[], []], [[], []]
-        for i in (0, 1):
+        for i in range(self.v['cap']):
             job = self.folder/('batch-%05d' % (i+1))
             games = [self.v['table'][n]['keys'][i] for n in self.names]
             window = dict(state=r.head.digest(cp), model=cp['policy'], step=cp['step'], start=cp['cursor'],
@@ -122,7 +122,7 @@ class Review(unittest.TestCase):
             (path/'capture/events.jsonl').write_bytes(b''.join(map(r.encode, events[slot])))
         self.state = dict(id=self.run, phase='COMPLETE', history=history, parent=r.hot.anchor(cp),
                           pending=None, started=0, deadline=900,
-                          completed=dict(run=self.run, index=2, window=history[-1]['window']))
+                          completed=dict(run=self.run, index=len(history), window=history[-1]['window']))
         self.commit()
         put(self.t/'wave-a-b/signed.json', dict(begin=0, end=10, overlap=0))
         put(self.t/'window.json', dict(begin=0, end=12))
@@ -144,6 +144,22 @@ class Review(unittest.TestCase):
         self.assertEqual(result['sealedDraws'], 4)
         self.assertEqual(result['jobsPerHour'], 14400/12)
         self.assertEqual(result['includingBuild'], 14400/14)
+
+    def test_odd_tail_uses_both_slots_only_once(self):
+        self.v.update(cap=1, officialUpdates=1)
+        for member in self.v['table'].values():
+            member['keys'] = member['keys'][:1]
+        self.pin = put(self.pending/'request.json', self.v)
+        self.engine.update(jobs=2, request=self.pin)
+        self.plan.update(release=self.pin, batches=1)
+        self.run = r.head.digest(self.plan)
+        self.folder = self.t/'hot'/self.run
+        put(self.folder/'plan.json', self.plan)
+        self.build()
+        result = r.review(self.t, self.pin)
+        self.assertEqual((result['officialUpdates'], result['slotsSwitched'], result['distinctGames']), (1, 0, 2))
+        self.assertEqual(result['training']['parent']['step'], 26)
+        self.assertEqual(result['jobsPerHour'], 7200/12)
 
     def test_scope(self):
         for change in (dict(parent='d'*64), dict(groups=[['b', 'a']]), dict(officialUpdates=3),
