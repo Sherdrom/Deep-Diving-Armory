@@ -54,6 +54,30 @@ class Clearance(unittest.TestCase):
                                61.9686921-40.3104447)
         self.assertGreater(b['play'], b['cleanup'])
 
+    def test_conversion(self):
+        # Substitute one synthetic conversion in a copy of an ordinary ledger.
+        events, pid, keys = fixture(
+            'resident-wave-0198-9f08b52693a45b46.zip',
+            '984dffbbbd65775a75abdc09e28d8aedd5e5a1d365cd4aaaa9cd23a43d678bf7')
+        b = next(e['data']['bindings'][0] for e in events if e['kind']=='native_end')
+        o = next(e['data']['owners'][0] for e in events if e['kind']=='retired_callbacks')
+        b.update(kind='husk', method=100686146, character=0, controller=-1, manager=-1,
+                 phase=0, transformed=-1)
+        o.update(method=b['method'], binding=dict(b))
+        for phase in range(6):
+            b.update(phase=phase, transformed=1 if phase>=4 else -1)
+            o['binding'] = dict(b)
+            self.assertEqual(app.slot(events, pid, keys)[0]['callbacks'][0], 'husk')
+        for change in [dict(phase=3), dict(phase=6), dict(phase=True),
+                       dict(character=6), dict(transformed=0), dict(transformed=6),
+                       dict(transformed=-1), dict(item=0), dict(method=100685716),
+                       dict(module='unknown'), dict(kind='item'), dict(controller=5)]:
+            with self.subTest(case=change), self.assertRaisesRegex(ValueError, 'conversion'):
+                app.conversion({**b, **change}, 6)
+        o['binding']['transformed'] = True
+        with self.assertRaisesRegex(ValueError, 'unwitnessed binding'):
+            app.slot(events, pid, keys)
+
     def test_reject(self):
         for kind, path, bad, reason in [
             ('round_end',('pid',),-1,'lifecycle'),

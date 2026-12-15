@@ -14,6 +14,23 @@ from verify_run import LIB, read, core
 GROUPS = ('scripts', 'components', 'level', 'bodies', 'map', 'submarines',
           'characters', 'ai', 'bridge', 'managers', 'coroutines')
 TABLE = dict(n=3, handles=4, bindings=3, counters=9, labels=5)
+HUSK_METHOD = 100686146
+NATIVE_MODULE = '367c218b-7f67-4b55-b3bb-d522f824b6d7'
+
+
+def conversion(binding, actor_count):
+    """Cross-check the recorded iterator and both actor slots without running the engine."""
+    fields = {'kind', 'handle', 'module', 'method', 'character', 'controller',
+              'manager', 'item', 'phase', 'transformed'}
+    require(set(binding) == fields and binding['kind'] == 'husk' and
+            binding['module'] == NATIVE_MODULE and binding['method'] == HUSK_METHOD and
+            all(type(binding[k]) is int for k in fields - {'kind','module'}) and
+            binding['controller'] == binding['manager'] == binding['item'] == -1,
+            'conversion identity')
+    phase, source, child = (binding[k] for k in ('phase','character','transformed'))
+    require(0 <= source < actor_count and 0 <= phase <= 5, 'conversion origin')
+    require((child == -1 if phase < 4 else 0 <= child < actor_count and child != source),
+            'conversion phase')
 
 
 def slot(events, pid, games):
@@ -55,15 +72,21 @@ def slot(events, pid, games):
         before = d['native_end']['bindings']
         by_handle = {b['handle']: b for b in before}
         require(len(before) == len(by_handle), 'duplicate registration')
+        actors = next(x['total'] for x in cohorts if x['round'] == i and x['kind'] == 'characters')
+        for b in before:
+            if b['kind'] == 'husk' or b['method'] == HUSK_METHOD:
+                conversion(b, actors)
         for o in owners:
             link = by_handle.get(o['handle'])
             if link is not None or 'binding' in o:
-                require(link is not None and link == o.get('binding') and
+                require(link is not None and encoded(link) == encoded(o.get('binding')) and
+                        all(type(o[k]) is int for k in ('component','item','method','handle')) and
                         link.get('component', -1) == o['component'] and
                         all(link[k] == o[k] for k in ('module','method','item')),
                         'unwitnessed binding')
             else:
-                require(o['component'] >= 0 and o['item'] >= 0, 'missing component owner')
+                require(o['method'] != HUSK_METHOD and o['component'] >= 0 and
+                        o['item'] >= 0, 'missing component owner')
         after, barrier = stream[start+len(goals):start+len(goals)+2]
         require(after['game']==barrier['game']==key, 'boundary game')
         for sample in (d['clear_check'], after['data']):
