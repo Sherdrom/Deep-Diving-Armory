@@ -124,3 +124,5 @@ python3 -I -B -S research/guard-learning/validation_series/test_timing.py
 - `build` 取请求实测值。`otherBeforeSeal` 包括封包及签收前其他开销，扣去构建和原生窗口。`verificationAndPublish` 从已封包到正式签收。`outsideWaves` 包含波间派发和调度器首尾零散时间。
 
 这些区间按实际时间划分。某槽推进时另一槽可能在清场，不能把某段秒数直接当成可省时间。
+
+新版双进程清场交接另记 `pairTiming`，每波核对两份日志的进程号、局键、两次终局到确认的时序。以第一局清场完成的较早时刻计，两份交接凭据必须在 120 秒内记录同一组清场时刻。`skew` 为两槽清场完成时差，`wait` 为本槽清场后到发起审核的时间，`approval` 为发起审核到收到确认的时间。进程时段互有重叠，不能再加进上面的整波耗时。旧档没有交接凭据时不补此项。

@@ -42,7 +42,32 @@ def timeline(begin, end, lanes):
     return out
 
 
-def wave(entry, ref):
+def pair_times(players):
+    """Elapsed cleanup and wait intervals per process. They overlap the other lane."""
+    names = ('life_endpoint','script_close','script_unloaded','retention','round_end','ack')
+    require(set(players)=={'a','b'}, 'worker pair')
+    details,stamps={},{}
+    for slot,(events,proof,release) in players.items():
+        require([e['kind'] for e in events]==list(names)*2, 'boundary sequence')
+        clock=[e['mono'] for e in events]
+        require(all(type(t) in (float,int) and math.isfinite(t) for t in clock)
+                and clock==sorted(clock), 'boundary clock')
+        terminal,closing,unloaded,ready,offer,ack=clock[:6]
+        require(ready<=proof['at']<=offer<=release['begin']<=release['sent']<=ack and
+                release['sent']-release['begin']<24 and 0<=events[5]['data']['seconds']<25,
+                'gate timing')
+        stamps[slot]=ready
+        details[slot]=dict(cleanup=ready-terminal,unload=unloaded-closing,wait=offer-ready,
+                           approval=ack-offer,secondCleanup=clock[9]-clock[6],
+                           secondUnload=clock[8]-clock[7],secondApproval=clock[11]-clock[10])
+    early,late=sorted(stamps.values())
+    for _,proof,_ in players.values():
+        require({k:v['ready'] for k,v in proof['workers'].items()}==stamps
+                and late<=proof['at']<early+120, 'cleanup overlap')
+    return dict(skew=late-early,slots=details)
+
+
+def wave(entry, ref, boundaries=None):
     path=LIB/entry['archive']['file']
     require(path.parent==LIB and not path.is_symlink() and path.name==ref['name'], 'archive path')
     with path.open('rb') as f:
@@ -63,10 +88,22 @@ def wave(entry, ref):
                     and receipt['request']==window['request'] and entry['child']['receipt']==ref['receipt'],
                     'receipt')
             lanes=[]
+            sync='projected/PairGate.cs' in request['files']
+            players={}
             for index,slot in enumerate('ab'):
                 member=signed['members'][index]
+                keep=('binding','stage','life_endpoint')
                 with z.open('evidence/run/output/'+slot+'/capture/events.jsonl') as lines:
-                    tape=[e for e in map(json.loads,lines) if e['kind'] in ('binding','stage','life_endpoint')]
+                    selected=[e for e in map(json.loads,lines) if e['kind'] in keep+
+                              ('script_close','script_unloaded','retention','round_end','ack')]
+                tape=[e for e in selected if e['kind'] in keep]
+                if sync:
+                    items=[e for e in selected if e['kind'] not in ('binding','stage')]
+                    require(len(items)==12 and all(e['pid']==member['pid']
+                            and e['game']==member['stage'][n//6]['key'] for n,e in enumerate(items)),
+                            'cleanup identity')
+                    d='run/output/'+slot+'/'
+                    players[slot]=(items,get(d+'clear-join'),get(d+'release0'))
                 require([e['kind'] for e in tape]==['binding','stage','life_endpoint']*2 and
                         member['pid']==summary['workers'][index] and
                         [e['game'] for e in tape]==[s['key'] for s in member['stage'] for _ in range(3)]
@@ -76,6 +113,10 @@ def wave(entry, ref):
                         all(abs(stop-play-meta['advance'])<1e-4
                             for (_,play,stop),meta in zip(clocks,member['stage'])), 'advance')
                 lanes.append(clocks)
+            if sync:
+                detail=pair_times(players)
+                if boundaries is not None:
+                    boundaries.append(detail)
     out=timeline(window['begin'],window['end'],lanes)
     require(abs(out['firstBoth']+out['secondBoth']-signed['overlap'])<1e-6,'play overlap')
     require(window['begin']<=signed['begin']<signed['end']<=window['end'] and
@@ -106,10 +147,10 @@ def review(plan, grant, audit):
     require(len(history)==len(audit['archives'])==cfg['batches'] and
             4*len(history)==cfg['maxGames']==audit['totals']['games'], 'window count')
     prior=state['started']
-    records=[]
+    records,joins=[],[]
     for entry,ref in zip(history,audit['archives']):
         require(entry['began']>=prior and entry['status']=='PASS','window order')
-        records.append(wave(entry,ref))
+        records.append(wave(entry,ref,joins))
         prior=entry['ended']
     elapsed=state['changed']-state['started']
     total={k:math.fsum(r[k] for r in records) for k in records[0]}
@@ -117,9 +158,13 @@ def review(plan, grant, audit):
     require(prior<=state['changed'] and total['outsideWaves']>=-1e-6, 'elapsed')
     both=total['firstBoth']+total['secondBoth']
     solo=total['firstSolo']+total['secondSolo']
-    return dict(schema='resident-wall/1',plan=plan,grant=grant,seconds=elapsed,stages=total,
+    report=dict(schema='resident-wall/1',plan=plan,grant=grant,seconds=elapsed,stages=total,
                 waves=records,anyPlay=solo+both,bothPlay=both,neitherPlay=elapsed-solo-both,
                 games=cfg['maxGames'],perHour=3600*cfg['maxGames']/elapsed)
+    if joins:
+        require(len(joins)==len(records),'mixed synchronization')
+        report['pairTiming']=joins
+    return report
 
 
 if __name__=='__main__':
