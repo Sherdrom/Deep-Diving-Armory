@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+from collections import Counter
 from pathlib import Path
 import sys
 import tempfile
@@ -32,6 +33,11 @@ def cancelled_prefix(p, log, game):
     wires, ranks = stream('route_inputs'), stream('ranks')
     for k,entries in [('route_inputs',wires),('ranks',ranks)]:
         require(entries==[e['data'] for e in runtime if e['channel']==k], 'sidecar mismatch')
+    choices_match(log,game,wires,ranks)
+    return dict(lastTick=log[-1]['tick'],runtimeFrame=runtime[-1]['frame'],prefix=stop['whole'])
+
+
+def choices_match(log, game, wires, ranks):
     proposals = [e['data'] for e in log if e['kind']=='proposal']
     choices = [e['data'] for e in log if e['kind']=='choice']
     require(len(wires)==len(ranks)==len(proposals)==len(choices)>0, 'incomplete choice')
@@ -43,7 +49,113 @@ def cancelled_prefix(p, log, game):
                     **{k:ctx[k] for k in ('game','seat','seq','call','frame')}) and
                 ctx['game']==game==rank['episode'] and
                 all(ctx[k]==rank[k] for k in ('seat','seq','frame','legal')), 'wrong request')
-    return dict(lastTick=log[-1]['tick'],runtimeFrame=runtime[-1]['frame'],prefix=stop['whole'])
+
+
+def second_stream(p, first, second, interrupted):
+    """Check both contiguous log ranges. A stopped prefix has no score."""
+    def read_lines(name):
+        raw = (p/'capture'/(name+'.jsonl')).read_bytes()
+        require(raw.endswith(b'\n'), 'partial second stream')
+        return raw, [json.loads(line) for line in raw.splitlines()]
+
+    raw, log = read_lines('events')
+    stopped = read(p/'stopped-prefix.json')
+    require(stopped['whole']==digest(raw) and stopped['completeLines']==stopped['totalLines']==len(log),
+            'changed stop prefix')
+    prefix=read(p/'prefix0.json')
+    i=prefix['total']
+    require(prefix['beforeAck'] and prefix['index']==0 and prefix['freeze']==key(read(p/'freeze.json'))
+            and all(e['pid']==prefix['pid'] for e in log)
+            and prefix['events']==digest(b''.join(raw.splitlines(True)[:i]))
+            and [e['kind'] for e in log[i-1:i+4]]==['round_end','ack','between_check','between','binding']
+            and log[i]['data']['offer']==prefix['offer'] and log[i]['game']==first,
+            'unconfirmed first prefix')
+    run, rows=read_lines('runtime')
+    n=next((j for j,r in enumerate(rows) if r['episode']==second),len(rows))
+    require(0<n<len(rows) and prefix['runtime']==digest(b''.join(run.splitlines(True)[:n]))
+            and rows[n-1]['channel']=='positions', 'wrong episode cut')
+    for name in ('route_inputs','ranks','actions'):
+        require(read_lines(name)[1]==[r['data'] for r in rows if r['channel']==name],
+                'second sidecar mismatch')
+    for game,part in ((first,rows[:n]),(second,rows[n:])):
+        require(part[0]['channel']=='starts' and all(r['episode']==game and r['ordinal']==j
+                for j,r in enumerate(part,1)), 'second stream order')
+        events=[e for e in log if e['game']==game]
+        signed=[e for e in events if e['kind'] in ('life_request','proposal','choice')]
+        counts=Counter(r['channel'] for r in part)
+        require(counts['enter']==counts['return'] and counts['seek_enter']==counts['seek_return']
+                and counts['callback']==counts['callback_return']
+                and [e['kind'] for e in signed]==['life_request','proposal','choice']*counts['ranks'],
+                'open request')
+        for request,proposal,choice in zip(signed[::3],signed[1::3],signed[2::3]):
+            ticket=proposal['data']['ticket']
+            seat=request['data']['slot']
+            require(seat in (0,1) and ticket['seat']=='h'+str(seat)
+                    and ticket['seq']==request['data']['seq'] and
+                    ticket['frame']==request['tick']==proposal['tick']==choice['tick'], 'wrong request origin')
+        choices_match(events,game,*([r['data'] for r in part if r['channel']==k]
+                                    for k in ('route_inputs','ranks')))
+    tail=log[i+3:]
+    require(tail and all(e['game']==second for e in tail) and
+            all(a['tick']<=b['tick'] for a,b in zip(tail,tail[1:])) and
+            [e['tick'] for e in tail if e['kind']=='life_motion']==list(range(log[-1]['tick']+1))
+            and not (p/'release1.json').exists() and not (p/'decision1.json').exists(), 'second round scope')
+    if interrupted:
+        last=rows[-1]
+        require(log[-1]['kind']=='life_motion' and 0<last['frame']<=log[-1]['tick']<5400
+                and last['channel']=='actions' and last['data']['end']==last['frame']
+                and counts['actions']==counts['execution']==counts['ranks']
+                and not any(e['kind'] in ('life_endpoint','round_end','ack') for e in tail),
+                'unproved second cancellation')
+    else:
+        require(tail[-1]['kind']=='round_end' and tail[-1]['data']['requests']==counts['ranks']
+                and rows[-1]['channel']=='positions' and rows[-1]['frame']==log[-1]['tick']
+                and [{k:v for k,v in e['data']['counts'].items() if v} for e in tail
+                     if e['kind'] in ('isolated','clear_check')]==[{'coroutines':1}]*2,
+                'unproved cleanup failure')
+    return dict(lastTick=log[-1]['tick'],runtimeFrame=rows[-1]['frame'],prefix=stopped['whole'],
+                runtime=digest(run),interrupted=interrupted)
+
+
+def second_boundary(t, files, slots, fault, start):
+    """Reserve the in-flight pair as well as every published draw, without replay."""
+    # HotPolicy.Choose draws synchronously at start+slot+2*Count and publishes to
+    # File.AppendAllText before Count can advance. One extra stripe covers a kill
+    # between Draw and the final append. Pin that contract, including the caller.
+    for name,pin in {
+        'Entry.cs':'7dd4e8267cad7582716fe6ca4a549677e7d0a1a72cc764862c2058bc67de7940',
+        'Resident.cs':'2ea2bdaf5376dea8b5d848c4de873efed8a2ae7247b1dd393d91511cbce85b7e',
+        'HotPolicy.cs':'c79e9fcd0e64cd3b063d0e81d340e05a77b1e271e92087fb57cff34233d72963',
+    }.items():
+        path='projected/'+name
+        require(files[path]==pin==digest((t/'pending'/path).read_bytes()), 'unknown draw contract')
+    require(len(slots)==4 and fault['slot'] in (0,1) and fault['reason']=='ValueError: active tables'
+            and slots[2+fault['slot']]['end'] is not None and slots[3-fault['slot']]['end'] is None,
+            'unknown second stop')
+    checks=[]
+    for lane,k in enumerate(('a','b')):
+        p=t/'output'/k
+        record=read(p/'first.json')
+        obs=read(p/'observed.json')
+        s=slots[lane+2]
+        require(record==read(p/'finish.json')['first'] and obs['exit']==-9 and
+                s['pid']==record['pid']==slots[lane]['pid'] and record['admitted']==1
+                and record['game']==slots[lane]['game'] and fault['at']<=record['at']<=obs['reapedAt']
+                and s['error']==record['reason']==(fault['reason'] if lane==fault['slot'] else 'ValueError: cancelled'),
+                'second fault identity')
+        checks.append(second_stream(p,slots[lane]['game'],s['game'],s['end'] is None))
+    return guarded_end(slots[-2:],start,checks)
+
+
+def guarded_end(pair,start,checks):
+    """The cancelled slot can own one more number, even after its last complete line."""
+    interrupted,=[i for i,q in enumerate(checks) if q['interrupted']]
+    sizes=[len(s['counter']) for s in pair]
+    possible=start+2*sizes[interrupted]+interrupted
+    boundary=start+2*max(sizes)
+    sizes[interrupted]+=1
+    end=start+2*max(sizes)
+    return dict(streams=checks,possibleUnlogged=possible,unobservedGuard=list(range(boundary,end)),next=end)
 
 
 def cancelled_boot(p, obs, end, freeze, game, event):
@@ -93,7 +205,9 @@ def verify_slot(p, slot, game, parent, index=0, two=False):
     require(all(e['pid']==pid for e in log), 'actor')
     if two:
         keys = [read(p/f'packet{i}.json')['game'] for i in range(2)]
-        require(pack['index']==index and len(list(p.glob('release*.json'))) in (1,2)
+        require(pack['index']==index and pack['step']==parent['step']
+                and digest(pack['weights'].encode())==parent['model']
+                and len(list(p.glob('release*.json'))) in (1,2)
                 and [e['game'] for e in log if e['kind']=='binding']==keys
                 and all(e['game'] in keys for e in log if e['kind'] in ('proposal','life_endpoint','ack')),
                 'extra or missing game')
@@ -115,9 +229,13 @@ def verify_slot(p, slot, game, parent, index=0, two=False):
     endpoints = [e for e in log if e['kind']=='life_endpoint']
     extra = {}
     if not endpoints:
-        require(not two and index==0 and obs['fault']==end['first']['reason']=='ValueError: cancelled'
-                and not (p/'decision0.json').exists(), 'no outcome or peer cancellation')
-        extra=cancelled_prefix(p,log,game)
+        require(index==int(two) and obs['fault']==end['first']['reason']=='ValueError: cancelled'
+                and not (p/f'decision{index}.json').exists(), 'no outcome or peer cancellation')
+        if two:
+            require(log[-1]['kind']=='life_motion' and not acks and
+                    log[-1]['mono']<=obs['reapedAt'], 'unconfirmed second stop')
+        else:
+            extra=cancelled_prefix(p,log,game)
         last=log[-1]['mono']
         tick=None
     else:
@@ -191,7 +309,9 @@ def analyze(t, parent, auth, release):
         require(current['cursor']==parent['cursor']+2*max(len(s['counter']) for s in slots[:2]),
                 'untracked switch')
         require(not all((t/'output'/k/'release1.json').exists() for k in ('a','b')), 'fully released')
-    if any(s['end'] is None for s in slots):
+    if index and any(s['end'] is None for s in slots[-2:]):
+        extra['cancelledSecond']=second_boundary(t,v['files'],slots,read(t/'wave-a-b/first.json'),current['cursor'])
+    elif any(s['end'] is None for s in slots):
         fault=read(t/'wave-a-b/first.json')
         terminal,=[s for s in slots if s['end'] is not None]
         prefix,=[s for s in slots if s['end'] is None]
@@ -203,7 +323,8 @@ def analyze(t, parent, auth, release):
                     and fault['at'] <= read(t/'output'/('b' if fault['slot']==0 else 'a')/'first.json')['at'],
                     'unconfirmed boot cancellation')
     used = sorted(j for s in slots for j in s['counter'])
-    next_ = current['cursor']+2*max(len(s['counter']) for s in slots[-2:])
+    next_ = (extra['cancelledSecond']['next'] if 'cancelledSecond' in extra else
+             current['cursor']+2*max(len(s['counter']) for s in slots[-2:]))
     require(next_>parent['cursor'] and next_<2**44, 'counter boundary')
     retired = sorted(set(range(parent['cursor'],next_))-set(used))
     cp = dict(cp,cursor=next_)
