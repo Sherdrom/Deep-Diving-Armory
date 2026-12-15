@@ -1,0 +1,143 @@
+"""Bounded adapter for the existing dispatcher. Only the host owns the isolated training branch."""
+import threading
+import time
+from pathlib import Path
+import controller as queue
+import hot
+import learner
+
+need = hot.need
+
+
+class Broker:
+    def __init__(self, t, request):
+        self.t = t
+        self.request = request
+        self.keys = request['table']
+        self.pairs = [g for g in request['groups'] for _ in range(2)]
+        self.arrived = [set() for _ in self.pairs]
+        self.condition = threading.Condition()
+        self.failure = None
+        self.current = -1
+        self.cp = queue.read(t/'pending/fork.json', request['fork'])
+        self.plan = dict(parent=hot.anchor(self.cp), batches=len(self.pairs),
+                         seconds=900, scope='disposable-validation', release=hot.key(request))
+        self.dispatch = queue.Dispatcher(t/'hot', self.plan, self)
+        self.thread = threading.Thread(target=self.run, daemon=True, name='pair-dispatcher')
+        self.thread.start()
+
+    def authorize(self):
+        need(not self.failure and not (self.t/'revoked').exists(), 'cancelled')
+
+    def check_code(self):
+        self.authorize()
+        for f in ('broker.py', 'learner.py', 'controller.py', 'hot.py', 'head.py'):
+            p = Path(__file__).parent/f
+            need(queue.digest(p.read_bytes()) == self.request['files']['source/'+f], 'changed '+f)
+
+    def abort(self, exc):
+        with self.condition:
+            self.failure = self.failure or str(exc)[:220] or 'aborted'
+            self.condition.notify_all()
+
+    def run(self):
+        try:
+            result = self.dispatch.drive()
+            need(result['phase'] == 'COMPLETE', 'dispatch '+result['phase'])
+            with self.condition:
+                self.current = len(self.pairs)
+                self.condition.notify_all()
+        except BaseException as exc:
+            self.abort(exc)
+
+    def wait(self, n, seconds=15, poll=None):
+        end = time.monotonic()+seconds
+        while True:
+            with self.condition:
+                need(not self.failure, self.failure)
+                if self.current == n:
+                    return
+                need(self.current < n and time.monotonic() < end, 'pair rendezvous timeout')
+                self.condition.wait(.15)
+            if poll:
+                poll()
+
+    def prepare(self, parent, n):
+        need(hot.anchor(self.cp) == parent, 'replacement parent')
+        names = self.pairs[n]
+        return dict(window=dict(state=parent['state'], model=parent['model'], step=parent['step'],
+                    start=parent['cursor'], batch=f'pair-{n}', n=n, names=names,
+                    games=[self.keys[k]['keys'][n%2] for k in names]))
+
+    def deliver(self, host, i):
+        n = self.request['groups'].index(
+            next(g for g in self.request['groups'] if host.name in g))*2+i
+        self.wait(n)
+        with self.condition:
+            slot = self.pairs[n].index(host.name)
+            game = self.keys[host.name]['keys'][i]
+            a = hot.packet(self.cp, game, i, slot)
+            need(self.current == n and game == host.jobs[i]['episode'], 'stale delivery')
+            for folder in (host.p, host.w):
+                queue.save(folder/f'packet{i}.json', a)
+
+    def barrier(self, host, i, records, sample, status):
+        with self.condition:
+            n = self.current
+            need(0 <= n < len(self.pairs) and n%2 == i and host.name in self.pairs[n]
+                 and host.name not in self.arrived[n], 'late or duplicate gate')
+            need(queue.read(host.p/f'decision{i}.json') == records[-1], 'decision changed')
+            self.arrived[n].add(host.name)
+            self.condition.notify_all()
+        if i == 0:
+            # Keep monitoring while the other slot and the update complete.
+            def poll():
+                host.check('host.before_sample')
+                sample()
+            self.wait(n+1, 20, poll)
+            self.deliver(host, 1)
+            import verify115
+            verify115.live(sample(), status, host.exe)
+            host.guard = host.check('gate.send')
+
+    def execute(self, proposal, job, before):
+        before()
+        w = proposal['window']
+        n, i = w['n'], w['n'] % 2
+        with self.condition:
+            need(self.current == n-1, 'skipped batch')
+            self.current = n
+            self.condition.notify_all()
+            while not self.failure and self.arrived[n] != set(w['names']):
+                need(time.monotonic() < self.dispatch.limit, 'dispatch deadline')
+                self.condition.wait(.5)
+        self.authorize()
+        dirs = [self.t/'output'/name for name in w['names']]
+        packets = [queue.read(p/f'packet{i}.json') for p in dirs]
+        ds = [queue.read(p/f'decision{i}.json') for p in dirs]
+        episodes = hot.validate_pair(self.cp, w['games'], packets, ds)
+        need(all(d['index'] == i for d in ds), 'wrong ordinal')
+        path = job/'input.json'
+        queue.save(path, dict(episodes=episodes, packets=list(map(hot.key, packets)),
+                              decisions=list(map(hot.key, ds)), valid=sum(d['stats']['valid'] for d in ds)))
+        return path
+
+    def verify(self, item, job):
+        data = queue.read(job/'input.json', item['hash'])
+        child, audit = learner.advance(self.cp, data['episodes'])
+        need(audit['updated'] and child['policy'] != self.cp['policy'], 'no update signal')
+        queue.save(job/'child.json', child)
+        queue.save(job/'metrics.json', audit)
+        self.cp = queue.read(job/'child.json', audit['childState'])
+        return dict(status=audit['status'], previous=audit['parentState'], start=audit['start'],
+                    child=hot.anchor(child), draws=audit['draws'], retired=len(audit['skipped']),
+                    batch=item['window']['batch'], multi=sum(audit['multi']), valid=data['valid'],
+                    inputs=item['hash'], metrics=hot.key(audit))
+
+    def done(self):
+        self.wait(len(self.pairs))
+        self.thread.join(5)
+        need(not self.thread.is_alive(), 'dispatcher exit')
+        state = queue.read(self.dispatch.file)
+        need(self.dispatch.drive() == state, 'non-idempotent re-entry')
+        queue.save(self.t/'hot/result.json', queue.summary(state))
