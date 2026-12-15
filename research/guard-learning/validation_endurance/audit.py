@@ -19,6 +19,8 @@ ROOT = "evidence/run/"
 PARENT = "ed1941ef1ecc048314d64cee5c21f9b9f4351aca91bca5e33d15acf71cbd2393"
 MODEL = "a4f838220c3c1df13d6622e856d9784f4bf8fd16bc4ab4cb4f4093c25294e91e"
 SLOTS = ("a", "b")
+PROCESS_25, TOTAL_25 = 1500, 2100
+PER_PID_25 = 8*PROCESS_25 + 8*25 + 32
 
 
 def near(x, y, label):
@@ -143,6 +145,11 @@ def handoff(src, base, obs, ref, i, game, table, decision, record, result, refs,
                 checkToSend_s=release["sent"]-release["begin"])
 
 
+def observed25(obs):
+    check(0 < len(obs["samples"]) <= PER_PID_25, "25 per-PID sample budget")
+    check(0 < obs["reapedAt"]-obs["began"] <= PROCESS_25, "25 process budget")
+
+
 def worker(src, ref, req, member, refs, scope):
     slot = SLOTS.index(ref)
     n, table = req["cap"], req["table"][ref]
@@ -165,6 +172,8 @@ def worker(src, ref, req, member, refs, scope):
            permit=table["permit"], jobs=table["jobs"])
     fields(plan, "plan", cap=n, authorized=False, scope=scope)
     fields(obs, "exit", waitPid=pid, exit=0, gone=True, maxRSSBytes=member["peak"])
+    if n == 25:
+        observed25(obs)
     fields(finish, "finish", pid=pid, deleted=True)
     fields(finish["absent"], "absence", pid=0, children=0)
     fields(result, "worker", pid=pid, status="PASS", exit=0, authorized=False, updates=0, deleted=True)
@@ -399,6 +408,13 @@ def work(games):
     return result
 
 
+def limits25(study, state):
+    fields(study["limits"], "25 limits", process=PROCESS_25, total=TOTAL_25,
+           perPidSamples=PER_PID_25, combinedSamples=2*PER_PID_25)
+    near(state["deadline"] - state["started"], TOTAL_25, "25 private deadline")
+    check(state["started"] <= state["changed"] <= state["deadline"], "25 private end")
+
+
 def verify_history(src, req, pin, receipt, workers, scope):
     n = req["cap"]
     result = src.obj("hot/result")
@@ -421,6 +437,8 @@ def verify_history(src, req, pin, receipt, workers, scope):
     fork, fork_pin = src.read("pending/fork.json")
     fields(study, "study", parent=PARENT, model=MODEL, step=219, seed=110, cap=n, games=2*n,
            scope=scope, engineStarts=2, retries=0, training=False, officialUpdates=0, privateUpdates=n)
+    if n == 25:
+        limits25(study, state)
     check(study_pin == req["study"] == req["files"]["study.json"] and
           fork_pin == req["fork"] == req["files"]["fork.json"], "study/fork pins")
     check(sha(canonical(dict(fork, cursor=12441))) == PARENT and
@@ -515,6 +533,8 @@ def report(src, cap, schema, status, scope, work_seconds, elapsed_seconds):
     near(cold+cycle["seconds"]+tail, internal, "window decomposition")
     near(receipt["runtime"], internal, "receipt time")
     run = done["end"]-done["begin"]
+    if cap == 25:
+        check(run <= TOTAL_25, "25 total budget")
     rates = {}
     for name, seconds in (("window", internal), ("run", run), ("work", work_seconds),
                           ("elapsed", elapsed_seconds)):
@@ -553,7 +573,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--sha256", required=True)
-    parser.add_argument("--cap", type=int, required=True, choices=(4, 5, 10, 20))
+    parser.add_argument("--cap", type=int, required=True, choices=(4, 5, 10, 20, 25))
     parser.add_argument("--schema")
     parser.add_argument("--status")
     parser.add_argument("--scope")
