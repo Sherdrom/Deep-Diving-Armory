@@ -15,12 +15,13 @@ from readiness import PROGRAM, READER, TRAINER, DLL, programs, fresh, read, insi
 from native_review import journal
 from reference import strict
 
-HOST="69c5545854380fef59eb3df06b1dbf97cc56c351be9a480002e367bb20add377"
-LEARN="b06add0de12ff28643e47e5286f42b4ace23367de949043f12024395fec10613"
-BCL="8122346219f3d172660a4b13530c7e4f8a735dc19b90c0e09837ed0058bbd39a"
-H_RECEIPT="ec8305a2d63a6ee6a682a4b3a724569597903a40ce9637f23e5ab7ef8c489736"
-DATA="53a1a6e2110557927b72ff5ad98fa0e0615cba7fcf389b72ab9f37d05e5c9054"
-ZERO="d99c15e929d0930c74dfb600d7698e2914d8c4e2fa8a851a4272e7489caece9f"
+HOST="a62a36050c3eb516a9ff825e224ee9bfaba99f4d998c8d4130f48a3b1534b234"
+LEARN="e73cace47839a5be32c9fb028cd6c2dadf717b42a965a59ba9b6b02e81baf92b"
+BCL="57a044b2df96fb1a915f7e9f65f94639897ebd37fbf317b5285a92cd7fea8fff"
+SUMS="c154cf05ada857d20691fcdb756f733daa9c4b9c39c4362e65a9c147b380af34"
+HOST_CHECK="fa5d18c3c46c26a81fca03f542d4b5b72f12b227a6811c8c40000db2b4c9395e"
+DATA="df9d2257d44d75ab6f3b6649f9c8f0a38da04a415c7a19eaa1962544c246c24e"
+ZERO="f06f1d716bcaf7b87ed2c9b233e61179ff905ebcfb70fed0ac41413c63cc8ef1"
 
 
 def eq(a,b,label):
@@ -34,6 +35,8 @@ def unpack(src,digest,where,prefix):
     read(src,digest)
     with zipfile.ZipFile(src) as z:
         sums=prefix+"SHA256SUMS"
+        if digest==HOST:
+            eq(pin(z.read(sums)),SUMS,"host manifest")
         files={}
         for line in z.read(sums).decode().splitlines():
             h,key=line.split("  ",1)
@@ -45,6 +48,8 @@ def unpack(src,digest,where,prefix):
             eq(pin(raw),h,"bytes "+key)
             with path.open("xb") as f:
                 f.write(raw)
+            if key.startswith("dependencies/"):
+                eq(read(ROOT/inside(key.split("/",1)[1])),raw,"projected dependency "+key)
             if key.startswith(("g3_learning/","g3_host/")):
                 eq(read(ROOT/key),raw,"delivered source "+key)
         eq(sorted(z.namelist()),sorted([prefix+k for k in files]+[sums]),"archive inventory")
@@ -90,15 +95,15 @@ def recheck(folder,h,stats):
         if case.startswith("samples/"):
             args["records"]=h["fullRecords"][args["tag"]]
             eq(review_game(**args),summary,"full journal")
-    eq(dict(counts),dict(open=16,cue=8,greedy=72,forced=52,empty=4),"reason totals")
+    eq(dict(counts),dict(open=93,cue=26,greedy=507,forced=190,empty=27),"reason totals")
     eq(dict(counts),h["reasons"],"engineering counts")
     return dict(counts)
 
 
 def compare_build(host,kit,folder):
     # Optional extended check of a fresh, disabled kit. Build time and polling vary.
-    for item in ("draft.json","modules.json","pe-measured.json","image.json"):
-        other=kit/("live-image/image.json" if item=="image.json" else item)
+    for item in ("draft.json","modules.json","pe-measured.json","live-image/image.json"):
+        other=kit/item
         eq(read(host/item),read(other),"rebuild "+item)
     for bundle,local in (("kit",kit/"kit"),("bcl",folder)):
         for path in (host/bundle).rglob("*"):
@@ -117,8 +122,10 @@ def exercise(batch,folder):
     values=[]
     for flags in ((True,False),(False,True),(True,True),(False,False)):
         sample=deepcopy(batch)
-        for g,b in zip(sample["games"],flags):
-            g["terminal"]["win"]=b
+        for g in sample["games"]:
+            template=int(g["tag"][1:])%4
+            if template<2:
+                g["terminal"]["win"]=flags[template]
         raw=encode(sample)
         reference=calculate(sample)
         out=cli("g3_learning/learner.py","preflight","-","--sha256",pin(raw),"--detail",data=raw)
@@ -126,13 +133,13 @@ def exercise(batch,folder):
             eq(read(folder/"preflight-detail.json"),out,"detail replay")
         measured=strict(out)
         fields(measured,"synthetic rehearsal",status="SYNTHETIC_PREFLIGHT_ONLY",authorized=False,
-               trainable=False,source="synthetic",samples=4,denominator=8)
+               trainable=False,source="synthetic",samples=99,denominator=200)
         fields(measured["checkpoint"],"zero",step=0,cursor=None,authorized=False,outputs=[],
                optimizerState=None,program=TRAINER,committed=False)
         audit=compare(sample,reference,measured)
         eq(audit["trainerVector"],measured["gradientSha256"],"exact vector digest")
         eq(audit["trainerClipped"],measured["clippedSha256"],"exact clipped digest")
-        values.append(dict(audit,winFirstTwo=flags,norm=measured["norm"],clipped=measured["clipFactor"]<1))
+        values.append(dict(audit,winMultiStall=flags,norm=measured["norm"],clipped=measured["clipFactor"]<1))
     require(0<sum(v["clipped"] for v in values)<4,"clipping coverage")
     return values
 
@@ -145,12 +152,16 @@ def audit(a,b,kit=None,folder=None):
         entries=[unpack(a,HOST,host,"evidence/"),unpack(b,LEARN,learning,"")]
         if kit is not None:
             compare_build(host,kit,folder)
-        h=strict(read(host/"check.json"))
-        eq(read(host/"program.json",PROGRAM),encode(inv),"collector program")
-        r=strict(read(host/"receipt.json",H_RECEIPT))
-        fields(r,"disabled build",program=PROGRAM,reader=READER,contract=CONTRACT,dda=DLL,
-               source="synthetic",check=pin(read(host/"check.json")),status="PASS_OFFLINE_ONLY",
-               exporter=pin(read(ROOT/"validation_g3/export_batch.py")),syntheticExport=DATA,
+        h=strict(read(host/"check.json",HOST_CHECK))
+        transport=h["transport"]
+        eq(transport,dict(guards=dict(heldLimit=180,waitLimit=420,lanes=4,resourceReplay=6),
+                          package=dict(signed=False,zip=True),
+                          transport=dict(acks=25,handRounds=25,sidecars=150,tamper=7,worldProof=False)),
+           "long-window rehearsal")
+        eq(read(host/"kit/g3-program.json",PROGRAM),encode(inv),"collector program")
+        eq(pin(read(host/"live-image/image.json")),inv["image"],"compiled image")
+        fields(h,"disabled build",program=PROGRAM,reader=READER,contract=CONTRACT,
+               source="synthetic",draft=pin(read(host/"draft.json")),schema="g3-host-offline/1",
                trained=False,grants=0,nativeStarts=0,updates=0,parentDraws=0,approval=None,kitReview=None)
         fields(strict(read(host/"draft.json"))["study"],"draft stays inert",kitReview=None,reader=READER)
         folder=host/"bcl"
@@ -168,7 +179,7 @@ def audit(a,b,kit=None,folder=None):
         eq(first,read(evidence/"zero-resume.json"),"archived restore")
         return dict(status="OFFLINE_READY_ONLY",contract=CONTRACT,reader=READER,program=PROGRAM,
                     trainer=TRAINER,host=HOST,learning=LEARN,checksums=entries,vectors=vectors(folder),
-                    reasons=counts,allGroups=h["bcl"],data=DATA,zero=ZERO,
+                    reasons=counts,transport=transport,allGroups=h["bcl"],data=DATA,zero=ZERO,
                     primaryDecisions=sum(stats["samples/"+k]["behavior"]["decisions"] for k in TAGS),
                     comparisons=exercise(batch,evidence),approved=False,nativeStarts=0,updates=0)
 

@@ -20,8 +20,8 @@ import stream
 from reference import require, finite, match
 from modules_reader import eq, fields
 
-CONTRACT = "1b44721aadfff27581a8af87360ff60f06be220e404f2b4b69a34ee8dbc698a1"
-TAGS = ("a0","a1","b0","b1")
+CONTRACT = "90c14dab3f5652e36ab36c926d0fd7967cb146d2227f7dc96699383bb558a86a"
+TAGS = tuple(f"{lane}{i}" for lane in "abcd" for i in range(25))
 SEATS = ("h0","h1")
 REASONS = ("empty","forced","open","cue","greedy")
 for module,pin in (
@@ -176,7 +176,7 @@ def review_game(*,tag,game,mode,actors,graph,modules,joint,intent,point,runtime,
     require(mode=="active" and type(records) is list and type(game) is str and game,"G3 active game")
     replay=Replay(tag)
     selected={}
-    require(tag in TAGS and game.endswith(f"-{tag[0]}-{tag[1]}-L"),"slot/game")
+    require(tag in TAGS and game.endswith(f"-{tag[0]}-{tag[1:]}-L"),"slot/game")
     turns={}
     for r in graph:
         who,k,d=r["seat"],r["kind"],r["data"]

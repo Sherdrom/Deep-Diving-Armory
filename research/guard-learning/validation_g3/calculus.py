@@ -1,4 +1,4 @@
-"""Independent readout calculus on an already audited four-game projection. No update."""
+"""Independent readout calculus on an already audited 100-game projection. No update."""
 from collections import Counter
 from decimal import Decimal as D, localcontext
 import math
@@ -103,28 +103,61 @@ def terms(game,w):
     require(not turns,"truncated decision")
 
 
-def calculate(batch):
-    fields(batch,"projection pins",schema="intent-batch/1",batch="g3-first-001",
+def calculate_stream(header,games,sink):
+    """Emit one canonical batch in ordinal order, retaining only one episode and 65 sums."""
+    fields(header,"projection pins",schema="intent-batch/1",batch="g3-first-100-001",
            contract=CONTRACT,graphModel=old.PARENT,modulesModel=old.CHILD)
-    eq([g["tag"] for g in batch["games"]],list(TAGS),"four lanes")
-    require(len({g["game"] for g in batch["games"]})==4,"duplicate game")
+    require(set(header)=={"schema","batch","contract","graphModel","modulesModel","source","archive"},
+            "projection keys")
     w=reference.model((ROOT/"intent_graph/model.json").read_bytes(),old.PARENT)
+    digest=sha256()
+    def emit(chunk):
+        digest.update(chunk)
+        if sink is not None:
+            require(sink.write(chunk)==len(chunk),"short batch write")
+    before,after=encode(dict(header,games=[])).split(b'"games":[]')
+    emit(before+b'"games":[')
+    names=set()
+    samples=0
+    g=[D(0)]*65
+    loss=D(0)
     with localcontext() as context:
         context.prec=48
-        rows=[r for g in batch["games"] for r in terms(g,w)]
-        require(rows,"zero samples")
-        g=[sum(col)/8 for col in zip(*(r for r,_ in rows))]
-        loss=sum(v for _,v in rows)/8
+        for i,game in enumerate(games):
+            require(i<len(TAGS) and game["tag"]==TAGS[i] and game["seed"]==27255,"lane order")
+            require(game["game"] not in names,"duplicate game")
+            names.add(game["game"])
+            for grad,objective in terms(game,w):
+                require(len(grad)==65,"term width")
+                g=[a+b for a,b in zip(g,grad)]
+                loss+=objective
+                samples+=1
+            if i:
+                emit(b",")
+            emit(encode(game)[:-1])
+        require(len(names)==100,"incomplete batch")
+        require(samples,"zero samples")
+        emit(b"]"+after)
+        g=[v/200 for v in g]
+        loss/=200
         norm=sum(v*v for v in g).sqrt()
         clip=[float(v/max(norm,D(1))) for v in g]
-    return dict(schema="intent-gradient/1",data=pin(encode(batch)),denominator=8,samples=len(rows),
+    return dict(schema="intent-gradient/1",data=digest.hexdigest(),denominator=200,samples=samples,
                 loss=float(loss),gradient=list(map(float,g))),clip
 
 
+def calculate(batch):
+    return calculate_stream({k:v for k,v in batch.items() if k!="games"},batch["games"],None)
+
+
 def compare(batch, independent, measured):
+    return compare_digest(pin(encode(batch)),independent,measured)
+
+
+def compare_digest(digest, independent, measured):
     ref, clipped=independent
     eq([ref["data"],ref["samples"],ref["denominator"]],
-       [pin(encode(batch)),measured["samples"],measured["denominator"]],"batch denominator")
+       [digest,measured["samples"],measured["denominator"]],"batch denominator")
     require(len(ref["gradient"])==len(clipped)==65,"gradient width")
     error=match(measured["gradient"],ref["gradient"],"readout gradient")
     limit=match(measured["clipped"],clipped,"global norm clip")

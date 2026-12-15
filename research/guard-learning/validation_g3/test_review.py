@@ -9,10 +9,11 @@ import zipfile
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from audit_offline import BCL, HOST, LEARN, unpack
-from calculus import calculate, compare
-from export_batch import parse, frozen, review_game
+from calculus import calculate, calculate_stream, compare, pin
+from export_batch import parse, frozen, review_game, encode, TAGS
 from g3_reader import distribution, Replay
-from native_review import journal, extract
+from native_review import journal, extract, split_rows, clocks
+from review_step import deltas
 from readiness import check_kit, fresh, inside, read, strict, workspace
 
 
@@ -30,6 +31,26 @@ class Controls(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.temp.cleanup()
+
+    def test_gate_and_exit_deadlines(self):
+        wave=dict(begin=101,end=5101)
+        window=dict(begin=100,end=5101,reviewed=10001)
+        gates=[[dict(begin=101+200*i,acquired=110+200*i+40*j,
+                     reviewed=148+200*i+40*j,sent=150+200*i+40*j)
+                for i in range(25)] for j in range(4)]
+        clocks(window,wave,gates)  # total time over 6000, both windows in range
+        for change in (dict(reviewed=10501),dict(begin=-900),dict(end=5110)):
+            with self.assertRaises(ValueError):
+                clocks(dict(window,**change),wave,gates)
+        for change in (dict(acquired=147),dict(reviewed=149),dict(sent=521)):
+            bad=deepcopy(gates)
+            bad[1][0].update(change)
+            with self.assertRaises(ValueError):
+                clocks(window,wave,bad)
+        long=deepcopy(gates)
+        long[3][-1].update(acquired=4901,reviewed=5081,sent=5082)
+        with self.assertRaises(ValueError):
+            clocks(window,wave,long)
 
     def test_wrong_slot_and_mode(self):
         args=parse(self.files,"samples/a0")
@@ -73,7 +94,7 @@ class Controls(unittest.TestCase):
                 review_game(**c)
 
     def test_empty_keeps_rank(self):
-        c=parse(self.files,"samples/b1")
+        c=parse(self.files,"samples/d23")
         self.assertEqual(review_game(**c)["behavior"]["reasons"]["empty"],1)
         c["records"].clear()
         with self.assertRaises(ValueError):
@@ -116,6 +137,48 @@ class Controls(unittest.TestCase):
             with self.subTest(mode=mode),self.assertRaises(ValueError):
                 calculate(b)
 
+    def test_numeric_order_and_reset(self):
+        games=self.batch["games"]
+        self.assertEqual([g["tag"] for g in games],list(TAGS))
+        for lane in "abcd":
+            for n in (0,9,10,24):
+                tag=lane+str(n)
+                c=parse(self.files,"samples/"+tag)
+                for seat in ("h0","h1"):
+                    draws=[r["data"]["g3"]["draw"] for r in c["graph"] if r["seat"]==seat
+                           and r["kind"]=="proposal" and r["data"]["g3"]["draw"] is not None]
+                    self.assertEqual(draws,list(range(1,len(draws)+1)))
+                self.assertEqual(review_game(**c)["behavior"]["tag"],tag)
+                for bad in (lane+"0"+str(n),lane+"25","e0"):
+                    with self.assertRaises(ValueError):
+                        review_game(**dict(c,tag=bad))
+        with self.assertRaises(ValueError):
+            calculate(dict(self.batch,games=sorted(games,key=lambda g:g["tag"])))
+
+    def test_canonical_stream(self):
+        f=io.BytesIO()
+        header={k:v for k,v in self.batch.items() if k!="games"}
+        ref=calculate_stream(header,iter(self.batch["games"]),f)
+        self.assertEqual(f.getvalue(),encode(self.batch))
+        self.assertEqual(ref[0]["data"],pin(f.getvalue()))
+        self.assertEqual((ref[0]["samples"],ref[0]["denominator"]),(99,200))
+
+    def test_episode_blocks(self):
+        order=list(TAGS[:25])
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/"stream"
+            lines=[encode(dict(game=x)) for x in ("","a0","a0","a9","a10","a24")]
+            path.write_bytes(b"".join(lines))
+            groups=list(split_rows(path,"game",order,pin(path.read_bytes())))
+            self.assertEqual(len(groups),25)
+            self.assertEqual([i for i,g in enumerate(groups) if g],[0,9,10,24])
+            with self.assertRaises(ValueError):
+                list(split_rows(path,"game",order,"0"*64))
+            for bad in ("a0","b1","a01","a25"):
+                path.write_bytes(b"".join(lines)+encode(dict(game=bad)))
+                with self.assertRaises(ValueError):
+                    list(split_rows(path,"game",order,pin(path.read_bytes())))
+
     def test_per_component_and_denominator(self):
         ref=calculate(self.batch)
         for name in ("gradient","clipped"):
@@ -127,6 +190,16 @@ class Controls(unittest.TestCase):
         for bad in ({"samples":3},{"denominator":4},{"loss":0}):
             with self.assertRaises(ValueError):
                 compare(self.batch,ref,dict(self.measured,**bad))
+
+    def test_published_delta_check(self):
+        # Analytic scalar examples only. No model or actual step.
+        base=[0.]*65
+        for x,expected in ((0.,0.),(.5,-.0015),(2.,-.003)):
+            result=deltas(base,[x]+[0.]*64,[expected]+[0.]*64)
+            self.assertEqual(result["error"],0)
+        for v in ([0.]*64,[.003]+[0.]*64,[-.003]+[0.]*63+[1e-8]):
+            with self.assertRaises(ValueError):
+                deltas(base,[2.]+[0.]*64,v)
 
     def test_no_promotion(self):
         for imprecise in ({},self.measured,self.batch,{"schema":"patrol-g3-kit-review/1"}):
@@ -147,7 +220,7 @@ class Controls(unittest.TestCase):
                 z.writestr('evidence/SHA256SUMS',b'')
             with self.assertRaises(ValueError),zipfile.ZipFile(buf) as z,tempfile.TemporaryDirectory() as tmp:
                 extract(z,Path(tmp).resolve())
-        c=parse(self.files,"samples/b1")
+        c=parse(self.files,"samples/d23")
         with self.assertRaises(ValueError):
             journal(c["graph"],c["runtime"],[])
 

@@ -1,5 +1,6 @@
 """Future sealed evidence only. No game entry, approval issuer, optimizer or synthetic fallback."""
-import io
+from hashlib import sha256
+import shutil
 import os
 from pathlib import Path
 import re
@@ -13,7 +14,7 @@ sys.path.insert(0,str(HERE))
 from readiness import (REG,APPROVAL,CLAIM,CONTRACT,BATCH,RUN,PROGRAM,READER,TRAINER,old,
                        check_kit,programs,stage,external,inside,read,fields,strict,require,eq)
 from export_batch import ROOT, KINDS, TAGS, encode, review_game
-from calculus import calculate, compare, pin
+from calculus import calculate_stream, compare_digest, pin
 read(ROOT/"validation_modules/native_report.py","d60cbef131caa75bad826da65a58c71958436be95a2422f0e89fb31a054671e3")
 import native_report as trace
 
@@ -30,6 +31,15 @@ def registration(path,digest):
     return d
 
 
+def digest_file(path):
+    require(path.is_file() and path.resolve()==path,"untrusted file")
+    with path.open("rb") as f:
+        digest=sha256()
+        for chunk in iter(lambda:f.read(1024*1024),b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def extract(z,home):
     seen=set()
     files={}
@@ -40,10 +50,9 @@ def extract(z,home):
         seen.add(name.casefold())
         target=home/name
         target.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
-        raw=z.read(f)
-        with target.open("xb") as stream:
-            stream.write(raw)
-        files[name[9:]]=pin(raw)
+        with z.open(f) as src, target.open("xb") as stream:
+            shutil.copyfileobj(src,stream,1024*1024)
+        files[name[9:]]=digest_file(target)
     files.pop("SHA256SUMS")
     manifest={}
     for row in read(home/"evidence/SHA256SUMS").decode().splitlines():
@@ -60,7 +69,7 @@ def acceptance(root,reg,inv):
     apt=strict(read(APPROVAL,reg["approval"]))
     fields(apt,"capture approval",schema="patrol-g3-approval/1",run=RUN,request=reg["request"],
            evaluation=report["draft"],observation=report["observer"],collector=report["collector"],
-           engineStarts=2,games=4,seeds=[27255,27255],delay=4,retries=0,
+           engineStarts=4,games=100,seeds=[27255]*25,delay=4,retries=0,
            training=False,holdout=False,updates=0)
     token=read(t/"ig3-claim.json")
     require(read(CLAIM)==token,"external claim")
@@ -74,12 +83,12 @@ def acceptance(root,reg,inv):
            request=reg["request"],collector=report["collector"],observation=report["observer"],
            evaluation=report["draft"],authorized=False,holdout=False,trainingDraws=0,
            trainable=False,trainingEligible=False,updates=0)
-    eq(sorted(record["arms"]),["a","b"],"arms")
+    eq(sorted(record["arms"]),list("abcd"),"arms")
     # Only the externally reviewed, request-bound, byte-identical readback can execute.
     script=read(root/"verify.py",reg["verifier"])
     require(script==read(t/"pending/source/verify.py"),"unreviewed unpacker")
     verified=subprocess.check_output([sys.executable,"-I","-B","-S","verify.py","native","run",
-                                      reg["request"],reg["approval"]],cwd=root,timeout=1200)
+                                      reg["request"],reg["approval"]],cwd=root,timeout=5400)
     require(verified==receipt,"clean verification mismatch")
     return record
 
@@ -103,8 +112,7 @@ def game_rows(t,lane,i,summary,ev,rt):
     folder=t/"output"/lane/"capture"
     episode=summary["intent"]["game"]
     tag=lane+str(i)
-    events=[r for r in ev if r["game"]==episode]
-    raw=[r for r in rt if r["episode"]==episode]
+    events,raw=ev,rt
     detail,_=trace.lifecycle(list(trace.number(events)),27255,i)
     actors=detail["ids"][:2]
     require(len(set(actors))==2 and type(detail["win"]) is bool,"roster/terminal")
@@ -130,12 +138,56 @@ def game_rows(t,lane,i,summary,ev,rt):
     return dict(tag=tag,game=episode,actors=actors,seed=27255,terminal=terminal,graph=rows),detail
 
 
-def settled(z,t,record,reg):
-    wave=strict(read(t/"wave-a-b/signed.json"))
-    require(wave["launchGap"]>=4 and len(wave["members"])==2,"workers")
-    reviewed={}
-    games=[]
-    for lane in "ab":
+def split_rows(path, key, ordered, expected):
+    """Require monotone episode blocks. Empty runtime sections are permitted."""
+    digest=sha256()
+    it=iter(ordered)
+    current=next(it)
+    group=[]
+    with path.open("rb") as stream:
+        for raw in stream:
+            digest.update(raw)
+            row=strict(raw)
+            name=row[key]
+            if key=="game" and name=="":
+                continue  # process records were checked by the signed reader
+            while current!=name:
+                yield group
+                group=[]
+                current=next(it,None)
+                require(current is not None,"out-of-order or unknown episode")
+            group.append(row)
+    eq(digest.hexdigest(),expected,"complete stream")
+    yield group
+    for _ in it:
+        yield []
+
+
+def clocks(window,wave,lanes):
+    """Queue time includes waiting for other slots. Post-exit replay has a separate budget."""
+    begin,end=wave["begin"],wave["end"]
+    require(window["begin"]<=begin<end==window["end"] and end-window["begin"]<6000
+            and end-begin<5400 and 0<=window["reviewed"]-end<5400,"window deadlines")
+    intervals=[]
+    require(len(lanes)==4 and all(len(l)==25 for l in lanes),"gate count")
+    for rows in lanes:
+        last=begin
+        for r in rows:
+            a,b,c,d=(r[k] for k in ("begin","acquired","reviewed","sent"))
+            require(last<=a<=b<=c<=d<=end and d-a<420 and c-b<180,"gate deadlines")
+            intervals.append((b,c))
+            last=d
+    intervals.sort()
+    require(all(x[1]<=y[0] for x,y in zip(intervals,intervals[1:])),"overlapping serial reviews")
+
+
+def settled(z,t,record,reviewed):
+    wave=strict(read(t/"wave-a-b-c-d/signed.json"))
+    require(len(wave["members"])==4 and len(wave["launchGap"])==3,"workers")
+    clocks(strict(read(t/"window.json")),wave,
+           [[strict(read(t/"output"/lane/f"release{i}.json")) for i in range(25)] for lane in "abcd"])
+    previous=None
+    for idx,lane in enumerate("abcd"):
         data=t/"output"/lane
         check=trace.custody(z,"evidence/run/output/"+lane+"/")
         fields(strict(read(data/"result.json")),"worker",pid=check["pid"],exit=0,status="PASS",
@@ -143,38 +195,47 @@ def settled(z,t,record,reg):
         rounds=record["arms"][lane]["rounds"]
         jobs=strict(read(data/"jobs.json"))
         eq([r["intent"]["game"] for r in rounds],[j["episode"] for j in jobs],"game order")
+        created=strict(read(data/"created.json"))
+        fields(created,"dispatch",pid=check["pid"],name=lane,job=jobs[0]["episode"],scope="wave-a-b-c-d")
+        member=wave["members"][idx]
+        fields(member,"wave member",pid=check["pid"],status="PASS",jobs=25)
+        if previous is not None:
+            peer=strict(read(t/f"wave-a-b-c-d/peer{idx}.json"))
+            fields(peer,"preceding process",source=previous,recipient=created["job"])
+            fields(peer["sample"],"peer isolation",pid=previous["pid"],code=0,ip=0,children=0)
+            gap=created["at"]-previous["at"]
+            require(previous["at"]+4<=peer["sample"]["at"]<=created["at"] and
+                    abs(gap-wave["launchGap"][idx-1])<1e-7,"stagger")
+        previous=created
         raw=record["arms"][lane]["raw"]
-        ev,rt=[list(map(strict,read(data/"capture"/name,raw[name]).splitlines()))
-               for name in ("events.jsonl","runtime.jsonl")]
+        order=[j["episode"] for j in jobs]
+        require(len(order)==25 and len(set(order))==25,"incomplete or duplicate lane")
+        ev,rt=[split_rows(data/"capture"/name,key,order,raw[name])
+               for name,key in (("events.jsonl","game"),("runtime.jsonl","episode"))]
         details=[]
         for i,summary in enumerate(rounds):
-            row,proof=game_rows(t,lane,i,summary,ev,rt)
-            games.append(row)
+            row,proof=game_rows(t,lane,i,summary,next(ev),next(rt))
+            proof.update(behavior=summary["intent"]["review"]["behavior"])
             details.append(proof)
+            if i%5==4:
+                print("Reconstructed through",lane+str(i),file=sys.stderr,flush=True)
+            yield row
+        require(next(ev,None) is None and next(rt,None) is None,"trailing episode")
+        eq(sum(v["firstEnd"] for v in details),member["frames"],"worker frames")
         reviewed[lane]=dict(check,rounds=details)
-    require(reviewed["a"]["pid"]!=reviewed["b"]["pid"],"two processes")
-    eq([g["tag"] for g in games],list(TAGS),"complete batch")
-    return dict(schema="intent-batch/1",batch=BATCH,contract=CONTRACT,graphModel=old.PARENT,
-                modulesModel=old.CHILD,source="native",archive=reg["archive"],games=games),reviewed
+    require(len({item["pid"] for item in reviewed.values()})==4,"distinct workers")
 
 
-def trainer_totals(batch):
-    # Only the pinned arithmetic path. Do not import native.py or turn a native
-    # batch into a synthetic fixture to invoke the preflight CLI.
+def trainer_totals(path,digest,archive):
+    # Pinned arithmetic only. This process has no step or publication request.
     command="""import sys
-sys.path.insert(0,'g3_learning')
-import learner as l
-c=l.c
-cfg,w=c.parents()
-raw=sys.stdin.buffer.read()
-archive=sys.argv[1]
-games=l.check_batch(raw,sys.argv[2],cfg,native_archive=archive)
-result=l.measure(cfg,w,games)[2]
-sys.stdout.buffer.write(c.encode(result))
+sys.path.insert(0,str(__import__('pathlib').Path.cwd()))
+from g3_learning import learner as l
+result=l.measure_file(sys.argv[1],sys.argv[2],archive_sha256=sys.argv[3])
+sys.stdout.buffer.write(l.c.encode(result))
 """
-    raw=encode(batch)
-    return strict(subprocess.check_output([sys.executable,"-I","-B","-S","-c",command,
-                                            batch["archive"],pin(raw)],input=raw,cwd=ROOT,timeout=900))
+    return strict(subprocess.check_output([sys.executable,"-I","-B","-S","-c",command,path,digest,archive],
+                                          cwd=ROOT,timeout=5400))
 
 
 def publish(out,files):
@@ -182,7 +243,11 @@ def publish(out,files):
     out.mkdir(mode=0o700)
     for name,value in files:
         with (out/name).open("xb") as f:
-            f.write(encode(value))
+            if isinstance(value,Path):
+                with value.open("rb") as source:
+                    shutil.copyfileobj(source,f,1024*1024)
+            else:
+                f.write(encode(value))
             f.flush()
             os.fsync(f.fileno())
     for path in (out,out.parent):
@@ -199,21 +264,35 @@ def main(archive,registered,registration_pin,out):
             (out,REG/"step-0001",REG/"approval.json")),"already reviewed or approved")
     reg=registration(registered,registration_pin)
     inv=programs()
-    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(io.BytesIO(read(archive,reg["archive"]))) as z:
+    eq(digest_file(archive),reg["archive"],"external archive")
+    custody={}
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as z:
         root=extract(z,Path(tmp).resolve())
         record=acceptance(root,reg,inv)
-        batch,custody=settled(z,root/"run",record,reg)
-    reference=calculate(batch)
-    audit=compare(batch,reference,trainer_totals(batch))
-    eq(programs(),inv,"implementation changed")
-    eq(registration(registered,registration_pin),reg,"registration changed")
+        packet=Path(tmp).resolve()/"batch.json"
+        header=dict(schema="intent-batch/1",batch=BATCH,contract=CONTRACT,graphModel=old.PARENT,
+                    modulesModel=old.CHILD,source="native",archive=reg["archive"])
+        with packet.open("xb") as f:
+            reference=calculate_stream(header,settled(z,root/"run",record,custody),f)
+        digest=digest_file(packet)
+        totals=trainer_totals(packet,digest,reg["archive"])
+        audit=compare_digest(digest,reference,totals)
+        eq(audit["samples"],sum(r["behavior"]["draws"] for c in custody.values() for r in c["rounds"]),
+           "sampled decisions")
+        eq(programs(),inv,"implementation changed")
+        eq(registration(registered,registration_pin),reg,"registration changed")
+        eq(digest_file(archive),reg["archive"],"archive changed")
+        return finish(packet,out,reference,audit,reg,registration_pin,custody)
+
+
+def finish(packet,out,reference,audit,reg,registration_pin,custody):
     report=dict(schema="intent-native-review/1",status="PASS_NATIVE_REVIEW",source="native",
                 batch=BATCH,contract=CONTRACT,graphModel=old.PARENT,modulesModel=old.CHILD,
                 program=TRAINER,archive=reg["archive"],data=audit["data"],gradient=audit["independent"])
     proof=dict(registration=registration_pin,receipt=reg["receipt"],custody=custody,comparison=audit,
                authorized=False,updates=0)
     report.update(trainerGradient=audit["trainerVector"],comparison=pin(encode(proof)))
-    publish(out,[("batch.json",batch),("gradient.json",reference[0]),("comparison.json",proof),
+    publish(out,[("batch.json",packet),("gradient.json",reference[0]),("comparison.json",proof),
                  ("review.json",report)])
     return dict(status=report["status"],review=pin(encode(report)),comparison=pin(encode(proof)),
                 bindings=report,authorized=False,steps=0)
