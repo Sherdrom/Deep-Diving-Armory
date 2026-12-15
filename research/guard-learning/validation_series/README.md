@@ -67,3 +67,20 @@ python3 -I -B -S "$V/test_summary.py" --fixture "$F" --first "$W" -v
 `clearance.py PLAN_SHA GRANT_SHA` 只核一份已完整结束、每波恰好两槽各两局的正式计划。先复用逐局和训练算术核验，再逐进程核对绑定、终点、协程登记与停止、对象分组、活动表、两局之间和退出前的弱引用、发布链与总墙钟。拒绝合并不同计划或用短波补齐。两槽时间重叠，吞吐以整份调度的时间为分母。完整命令见[连续训练报告](../scheduler/CONTINUOUS.md)。
 
 `python3 -I -B -S research/guard-learning/validation_series/test_clearance.py -v` 使用本机第 192、198 批归档，覆盖真实末拍完成、丢失登记证据、跨局和残留等情形。所有变异只在内存中进行。
+
+## 固定输入上的行为变化
+
+`effect.py` 在第 193–204 批已签收的 24 局中固定 624 次本人选择、21233 个有序候选及原抽数。取第 23、67、79 步和额外的已发布检查点重算。只读归档中固定的输入，不训练、不另开对局、不把动作改变后的旧局结果归给新策略。运行时还核对第 144 批、24 局汇总包和六个逐波 ZIP 的摘要、父链、局键、真实选择与行为概率。输出中的 `inputs` 不含胜负。
+
+```sh
+V=research/guard-learning/validation_series
+python3 -I -B -S "$V/test_effect.py" --bank -v
+python3 -I -B -S "$V/effect.py"
+# 新发布的更晚版本按步号递增追加，可重复 --head
+python3 -I -B -S "$V/effect.py" --head "$PUBLISHED_NAME" "$PUBLISHED_SHA"
+```
+
+- `topChanged` 比较最高分下标，相等时用原顺序第一个。训练时按概率抽样，`sameDrawChanged` 固定原随机数，看取到的下标是否改变。它们都依赖候选顺序。两项各列出涉及的局数与消费号。
+- `meanTV` 每次分别计算两份概率之差的绝对值总和除以二，再对选择等权求均值。`fixedSix` 把 64 项残差置零，保留旧六列线性部分。它与原生 N 及主动手写 follow 分属不同的基线。
+- `sensitivity` 按隐层单元列出所有候选中激活绝对值大于 0.99 的次数，另对每次选择计算该单元在备选间的最大值减最小值，再取均值。接近两端会减小 tanh 的局部导数。不能据此认定单元无用或能力停滞。
+- 这些输入来自一个已见开发场景，重复调用和同局角色有依赖。只作行为诊断，不代表未见场景、整局胜率或与手写 AI 的差距。
