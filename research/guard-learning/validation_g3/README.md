@@ -53,3 +53,18 @@ python3 -I -B -S validation_g3/native_review.py "$ZIP" "$D/capture-review.json" 
 ```sh
 python3 -I -B -S validation_g3/review_step.py "$ZIP" "$REVIEW_SHA" "$UPDATE_APPROVAL_SHA"
 ```
+
+## 首批采集后的离线封包记录
+
+采集和进程回收均已完成后，首次调用 `window.py pack` 在第 297 行报 `AttributeError`。该进程先找到了 `resident/pack.py`，其中没有 `make`。当时尚未写出 ZIP。两方按文件名排序核对 1,522 个原件，共 4,165,721,598 字节，清单 SHA-256 为 `797a84d38cee5784f25df1d8bc147d86d7613d414a900b9ba151a3c9bca15803`。
+
+[本批离线分发脚本](dispatch_archive.py)核对首错、采集请求、消费记录、完整输入清单及原程序，按文件路径把冻结的 `kit/pack.py` 绑定为 `pack`，再按原参数进入 `window.py` 的主入口。原树全审、压缩与逐件读回只执行了一次。登记前另一次临时检查用 JSON 函数比较字节，写入前报类型错误，改按原始字节直接核对后通过。以上过程未改采集器、批准或任何原始记录。
+
+在本机长期研究归档中保留以下两份证据。复核时读取已有 ZIP，勿重新分发或申请采集。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `patrol-g3-ig390c14dab3f56.zip` | `9079013326a8b944b1df7d264597e7052a546f85fb91bdc3ab8769d91a608180` |
+| `g3-100-control-20261216-bad4b14c.zip` | `bad4b14c1e198edc7dd5fb65ac45cb35e1714ced833c64fdd8ae7756be840455` |
+
+第二份解到空目录后执行 `shasum -a 256 -c SHA256SUMS`。原异常、导入路径比对与最终结果分别见 `control/pack.log`、`control/diagnosis.txt`、`control/dispatch.log`。程序摘录仅用于核对。
