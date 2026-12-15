@@ -5,6 +5,7 @@
 | 用途 | 入口 |
 | --- | --- |
 | 查看当前状态、约束和离线检查 | [研究交接](HANDOFF.md) |
+| 看选路网络管什么、如何跨局训练及检验改进 | [原生双人追猎训练](guard-learning/README.md) |
 | 区分到达、中断、失败和观测截止，复核双人训练 | [行动系统](guard-learning/duties/studies/action-feedback.md) |
 | 查找已停止的假设、反例、归档与恢复方法 | [实验归档](ARCHIVE.md) |
 | 查询正式行为与任务设置 | [游戏内规则](../docs/guard-policy.md) |
