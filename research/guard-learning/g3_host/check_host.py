@@ -9,7 +9,8 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
-FIXTURES='8122346219f3d172660a4b13530c7e4f8a735dc19b90c0e09837ed0058bbd39a'
+TAGS=[k+str(i) for k in 'abcd' for i in range(25)]
+FIXTURES='57a044b2df96fb1a915f7e9f65f94639897ebd37fbf317b5285a92cd7fea8fff'
 pr=runpy.run_path(str(HERE/'project.py'))
 once=pr['once']
 old=(ROOT/'modules_host/check.py').read_text()
@@ -22,16 +23,16 @@ def samples(root):
     m=read(root/'bcl.json')
     need(m['source']=='synthetic' and m['contract']==pr['CONTRACT'] and
          all((root/f).resolve()==root/f and sha(root/f)==v for f,v in m['files'].items()),'mutated hand input')
-    return [root/'samples'/k for k in ('a0','a1','b0','b1')]+sorted((root/'extra').iterdir())
+    return [root/'samples'/k for k in TAGS]+sorted((root/'extra').iterdir())
 
 
 def stage(t,root):
-    for d in samples(root)[:4]:
+    for d in samples(root)[:100]:
         tag=d.name
         out=t/'fixture'/tag[0]/'capture'
         out.mkdir(parents=True,exist_ok=True)
         for k in ('intent','point','modules','graph','joint'):
-            (out/(('spatial' if k=='point' else k)+tag[1]+'.jsonl')).write_bytes((d/(k+'.jsonl')).read_bytes())
+            (out/(('spatial' if k=='point' else k)+tag[1:]+'.jsonl')).write_bytes((d/(k+'.jsonl')).read_bytes())
 
 
 def compile_host(work,root):
@@ -55,6 +56,9 @@ def compile_host(work,root):
     src=once(src,'    driver=w.Window(work)',"""    driver=w.Window(work)
     need(not w.gate.capture_ok() and w.gate.KIT_REVIEW is None,'not closed')
     need(w.gate.PROGRAM==sha(work/'kit/g3-program.json'),'program digest')""")
+    src=once(src,"        report=json.loads(result)", """        report=json.loads(result)
+        report['transport']=json.loads(subprocess.check_output(
+            [sys.executable,'-I','-B','-S',Path(__file__).with_name('checks.py'),p],timeout=60))""")
     ns=dict(unit,NAME=issue['NAME'],__file__=str(HERE/'check_host.py'),stage=stage)
     exec(compile(src,'frozen BCL compiler','exec'),ns)
     ns['prepare'](work,root)
@@ -63,7 +67,7 @@ def compile_host(work,root):
 def envelope(p,case,raw,events,records,counts,v,e):
     # A synthetic tail tests tape framing only, never boot/physical motion/terminal attribution.
     src=old[old.index('def framed('):old.index('def review(')]
-    for a,b in [("lane='a' if mode=='shadow' else 'b'", "lane,i=case['tag'][0],int(case['tag'][1])"),
+    for a,b in [("lane='a' if mode=='shadow' else 'b'", "lane,i=case['tag'][0],int(case['tag'][1:])"),
                 ("episode='bcl_'+case,ordinal=0", "episode=case['game'],ordinal=i"),
                 ("seal=dict(index=0","seal=dict(index=i"),("k+'0.jsonl'","k+str(i)+'.jsonl'"),
                 ("    result=check()", """    other=worker.with_name('b' if lane=='a' else 'a')
@@ -81,8 +85,13 @@ def review(p,root):
     src=once(src,"    need(sha(archive)==FIXTURES,'unrecognized fixture')","    samples(archive)")
     src=src.replace('patrol-modules-','patrol-g3-').replace('igm-claim','ig3-claim')
     src=once(src,"wrong['study']['matrix']['a'].reverse()", "wrong['study']['matrix']['a'][0]='shadow'")
+    src=once(src,"for slot in 'ab':","for slot in 'abcd':")
+    src=once(src,"rules.LIMITS['total']==600","rules.LIMITS['total']==6000")
+    src=once(src,"boundary.LIMITS['gate']==180","boundary.LIMITS['gate']==420")
     src+= """    return v,s,e,monitor,replay_clock\n"""
     ns=dict(unit,samples=samples)
+    test=old[old.index('def supervisor('):old.index('def timing(')]
+    exec(compile(once(test,'waves.now()-181','waves.now()-421'),'quad checks','exec'),ns)
     exec(compile(src,'frozen preflight','exec'),ns)
     v,s,e,monitor,timing=ns['review'](p,root)
     need(not v.gate.capture_ok() and e['study']['kitReview'] is None and
@@ -104,14 +113,14 @@ def review(p,root):
     need(not any((p/'source'/f).exists() for f in ('learner.py','authority_reader.py','GraphReceiver.cs'))
          and 'GraphSession' in (p/'projected/Resident.cs').read_text(),'extra controller')
     plan_steps={}
-    for lane in 'ab':
+    for lane in 'abcd':
         out=p.parent/'output'/lane
         jobs=read(out/'jobs.json')
-        need(len(jobs)==2 and all(j['seed']==27255 and v.gate.exact_job(j) for j in jobs),'W107')
+        need(len(jobs)==25 and all(j['seed']==27255 and v.gate.exact_job(j) for j in jobs),'W107')
         for i,j in enumerate(jobs):
             need(j['episode'].endswith(f'-{lane}-{i}-L'),'worker order')
             plan_steps[lane+str(i)]=j['episode']
-    need(len(set(plan_steps.values()))==4 and e['study']['parentDraws']==0,'collision or draw')
+    need(len(set(plan_steps.values()))==100 and e['study']['parentDraws']==0,'collision or draw')
     neg=[]
     for field,value in [('seeds',[27255,27262]),('training',True),('schema','patrol-modules-draft/1')]:
         rejected(lambda:s.validate(dict(e,**{field:value}),read(p/'engine.json')))
@@ -171,7 +180,7 @@ def review(p,root):
             copy['joint'].pop()
             rejected(lambda:check(copy,recs))
             neg.append('joint')
-    need(stats['cases']==36 and min(reasons.values())>0 and len(reasons)==5,'matrix')
+    need(stats['cases']==132 and min(reasons.values())>0 and len(reasons)==5,'matrix')
     need(stats['differentFromFirstMax'] and stats['sampledKeep'],'exercise non-greedy and sampled keep')
     print(json.dumps(dict(source='synthetic',contract=pr['CONTRACT'],fixture=FIXTURES,bcl=stats,
               reasons=reasons,maxErrors=errors,monitor=monitor,timing=timing,rejections=neg,

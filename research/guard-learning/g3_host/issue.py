@@ -13,16 +13,16 @@ ROOT=HERE.parent
 pr=runpy.run_path(str(HERE/'project.py'))
 base=runpy.run_path(str(ROOT/'modules_host/issue.py'))
 need,once,sha,host=(base[k] for k in ('need','once','sha','host'))
-LIVE='1aaf19e383c75bffb9928cc9968f38f9f193c90ac88df325bf7609591dbac327'
-IMAGE='324485cff91630fc3b87e914401eb4937809832911bbfe2c67d06b3309b35682'
-MODULE='3592d794-e37e-40e9-be50-c713e609bf8d'
-REPORT='dfef06aa20724939ec7d11a5bbdc60f87ad825e2e57c259369eb663007e3dcca'
-MEASURED='1b228e09725a9c9582487c3db8bc7ee2ddab55a455bfad09da7003e76840af4a'
-ROOTS='ee109dd06f5bc29c5cd72693937d812a7de98a7c781314525c7fd42f7bce6b97'
+LIVE='632df93f94e076921b6e892b63ded3ee1f2126f395ce3f762b79a323f0b5526b'
+IMAGE='fb605473d289e8976d5416a769de697754da9ed616e932424f547bcc94bc6fe6'
+MODULE='02466151-5abf-471a-86b1-cd3a44e777f1'
+REPORT='a9f4a9b4290240e267c9a2f272de88d99c89f077863f789b203533a6ca2e7b10'
+MEASURED='258b2474ed1ec3ffd411ca59f24330c8ef23c6147696ef19dbf0f80b25906f7e'
+ROOTS='6f06ac22585161b4244b46532b4c68c3c61c1dd358f5058077f2e82f0d2521bc'
 CONTRACT=pr['CONTRACT']
 NAME='ig3'+CONTRACT[:12]
 READER='validation_g3/g3_reader.py'
-FINAL_READER='36fe71532d06ba643c5bcf6edc8be46c37d9f1b8933bfbe134dd84cf71aa9963'
+FINAL_READER='d1edcc32726bd75371950082d48a9d8ec2de20d2b68adb6a93d74027197a3a30'
 BASE={'window.py':'458b6f00023dc7fdd65220e7d7cc964a6bb4bf1646318a31f4312e5f48e26428',
       'fieldmeta.py':'e519d55ca32dafee50345049d96f79d1951dc503167276d156c6b96da44cfac0',
       'Fields.cs':'21b193eab58ecd0b8157e3895b260c948555fdbc64bf95b741d5b3d49e20fcda',
@@ -40,9 +40,9 @@ def inventory():
     """Program fingerprint only. This is neither a review document nor an approval."""
     files={**host.collect(need),**pr['BASE'],READER:host.pin(ROOT/READER)}
     need(files[READER]==FINAL_READER,'independent reader changed')
-    for n in ('project.py','Behavior.cs','issue.py','check.py','Vectors.cs','check_host.py'):
+    for n in ('project.py','Behavior.cs','issue.py','check.py','Vectors.cs','check_host.py','scale.py','streaming.py','pack.py','checks.py'):
         files['g3_host/'+n]=host.pin(HERE/n)
-    for n in ('route_branch_native/collect.py','route_branch_native/branch_spec.py',
+    for n in ('sync4/cohort.py','prefix_delta/delta.py','prefix_delta/project_delta.py','route_branch_native/collect.py','route_branch_native/branch_spec.py',
               'route_context_trial/trial.py','route_context_trial/openings.py','route_context_trial/diagnostic.py',
               'native_eval/dependencies.json','native_eval/projection.py','spatial_move/point_model.py',
               'spatial_move/model.json','intent_control/image.py','intent_port/build.py'):
@@ -64,7 +64,7 @@ def channel(inputs,review):
          ROOT not in path.parents and path.stat().st_nlink==1,'external program review required')
     doc=path.read_bytes()
     need(sha(doc)==pin,'unregistered program review')
-    expected=dict(schema='patrol-g3-kit-review/1',batch='g3-first-001',run=NAME,contract=CONTRACT,
+    expected=dict(schema='patrol-g3-kit-review/1',batch='g3-first-100-001',run=NAME,contract=CONTRACT,
                   program=program,reader=reader,graphModel=host.G1,modulesModel=host.G2)
     need(doc==encode(expected),'wrong program or independent reader')
     return program,pin
@@ -111,24 +111,24 @@ def generate(review=None):
           "\nPROGRAM = "+repr(program)+"\nKIT_REVIEW = "+repr(review_pin))
     patch("TAG = 'patrol-modules'", "TAG = 'patrol-g3'")
     old={'a':['shadow','active'],'b':['active','shadow']}
-    new={k:['active','active'] for k in 'ab'}
+    new={k:['active']*25 for k in 'abcd'}
     patch(repr({base['NAME']:dict(seeds=[27255,27262],matrix=old)}),
-          repr({NAME:dict(seeds=[27255,27255],matrix=new)}))
+          repr({NAME:dict(seeds=[27255]*25,matrix=new)}))
     patch(repr(old),repr(new))
     patch("    base = frozen.terms('fit', extension)", """    anchor=frozen.PUBLICATION['state']
     frozen.same(extension,dict(initial=anchor,snapshots={},receipt=None),'G3 parent only')
     base=dict(seed=110,start=0,parent=anchor,initial=anchor,arms={k:dict(input='six',branch=None) for k in 'ab'},
               constant=None,receipt=None)""")
-    patch("window='modules'", "window='g3', batch='g3-first-001', contract=CONTRACT, behavior='intent-behavior/1', tags=['a0','a1','b0','b1'], reader=READERS['validation_g3/g3_reader.py'], program=PROGRAM, kitReview=KIT_REVIEW")
+    patch("window='modules'", "window='g3', batch='g3-first-100-001', contract=CONTRACT, behavior='intent-behavior/1', tags=[l+str(i) for l in 'abcd' for i in range(25)], reader=READERS['validation_g3/g3_reader.py'], program=PROGRAM, kitReview=KIT_REVIEW")
     patch('def validate(e, collector):',"""def capture_ok():
     return KIT_REVIEW is not None and KIT_REVIEW==frozen.key(dict(
-        schema='patrol-g3-kit-review/1',batch='g3-first-001',run=next(iter(MATRIX)),
+        schema='patrol-g3-kit-review/1',batch='g3-first-100-001',run=next(iter(MATRIX)),
         contract=CONTRACT,program=PROGRAM,reader=READERS['validation_g3/g3_reader.py'],
         graphModel=GRAPH,modulesModel=MODULES))
 
 
 def validate(e, collector):""")
-    patch('seeds==[27255,27262]', 'raw(seeds)==raw([27255,27255])')
+    patch('seeds==[27255,27262]', 'raw(seeds)==raw([27255]*25)')
     patch('    return [dict(j,build=LIVE) for j in openings.registered(registry,seeds,engine,template)]',
           """    first=sole_template(registry,engine,template)
     return [dict(first,build=LIVE) for _ in seeds]
@@ -183,13 +183,13 @@ def sole_template(registry,engine,template):
          program['dda']==gate.LIVE and program['image']==gate.IMAGE and program['report']==gate.BUILD and
          program['roots']==gate.ROOTS and program['mvid']==gate.MODULE,'program inventory')
     need(pins['intent_batch/contract.json']==gate.CONTRACT==study['contract']==meta['contract'] and
-         study['batch']=='g3-first-001' and study['reader']==gate.READERS['validation_g3/g3_reader.py'] and
+         study['batch']=='g3-first-100-001' and study['reader']==gate.READERS['validation_g3/g3_reader.py'] and
          study['graph']==gate.GRAPH and study['modules']==gate.MODULES and
          spec.sha((root/'g3-contract.json').read_bytes())==gate.CONTRACT and
          meta['sampler']=={n:pins['g3_host/'+n] for n in ('project.py','Behavior.cs')},'G3 build and contract')
     load_readers()
 """)
-    patch('    result=load_readers().review_game(game=game,mode=mode,actors=actors,',"""    tag=next((s for s in ('a0','a1','b0','b1') if game.endswith('-'+s[0]+'-'+s[1]+'-L')),None)
+    patch('    result=load_readers().review_game(game=game,mode=mode,actors=actors,',"""    tag=next((l+str(i) for l in 'abcd' for i in range(25) if game.endswith(f'-{l}-{i}-L')),None)
     need(tag and mode=='active','invalid G3 lane')
     result=load_readers().review_game(tag=tag,game=game,mode=mode,actors=actors,""")
     patch("    model=load(raw_model(root,'intent.json',gate.POLICY),gate.POLICY)", """    behavior=result['behavior']
@@ -202,9 +202,11 @@ def sole_template(registry,engine,template):
         same(stats['reasons'],{k:counts[k] for k in ('empty','forced','open','cue','greedy')},'behavior counts')
         same([stats['decisions'],stats['draws']],[len(rows),counts['open']+counts['cue']],'draw coverage')
     model=load(raw_model(root,'intent.json',gate.POLICY),gate.POLICY)""")
-    patch("    mode=e['study']['matrix'][p.name][i]", """    need(p.name in ('a','b') and type(i) is int and i in (0,1) and
+    patch("    mode=e['study']['matrix'][p.name][i]", """    need(p.name in ('a','b','c','d') and type(i) is int and i in range(25) and
          game.endswith('-'+p.name+'-'+str(i)+'-L'),'crossed G3 game')
     mode=e['study']['matrix'][p.name][i]""")
+    scale=runpy.run_path(str(HERE/'scale.py'))
+    scale['assemble'](files,once)
     return files
 
 
@@ -219,6 +221,7 @@ def build(work,review=None):
              project_build=pr['build'],LIVE=LIVE,IMAGE=IMAGE,MODULE=MODULE,MEASURED=MEASURED,ROOTS=ROOTS)
     exec(compile(body,str(path),'exec'),env)
     env['build'](work)
+    runpy.run_path(str(HERE/'scale.py'))['watchdog'](work,host.pin)
     need({p.name:p.read_text() for p in (work/'kit').iterdir()}==generate(review),'drift during compilation')
 
 

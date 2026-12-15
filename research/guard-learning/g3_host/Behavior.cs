@@ -1,7 +1,7 @@
 // One instance belongs to one Mind. No engine, sampler service or persistent counter.
 internal sealed class G3Policy
 {
-    internal const string Contract = "1b44721aadfff27581a8af87360ff60f06be220e404f2b4b69a34ee8dbc698a1";
+    internal const string Contract = "90c14dab3f5652e36ab36c926d0fd7967cb146d2227f7dc96699383bb558a86a";
     private readonly System.Collections.Generic.HashSet<(int,int)> cued = new();
     private (string game,string seat,int actor)? owner;
     private int draws;
@@ -18,8 +18,18 @@ internal sealed class G3Policy
         int? signal,bool confirmed,bool covered,int[] legal,bool[] mask,double[] scores,
         out bool hold,out int index)
     {
-        string tag=game.Length<7 ? "" : game.Substring(game.Length-6) switch {
-            "-a-0-L"=>"a0","-a-1-L"=>"a1","-b-0-L"=>"b0","-b-1-L"=>"b1",_=>""};
+        int last=game.LastIndexOf('-');
+        int cut=last>0 ? game.LastIndexOf('-',last-1) : -1;
+        string tag="";
+        if (cut>=3 && game[cut-2]=='-' && game[cut-1] is >= 'a' and <= 'd' &&
+            game.EndsWith("-L",StringComparison.Ordinal) && last-cut is 2 or 3)
+        {
+            string number=game.Substring(cut+1,last-cut-1);
+            if (int.TryParse(number,System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture,out int indexOfGame) &&
+                indexOfGame is >= 0 and <25 && number==indexOfGame.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                tag=game[cut-1]+number;
+        }
         if (tag=="" || seat is not ("h0" or "h1") || actor<=0 ||
             owner.HasValue && owner.Value!=(game,seat,actor) || legal.Length>64 ||
             legal.Length!=mask.Length || legal.Length!=scores.Length ||

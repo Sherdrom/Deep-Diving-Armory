@@ -8,7 +8,7 @@ from types import SimpleNamespace
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
 SRC=ROOT/'intent_modules'
-CONTRACT='1b44721aadfff27581a8af87360ff60f06be220e404f2b4b69a34ee8dbc698a1'
+CONTRACT='90c14dab3f5652e36ab36c926d0fd7967cb146d2227f7dc96699383bb558a86a'
 BASE={
     'intent_batch/contract.json':CONTRACT,
     'intent_modules/build.py':'802768a1644e5fff0bafa98baf959cf45b9ad9b0163c22f876cf333a8ac55df2',

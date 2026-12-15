@@ -21,15 +21,20 @@ for n,pin in {'check.py':'f4d08381432cff44c52e5932c0838ef1dfc993e81e6d446b55f9e1
 b=runpy.run_path(str(pr['SRC']/'check.py'))
 api,once,need,enc,sha=(b[k] for k in ('api','once','need','enc','sha'))
 STREAMS='graph modules joint intent point runtime events'.split()
-SAMPLES=dict(a0='multi',a1='stall_clue',b0='radio',b1='empty')
-VECTORS='684ef313c14d02aad583db0c302e02eff9d84ac963a3b8ec9a58a020888357cc'
+CASES=('multi','stall_clue','radio','empty')
+SAMPLES={lane+str(i):CASES[i%4] for lane in 'abcd' for i in range(25)}
+EXTRA={'a0':'multi','a1':'stall_clue','b0':'radio','b1':'empty'}
+need(list(SAMPLES)==json.loads((ROOT/'intent_batch/contract.json').read_bytes())['tags'],'numeric order')
+VECTORS='6d2ddcd8d46f25873ca389dfde460e8f58561a9a2c9ab179da2f04c4266c7e30'
 
 
 def fixture():
-    s=once(b['fixture'](),'string game="bcl_"+layout;', '''string tag=layout.Substring(0,2);
-        string path=layout;
-        layout=layout.Substring(3);
-        string game=$"bcl_{layout}-{tag[0]}-{tag[1]}-L";''')
+    s=once(b['fixture'](),'string game="bcl_"+layout;', '''string path=layout;
+        if(layout.StartsWith("extra-")) layout=layout.Substring(6);
+        int start=layout.IndexOf('_');
+        string tag=layout.Substring(0,start);
+        layout=layout.Substring(start+1);
+        string game=$"bcl_{layout}-{tag[0]}-{tag.Substring(1)}-L";''')
     s=once(s,'Path.GetDirectoryName(Root)!,layout','Path.GetDirectoryName(Root)!,path')
     s=once(s,'        if(args[0]=="forward")','        if(args[0]=="vectors") { Vectors(); return; }\n        if(args[0]=="forward")')
     return s+'\n'+(HERE/'Vectors.cs').read_text().replace('using System;','').replace('using System.Text.Json;','').replace('using DDA.EnemyAI;','')
@@ -86,18 +91,20 @@ def emit(out,tmp,dll):
         (trial/k).write_bytes(data)
     (trial/'switches').write_text('active\n'*4)
     names={}
-    for tag in SAMPLES:
-        for case in dict.fromkeys([SAMPLES[tag],'multi','stall_clue','clue','empty','zero','death','radio','fit','ladder_climbed']):
-            name=tag+'_'+case
-            game=f'bcl_{case}-{tag[0]}-{tag[1]}-L'
-            names[name]=(tag,case,game)
-            pkt=dict(game=game,index=0,domain='patrol-point/1/'+game,weights=enc(low).decode(),
-                     model=sha(enc(low)),schema='patrol-point-weights/1')
-            (trial/(game+'.packet')).write_bytes(enc(pkt))
+    matrix=[(tag,case,False) for tag,case in SAMPLES.items()]
+    for tag,old in EXTRA.items():
+        matrix.extend((tag,c,True) for c in (*CASES,'clue','zero','death','fit','ladder_climbed') if c!=old)
+    for tag,case,extra in matrix:
+        name=('extra-' if extra else '')+tag+'_'+case
+        game=f'bcl_{case}-{tag[0]}-{tag[1:]}-L'
+        names[name]=(tag,case,game)
+        pkt=dict(game=game,index=0,domain='patrol-point/1/'+game,weights=enc(low).decode(),
+                 model=sha(enc(low)),schema='patrol-point-weights/1')
+        (trial/(game+'.packet')).write_bytes(enc(pkt))
     subprocess.run([api['DOT'],dll,'active',*names],cwd=trial,check=True,timeout=90,
                    env=dict(api['env'](trial),N8_RESEARCH_OUTPUT=str(trial/'capture')))
     for name,(tag,case,game) in names.items():
-        folder=out/'samples'/tag if case==SAMPLES[tag] else out/'extra'/name
+        folder=out/'extra'/name[6:] if name.startswith('extra-') else out/'samples'/tag
         folder.mkdir(parents=True)
         rows={}
         for key in STREAMS:

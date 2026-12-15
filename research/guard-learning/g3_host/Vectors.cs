@@ -12,7 +12,7 @@ static partial class Hand
         T Get<T>(string key)=>d.GetProperty(key).Deserialize<T>()!;
         var sampler=new G3Policy();
         string tag=Get<string>("tag"),seat=Get<string>("seat");
-        string game=$"vector-{tag[0]}-{tag[1]}-L";
+        string game=$"vector-{tag[0]}-{tag.Substring(1)}-L";
         int? keep=Get<int?>("keep");
         int[] legal=Get<int[]>("legal");
         var sig=d.GetProperty("signal");
