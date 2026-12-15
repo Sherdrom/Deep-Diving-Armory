@@ -24,18 +24,20 @@ python3 -I -B -S "$V/summary.py" --table --expect-waves 3 \
 
 ## 独立续段
 
-续段与原计划分开核算。用评审确认的新父检查点文件 SHA-256 作为 `SEGMENT_SHA`，不要用模型摘要或原段末态猜测。以下命令在新计划全部封存后执行，`"$@"` 为按顺序逐一传入的 22 份已签 ZIP，`NEW_PLAN` 和 `NEW_GRANT` 为独立给出的新摘要。步号及游标按实际续段首锚核定。
+续段与原计划分开核算。下例核对第 152 至 177 批的 13 份双批签收包。用评审确认的新父检查点文件 SHA-256 作为 `--segment`，步号和游标取该文件的实际值。第 178、179 批已隔离，不进入本段签收统计。
 
 ```sh
 python3 -I -B -S "$V/summary.py" --table \
-  --segment "${SEGMENT_SHA:?}" --first-batch 150 --wave 1 --last-batch 192 \
-  --step 29 --cursor 1197 --plan "${NEW_PLAN:?}" --grant "${NEW_GRANT:?}" \
-  --expect-waves 22 "$@"
+  --segment dc3ccabeac8dfad1f6c95d444c74794896d12bf88b7084a52f926b2eff7e0658 \
+  --first-batch 152 --wave 1 --last-batch 192 --step 29 --cursor 1323 \
+  --plan c1082cf8ce3de2ed90301d17675faeec3380491882dc44a5b23c5299ec1f5a69 \
+  --grant 82a39b52ac8cb4cf4f0b837418d2101682a3cd450840940cb58285ccedcfd5f2 \
+  --expect-waves 13 "$Z"/resident-wave-*-c1082cf8ce3de2ed.zip
 ```
 
 - `--segment` 必须同时给 `--first-batch`。默认首波 1、计划末批 192。`--step` 和 `--cursor` 可额外钉住初值，后续严格接前一子版。批号不会折算成步号。原计划拒收批的退役号由外部新锚界定，本命令不跨段推算。
 - 不给 `--plan` 或 `--grant` 时，对应字段从续段第一份收据和请求共同读出，拒用原计划或原授权，后续须完全相同。JSON 的 `segment` 标明哪些摘要由外部钉住。命令只核档内绑定，不签发或验证线上权限。
-- 第 150–191 批为 21 波，每波两批。第 192 批为第 22 波，两槽各一局，直接清场，零换版、一次整批更新。合计 43 批、86 局。提前出现单批、末波仍为双批或多出第二局记录均拒绝。核较短前缀时只改 `--expect-waves` 和输入文件数，保留计划末批不变。
+- 剩余批数为奇数时，计划最后一波两槽各一局，直接清场，零换版、一次整批更新。提前出现单批、末波局数与计划不符均拒绝。核较短前缀时只改 `--expect-waves` 和输入文件数，保留计划末批不变。
 
 ## 跨计划总账
 
@@ -58,4 +60,4 @@ python3 -I -B -S "$V/summary.py" --fixture --table "$F"
 python3 -I -B -S "$V/test_summary.py" --fixture "$F" --first "$W" -v
 ```
 
-`--fixture` 仅认固定旧包，结果标为 `FIXTURE_ONLY`，其独立游标与正式链隔离。测试不带路径只跑手写契约用例。带路径时核旧包、正式首波及内存中的错绑、候选错序、伪终点、抽号和参数篡改。续段序号与末波清场路径用手写数据测试，尚未读取续段实包。
+`--fixture` 仅认固定旧包，结果标为 `FIXTURE_ONLY`，其独立游标与正式链隔离。测试不带路径只跑手写契约用例。带路径时核旧包、正式首波及内存中的错绑、候选错序、伪终点、抽号和参数篡改。续段实包与隔离记录的完整核验命令见[正式调度测试报告](../scheduler/RESULT.md)。
