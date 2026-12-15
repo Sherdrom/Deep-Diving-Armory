@@ -13,6 +13,39 @@ import series
 from series import ARCH, lease, key
 
 
+def cancelled_prefix(p, log, game):
+    """Only account for an interrupted peer. This cannot produce an outcome or an update."""
+    stop = read(p/'stopped-prefix.json')
+    raw = (p/'capture/events.jsonl').read_bytes()
+    require(stop['whole']==digest(raw) and stop['completeLines']==stop['totalLines']==len(log)
+            and raw.endswith(b'\n') and log[-1]['kind']=='life_motion' and log[-1]['game']==game
+            and not any(e['kind'] in ('life_endpoint','round_end','ack') for e in log),
+            'torn interrupted prefix')
+    def stream(name):
+        data=(p/'capture'/(name+'.jsonl')).read_bytes()
+        require(data.endswith(b'\n'),'torn side stream')
+        return [json.loads(line) for line in data.splitlines()]
+    runtime=stream('runtime')
+    require(all(e['ordinal']==i+1 and e['episode']==game for i,e in enumerate(runtime))
+            and runtime[-1]['channel'] in ('seek_return','return')
+            and abs(runtime[-1]['frame']-log[-1]['tick'])<=1, 'partial request')
+    wires, ranks = stream('route_inputs'), stream('ranks')
+    for k,entries in [('route_inputs',wires),('ranks',ranks)]:
+        require(entries==[e['data'] for e in runtime if e['channel']==k], 'sidecar mismatch')
+    proposals = [e['data'] for e in log if e['kind']=='proposal']
+    choices = [e['data'] for e in log if e['kind']=='choice']
+    require(len(wires)==len(ranks)==len(proposals)==len(choices)>0, 'incomplete choice')
+    for i,(wire,rank,q,c) in enumerate(zip(wires,ranks,proposals,choices)):
+        ctx=json.loads(wire['wire'])['context']
+        require(c['n']==i+1 and c['index']==q['sample']['index'] and
+                wire['binding']==digest(wire['wire'].encode()) and
+                c['ticket']==q['ticket']==dict(binding=wire['binding'],
+                    **{k:ctx[k] for k in ('game','seat','seq','call','frame')}) and
+                ctx['game']==game==rank['episode'] and
+                all(ctx[k]==rank[k] for k in ('seat','seq','frame','legal')), 'wrong request')
+    return dict(lastTick=log[-1]['tick'],runtimeFrame=runtime[-1]['frame'],prefix=stop['whole'])
+
+
 def verify_slot(p, slot, game, parent, index=0, two=False):
     obs = read(p/'observed.json')
     end = read(p/'finish.json')
@@ -46,15 +79,25 @@ def verify_slot(p, slot, game, parent, index=0, two=False):
     else:
         require(not any(e['kind']=='ack' for e in log), 'unexpected ack')
     binding, = [e for e in log if e['kind']=='binding']
-    endpoint, = [e for e in log if e['kind']=='life_endpoint']
+    endpoints = [e for e in log if e['kind']=='life_endpoint']
+    extra = {}
+    if not endpoints:
+        require(not two and index==0 and obs['fault']==end['first']['reason']=='ValueError: cancelled'
+                and not (p/'decision0.json').exists(), 'no outcome or peer cancellation')
+        extra=cancelled_prefix(p,log,game)
+        last=log[-1]['mono']
+        tick=None
+    else:
+        endpoint,=endpoints
+        last,tick=endpoint['mono'],endpoint['tick']
     draws = [e['data']['sample']['counter'] for e in log if e['kind']=='proposal']
     require(binding['data']['packet']==key(pack) and binding['data']['episode']==game
-            and all(e['game']==game and binding['mono']<=e['mono']<=endpoint['mono']
+            and all(e['game']==game and binding['mono']<=e['mono']<=last
                     for e in log if e['kind']=='proposal')
-            and endpoint['data']['terminal'] and endpoint['data']['decisions']==len(draws)
+            and (not endpoints or (endpoint['data']['terminal'] and endpoint['data']['decisions']==len(draws)))
             and draws==[parent['cursor']+slot+2*j for j in range(len(draws))], 'partial counter range')
     return dict(pid=pid, exit=obs['exit'], samples=len(obs['samples']), game=game,
-                counter=draws, end=endpoint['tick'], error=obs['fault'])
+                counter=draws, end=tick, error=obs['fault'], **extra)
 
 
 def provisional(job, row, parent, auth, release, slots):
@@ -115,6 +158,13 @@ def analyze(t, parent, auth, release):
         require(current['cursor']==parent['cursor']+2*max(len(s['counter']) for s in slots[:2]),
                 'untracked switch')
         require(not all((t/'output'/k/'release1.json').exists() for k in ('a','b')), 'fully released')
+    if any(s['end'] is None for s in slots):
+        fault=read(t/'wave-a-b/first.json')
+        terminal,=[s for s in slots if s['end'] is not None]
+        prefix,=[s for s in slots if s['end'] is None]
+        # A closed, longer lane bounds the retirement; never infer it from a partial lane.
+        require(not index and slots[fault['slot']]==terminal and terminal['error']==fault['reason']
+                and len(prefix['counter'])<len(terminal['counter']), 'unbounded interrupted pair')
     used = sorted(j for s in slots for j in s['counter'])
     next_ = current['cursor']+2*max(len(s['counter']) for s in slots[-2:])
     require(next_>parent['cursor'] and next_<2**44, 'counter boundary')

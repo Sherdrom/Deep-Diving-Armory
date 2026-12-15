@@ -160,6 +160,38 @@ class Test(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'already released'):
             quarantine.verify_slot(p,1,'example',cp)
 
+    def test_cancelled_peer_needs_a_closed_request_prefix(self):
+        p = self.arch/'peer'
+        (p/'capture').mkdir(parents=True)
+        def write(name,rows):
+            b=b''.join(map(series.encode,rows))
+            (p/'capture'/(name+'.jsonl')).write_bytes(b)
+            return series.digest(b)
+        ctx=dict(game='g',seat='h0',seq=1,call=1,frame=2)
+        wire=series.encode(dict(context=dict(ctx,legal=[5,6]))).decode()
+        ticket=dict(ctx,binding=series.digest(wire.encode()))
+        side=dict(wire=wire,binding=ticket['binding'])
+        rank=dict(episode='g',seat='h0',seq=1,frame=2,legal=[5,6])
+        log=[dict(kind='proposal',data=dict(ticket=ticket,sample=dict(index=0))),
+             dict(kind='choice',data=dict(n=1,index=0,ticket=ticket)),
+             dict(kind='life_motion',game='g',tick=5)]
+        save(p/'stopped-prefix.json',dict(whole=write('events',log),completeLines=3,totalLines=3))
+        write('route_inputs',[side])
+        write('ranks',[rank])
+        runtime=[dict(episode='g',ordinal=n,frame=frame,channel=k,data=data)
+                 for n,(k,frame,data) in enumerate([('route_inputs',2,side),('ranks',2,rank),('return',5,{})],1)]
+        write('runtime',runtime)
+        self.assertEqual(quarantine.cancelled_prefix(p,log,'g')['lastTick'],5)
+        for bad in [runtime[:-1],runtime+[dict(runtime[-1],ordinal=4,channel='enter')],
+                    [runtime[0],runtime[2]]]:
+            write('runtime',bad)
+            with self.assertRaises(ValueError):
+                quarantine.cancelled_prefix(p,log,'g')
+        write('runtime',runtime)
+        write('route_inputs',[dict(side,binding='changed')])
+        with self.assertRaisesRegex(ValueError,'sidecar mismatch'):
+            quarantine.cancelled_prefix(p,log,'g')
+
     def test_provisional_update_is_bound_but_never_promoted(self):
         parent = dict(state=key('before'),cursor=7,step=23,model=key('old'))
         auth = dict(firstBatch=150)
