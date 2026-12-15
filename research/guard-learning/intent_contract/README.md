@@ -2,6 +2,8 @@
 
 [版本表](versions.json) 锁定当前 Python 接口和两份已冻结计划。它只供审查，宿主不加载这份表。五类扩展及五个未来头全部关闭。本目录不提供训练、启动或执行入口。
 
+后续的[舱内空间选点](../spatial_move/README.md)在隔离宿主中通过独立的 `dda.patrol.spatial_move/1` 槽位装载。它只读本人当前的 16 维记忆，在目标舱里选择合法点。原 `move` 继续只预测是否换舱，v1 版本表和默认执行权限不变。
+
 在 `research/guard-learning` 下运行，只用标准库与本仓库已有 Python 函数。
 
 ```sh
