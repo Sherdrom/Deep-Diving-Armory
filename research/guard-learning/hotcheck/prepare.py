@@ -1,4 +1,4 @@
-"""Project the reviewed, finite N harness into a disposable learned-policy verification run."""
+"""Project the finite N harness into a pinned learned-policy run."""
 import hashlib
 import inspect
 import json
@@ -81,16 +81,23 @@ def native(d, t, trust):
     return src
 
 
-def readers(s):
+def readers(s, official=False):
+    groups = [['a', 'b']] if official else GROUPS
+    schema = 'resident-training/1' if official else 'local-hotcheck/1'
+    scope = 'resident-training' if official else 'disposable-validation'
+    budget = ("v['privateUpdates']==0 and v['officialUpdates']==2" if official else
+              "v['privateUpdates']==6 and v['officialUpdates']==0")
+    if official:
+        shutil.copyfile(HERE/'lease.py', s/'lease.py')
     for f in [HERE/'learner.py', HERE/'broker.py', HERE/'hot.py',
               SRC/'scheduler/controller.py', SRC/'policy110/head.py']:
         need(not (s/f.name).exists(), 'reader collision '+f.name)
         shutil.copyfile(f, s/f.name)
     alter(s/'run.py', [
-        ('def schedule(mode):', "def schedule(mode):\n    if mode=='series':return "+repr(GROUPS)+",2"),
-        ("'local-engineering/1'", "'local-hotcheck/1'"),
+        ('def schedule(mode):', "def schedule(mode):\n    if mode=='series':return "+repr(groups)+",2"),
+        ("'local-engineering/1'", repr(schema)),
         ("v['model'] is None and v['cap'] in (1,2)", "v['mode']=='series' and v['model']=='hot/1' and v['cap']==2 and "
-         "v['fork']==v['files']['fork.json'] and v['privateUpdates']==6"),
+         "v['fork']==v['files']['fork.json'] and "+budget),
         ('-{n}-{i}-N','-{n}-{i}-L')])
     alter(s/'control.py', [
         ("            self.check('private.ready')", "            self.broker.deliver(self,0)\n            self.check('private.ready')"),
@@ -104,11 +111,11 @@ def readers(s):
         ("        c.lock(t/'failed.json'", "        Session.broker.abort(ex)\n        Session.broker.thread.join(2)\n        c.lock(t/'failed.json'")])
     alter(s/'wavecheck.py', [
         ("('pair','duo')", "('pair','duo','series')"),
-        ("v['model'] is None", "v['model']=='hot/1' and v['privateUpdates']==6"),
+        ("v['model'] is None", "v['model']=='hot/1' and "+budget),
         ("x['draws']==0", "x['draws']==x['new']")])
     alter(s/'protocol.py', [
         ("'resident-n/1'", "'resident-l-check/1'"),
-        ("'native-residency-development'", "'disposable-validation'"),
+        ("'native-residency-development'", repr(scope)),
         ("training=False,model=None", "training=False,model='hot/1'")])
     alter(s/'boundary.py', [
         ('import json', 'import json\nimport hot'),
@@ -130,7 +137,7 @@ def readers(s):
          "        idx,err=hot.check(model,i,values,mask,proposal['sample'])")])
 
 
-def main(w, tag):
+def main(w, tag, config=None):
     os.umask(0o077)
     begin = time.monotonic()
     d, t = w/'pending', w/tag
@@ -141,31 +148,46 @@ def main(w, tag):
     tpl = c.read(w/'template.json')
     need(tpl['archives'] == base.boot.prior.ARCHIVES and tpl['projected'] == c.hashes(d/'projected')
          and tpl['sources'] == c.hashes(d/'source') and tpl['original'] == c.key(c.baseline()), 'template')
-    cp = parent()
-    cp['cursor'] = 2**44 + int(c.key([w.name, tag])[:8], 16)*2**16
+    if config is None:
+        cp = parent()
+        cp['cursor'] = 2**44 + int(c.key([w.name, tag])[:8], 16)*2**16
+        groups, scope, schema = GROUPS, 'disposable-validation', 'local-hotcheck/1'
+        fields = "privateUpdates=6,officialUpdates=0,parent='"+STATE+"',"
+    else:
+        cp = learner._snapshot(config['checkpoint'])
+        auth = config['authorization']
+        need(config['state'] == c.key(cp) and auth['wave'] >= 1, 'formal checkpoint')
+        groups, scope, schema = [['a','b']], 'resident-training', 'resident-training/1'
+        fields = ("privateUpdates=0,officialUpdates=2,parent=files['fork.json'],"
+                  "authorization="+repr(auth)+",")
     p = t/'pending'
     p.mkdir(parents=True)
     c.lock(p/'fork.json', cp)
     plan = derive(base.worker_plans, [
-        ("'native-residency-development'", "'disposable-validation'"),
+        ("'native-residency-development'", repr(scope)),
         ('-{label}-{i}-N', '-{label}-{i}-L'),
         ('ordinal=i,scope=tag,episode=game', "ordinal=i,scope=tag,episode=game,arm='L',source='hot/1',"
          "model='hot/1',stream=dict(slot=wave.index(label))"),
         ("schema='resident-n/1'", "schema='resident-l-check/1',model='hot/1'"),
         ('training=False,model=None', "training=False,model='hot/1'")])
-    trust, table = plan(d, t, GROUPS, 2)
+    trust, table = plan(d, t, groups, 2)
     subprocess.run(['/bin/cp', '-cR', w/'tree', t/'tree'], check=True, timeout=45)
     shutil.copytree(w/'bin', t/'bin')
     src = native(d, t, trust)
     base.compile_probe(t, src, c.read(d/'build.json'), c.read(d/'Probe.build'))
     release = derive(project.release, [
-        ("schema='local-engineering/1'", "schema='local-hotcheck/1'"),
-        ('model=None,files=files', "model='hot/1',privateUpdates=6,officialUpdates=0,"
-         "parent='"+STATE+"',fork=files['fork.json'],files=files"),
+        ("schema='local-engineering/1'", "schema="+repr(schema)),
+        ('model=None,files=files', "model='hot/1',"+fields+"fork=files['fork.json'],files=files"),
         ('    from protocol import profile', "    patch(s)\n    from protocol import profile")])
-    release.__globals__['patch'] = readers
-    release(t, d, 'series', GROUPS, 2, table, begin)
+    release.__globals__['patch'] = lambda s: readers(s, config is not None)
+    release(t, d, 'series', groups, 2, table, begin)
 
 
 if __name__ == '__main__':
-    main(base.boot.root(sys.argv[1]), sys.argv[2])
+    need(len(sys.argv) in (3,5), 'workspace, tag, optional pinned training input')
+    config = None
+    if len(sys.argv) == 5:
+        raw = Path(sys.argv[3]).read_bytes()
+        need(hashlib.sha256(raw).hexdigest() == sys.argv[4], 'input changed')
+        config = json.loads(raw)
+    main(base.boot.root(sys.argv[1]), sys.argv[2], config)

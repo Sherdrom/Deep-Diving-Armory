@@ -184,6 +184,8 @@ class Training:
                 'approval or expiry')
 
     def prepare(self, parent, index):
+        require(not os.path.lexists(ARCH/'scheduler-claims'/(parent['state']+'.json')),
+                'already reserved by resident scheduler')
         return propose(parent, False)
 
     def execute(self, proposal, job, before_native):

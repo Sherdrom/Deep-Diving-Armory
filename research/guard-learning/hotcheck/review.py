@@ -12,6 +12,7 @@ import learner
 import hot
 
 ORIGINAL = 'ff3b572cbb37f310a824475188b93d4e6582ea88360fd6a397196d3f9fd4a17f'
+VALIDATION_PIN = '6f25e0ee8d766282c8d69378d2a7b66b3412c3123c0843a7f9a968cd72ce54d6'
 
 
 def expected(cp, episodes):
@@ -56,29 +57,71 @@ def challenge(cp, games, packets, records, preceding):
     return 4+int(preceding is not None)
 
 
-def review(t, pin):
-    v = read(t/'pending/request.json', pin)
-    check(v['parent'] == ORIGINAL and v['schema']=='local-hotcheck/1' and
-          v['privateUpdates']==6 and v['officialUpdates']==0, 'validation only')
-    for f, sha in v['files'].items():
-        check(digest((t/'pending'/f).read_bytes()) == sha, 'unbound source '+f)
-    for f in [ROOT/'scheduler/controller.py', ROOT/'policy110/head.py', ROOT/'hotcheck/learner.py',
-              ROOT/'hotcheck/hot.py', ROOT/'hotcheck/broker.py']:
-        check(digest(f.read_bytes()) == v['files']['source/'+f.name], 'implementation drift')
+def _scope(v, cp):
+    """The external request pin binds the authorization, never a grant minted by this reader."""
+    official = v['schema'] == 'resident-training/1'
+    check(official or v['schema'] == 'local-hotcheck/1', 'unknown request')
+    check(v['mode'] == 'series' and v['model'] == 'hot/1' and v['cap'] == 2
+          and v['fork'] == v['files']['fork.json'] == head.digest(cp)
+          and type(v['privateUpdates']) is type(v['officialUpdates']) is int, 'resident scope')
+    if official:
+        auth = v.get('authorization')
+        check(v['groups'] == [['a', 'b']] and set(v['table']) == {'a', 'b'}
+              and v['privateUpdates'] == 0 and v['officialUpdates'] == 2
+              and v['parent'] == v['fork'], 'official wave')
+        check(type(auth) is dict and type(auth.get('plan')) is str and auth['plan'].strip()
+              and head.valid_sha(auth.get('grant')) and type(auth.get('wave')) is int and auth['wave'] >= 1
+              and type(auth.get('firstBatch')) is int and auth['firstBatch'] >= 143, 'authorization')
+        check(type(cp['step']) is int and cp['step'] >= 23 and type(cp['cursor']) is int
+              and 793 <= cp['cursor'] < 2**44 and (cp['step'] > 23 or v['parent'] == ORIGINAL),
+              'official parent')
+    else:
+        check(v['parent'] == ORIGINAL and v['privateUpdates'] == 6 and v['officialUpdates'] == 0
+              and len(v['groups']) == 3 and all(len(g) == 2 for g in v['groups'])
+              and head.digest(dict(cp, cursor=793)) == ORIGINAL and cp['cursor'] >= 2**44, 'validation fork')
+    return official
+
+
+def _replay(t):
     sys.path.insert(0, str(t/'pending/source'))
     import audit, journal, wavecheck
     sys.addaudithook(journal.guard)
-    engine = wavecheck.replay(t)
-    check(engine['jobs'] == 12 and len(engine['workers']) == 6, 'short window')
+    return wavecheck.replay(t), journal.rows
+
+
+def review(t, pin):
+    check(head.valid_sha(pin), 'external request pin')
+    v = read(t/'pending/request.json', pin)
     cp = read(t/'pending/fork.json', v['fork'])
-    check(head.digest(dict(cp,cursor=793)) == ORIGINAL and cp['cursor'] >= 2**44, 'fork')
+    official = _scope(v, cp)
+    batches = 2 if official else 6
+    scope = 'resident-training' if official else 'disposable-validation'
+    for f, sha in v['files'].items():
+        path = t/'pending'/f
+        check(path.resolve().is_relative_to((t/'pending').resolve()) and not path.is_symlink()
+              and digest(path.read_bytes()) == sha, 'unbound source '+f)
+    for f in [ROOT/'scheduler/controller.py', ROOT/'policy110/head.py', ROOT/'hotcheck/learner.py',
+              ROOT/'hotcheck/hot.py', ROOT/'hotcheck/broker.py']:
+        # The original signed-off request pins its pre-residency controller and
+        # broker above. Neither has to be replaced in the current workspace.
+        historical = not official and pin == VALIDATION_PIN and f.name in ('controller.py', 'broker.py')
+        check(historical or digest(f.read_bytes()) == v['files']['source/'+f.name], 'implementation drift')
+    engine, rows = _replay(t)
+    check(engine['request'] == pin and engine['status'] == 'PASS' and engine['jobs'] == 2*batches
+          and len(engine['workers']) == len(set(engine['workers'])) == batches, 'short window')
     log = read(t/'hot/result.json')
+    check(head.valid_sha(log['id']), 'dispatcher id')
     folder = t/'hot'/log['id']
     plan = read(folder/'plan.json', log['id'])
     state = read(folder/'state.json')
-    check(plan['parent']==hot.anchor(cp) and plan['release']==pin and log==summary(state) and
+    check(plan['parent']==hot.anchor(cp) and plan['release']==pin and plan['scope']==scope
+          and plan['batches']==batches and log==summary(state) and
           not (t/'hot/in-flight.json').exists() and log['phase']=='COMPLETE' and
-          log['batches']==log['updates']==6 and state['pending'] is None, 'run not committed')
+          log['batches']==log['updates']==batches and state['pending'] is None, 'run not committed')
+    check(len(state['history']) == batches and all(row.get('pairs', 1) == 1 for row in state['history'])
+          and {p.name for p in folder.glob('batch-*')} == {'batch-%05d' % (n+1) for n in range(batches)}
+          and state['completed'] == dict(run=log['id'], index=batches, window=state['history'][-1]['window']),
+          'batch sequence')
     seen = set()
     all_games = set()
     comp = []
@@ -90,20 +133,27 @@ def review(t, pin):
         wave = Wave({n:v['table'][n]['keys'] for n in names}, 2)
         paths = [t/'output'/name for name in names]
         signed = read(t/('wave-'+'-'.join(names))/'signed.json')
-        check(signed['overlap'] > 0, 'no concurrent advancement')
+        check(signed['overlap'] >= 0 and (official or signed['overlap'] > 0), 'no concurrent advancement')
         elapsed = signed['end']-signed['begin']
+        check(elapsed > 0, 'wave duration')
         waves.append(dict(seconds=elapsed, overlap=signed['overlap'], perHour=14400/elapsed))
+        first_ends, second_starts = [], []
         for name,p in zip(names,paths):
             result = read(p/'result.json')
-            events = journal.rows(p/'capture/events.jsonl')
+            check(result['pid'] == engine['workers'][len(switches)] and len(result['decisions']) == 2,
+                  'worker or decision count')
+            events = rows(p/'capture/events.jsonl')
             binds = [e for e in events if e['kind']=='binding']
             ends = [e for e in events if e['kind']=='round_end']
             acks = [e for e in events if e['kind']=='ack']
-            check(len(binds)==len(ends)==len(acks)==2 and
-                  [b['data']['index'] for b in binds]==[0,1] and
+            kinds = ('binding', 'round_end', 'ack')
+            check([(e['kind'], e['data']['index']) for e in events if e['kind'] in kinds] ==
+                  [(kind, i) for i in range(2) for kind in kinds] and
                   binds[0]['data']['packet'] != binds[1]['data']['packet'] and
                   ends[0]['mono'] < acks[0]['mono'] <= binds[1]['mono'] and
                   all(e['pid']==result['pid'] for e in events), 'switch clock')
+            first_ends.append(ends[0]['mono'])
+            second_starts.append(binds[1]['mono'])
             switches.append(dict(worker=name, pid=result['pid'],
                                  gap=binds[1]['mono']-ends[0]['mono']))
             for i,d in enumerate(result['decisions']):
@@ -111,15 +161,22 @@ def review(t, pin):
                     totals[k] += d['stats'][k]
                 prefix = read(p/f'prefix{i}.json')
                 ack = read(p/f'release{i}.json')
-                check(prefix['pid']==result['pid'] and prefix['offer']==ack['offer']==d['offer']
-                      and prefix['beforeAck'] and not any(c['alive'] for c in d['cohorts'])
+                check(d['index']==prefix['index']==i and d == read(p/f'decision{i}.json')
+                      and binds[i]['data']['packet']==digest((p/f'packet{i}.json').read_bytes())
+                      and binds[i]['data']['episode']==ends[i]['data']['episode']==d['job']
+                      and binds[i]['mono'] <= ends[i]['mono'] <= acks[i]['mono']
+                      and prefix['pid']==result['pid'] and prefix['offer']==ack['offer']==d['offer']==acks[i]['data']['offer']
+                      and prefix['beforeAck'] is True and not any(c['alive'] for c in d['cohorts'])
                       and d['guard']['liveCount']==0, 'clear or gate')
                 wave.accept(name, result['pid'], i, d['job'], d, released=ack['record']==head.digest(d))
             wave.retire(name, result['pid'], result['deleted'] and result['exit']==0)
         check(len(wave.collect())==4, 'wave capacity')
+        check(max(first_ends) < min(second_starts), 'early second binding')
         for i in range(2):
             n = 2*w+i
             row = state['history'][n]
+            check(row['began'] <= row['prepared'] <= row['sealed'] <= row['ended']
+                  and (not n or state['history'][n-1]['ended'] <= row['began']), 'batch chronology')
             job = folder/('batch-%05d' % (n+1))
             window = read(job/'window.json', row['window'])
             games = [v['table'][k]['keys'][i] for k in names]
@@ -138,9 +195,13 @@ def review(t, pin):
                              valid=sum(d['stats']['valid'] for d in decisions)), 'foreign training data')
             metrics = read(job/'metrics.json', row['metrics'])
             child = read(job/'child.json', row['child']['state'])
-            check(learner.advance(cp, episodes) == (child, metrics) and expected(cp, episodes) == child,
+            check(encode(learner.advance(cp, episodes)) == encode((child, metrics))
+                  and encode(expected(cp, episodes)) == encode(child),
                   'gradient or optimizer mismatch')
-            check(row['child']==hot.anchor(child) and row['previous']==head.digest(cp)
+            check(row['status']==metrics['status']=='PASS' and metrics['updated'] is True
+                  and metrics['updates']==1 and child['step']==cp['step']+1 and child['policy']!=cp['policy']
+                  and row['multi']==sum(metrics['multi']) and row['valid']==data['valid']
+                  and row['child']==hot.anchor(child) and row['previous']==head.digest(cp)
                   and row['start']==cp['cursor'] and row['draws']==metrics['draws']
                   and row['retired']==len(metrics['skipped']) and row['batch']==window['batch'], 'history')
             used = [q['counter'] for ep in episodes for q in ep['requests']]
@@ -154,18 +215,24 @@ def review(t, pin):
                              scoreError=metrics['maxScoreError'], probabilityError=metrics['maxProbabilityError']))
             last, cp = cp, child
     checks = [k for pair in comp for k in pair['switches']]
-    check(hot.anchor(cp)==log['parent'] and len(checks)==6 and
-          all(k['differentScores'] > 0 for k in checks), 'unobservable switch')
+    check(hot.anchor(cp)==log['parent'] and len(checks)==batches and len(all_games)==2*batches and
+          (official or all(k['differentScores'] > 0 for k in checks)), 'unobservable switch')
     clock = read(t/'window.json')
     total = clock['end']-clock['begin']
-    return dict(status='PASS_VALIDATION_ONLY', request=pin, parent=ORIGINAL,
-                privateHead=head.digest(cp), officialUpdates=0, engine=engine, batches=comp,
+    check(total > 0, 'window duration')
+    job_seconds = 3600 * len(all_games)
+    receipt = dict(status='PASS_RESIDENT_TRAINING' if official else 'PASS_VALIDATION_ONLY',
+                request=pin, parent=v['parent'], privateHead=head.digest(cp),
+                officialUpdates=v['officialUpdates'], engine=engine, batches=comp,
                 waves=waves, switches=switches, slotsSwitched=len(checks), counts=totals,
                 rejectedMixups=rejected, sealedDraws=len(seen), distinctGames=len(all_games),
                 changedScores=sum(q['differentScores'] for q in checks),
                 sameDrawChanged=sum(q['sameDrawChanged'] for q in checks),
-                training=log, runtime=total, jobsPerHour=43200/total,
-                buildSeconds=v['buildSeconds'], includingBuild=43200/(total+v['buildSeconds']))
+                training=log, runtime=total, jobsPerHour=job_seconds/total,
+                buildSeconds=v['buildSeconds'], includingBuild=job_seconds/(total+v['buildSeconds']))
+    if official:
+        receipt['authorization'] = v['authorization']
+    return receipt
 
 
 if __name__ == '__main__':

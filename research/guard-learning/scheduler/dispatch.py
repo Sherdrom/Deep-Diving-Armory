@@ -35,9 +35,14 @@ def sha_arg(text):
 def run(args):
     p = read(args.file, args.sha)
     root = p['parent']
-    require(encode(plan(root['file'],root['pin'],p['batches'],p['seconds'])) == encode(p),
-            'plan mismatch')
-    backend = pairs.Training(p, args.grant)
+    if p['schema'] == 'bounded-resident/1':
+        import series
+        expected = series.plan(root['file'], root['pin'], p['pairBatches'], p['seconds'])
+        backend = series.Training(p, args.grant)
+    else:
+        expected = plan(root['file'], root['pin'], p['batches'], p['seconds'])
+        backend = pairs.Training(p, args.grant)
+    require(encode(expected) == encode(p), 'plan mismatch')
     dispatcher = Dispatcher(RUNS, p, backend, wait_paused=True)
     if not dispatcher.file.exists():
         backend.authorize()  # No run directories or approvals on a rejected first start.
@@ -49,7 +54,11 @@ def run(args):
         dispatcher.interrupted = True
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, stop)
-    data = summary(dispatcher.drive())
+    try:
+        data = summary(dispatcher.drive())
+    finally:
+        if hasattr(backend, 'close'):
+            backend.close()
     data['mode'] = 'TRAINING'
     if data['seconds'] > 0:
         data['acceptedPerHour'] = 3600*data['accepted']/data['seconds']
@@ -80,6 +89,8 @@ def main():
     draft.add_argument('parent', help='name of an archived finished-…json')
     draft.add_argument('pin', type=sha_arg)
     draft.add_argument('--batches', type=int, required=True)
+    draft.add_argument('--resident', action='store_true',
+                       help='two games per worker, two consecutive pair updates per wave')
     draft.add_argument('--seconds', type=int, required=True)
     draft.add_argument('--out', type=Path, required=True)
     start = sub.add_parser('run', help='start or resume one independently approved plan')
@@ -93,7 +104,11 @@ def main():
     args = cli.parse_args()
     if args.action == 'plan':
         require(HERE.parents[2] not in args.out.resolve().parents, 'keep the plan outside Git')
-        p = plan(args.parent, args.pin, args.batches, args.seconds)
+        if args.resident:
+            import series
+            p = series.plan(args.parent, args.pin, args.batches, args.seconds)
+        else:
+            p = plan(args.parent, args.pin, args.batches, args.seconds)
         save(args.out, p)
         data = dict(status='UNAPPROVED', plan=digest(encode(p)), file=str(args.out))
     elif args.action == 'run':

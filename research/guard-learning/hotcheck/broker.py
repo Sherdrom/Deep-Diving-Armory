@@ -1,4 +1,4 @@
-"""Bounded adapter for the existing dispatcher. Only the host owns the isolated training branch."""
+"""Only the host may update the policy after both slots have reported."""
 import threading
 import time
 from pathlib import Path
@@ -22,12 +22,19 @@ class Broker:
         self.cp = queue.read(t/'pending/fork.json', request['fork'])
         self.plan = dict(parent=hot.anchor(self.cp), batches=len(self.pairs),
                          seconds=900, scope='disposable-validation', release=hot.key(request))
+        self.lease = None
+        if request['schema'] == 'resident-training/1':
+            import lease
+            self.lease = lease.Lease(request)
+            self.plan['scope'] = 'resident-training'
         self.dispatch = queue.Dispatcher(t/'hot', self.plan, self)
         self.thread = threading.Thread(target=self.run, daemon=True, name='pair-dispatcher')
         self.thread.start()
 
     def authorize(self):
         need(not self.failure and not (self.t/'revoked').exists(), 'cancelled')
+        if self.lease:
+            self.lease.check()
 
     def check_code(self):
         self.authorize()
@@ -73,6 +80,7 @@ class Broker:
         n = self.request['groups'].index(
             next(g for g in self.request['groups'] if host.name in g))*2+i
         self.wait(n)
+        self.authorize()
         with self.condition:
             slot = self.pairs[n].index(host.name)
             game = self.keys[host.name]['keys'][i]
@@ -104,6 +112,8 @@ class Broker:
         before()
         w = proposal['window']
         n, i = w['n'], w['n'] % 2
+        if self.lease:
+            self.lease.reserve(w, job)
         with self.condition:
             need(self.current == n-1, 'skipped batch')
             self.current = n
@@ -124,6 +134,8 @@ class Broker:
 
     def verify(self, item, job):
         data = queue.read(job/'input.json', item['hash'])
+        if self.lease:
+            self.lease.consume(item['window'], job, item['hash'])
         child, audit = learner.advance(self.cp, data['episodes'])
         need(audit['updated'] and child['policy'] != self.cp['policy'], 'no update signal')
         queue.save(job/'child.json', child)

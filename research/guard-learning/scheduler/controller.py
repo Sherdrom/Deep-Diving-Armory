@@ -176,7 +176,9 @@ class Dispatcher:
                 item['window']['batch'] and verified['previous'] == parent['state']
                 and verified['start'] == parent['cursor'], 'unexpected result')
         passed = verified['status'] == 'PASS'
-        require(child['step'] == parent['step'] + int(passed)
+        width = self.plan.get('pairsPerWindow', 1)
+        require(verified.get('pairs', 1) == width and (width == 1 or passed), 'partial window')
+        require(child['step'] == parent['step'] + width * int(passed)
                 and child['cursor'] == parent['cursor'] + verified['draws'] + verified['retired']
                 and (not passed or child['state'] != parent['state']), 'invalid advancement')
         end = time.time()
@@ -256,12 +258,13 @@ class Dispatcher:
 
 def summary(state):
     results = state['history']
+    batches = sum(r.get('pairs', 1) for r in results)
     elapsed = results[-1]['ended'] - results[0]['began'] if results else 0
     return dict(id=state['id'], phase=state['phase'], parent=state['parent'],
                 current=state['pending']['window']['batch'] if state['pending'] else None,
                 started=state['started'], deadline=state['deadline'],
-                error=state.get('error'), batches=len(results), accepted=2*len(results),
-                seconds=elapsed, updates=sum(r['status']=='PASS' for r in results),
+                error=state.get('error'), batches=batches, accepted=2*batches,
+                seconds=elapsed, updates=sum(r.get('pairs', 1) for r in results if r['status']=='PASS'),
                 draws=sum(r['draws'] for r in results), retired=sum(r['retired'] for r in results),
                 multi=sum(r['multi'] for r in results), valid=sum(r['valid'] for r in results),
                 reviewSeconds=sum(r.get('reviewSeconds', 0) for r in results),

@@ -7,12 +7,27 @@
 | 入口 | 每批进程和局数 | 能力 |
 |---|---|---|
 | `run` | 双槽并行，每个进程 1 局 | 27255 开发场景的 L 模型。复用原 129、132、134、135 的原生采集、一次整批更新和验证入口 |
+| `plan --resident` 后 `run` | 双槽并行，每个进程 2 局 | 每波连续训练两个双局批次，局间载入新权重。两进程退出，独立解包复核后发布整波 |
 | `replay` | 不启动引擎 | 按长期库第 139 批到第 142 批验证连续接续。只在临时目录暂存并核对执行器，不调用其执行命令 |
 | `resident-check` | 不启动引擎 | 从已封存的 bench2 重新核对 N 基线的 12 个进程、24 局和 3 个并行波次。无模型、无抽号、无更新 |
 
 **调度器常驻与引擎常驻分开管理。** `pool.py` 引用引擎自己的 `schedule`，按进程槽、局序号、PID 和唯一局键接收回执。两进程的结果按固定槽序汇合，允许先完成第二槽。相同 PID 的第二局须有第一局的放行，整波回收后才可交付。引擎的原验证器仍负责判定清场、释放、资源与身份。当前 N 常驻接口明确禁止训练。
 
-**[独立 L 常驻验证](../hotcheck/README.md)** 已用同一个 Dispatcher 跑通 6 个连续双局批次、局间换版及跨槽隔离。它只更新一次性验证分支。上表的正式 `run` 入口仍然每进程一局，常驻接入还需正式计划和授权、分批发布及恢复验证。
+**[独立 L 常驻验证](../hotcheck/README.md)** 的一次性验证分支使用单独的抽号空间。正式计划从已签收父检查点原样载入权重、动量和下一抽号，沿用 132-V 双局回报和固定槽位步距。引擎只采集，更新发生在宿主。原生进程内的 `training=false` 和零更新由引擎回执报告，正式更新看每波外部收据的 `officialUpdates`。
+
+### 有限常驻计划
+
+`--batches` 始终按双局批次计。常驻计划要求偶数个批次，50 批给出 25 波、100 局和最多 50 次更新。首个入口可以从第 142 批接入，以后只从最近一次已发布的 `resident-finished-*.json` 和它的摘要接续。以下命令只写草案。
+
+```sh
+d=$(mktemp -d /private/tmp/dda-series.XXXXXXXX)
+python3 -I -B -S research/guard-learning/scheduler/dispatch.py plan "$PARENT_NAME" "$PARENT_SHA" \
+  --resident --batches 50 --seconds 7200 --out "$d/plan.json"
+```
+
+- 外层控制器按波处理暂停与停止，内层控制器在两槽同一局序号都签收后更新一次。第一批更新生成的状态必须在第二局绑定前交给两槽。两进程最多各跑两局，完全回收后才启动下一波。
+- 每批在 `scheduler-claims/` 先按父状态独占登记，并检查原六个防重标记。批内缺少信号、抽号错位、复核不合、授权撤销或引擎异常会阻止发布整波，保留已用号与失败现场。不得因尚未发布就把已执行的第一批重新训练。
+- 每波只发布一个 `resident-wave-*.zip`。同一文件在运行目录下另有硬链接。解包后进入 `evidence/`，用 `shasum -a 256 -c SHA256SUMS` 及启用 pipefail 后的 `sh verify.sh | cmp - receipt.json` 离线复核。每批的输入、检查点和统计位于 `run/hot/<内层计划摘要>/batch-0000{1,2}/`。外层 `state.json` 的 `history` 按波计，`status` 按双局批次和已签收局数计。
 
 ## 禁启动验收
 
@@ -24,6 +39,9 @@ s=research/guard-learning/scheduler
 lib="$HOME/Library/Application Support/Deep-Diving-Armory/ResearchArchives"
 python3 -I -B -S "$s/test_scheduler.py"
 python3 -I -B -S "$s/test_cold.py"
+python3 -I -B -S "$s/test_series.py"
+python3 -I -B -S research/guard-learning/hotcheck/test_review.py
+python3 -I -B -S research/guard-learning/hotcheck/test_learner.py
 python3 -I -B -S "$s/dispatch.py" replay
 z="$lib/dda-resident-s1fbhzA2.zip"
 echo "0321287a524b0df25a3ea44223e6bd4d42e2523ecdfa83a819cd7255f75945c7  $z" | shasum -a 256 -c -
