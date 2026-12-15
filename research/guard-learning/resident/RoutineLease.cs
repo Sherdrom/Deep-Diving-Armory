@@ -100,6 +100,10 @@ static class RoutineLease
                                    int item,Guid module,int method) {
         [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
         public int? component {get;init;}
+        [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+        public int? phase {get;init;}
+        [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+        public int? transformed {get;init;}
     }
     internal sealed record Ticket(int handle,int component,int item,Guid module,int method) {
         [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
@@ -155,10 +159,15 @@ static class RoutineLease
                 var reason=Resolve(state,scheduler,out var call,out var owner);
                 if(reason!="") {
                     var link=reason=="unknown iterator"?direct?.Invoke(slot,h):null;
+                    bool husk=link?.kind=="husk";
                     if(link==null || link.handle!=slot || link.module!=scheduler.Module.ModuleVersionId ||
-                       link.item<0 || link.item>=scope.Items ||
-                       (link.component is int part && (part<0 || part>=scope.Components.Length ||
-                        scope.Owners[part]!=link.item)))
+                       (husk ? link.character<0 || link.item!=-1 || link.component!=null ||
+                               link.controller!=-1 || link.manager!=-1 || link.phase is not (>=0 and <=5) ||
+                               link.transformed is not int other ||
+                               (link.phase>=4 ? other<0 || other==link.character : other!=-1)
+                             : link.item<0 || link.item>=scope.Items ||
+                               (link.component is int part && (part<0 || part>=scope.Components.Length ||
+                                scope.Owners[part]!=link.item))))
                         return Result(reason) with {detail=new {handle=slot,iterator=state?.GetType().FullName,
                             module=state?.GetType().Module.ModuleVersionId,stage=rejection?.Invoke(slot)}};
                     owners.Add(new(slot,link.component??-1,link.item,link.module,link.method){binding=link});

@@ -36,6 +36,39 @@ def verify(rows):
         from copy import deepcopy
         image='367c218b-7f67-4b55-b3bb-d522f824b6d7'
         engine=[dict(live=True,active=['Barotrauma.GameMain'],mvid=image)]
+        transforms=[r for r in rows if 'husk' in r]
+        assert [r['round'] for r in transforms]==[0,1]
+        for row in transforms:
+            sizes=dict(map=0,components=0,coroutines=7,characters=8,ai=0,managers=0)
+            args=(row['round'],sizes,7,engine)
+            deny(callbacks,row['husk'],*args,row['bindings'])
+            r=deepcopy(row['husk'])
+            links=deepcopy(row['bindings'])
+            assert row['calls']==0 and len(links)==len(r['owners'])==7
+            assert [(b['phase'],b['character'],b['transformed']) for b in links[:-1]]==[
+                (5,5,7),(1,1,-1),(2,2,-1),(3,3,-1),(4,4,6),(0,0,-1)]
+            for ticket,link,token in zip(r['owners'],links,[100686146]*6+[100682626]):
+                for part in (ticket,ticket['binding'],link):
+                    part.update(module=image,method=token)
+            callbacks(r,*args,links)
+            deny(callbacks,r,*args,links[:-1])
+            for change in (dict(phase=1),dict(phase=6),dict(phase=True),dict(transformed=-1),
+                           dict(transformed=4),dict(transformed=8),dict(character=-1),dict(item=0),
+                           dict(method=100669477),dict(kind='character')):
+                bad=deepcopy(r)
+                altered=deepcopy(links)
+                bad['owners'][4]['binding'].update(change)
+                altered[4].update(change)
+                for k in ('method','item'):
+                    if k in change:bad['owners'][4][k]=change[k]
+                deny(callbacks,bad,*args,altered)
+            bad=deepcopy(r)
+            bad['owners'][4]['binding']['character']=1
+            deny(callbacks,bad,*args,links)
+            bad=deepcopy(r)
+            bad['owners'][4].pop('binding')
+            bad['owners'][4].update(item=0,component=0)
+            deny(callbacks,bad,row['round'],dict(sizes,map=1,components=1),7,engine,links[:4]+links[5:])
         edge=[r for r in rows if 'last' in r]
         assert [r['round'] for r in edge]==[0,1]
         for row in edge:

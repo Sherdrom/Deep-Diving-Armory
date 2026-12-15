@@ -87,11 +87,18 @@ static partial class Probe
              ReferenceEquals(actors.Managers,SameRound("managers")) &&
              ReferenceEquals(scope.Map,SameRound("map")),"foreign callback witnesses");
         RoutineLease.Report report;
+        RoutineLease.Binding Direct(int slot,CoroutineHandle h) {
+            var link=actors.Direct(slot,h);
+            // Only this server image has had its CreateAIHusk yield sites checked.
+            if(link?.kind=="husk" && (link.module!=new Guid("367c218b-7f67-4b55-b3bb-d522f824b6d7") ||
+               link.method!=100686146))return null;
+            return link;
+        }
         lock(queue)report=RoutineLease.Drain(handles.round,queue,pass.Count,typeof(CoroutineManager),handles.refs,
             scope,h=>h.Coroutine,
             target=>target is Barotrauma.Items.Components.ItemComponent component && component.Item is {Removed:true}
                     ? component.Item : null,CoroutineManager.StopCoroutines,h=>h.AbortRequested,
-            actors.Released,actors.Direct,actors.Rejection);
+            actors.Released,Direct,actors.Rejection);
         Emit("retired_callbacks",report);
     }
 

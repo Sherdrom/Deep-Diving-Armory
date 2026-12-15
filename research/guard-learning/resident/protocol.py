@@ -139,7 +139,8 @@ def check_callbacks(d,idx,sizes,pending,instances,bindings=()):
     # receipts keep their original shape. Extra roles require a pre-unload link.
     roles={100685716:'objective',100682626:'character',100666963:'controller',
            100684483:'item',100684488:'item',100684498:'signal',100690947:'pick',
-           100690497:'state',100690508:'state',100690832:'state',100690875:'state'}
+           100690497:'state',100690508:'state',100690832:'state',100690875:'state',
+           100686146:'husk'}
     native=engine['mvid']=='367c218b-7f67-4b55-b3bb-d522f824b6d7'
     links={}
     controllers={}
@@ -153,6 +154,12 @@ def check_callbacks(d,idx,sizes,pending,instances,bindings=()):
         if component:
             fields.add('component')
             need(type(b.get('component')) is int and 0<=b['component']<sizes['components'],'iterator component')
+        if k=='husk':
+            fields.update(('phase','transformed'))
+            phase,other=b.get('phase'),b.get('transformed')
+            need(type(phase) is int and 0<=phase<=5 and type(other) is int and
+                 (0<=other<sizes['characters'] and other!=b['character'] if phase>=4 else other==-1),
+                 'husk iterator phase or actor')
         need(native and set(b)==fields
              and b['module']==engine['mvid'] and type(b['method']) is int
              and b['method'] in roles and roles[b['method']]==('objective' if obj else k)

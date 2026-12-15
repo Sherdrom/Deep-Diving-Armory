@@ -13,8 +13,31 @@ namespace Barotrauma
     // are compiled verbatim. No game assembly is loaded.
     class Character {
         public bool Removed;
+        public bool IsDead;
         public AIController AIController;
         public CoroutineHandle ForceSay(int n)=>CoroutineManager.Invoke(()=>{NativeQueue.calls+=n;GC.KeepAlive(this);},1);
+    }
+    // Same owner, display-class links and five suspension points as the pinned
+    // server iterator. No game methods or entities. Only fixture setup advances it.
+    class AfflictionHusk {
+        internal Character character;
+        internal Character next;
+        internal int exit;
+        internal object clientValue=null;
+        internal CoroutineHandle Post()=>CoroutineManager.StartCoroutine(CreateAIHusk());
+        private IEnumerable<CoroutineStatus> CreateAIHusk() {
+            if(exit==1)yield return CoroutineStatus.Success;
+            if(exit==2)yield return CoroutineStatus.Success;
+            var client=clientValue;
+            if(exit==3)yield return CoroutineStatus.Success;
+            var husk=next;
+            GC.KeepAlive(client);
+            GC.KeepAlive((Func<bool>)(()=>ReferenceEquals(husk,character)));
+            yield return new WaitForSeconds(5,false);
+            GC.KeepAlive(husk);
+            yield return CoroutineStatus.Success;
+            NativeQueue.calls++;
+        }
     }
     class Item {
         public bool Removed;
@@ -283,12 +306,101 @@ static class NativeQueue
             .Concat(lease.Controllers).Concat(lease.Managers).Concat(Weak(new[]{obj})).ToArray();
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static WeakReference[] Transformation(int round) {
+        var queue=List("Coroutines");
+        Require(queue.Count==0 && calls==0);
+        var sources=Enumerable.Range(0,6).Select(i=>new Character{IsDead=true}).ToArray();
+        var born=new[]{new Character(),new Character()};
+        var all=sources.Concat(born).ToArray();
+        var owners=sources.Select((c,i)=>new AfflictionHusk{character=c,exit=i,
+            next=i<4 ? null : born[i-4]}).ToArray();
+        var leases=new ActorLeases(round);
+        foreach(var c in all)leases.Observe(c);
+        owners[5].Post();
+        CoroutineManager.Update(false,0);
+        for(int i=1;i<=4;i++)owners[i].Post();
+        CoroutineManager.Update(false,6);
+        owners[0].Post();
+        sources[0].ForceSay(1);
+        Require(queue.Count==7 && calls==0);
+        var handles=Weak(queue);
+        object session=new(),spawner=new();
+        var watch=new RoundItems(round,10,session,spawner);
+        watch.Frame(10,session,spawner);
+        var scope=watch.Seal(round,10,session,spawner,Array.Empty<object>());
+        leases.Capture(scope,handles);
+        Require(leases.Links.Count==7 && leases.Links.Take(6).Select(b=>b.phase.Value)
+                .SequenceEqual(new[]{5,1,2,3,4,0}));
+        ActorLeases Missing(Character missing) {
+            var a=new ActorLeases(round);
+            foreach(var c in all)if(!ReferenceEquals(c,missing))a.Observe(c);
+            a.Capture(scope,handles);
+            return a;
+        }
+        var noSource=Missing(sources[4]);
+        var noSpawn=Missing(born[0]);
+        var iterator=queue[4].Coroutine;
+        const BindingFlags f=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
+        var display=iterator.GetType().GetField("<>8__1",f).GetValue(iterator);
+        var husk=display.GetType().GetField("husk",f);
+        var client=iterator.GetType().GetField("<client>5__2",f);
+        RoutineLease.Report Drain(ActorLeases a)=>RoutineLease.Drain(round,queue,
+            List("coroutinePass").Count,typeof(CoroutineManager),handles,scope,
+            x=>x.Coroutine,x=>null,CoroutineManager.StopCoroutines,x=>x.AbortRequested,
+            a.Released,a.Direct,a.Rejection);
+        void Deny(ActorLeases a) {
+            var r=Drain(a);
+            Require(r.refusal=="unknown iterator" && r.owners.Length==4 && r.stopped==0 &&
+                    queue.Count==7 && queue.All(h=>!h.AbortRequested) && calls==0);
+        }
+        foreach(var c in all)c.Removed=true;
+        Deny(noSource);
+        Deny(noSpawn);
+        born[0].Removed=false;
+        Deny(leases);
+        born[0].Removed=true;
+        sources[4].Removed=false;
+        Deny(leases);
+        sources[4].Removed=true;
+        sources[4].IsDead=false;
+        Deny(leases);
+        sources[4].IsDead=true;
+        owners[4].character=sources[5];
+        Deny(leases);
+        owners[4].character=sources[4];
+        husk.SetValue(display,born[1]);
+        Deny(leases);
+        husk.SetValue(display,born[0]);
+        client.SetValue(iterator,new object());
+        Deny(leases);
+        client.SetValue(iterator,null);
+        var current=iterator.GetType().GetField("<>2__current",f);
+        var wait=iterator.Current;
+        current.SetValue(iterator,new WaitForSeconds(5,false)); // equal duration, different yield
+        Deny(leases);
+        current.SetValue(iterator,wait);
+        var box=iterator.GetType().GetField("<>8__1",f);
+        var clone=typeof(object).GetMethod("MemberwiseClone",f).Invoke(display,null);
+        box.SetValue(iterator,clone); // equal fields, different closure
+        Deny(leases);
+        box.SetValue(iterator,display);
+        var yes=Drain(leases);
+        Require(yes.refusal=="" && yes.after==0 && yes.stopped==7 && calls==0);
+        CoroutineManager.Update(false,6);
+        Require(queue.Count==0 && calls==0);
+        Console.WriteLine(JsonSerializer.Serialize(new{round,husk=yes,bindings=leases.Links,calls}));
+        GC.KeepAlive(all);
+        return handles.Concat(Weak(owners)).Concat(Weak(all)).Append(new WeakReference(display)).ToArray();
+    }
+
     static void Main() {
         var witnesses=new List<WeakReference>();
         for(int i=0;i<2;i++) {
             witnesses.AddRange(Close(i));
             witnesses.AddRange(Mixed(i));
             witnesses.AddRange(LastTick(i));
+            witnesses.AddRange(Transformation(i));
             GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
             Require(!witnesses.Any(w=>w.IsAlive));
         }
