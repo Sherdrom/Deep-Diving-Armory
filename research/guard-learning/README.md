@@ -6,7 +6,7 @@
 
 [角色整网](CHARACTER.md)将自身状态、环境、线索和已收到的队友消息送入共享编码器，分别通过空间图和个人 GRU，再由 Actor 决定维持原任务还是改派。四个执行头在游戏允许时参与选点、预留、快行和环境交互。[首次原生对照](validation_modules/RESULT.md)和[按人重建的完整任务](intent_trajectory/README.md)记录了决定及后继。已验证的自主任务包括巡查和线索调查。
 
-[首批训练方案](intent_batch/PLAN.md)规定哪些时点可以探索，如何区分真实采纳与仅有建议，以及怎样把整局结果归给本人先前的决定。计划只训练 Actor 与 Critic 的最后读出。旧开发局保持只读，[地点记忆](intent_recall/READ.md)另作离线对照。本轮止于训练前，不签发或启动训练。
+[首批训练方案](intent_batch/PLAN.md)采用 4 个隔离进程各 25 局，统一由同一版本完成。只有整批 100 局全部签收、清场并独立复算后，才允许更新一次 Actor 与 Critic 的最后读出。候选单独保存。旧开发局保持只读，[地点记忆](intent_recall/READ.md)另作离线对照。[独立验收](validation_g3/README.md)与[研究交接](../HANDOFF.md)分别记录检查方法和实际进度。
 
 ## 六列选路基线的一次决策
 

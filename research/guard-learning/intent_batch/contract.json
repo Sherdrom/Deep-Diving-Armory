@@ -1,6 +1,6 @@
 {
   "schema": "dda.intent-first-batch/1",
-  "batch": "g3-first-001",
+  "batch": "g3-first-100-001",
   "graphModel": "2bec95e1b172dfed03bc45cfe7858a90d8e2e991ee47c984982516fa40942688",
   "modulesModel": "4acbf74c773db8e8d4ba714ff9591a1dda07e6ba5201a6d139002bdf060e76fd",
   "pointModel": "70de7da2d539fdbcc36a3c219bcb51de5e437bcfefec2bceb16e90f756b87a53",
@@ -8,11 +8,16 @@
   "baselineDraws": 0,
   "recall": "off",
   "roles": ["h0", "h1"],
-  "tags": ["a0", "a1", "b0", "b1"],
+  "tags": [
+    "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15", "a16", "a17", "a18", "a19", "a20", "a21", "a22", "a23", "a24",
+    "b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "b10", "b11", "b12", "b13", "b14", "b15", "b16", "b17", "b18", "b19", "b20", "b21", "b22", "b23", "b24",
+    "c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21", "c22", "c23", "c24",
+    "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9", "d10", "d11", "d12", "d13", "d14", "d15", "d16", "d17", "d18", "d19", "d20", "d21", "d22", "d23", "d24"
+  ],
   "seed": 27255,
   "mode": "active",
-  "processes": 2,
-  "gamesPerProcess": 2,
+  "processes": 4,
+  "gamesPerProcess": 25,
   "frameCap": 5400,
   "framesPerSecond": 60,
   "behavior": {
@@ -49,8 +54,8 @@
     "reward": "team_first_valid_endpoint_win_plus_one_else_minus_one",
     "discountPerSecond": 0.99,
     "seconds": "(terminal.frame-proposal.frame)/60",
-    "objective": "sum(-stop_gradient(R-V)*logProb+0.5*(V-R)^2)/8",
-    "denominator": 8,
+    "objective": "sum(-stop_gradient(R-V)*logProb+0.5*(V-R)^2)/200",
+    "denominator": 200,
     "rejectZeroSamples": true,
     "optimizer": "SGD",
     "momentum": 0,

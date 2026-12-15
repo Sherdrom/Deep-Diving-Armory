@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 
-PIN = "1b44721aadfff27581a8af87360ff60f06be220e404f2b4b69a34ee8dbc698a1"
+PIN = "90c14dab3f5652e36ab36c926d0fd7967cb146d2227f7dc96699383bb558a86a"
 ROOT = Path(__file__).resolve().parent
 
 
