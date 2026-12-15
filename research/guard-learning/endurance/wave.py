@@ -144,7 +144,7 @@ def main(args):
     elif len(args)==5 and args[0]=='pack':
         pack(Path(args[1]),args[2],args[3],Path(args[4]))
     else:
-        raise ValueError('pin | draft TAG FILE [20|10|5] | prepare EMPTY_ROOT FILE STUDY | '
+        raise ValueError('pin | draft TAG FILE [25|20|10|5] | prepare EMPTY_ROOT FILE STUDY | '
                          'inspect T REQUEST | verify T REQUEST APPROVAL | pack T REQUEST APPROVAL ZIP')
 
 

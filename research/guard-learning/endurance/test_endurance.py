@@ -7,6 +7,8 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -148,6 +150,106 @@ def transport(folder):
             app.archive_member(z,f,f.name)
 
 
+def pairing(root):
+    """Two fake launches in one interpreter. No grant, credential or executable on disk."""
+    for tier,expected in {
+        5:'91cf4c3791d03296bf2325321f345bacd910608c221d733bdf7e363ca2690f2a',
+        10:'64b456eb3e27fd8bd4309a9216100a28cd043797d8ae4d2b8a892f16dca85ef3',
+        20:'8e2ceb22e78148dccecfbc16ad403083a361d10a7fe1b4d96d6a1bd68529e684',
+    }.items():
+        need(app.digest(app.Case(tier).proj.lease.encode())==expected,'legacy lease drift')
+    lease=app.Case(25).gate
+    lease.REGISTRY=reg=root/'markers'
+    reg.mkdir(mode=0o700)
+    a,b=[root/k/('en'+k*12) for k in ('a','b')]
+    requests={}
+    records={}
+    for t,peer in ((a,b),(b,a)):
+        t.mkdir(parents=True,mode=0o700)
+        (reg/(t.name+'.json')).touch(mode=0o600)  # presence marker only
+        v=dict(root=str(t),study='invalid-fixture',fork=None,table={})
+        requests[t]=v,key(v),key(t.name)
+        records[t]=dict(schema='endurance-pair/1',run=t.name,request=key(v),approval=key(t.name),
+                        peer=peer.name,quad='c'*64)
+    reject=orig.rejected
+    f=reg/'inert'
+    f.touch(mode=0o600)
+    need(lease.pair_bytes(f)==b'','regular file')
+    with patch.object(os,'getuid',return_value=os.getuid()+1),reject('unsafe pair'):lease.pair_bytes(f)
+    f.chmod(0o640)
+    with reject('unsafe pair'):lease.pair_bytes(f)
+    f.chmod(0o600)
+    link=reg/'link'
+    link.symlink_to(f)
+    with reject('unsafe pair'):lease.pair_bytes(link)
+    link.unlink()
+    os.link(f,link)
+    with reject('unsafe pair'):lease.pair_bytes(f)
+    link.unlink()
+    with reject('unsafe pair'):lease.pair_bytes(reg)
+    with reject('missing or unreadable'):lease.check_pair(a,*requests[a][1:])
+
+    def check(raw):
+        with patch.object(lease,'pair_bytes',return_value=raw):
+            lease.check_pair(a,*requests[a][1:])
+    good=lease.encode(records[a])
+    for changes in (dict(run=b.name),dict(peer=a.name),dict(peer='EN'+'a'*12),dict(peer=None),
+                    dict(peer='en123'),dict(request='0'*64),dict(approval='f'*64),dict(quad='C'*64),
+                    dict(quad='c'*63),dict(extra=True),dict(schema='endurance-approval/1')):
+        with reject('pair binding'):check(lease.encode(dict(records[a],**changes)))
+    for raw in (good.rstrip(),b' '+good,good[:-2]+b',"quad":"'+b'c'*64+b'"}\n'):
+        with reject('pair binding'):check(raw)
+    check(good)
+    for changes in (dict(peer='en'+'d'*12),dict(quad='d'*64)):
+        with reject('pair changed'):check(lease.encode(dict(records[a],**changes)))
+
+    # Exercise production external(), launch(), Lease.check() and non-replacing save().
+    # Stand in for the separately tested grant and machine preflight only.
+    def fake_read(path,pin=None):
+        if path.parent==reg and path.stem in (a.name,b.name):
+            need(pin==key(path.stem),'marker digest')
+            return dict(expires=2**32)
+        return read(path,pin)
+    def launch(t):
+        lease.launch(t,*requests[t],None,time.clock_gettime(time.CLOCK_MONOTONIC))
+    started=[]
+    def fake_wave(t,v,pin,base,begin):
+        started.append(t)
+        need((t/'dispatcher.lock').is_file() and read(lease.spent(t))==read(t/'claim.json'),'atomic fences')
+        try:
+            with lease.exclusive(t):
+                raise AssertionError('recursive group lock')
+        except BlockingIOError:
+            pass
+        if t==a:launch(b)  # both group locks while the outer registry lock is held
+        save(t/'window.json',dict(fixture=True))
+    with patch.dict(sys.modules,waves=SimpleNamespace(launch=fake_wave)), \
+         patch.object(lease,'read',fake_read),patch.object(lease,'check_grant') as grant, \
+         patch.object(lease,'preflight') as preflight:
+        with reject('missing or unreadable'):launch(a)
+        need(not started and not preflight.called and not lease.spent(a).exists(),'unpaired admission')
+        tokens={reg/(t.name+'.quad.json'):lease.encode(r) for t,r in records.items()}
+        with patch.object(lease,'pair_bytes',side_effect=tokens.__getitem__),lease.exclusive(reg):
+            launch(a)
+            need(started==[a,b] and preflight.call_count==2 and grant.call_count==7,'group isolation')
+            for t in (a,b):
+                v,pin,approval=requests[t]
+                state=SimpleNamespace(t=t,v=v,pin=pin,approval=approval,claim=read(t/'claim.json'))
+                lease.Lease.check(state)
+                for flag in (t/'revoked',reg/(t.name+'.revoked')):
+                    flag.touch()
+                    with reject('absent or revoked'):lease.Lease.check(state)
+                    flag.unlink()
+                try:
+                    launch(t)
+                except FileExistsError:
+                    pass
+                else:
+                    raise AssertionError('duplicate spent')
+            need(started==[a,b] and lease.spent(a)!=lease.spent(b),'repeated launch')
+    print('PASS paired authority checks, concurrent group locks, revocation and replay rejection')
+
+
 def exercise(t,pin,dot,env,n):
     p=TIERS[n][0]
     fault=adapt(orig.fault_cases,n,('Wave(keys,4)',f'Wave(keys,{n})'),('w.collect())==8',f'w.collect())=={2*n}'))
@@ -166,6 +268,7 @@ def exercise(t,pin,dot,env,n):
     script=relocated.parent/'verify.py'"""),
                   app=SimpleNamespace(verify=SimpleNamespace(checked=app.checked),PYTHON=old.PYTHON))
     load=adapt(orig.load,n,("LIMITS['cap']==4",f"LIMITS['cap']=={n}"),
+               ('hard=580.',f'hard={p-47}.'),  # live watchdog cutoff, not the old four-pair fixture
                ("    review_long.check_cold_join(t)", """    review_long.check_cold_join(t)
     import cold,itertools
     for host in hosts: save(host.p/'manifest.json',dict(pid=host.pid))
@@ -207,6 +310,9 @@ def exercise(t,pin,dot,env,n):
          limits['process']==p and limits['total']==TIERS[n][1] and limits['watch']==p-35 and
          limits['combinedSamples']==2*limits['perPidSamples'] and
          limits['perPidSamples']>p/.15+3*n and v['officialUpdates']==0,'caps')
+    if n==25:
+        need(TIERS[n]==TIERS[20] and limits['perPidSamples']==12232 and
+             limits['combinedSamples']==24464 and hasattr(lease,'check_pair'),'quad tier')
     need(wavecheck.LIMITS['total']==TIERS[n][1] and wavecheck.LIMITS['watch']==p-35 and
          wavecheck.LIMITS['one']==1610612736 and wavecheck.LIMITS['rss']==2684354560 and
          wavecheck.LIMITS['heap']==536870912 and wavecheck.LIMITS['disk']==12884901888 and
@@ -248,6 +354,9 @@ def single(n):
     w=Path('/private/tmp')/('dda-resident.'+secrets.token_hex(4))
     w.mkdir(mode=0o700)
     try:
+        if n==25:
+            with tempfile.TemporaryDirectory(dir=w) as tmp:
+                pairing(Path(tmp))
         t,pin=fixture(w,case)
         _,dot,env=compile_project(w,t,n)
         print('PASS static projected entry',sha(w/'NeverRun.dll'),flush=True)
@@ -264,8 +373,8 @@ if __name__=='__main__':
     elif len(sys.argv)==2:
         single(int(sys.argv[1]))
     else:
-        for bad in (True,0,4,8,19,21,40,20.0):
+        for bad in (True,0,4,8,19,21,24,26,40,20.0,25.0):
             with orig.rejected('allowed capacity'):app.Case(bad)
-        for tier in (20,10,5):
+        for tier in (25,20,10,5):
             subprocess.run([*old.PYTHON,Path(__file__).resolve(),str(tier)],check=True,timeout=210)
         print('PASS offline only',app.key(app.SOURCE))

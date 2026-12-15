@@ -44,9 +44,53 @@ TIERS = {
     10: (900,1350,'40f3c577b863768cb021712cf6fb85660a9b70f0e1832e279157fcbec04f9479'),
     20: (1500,2100,'897d473c47dff4af1b19d11ab8977136454f5622da7cd8e8a3bfab05b8a03eab'),
 }
+TIERS[25] = TIERS[20]
 NORMAL = '7f8584d9f816a880dd8d8201d115e32560ceb6307a91951b381251292c5ee335'
 HOST_SOURCE = 'c3b0716fa784520cbcf7c012977b0af359d56715a16829065b7e936da83acd3e'
 GRANT = 'endurance-approval/1'
+
+# Installed only in the 25-pair lease. The outer coordinator checks the two-way
+# relation and owns the registry lock. One sealed launcher owns one private root.
+PAIR_CHECK = '''
+_pairs = {}
+
+
+def pair_bytes(path):
+    import stat
+    def identity(st):
+        require(stat.S_ISREG(st.st_mode) and stat.S_IMODE(st.st_mode)==0o600
+                and st.st_uid==os.getuid() and st.st_nlink==1, 'unsafe pair file')
+        return st.st_dev, st.st_ino, st.st_mtime_ns, st.st_ctime_ns
+
+    try:
+        before = identity(path.lstat())
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as f:
+            require(identity(os.fstat(fd))==before, 'replaced pair file')
+            raw = f.read(1025)
+            require(len(raw)<=1024 and identity(os.fstat(fd))==before==identity(path.lstat()),
+                    'changed pair file')
+    except OSError as exc:
+        raise ValueError('missing or unreadable pair file') from exc
+    return raw
+
+
+def check_pair(t, pin, approval):
+    import json
+    raw = pair_bytes(REGISTRY/(t.name+'.quad.json'))
+    pair = json.loads(raw)
+    require(type(pair) is dict, 'pair record')
+    peer, quad = pair.get('peer'), pair.get('quad')
+    require(re.fullmatch('en[0-9a-f]{12}', t.name) and type(peer) is str and
+            re.fullmatch('en[0-9a-f]{12}', peer) and peer!=t.name and
+            type(quad) is str and re.fullmatch('[0-9a-f]{64}', quad) and
+            raw==encode(dict(schema='endurance-pair/1', run=t.name, request=pin,
+                             approval=approval, peer=peer, quad=quad)), 'pair binding')
+    seal = digest(raw)
+    require(_pairs.setdefault(t.name, seal)==seal, 'pair changed during run')
+
+
+'''
 
 
 def edits(text,*changes):
@@ -93,7 +137,7 @@ def verifier():
 
 class Projection:
     def __init__(self, cap):
-        need(type(cap) is int and cap in TIERS,'allowed capacity: 20, 10 or 5')
+        need(type(cap) is int and cap in TIERS,'allowed capacity: 25, 20, 10 or 5')
         self.cap = cap
         p,total,self.host = TIERS[cap]
         self.process, self.total = p,total
@@ -113,7 +157,7 @@ class Projection:
 
     def gate_source(self):
         n = self.cap
-        return edits((OLD/'gate.py').read_text(),
+        source = edits((OLD/'gate.py').read_text(),
             ('dda-long-wave-approvals','dda-endurance-approvals'),
             ("'isolated-long-wave'",repr(SCOPE)),("'long-wave/1'",repr(SCHEMA)),
             ("'long-wave/1/'","'endurance/1/'"),("'lw[0-9a-f]", "'en[0-9a-f]"),
@@ -142,6 +186,12 @@ class Projection:
 
 
 def check_grant"""))
+        if n == 25:
+            source = edits(source,
+                ('def external(t, v, pin, approval):', PAIR_CHECK+'def external(t, v, pin, approval):'),
+                ('    return grant', '    check_pair(t, pin, approval)\n    return grant'),
+                ('with exclusive(REGISTRY):', 'with exclusive(t):'))
+        return source
 
     def plans(self,d,t,domain):
         build = derive(old.proj.plans, [
