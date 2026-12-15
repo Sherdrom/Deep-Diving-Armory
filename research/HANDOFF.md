@@ -2,6 +2,12 @@
 
 **长期目标**是建立一套能够自主训练、自主对抗、自主评估和持续进化的 AI 系统。阶段复盘看系统能否自动生成对局、训练新版本、对固定及历史对手独立评估，并依据结果晋级或回退。五人哨站和 90 秒追猎仍须分别通过下文的独立实服验收。
 
+**本机隔离开发验证授权（2026-12-15）。** 用户对本批及以后同类验证已明确同意。评审可在离线审查通过后独立裁决，每批至多两个本机隔离游戏进程、共四局纯 AI 开发对照，可占用 CPU、内存并写研究记录，结束即关闭。每批重新冻结来源、范围和判据，签发全新一次性许可，旧计划和凭据不得复用。禁公网、真人、客户端、正式运行、部署、改正式模组或存档、改训练权重和游标。保留隔离、资源监护、首终局、逐局清场和进程退出证据。首错即停，不重试、不补局、不扩批。
+
+**G2 四个执行模块通过独立离线复核。** [设计](guard-learning/intent_modules/DESIGN.md) `a517b35a`、[合成训练与整网回归](guard-learning/intent_modules/TRAINING.md) `6f38dd0e`、[工程](guard-learning/intent_modules/ENGINEERING.md) `6064dff4`、[独立复算](guard-learning/validation_modules/README.md) `a1d332af`。G2 `4acbf74c…` 绑定 G1 第二版 `2bec95e1…`。40 组场景各八种模式，旁观与全关不改变基准流。全开 102 次决策、48 次绑定、47 个任务、277 个专项分数。独立读者按原始记录重建四头决定及后继，另拒绝 22 个同步篡改样例。严格合成集同末观察 2/160 改目标，同目标的协作机会 1/54 改建议。无原生成绩、强弱或晋级结论。[联合预案](guard-learning/validation_graph/PLAN.md) 采用已见的 27255、27262，进程 a 先旁观后执行，b 先执行后旁观。两侧均固定 G1 主动、原空间主动、resume 和第 219 步父版零抽数。
+
+**长期复核包。** `ResearchArchives/intent-modules-g2-20261215-4acbf74c.zip` SHA-256 `9f6ef66616d708c762465b2602786e8015491393237bc57365f894d52644e3b4`，含两版来源清单、工程原包、编译清单和双读者收据。`ResearchArchives/intent-modules-synthetic-20261215-4acbf74c.zip` SHA-256 `43a8f5a615295fc618deea5907dab3ab2f4d6860c4ead424dc277bacb47208e1`，含合成训练原包、补充记忆用例和独立结果。复核入口见上方独立复算文档。
+
 **G1 统一任务决策（2026-12-15）已通过独立离线复核。** [设计](guard-learning/intent_graph/DESIGN.md) `644bb7a6`、[工程](guard-learning/intent_graph/ENGINEERING.md) `c5471e6d`、[合成训练](guard-learning/intent_graph/TRAINING.md) `c267edba`、[独立验证](guard-learning/validation_graph/README.md) `2812ec39`。仅用第二版 `2bec95e1…`，共 62,482 个参数，图与个人 GRU 并行。64 对合成前史在相同末拍观察与任务下有 1 对改变选择，前史可影响动作，未证明实际收益。20 组无引擎夹具中主动和旁观各 73 次前向，主动 44 次保持、29 次绑定（含 1 次空域），父版零抽数，11 次听声中 6 次保留导航。旧八局仅作接口回放。没有新增原生局、部署、晋级或实服验收。
 
 **复测与下一步。** 长期库 `ResearchArchives/intent-graph-g1-20261215-2bec95e1-r2.zip`，SHA-256 `8e5572a5a8497b82d49504b836dc6c31ba96605c813f3252021ab3145642a731`，使用上方独立验证入口。r2 仅同步验证脚本末尾空行及清单，原两包与独立收据 `3e635ea7…` 未变。[G1 与 G2 合体验证预案](guard-learning/validation_graph/PLAN.md)待两侧全部冻结和独立复核，未发许可。两边 G1 主动，G2 旁观与执行交叉，优先核对任务实际执行、本人收到的反馈与下一次决策。生产端仅装工程 GraphBinding，验证夹具 GraphReceiver 不并装。不单开 G1 选舱局，不复用旧凭据。
