@@ -68,3 +68,17 @@ python3 -I -B -S validation_g3/review_step.py "$ZIP" "$REVIEW_SHA" "$UPDATE_APPR
 | `g3-100-control-20261216-bad4b14c.zip` | `bad4b14c1e198edc7dd5fb65ac45cb35e1714ced833c64fdd8ae7756be840455` |
 
 第二份解到空目录后执行 `shasum -a 256 -c SHA256SUMS`。原异常、导入路径比对与最终结果分别见 `control/pack.log`、`control/diagnosis.txt`、`control/dispatch.log`。程序摘录仅用于核对。
+
+## 采样后是否实际发出移动请求
+
+[执行检查](sampled_execution.py)固定读取首批原始 ZIP。它按局、席、角色与提案事件关联采样、采纳和返回，再按任务与执行号找整段 `seek` 和 `end`，最后逐票对照 `runtime.jsonl` 的 `actions`。该诊断只解释本批已经采纳的决定，不改训练输入、回报、分母或梯度。
+
+```sh
+set -eo pipefail
+ZIP="$HOME/Library/Application Support/Deep-Diving-Armory/ResearchArchives/patrol-g3-ig390c14dab3f56.zip"
+python3 -I -B -S validation_g3/sampled_execution.py "$ZIP" | cmp - validation_g3/sampled_execution.json
+```
+
+3,482 次抽样中，231 次保持，3,251 次提交新任务。2,572 个新任务至少发过一次移动请求，尚不能由此推断移动距离或抵达。余下 679 个没有发出请求，两个来源都记录了其中 659 个在同帧因 `safety` 结束，另 19 个在后续帧因 `policy_change` 结束，1 个因 `reassigned` 结束。
+
+659 次同帧结束集中于 14 局。单在 c12 的 h1（角色 6946）就有 231 次。查看 ZIP 的 `evidence/run/output/c/capture/`，第 1611 至 1719 帧连续 109 次选择目标 40。执行号 83 的提案、提交、返回、结束在 `graph12.jsonl` 第 4207、4210、4211、4212 行，对应 `runtime.jsonl` 第 234659 行。执行号 191 的对应行是 5146、5149、5150、5151 和 235767。该段每张票都没有发送帧且请求数为零。下一轮应在制定训练规则时区分任务被采纳与有机会执行，并保留原生安全优先权。
