@@ -78,6 +78,7 @@ public sealed class Plugin : IBarotraumaPlugin
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::KillNotification.KillNotificationHud.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(DeepSlotExpanded.DeepSlotExpandedPlugin.UpdateClient);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerUI.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerServer.Update);
         hooks.RegisterHook<PluginHandleEscapeKeyDelegate>(RecyclerMerchant.RecyclerUI.HandleEscape);
@@ -147,6 +148,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ConditionTransfer.ConditionTransferRules.Warm();
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
         DeepArmor.DeepArmorRules.Warm();
+        DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SpinningBarrels.SpinningBarrels.Warm();
@@ -195,6 +197,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ConditionTransfer.ConditionTransferPatch.OnRoundStarted();
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
         DeepArmor.DeepArmorRules.Warm(contentFinal: true);
+        DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SpinningBarrels.SpinningBarrels.Warm();

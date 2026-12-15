@@ -145,7 +145,7 @@ end
 -- ==================== 客户端（UI/音效/本地渲染表现） ====================
 if CLIENT or not Game.IsMultiplayer then
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/KillNotification.lua")--击杀通知(已转为C#插件,美化战术击杀播报+武器图标/爆头/连杀/联机权威同步)
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DdaRefreshUI.lua")--额外插槽UI（大肥鱼科技）(脚本内部自带客户端守卫)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DdaRefreshUI.lua")--额外插槽UI刷新(已整合进C#插件DeepSlotExpandedPlugin.UpdateClient,零Lua每帧开销)
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadsetFootstepAmplifier.lua")--耳机声音放大(已转为C#插件,由物品XML footstepvolumemult/footsteprangemult/selffootstepvolumemult/footstepdoorpenetration驱动)
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/SpinningBarrels.lua")--手持加特林旋转枪管(已转为C#原生IDrawableComponent组件,由物品XML <SpinningBarrels>驱动)
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DeepHitmarker.lua")--命中反馈(已重写为C#插件DeepHitmarker:精准准星锚定+SDF抗锯齿战术图标+VCE直连+联机权威击杀与护甲格挡同步)
