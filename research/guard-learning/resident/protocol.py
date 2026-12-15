@@ -66,11 +66,14 @@ def inspect_round(ev,idx,record):
     need(all(x['total']>=3 for x in a if x['kind']=='characters'),'character probes')
     callbacks=one('retired_callbacks')
     sizes={x['kind']:x['total'] for x in a if x['round']==idx}
-    check_callbacks(callbacks,idx,sizes,end['pending']['coroutines'],one('retention')['proof']['instances'])
+    loaded,=[e for e in ev if e['kind']=='loaded']
+    limit=check_tracking(end.get('tracking'),idx,sizes,loaded['worlds'],endpoint['worlds'],
+                         one('before_clear')['counts']['items'])
+    # Only the leading item slots of the merged map cohort may own a callback.
+    check_callbacks(callbacks,idx,dict(sizes,map=limit),end['pending']['coroutines'],one('retention')['proof']['instances'])
     record['deferred']=callbacks
     queue=one('unloaded')['conditions']
     size=one('scratch')['Item.itemsWithPendingConditionUpdates']
-    limit,=[x['total'] for x in a if x['round']==idx and x['kind']=='map']
     ids=queue['slots']
     need(type(size) is int and size==queue['before']==queue['removed']==len(ids)==len(set(ids)) and
          all(type(j) is int and 0<=j<limit for j in ids) and queue['round']==idx and
@@ -116,6 +119,15 @@ def diagnoses(ev,build,test,base):
     return out
 
 
+def check_tracking(d,idx,sizes,start,end,active):
+    need(isinstance(d,dict) and set(d)=={'round','start','pumps','items','births','components'}
+         and all(type(x) is int for x in d.values()) and d['round']==idx and d['start']==start
+         and d['pumps']==end-start>0 and d['components']==sizes['components']
+         and 0<=d['births']<=d['items']<=sizes['map'] and 0<active<=d['items']-d['births'],
+         'item watch coverage')
+    return d['items']
+
+
 def check_callbacks(d,idx,sizes,pending,instances):
     engine,=[m for m in instances if m['live'] and 'Barotrauma.GameMain' in m['active']]
     need(set(d)=={'round','before','pending','pass','owners','stopped','after','refusal'}
@@ -123,10 +135,12 @@ def check_callbacks(d,idx,sizes,pending,instances):
          and d['pass']==d['after']==0 and d['pending']==pending==d['stopped']==len(d['owners'])
          and 0<=pending<=d['before'],'coroutine boundary')
     seen=set()
+    owners={}
     for row in d['owners']:
         need(set(row)=={'handle','component','item','module','method'} and
              row['module']==engine['mvid'] and 0x06000000<row['method']<0x07000000 and
              row['handle'] not in seen and all(type(row[k]) is int and 0<=row[k]<sizes[group]
-             for k,group in [('handle','coroutines'),('component','components'),('item','map')]),
+             for k,group in [('handle','coroutines'),('component','components'),('item','map')])
+             and owners.setdefault(row['component'],row['item'])==row['item'],
              'coroutine identity')
         seen.add(row['handle'])

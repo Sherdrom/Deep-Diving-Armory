@@ -34,8 +34,8 @@ def managed(d,t,trust):
     def cleanup(s):
         a=s.index('        Rules.EndGame();')
         b=s.index('        roster=originalHumans=null;',a)
-        s=s[:a]+'''        WatchRound(index,port);
-        Retire(hunter,subs);
+        s=s[:a]+'''        var witnesses=WatchRound(index,port);
+        Retire(hunter,subs,witnesses);
 '''+s[b:]
         s=once(s,'        Play(job);',"""        var vm=Paths.OpenScript(index,Emit);
         Cohorts.Add((index,"scripts",new[]{vm}));
@@ -59,6 +59,10 @@ def managed(d,t,trust):
     change('Paths.cs',lambda s:once(s,'var f=Lookup(r);','var f=Reopen(r);'))
     change('Entry.cs',lambda s:once(s,'new {kind,game,pid=Environment.ProcessId,wall=Now,',
         'new {kind,game,pid=Environment.ProcessId,mono=NativeClock.Now(),wall=Now,'))
+    change('Entry.cs',lambda s:once(s,'        Command("enablecheats");',
+        '        BeginItems();\n        Command("enablecheats");'))
+    change('Entry.cs',lambda s:once(s,'        foreach(var hook in post) hook(Dt);',
+        '        foreach(var hook in post) hook(Dt);\n        if(world) WatchItems();'))
     return out
 
 

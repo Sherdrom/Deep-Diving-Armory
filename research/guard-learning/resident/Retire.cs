@@ -7,39 +7,70 @@ using System.Runtime.CompilerServices;
 using Barotrauma;
 using Barotrauma.Networking;
 
-// One initialized native engine. No engine assembly is rewritten. All of this runs
-// after the first terminal sample, before any subsequent job can be acknowledged.
+// Only weak identity sampling runs during play. Retirement starts after the first
+// terminal sample and finishes before any subsequent job can be acknowledged.
 static partial class Probe
 {
     internal static readonly List<(int round, string kind, WeakReference[] refs)> Cohorts=new();
+    static RoundItems itemWatch;
+
+    static void BeginItems() {
+        Need(itemWatch==null && Old.Count%6==0,"previous item watch");
+        itemWatch=new RoundItems(Old.Count/6,worlds,GameMain.GameSession,Entity.Spawner);
+        WatchItems();
+    }
+
+    // Sample before staging and after each complete world pump. No event handler
+    // registration or changes to the engine's update order.
+    static void WatchItems() {
+        itemWatch.Frame(worlds,GameMain.GameSession,Entity.Spawner);
+        ObserveItems();
+    }
+
+    static void ObserveItems() {
+        foreach(var item in Item.ItemList)
+            itemWatch.Observe(item,item.Components,static c=>c.Item);
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static void WatchRound(int index, Resident manager) {
+    static RoundItems.Snapshot WatchRound(int index, Resident manager) {
         void Watch(string kind, IEnumerable objects) {
             var items=objects.Cast<object>().Where(x=>x!=null).Distinct(ReferenceEqualityComparer.Instance);
             Cohorts.Add((index,kind,items.Select(x=>new WeakReference(x)).ToArray()));
         }
         Paths.BeginOwners();
-        Watch("components",Item.ItemList.SelectMany(x=>x.Components));
+        ObserveItems();
+        // EndGame clears this per-round native log. Read it once, before teardown.
+        foreach(var e in Rules.EntityEventManager.UniqueEvents)
+            if(e.Data is EntitySpawner.SpawnEntity birth && birth.Entity is Item item)
+                itemWatch.Birth(e.Entity,item,item.Components,static c=>c.Item);
+        var scope=itemWatch.Seal(index,worlds,GameMain.GameSession,Entity.Spawner,MapEntity.MapEntityList);
+        itemWatch=null;
+        Cohorts.Add((index,"components",scope.Components));
         Watch("level",new object[]{Level.Loaded});
         Watch("bodies",GameMain.World.BodyList);
-        Watch("map",MapEntity.MapEntityList);
+        Cohorts.Add((index,"map",scope.Map));
         Watch("submarines",Submarine.Loaded);
         Watch("characters",Character.CharacterList.Concat(roster));
         Watch("ai",roster.Select(c=>c.AIController));
         Watch("bridge",new object[]{manager,life});
         Watch("managers",new object[]{GameMain.GameSession.GameMode,Rules.TraitorManager,Entity.Spawner});
-        Watch("coroutines",Coroutines);
+        var queue=Coroutines;
+        lock(queue)Watch("coroutines",queue);
+        return scope;
     }
 
     // Snapshot handles by reference before EndGame. Unknown work stays untouched and blocks reuse.
-    static void RetireCallbacks() {
+    static void RetireCallbacks(RoundItems.Snapshot scope) {
         var handles=Cohorts.Last(x=>x.kind=="coroutines");
         WeakReference[] SameRound(string k)=>Cohorts.Single(x=>x.round==handles.round && x.kind==k).refs;
         var queue=(List<CoroutineHandle>)Coroutines;
         var pass=(List<CoroutineHandle>)Field(typeof(CoroutineManager),"coroutinePass");
-        var report=RoutineLease.Drain(handles.round,queue,pass.Count,typeof(CoroutineManager),handles.refs,
-            SameRound("components"),SameRound("map"),h=>h.Coroutine,
+        Need(ReferenceEquals(scope.Components,SameRound("components")) &&
+             ReferenceEquals(scope.Map,SameRound("map")),"foreign callback witnesses");
+        RoutineLease.Report report;
+        lock(queue)report=RoutineLease.Drain(handles.round,queue,pass.Count,typeof(CoroutineManager),handles.refs,
+            scope,h=>h.Coroutine,
             target=>target is Barotrauma.Items.Components.ItemComponent component && component.Item is {Removed:true}
                     ? component.Item : null,CoroutineManager.StopCoroutines,h=>h.AbortRequested);
         Emit("retired_callbacks",report);
@@ -60,13 +91,14 @@ static partial class Probe
 
     // A late change can enter the server queue after the last MapEntity update.
     // The native removed-item branch does not send or advance any active state.
-    static object DrainRemovedItems() {
+    static object DrainRemovedItems(RoundItems.Snapshot scope) {
         var pending=(List<Item>)Field(typeof(Item),"itemsWithPendingConditionUpdates");
         var tracked=Cohorts.Last(x=>x.kind=="map");
+        Need(tracked.round==scope.Round && ReferenceEquals(tracked.refs,scope.Map),"condition witnesses");
         var slots=new List<int>();
         foreach(var item in pending) {
             int slot=Array.FindIndex(tracked.refs,w=>ReferenceEquals(w.Target,item));
-            Need(item!=null && item.Removed && slot>=0 && !slots.Contains(slot),"unowned condition update");
+            Need(item!=null && item.Removed && slot>=0 && slot<scope.Items && !slots.Contains(slot),"unowned condition update");
             slots.Add(slot);
         }
         Need(GameMain.NetworkMember==Rules && !Rules.GameStarted && Entity.EntityCount==0 &&
@@ -77,7 +109,7 @@ static partial class Probe
         return new {tracked.round,before,slots,removed=slots.Count,after=pending.Count};
     }
 
-    static void Retire(Type hunter,Submarine[] subs) {
+    static void Retire(Type hunter,Submarine[] subs,RoundItems.Snapshot scope) {
         var session=GameMain.GameSession;
         var oldWorld=GameMain.World;
         var spawner=Entity.Spawner;
@@ -100,9 +132,11 @@ static partial class Probe
              (Entity.Spawner==null || ReferenceEquals(spawner,Entity.Spawner)), "unowned shutdown");
         // GameServer.EndGame clears before Submarine.Unload. Removing entities can enqueue more.
         Emit("native_end",new {pending,held,owned,stale,
+             tracking=new {round=scope.Round,start=scope.Start,pumps=scope.Pumps,items=scope.Items,
+                           births=scope.Births,components=scope.Components.Length},
              target=held && ReferenceEquals(Old[^6].Target,GameMain.GameSession),
              world=ReferenceEquals(Old[^5].Target,oldWorld)});
-        RetireCallbacks();
+        RetireCallbacks(scope);
         manager.Clear();
         if(stale)typeof(GameServer).GetField("traitorManager",Flags).SetValue(Rules,null);
         if(held)GameMain.GameSession=null;
@@ -116,7 +150,7 @@ static partial class Probe
         bool picked=fixture!=null && fixture.Body!=null && worldBodies.Contains(fixture.Body);
         if(picked) lastPick.SetValue(null,null);
         DropScratch();
-        var conditions=DrainRemovedItems();
+        var conditions=DrainRemovedItems(scope);
         var borders=(HashSet<Submarine>)Field(typeof(Submarine),"checkSubmarineBorders");
         int borderCount=borders.RemoveWhere(s=>s.Removed && subs.Any(x=>ReferenceEquals(x,s)));
         var upgraded=(HashSet<Submarine>)Field(Engine.GetType("Barotrauma.UpgradeManager",true),"upgradedSubs");
