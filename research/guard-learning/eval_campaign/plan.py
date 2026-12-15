@@ -13,7 +13,7 @@ import score
 
 s = native.spec
 need, eq, key = s.need, s.exact, s.key
-SOURCE = 'ea640918924aa361e199b8a33a5112cc6a1854161fee56511fab99a7fbd0c10b'
+SOURCE = 'dad32efbf6744bee912c07e4cc9e8188be31284036460dc7ff630e30f835d405'
 BUILD = '0fc717482d4bf7c59f3293f77c39baf15b4a61d8d4e1e259474fab36422d108d'
 PROFILE = '0f3f5d5477f04f9f4ec5876ab014ce172902ad7eb58a96d962b6db834291b1fa'
 CONTRASTS = {'n': 'L/N', 'l': 'L/L', 'f': 'L/follow'}

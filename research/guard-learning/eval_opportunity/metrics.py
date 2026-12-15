@@ -6,8 +6,8 @@ from trusted import sc, head, spec, equal, need, sha, unpack
 
 SEATS = sc.SEATS
 TAIL = 600
-VERSIONS = ('s95', 'terminal', 'base')
-COMPARISONS = (('s95', 'terminal'), ('base', 'terminal'), ('base', 's95'))
+VERSIONS = ('parent', 'terminal', 'base')
+COMPARISONS = (('parent', 'terminal'), ('base', 'terminal'), ('base', 'parent'))
 
 
 def mean(values):
@@ -41,7 +41,7 @@ def dispatch(rows, mask, draw, models):
     probabilities, indices = {}, {}
     for name in VERSIONS:
         if name == 'base':
-            scores = [head.linear(models['s95']['base'], x) for x in rows]
+            scores = [head.linear(models['parent']['base'], x) for x in rows]
             best = max((i for i,m in enumerate(mask) if m), key=scores.__getitem__)
             z = [exp(y-scores[best]) if m else 0. for y,m in zip(scores,mask)]
             total = fsum(z)
@@ -186,7 +186,7 @@ def follow(ev,ids,counts):
     return dict(seats=seats,observed=sum(got))
 
 
-def extract(g,ev,raw,record,packet):
+def extract(g,ev,raw,record,packet,*,endpoints=None):
     """Use only after the pinned review lane and all raw/receipt joins succeeded."""
     dead = sc.adjudicate(g)
     T = g['at90']['ticks']
@@ -214,9 +214,10 @@ def extract(g,ev,raw,record,packet):
                requests=[dict(k=len(q['rows']),**{k:q[k] for k in
                          ('seat','seq','frame','call','index','counter','runtimeLine','binding')}) for q in reqs])
     if role=='L':
-        need(packet['step'] in (95,145) and packet['game']==g['game']
+        need(endpoints and len(endpoints)==2 and endpoints[0]<endpoints[1]
+             and packet['step'] in endpoints and packet['game']==g['game']
              and packet['domain']=='native-eval/1/'+g['game'],'wrong L stream')
-        out.update(behavior='s95' if packet['step']==95 else 'terminal',_multi=[q for q in reqs if len(q['rows'])>1])
+        out.update(behavior='parent' if packet['step']==endpoints[0] else 'terminal',_multi=[q for q in reqs if len(q['rows'])>1])
     return out
 
 

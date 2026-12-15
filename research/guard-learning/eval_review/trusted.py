@@ -7,9 +7,9 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-CODE = 'ea640918924aa361e199b8a33a5112cc6a1854161fee56511fab99a7fbd0c10b'
+CODE = 'dad32efbf6744bee912c07e4cc9e8188be31284036460dc7ff630e30f835d405'
 READER = '92fd73bd049a20e261b66731be42edefc6e63df67d38967ca9097cf0819fac31'
-SPEC = 'c60d3d6f22e8a94cfd9dac626fe37e23c39647ea67b94081751b4cf16caa6026'
+SPEC = 'b7ebd85c195b6b05924bf5a818def6a99315ed2be02c39c5517bcda3511c920e'
 DDA = 'LocalMods/Deep-Diving-Armory/bin/Mac/Server/Deep-Diving-ArmoryServer.dll'
 BUILD = '0fc717482d4bf7c59f3293f77c39baf15b4a61d8d4e1e259474fab36422d108d'
 PROFILE = '0f3f5d5477f04f9f4ec5876ab014ce172902ad7eb58a96d962b6db834291b1fa'

@@ -20,8 +20,11 @@ def model(step):
     return dict(schema=head.SCHEMA,base=[1,0,0,4,1,.5],step=step,parent=key('test'),theta=params)
 
 
+HISTORICAL='b8762ddb9ccc734f99c1b5c46899ae78e6fc0f8f58a174ff5e7f78c3e1282a35'
+
+
 def campaign():
-    design = sc.read(a.ROOT/'eval_campaign/wk15.json',a.DESIGN)
+    design = sc.read(a.ROOT/'eval_campaign/wk15.json',HISTORICAL)
     chain = [dict(step=i,model=key(model(i)),state=key(['cp',i]),receipt=key(['r',i]),
                   pin=key(['pin',i]),file='handwritten') for i in range(95,146,2)]
     chain[0].update(design['parent'])
@@ -96,11 +99,11 @@ def hand(role):
 class Checks(unittest.TestCase):
     def test_design_and_orientations(self):
         docs = campaign()
-        self.assertEqual(a.check_plan(docs),{n:key(model(n)) for n in (95,145)})
+        self.assertEqual(a.check_plan(docs,HISTORICAL),{n:key(model(n)) for n in (95,145)})
         e = docs['wk15l12.json']
         e['lanes']['a'],e['lanes']['b'] = e['lanes']['b'],e['lanes']['a']
         with self.assertRaisesRegex(ValueError,'orientation'):
-            a.check_plan(docs)
+            a.check_plan(docs,HISTORICAL)
 
     def test_wrong_model_or_step(self):
         packet = hand('L')[-1]
@@ -113,10 +116,10 @@ class Checks(unittest.TestCase):
     def test_partial_campaign(self):
         good = dict(status='COMPLETE',main='L/follow',games=72,index='i',training=False,
                     finalHoldout=False,promotion=False,contrasts=dict.fromkeys(('wk15n','wk15l','wk15f')))
-        a.report_grid(good,'i')
+        a.report_grid(good,'i','wk15')
         for bad in (dict(good,status='TECHNICAL_MATCH'),dict(good,games=71),dict(good,index='elsewhere')):
             with self.assertRaisesRegex(ValueError,'campaign'):
-                a.report_grid(bad,'i')
+                a.report_grid(bad,'i','wk15')
 
     def test_death_follow_and_gap(self):
         g = life()
@@ -147,20 +150,33 @@ class Checks(unittest.TestCase):
 
     def test_restored_no_new_draw(self):
         for role in ('L','N'):
-            out = m.extract(*hand(role))
+            out = m.extract(*hand(role),endpoints=(95,145))
             route = out['team']
             self.assertEqual(route['multi'],dict(count=1,first=1,last=1))
             self.assertEqual(route['intervals'],[[4,7],[9,60]])
             self.assertEqual((route['issued'],route['freshIssued'],route['callbacks']),(2,1,2))
             self.assertEqual((route['inFlight'],route['freshInFlight']),(54,3))
             if role=='L':
-                m.finish_l(out,dict(s95=model(95),terminal=model(145)))
+                m.finish_l(out,dict(parent=model(95),terminal=model(145)))
                 self.assertEqual(out['shadow']['team']['multi'],1)
                 self.assertEqual(out['shadow']['tickets'][0]['runtimeLine'],8)
             else:
                 self.assertNotIn('shadow',out)
                 self.assertIsNone(out['requests'][0]['counter'])
             self.assertIsNone(m.observation(out)['tail.noFlight'])
+
+    def test_independent_endpoint_and_design_pins(self):
+        docs = campaign()
+        with self.assertRaisesRegex(ValueError,'frozen design'):
+            a.check_plan(docs,key('other design'))
+        with self.assertRaisesRegex(ValueError,'wrong L stream'):
+            m.extract(*hand('L'),endpoints=(133,183))
+        with self.assertRaisesRegex(ValueError,'wrong L stream'):
+            m.extract(*hand('L'))
+        proof = {'step':133,'model':key(model(133)),'weights':encode(model(133)).decode()}
+        models = {}
+        a.publication(proof,{133:key(model(133)),183:key(model(183))},models)
+        self.assertEqual(models,{'parent':model(133)})
 
     def test_wrong_draw(self):
         args = hand('L')
@@ -177,15 +193,15 @@ class Checks(unittest.TestCase):
     def test_draw_and_distribution(self):
         q = dict(rows=ROWS,mask=[True,True],draw=.5,counter=0,seat='h0',frame=1,index=1,
                  nativeRank=0,runtimeLine=90,issued=None)
-        trace = m.shadow(q,dict(s95=model(95),terminal=model(145)),'s95')
-        self.assertEqual(trace['index'],dict(s95=1,terminal=0,base=1))
-        pair = trace['pairs']['s95ToTerminal']
+        trace = m.shadow(q,dict(parent=model(95),terminal=model(145)),'parent')
+        self.assertEqual(trace['index'],dict(parent=1,terminal=0,base=1))
+        pair = trace['pairs']['parentToTerminal']
         self.assertAlmostEqual(pair['tv'],-pair['chosenDelta'])
-        summary = m.shadow_stats([trace])['pairs']['s95ToTerminal']
+        summary = m.shadow_stats([trace])['pairs']['parentToTerminal']
         self.assertEqual((summary['changed'],summary['changedIssued']),(1,0))
-        self.assertIsNone(m.shadow_stats([])['pairs']['s95ToTerminal']['changeRate'])
+        self.assertIsNone(m.shadow_stats([])['pairs']['parentToTerminal']['changeRate'])
         with self.assertRaisesRegex(ValueError,'behavior mismatch'):
-            m.shadow(q,dict(s95=model(95),terminal=model(145)),'terminal')
+            m.shadow(q,dict(parent=model(95),terminal=model(145)),'terminal')
 
     def test_overlap_same_frame_and_tail(self):
         def act(s,i,e):
