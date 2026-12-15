@@ -61,3 +61,9 @@ python3 -I -B -S "$V/test_summary.py" --fixture "$F" --first "$W" -v
 ```
 
 `--fixture` 仅认固定旧包，结果标为 `FIXTURE_ONLY`，其独立游标与正式链隔离。测试不带路径只跑手写契约用例。带路径时核旧包、正式首波及内存中的错绑、候选错序、伪终点、抽号和参数篡改。续段实包与隔离记录的完整核验命令见[正式调度测试报告](../scheduler/RESULT.md)。
+
+## 连续清场复核
+
+`clearance.py PLAN_SHA GRANT_SHA` 只核一份已完整结束、每波恰好两槽各两局的正式计划。先复用逐局和训练算术核验，再逐进程核对绑定、终点、协程登记与停止、对象分组、活动表、两局之间和退出前的弱引用、发布链与总墙钟。拒绝合并不同计划或用短波补齐。两槽时间重叠，吞吐以整份调度的时间为分母。完整命令见[连续训练报告](../scheduler/CONTINUOUS.md)。
+
+`python3 -I -B -S research/guard-learning/validation_series/test_clearance.py -v` 使用本机第 192、198 批归档，覆盖真实末拍完成、丢失登记证据、跨局和残留等情形。所有变异只在内存中进行。
