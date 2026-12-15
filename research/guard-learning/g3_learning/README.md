@@ -1,55 +1,60 @@
-# G3 首批读出学习 · 训练前检查
+# G3 首批 100 局 · 读出学习
 
-停在零步。只实测了合成重放、解析式、差分与拒收。没有开局、申请或消费许可、更新参数、写权重或写游标。两份父模型保留原文件。真实签收、独占写入、更新和真实子版复载仍待未来独立授权。
+批键 `g3-first-100-001`，契约 `90c14dab3f5652e36ab36c926d0fd7967cb146d2227f7dc96699383bb558a86a`，采集 run 为 `ig390c14dab3f56`。四进程，每进程 25 局，同一对父版全部收齐后才可申请一次更新。旧四局的程序、目录、合成投影、审核及许可均不可沿用。
 
-以下命令从 `research/guard-learning` 运行，只需 Python 标准库。例中绝对路径为本次测试路径，可以换成同摘要的资料副本。
+**本次交付停在合成预检。** 没有申请许可、启动原生、调用真实入口、执行更新、写参数或游标。以下已运行命令均在 `research/guard-learning` 下，只需 Python 标准库。
 
-## 现在可以复核
+## 零步复核
 
 ```sh
 set -eo pipefail
-D=/private/tmp/dda-g3-bcl.4fdzKdVY
-P=53a1a6e2110557927b72ff5ad98fa0e0615cba7fcf389b72ab9f37d05e5c9054
-R=d99c15e929d0930c74dfb600d7698e2914d8c4e2fa8a851a4272e7489caece9f
+D=/private/tmp/dda-g3x-bcl.WfH5nH0A
+P=df9d2257d44d75ab6f3b6649f9c8f0a38da04a415c7a19eaa1962544c246c24e
+R=f06f1d716bcaf7b87ed2c9b233e61179ff905ebcfb70fed0ac41413c63cc8ef1
 python3 -I -B -S g3_learning/learner.py identity
-python3 -I -B -S g3_learning/bcl.py "$D"
 python3 -I -B -S g3_learning/test_preflight.py --bcl "$D"
+python3 -I -B -S g3_learning/bcl.py "$D"
 python3 -I -B -S g3_learning/bcl.py "$D" --export |
   python3 -I -B -S g3_learning/learner.py preflight - --sha256 "$P" |
-  python3 -I -B -S g3_learning/learner.py preflight /private/tmp/dda-review-recall.kX6BpqXb/batch.json --sha256 "$P" --resume-report - --report-sha256 "$R" |
   shasum -a 256
 ```
 
-无工程夹具目录时，运行下列自足手例。库外包另存合成主投影 `evidence/batch.json`，可用它接上面的 `preflight`，但它不能替代 36 组完整原流测试。
+预期最后一行摘要为 `$R`。D 指工程独立合成目录，`bcl.json` 的摘要为 `57a044b2df96fb1a915f7e9f65f94639897ebd37fbf317b5285a92cd7fea8fff`。切换到已封装的训练侧 ZIP 时，无需完整的 BCL 原目录即可重核主投影。以下令 Z 为训练侧 ZIP 的已核路径。
 
 ```sh
+set -eo pipefail
+unzip -p "$Z" evidence/batch.json |
+  python3 -I -B -S g3_learning/learner.py preflight - --sha256 "$P" |
+  cmp - <(unzip -p "$Z" evidence/preflight.json)
 python3 -I -B -S g3_learning/test_preflight.py
 python3 -I -B -S g3_learning/fixture.py |
-  python3 -I -B -S g3_learning/learner.py preflight - --sha256 d8a6a17aa8fe7128039faa6c5a84ca618ee85b0eb2aad18c943ccbde751c53d2 --detail
+  python3 -I -B -S g3_learning/learner.py preflight - --detail \
+  --sha256 97e36dc317c7f39a7d1de3f224a9f9d2b1be15d148c9899f6109ba40b098a95b
 ```
 
-`preflight` 硬拒非 synthetic、携带归档、缺局、重复局、错契约及错父。输入为单个 UTF-8 LF JSON，拒绝重复键、非有限数、未知字段和非法类型。摘要针对原始字节。带 `--detail` 会展开采样项及裁剪前后梯度。恢复要求两边详细程度相同。零步断点只有父版、数据和程序等绑定，重算后逐字段比较整份报告，不恢复部分工作，不承认非零状态。
+零步异进程复载时，令 S 为包内 `evidence` 的独立展开目录。
 
-## 核算分工
+```sh
+python3 -I -B -S g3_learning/learner.py preflight "$S/batch.json" --sha256 "$P" \
+  --resume-report "$S/preflight.json" --report-sha256 "$R" |
+  cmp - "$S/zero-resume.json"
+```
 
-- `bcl.py` 钉住工程合成清单 `8122346219f3d172660a4b13530c7e4f8a735dc19b90c0e09837ed0058bbd39a`。用 runtime 的调用、排名及实际返回，events 的提案和选择，原 wire 字节及 records 行号，核对逐席 G1 和四头 commit 归属。检查全体 36 组，只有 samples 四组进入共同主包。额外 32 组互不续接。
-- `replay.py` 按游戏、席和角色重置历史，逐次重建原观察、G1 前向、掩码和 G3 选择。逐一核 proposal 到 rank_bind、commit 或 keep、return 的原序原身份。排名计数与决定计数分开。空域仍绑定真实 Rank，目标为 0、下标 −1、返回空，不新建任务。没有保持且非空全禁拒收。采样保持无需排名，同一任务执行号再次出现合格线索也不重复抽。确定性决定会推进本人记忆。
-- `core.py` 仅用本人前缀。先按保持、调查、巡查分别扣除组大小的自然对数，再统一归一化。累计严格大于 u 才命中，浮点尾部归最后合法项。G1 数值容差 2e−11，概率和对数 2e−12，抽数与离散选择严格一致。独立前向、已记分数和已记分布必须给出同一动作。
-- 每个 open 或 cue 在实际采用后贡献一次。折扣回报 R = (胜为 +1，否则 −1) × 0.99^((终点帧−提案帧)/60)。Actor 梯度为 (V−R)×(所选激活−概率加权平均激活)，Critic 梯度为 (V−R)×[价值隐层,1]。优势不对 V 反传。全部求和固定除以 8，再共同限范数 1。整批无样本拒收。手例差分只移动局部标量分数和估值，保持原动作和优势，不生成参数候选。
-- 投影允许一席零机会。删掉完整末段、执行后果、原始掩码物理依据、回执送达、死亡、G2 全部执行和首终点真实性必须由评审对全量原包核回。此处不从后继推测，也不将手制终点当实绩。
+预检仅接受 synthetic 且 archive=null。断点绑定程序、数据、契约与父摘要，重算后整份报告必须相等。恢复前后需同一详细程度，拒绝带进度、输出、授权或游标的状态。模型文件、契约和公共向量从已核仓库读取，不从 ZIP 执行代码。
 
-## 冻结合成结果
+## 测量接口与复核边界
 
-公共 16 例输出摘要 `684ef313c14d02aad583db0c302e02eff9d84ac963a3b8ec9a58a020888357cc`。36 组 152 次决定包含 open 16、cue 8、greedy 72、forced 52、empty 4，共 51 张排名票。cue 7 次调查、1 次保持。连续同票再遇确证由手例覆盖。
+- `from g3_learning import learner` 后调用 `learner.measure_file(path, data_sha256, *, archive_sha256=None)`。path 为 str 或 Path。评审对原生投影另传已核 ZIP 摘要。返回 dict，含 denominator、samples、loss、gradient、actorLoss、valueLoss、norm、clipFactor、clipped、games、termsSha256。此函数只做复算，不认定签收，不产生许可或权重。
+- 原文件按键排序、紧凑 JSON、UTF-8、ensure_ascii=False、单 LF。按契约顺序 a0…a24、b0…b24、c0…c24、d0…d24 显式对号。禁止前导零。普通文件先核 SHA，再对读取内容同步复核。管道在 EOF 核完整 SHA，未核尾部不出结果。按局解析和释放 graph，只跨局保留摘要、游戏及绑定集合、汇总项和各局 67 个求和量。仅合成 --detail 保留逐样本明细。BCL 导出在内存汇集 100 个主组的规范字节，不用于原生批。
+- `bcl.py` 在 132 组工程原流中将每次实际 Rank 与 runtime 的 wire、序号、目标、events 的提案及 Evaluate、records 行号、原图和四头 commit 对齐。132 组共 843 次决定、209 张排名票。额外 32 例独立核验，不进入主批次。每条 lane 从 0 重置，按 i%4 轮用 multi、stall_clue、radio、empty。测试端手制终点为 600/1200/1800/2400 帧，偶数局胜，d24 为 multi、600 帧胜。没有原生物理或裁判证明。
+- `replay.py` 按局、席、角色从零重放个人 GRU。逐拍核观察、掩码、分数、融合、估值、保持或新选、排名、采用与返回。确定性提案也推进历史。排名序号和决定序号分开。无保持且非空全禁拒收。空域仍绑定原 Rank，目标 0、下标 −1、返回空，不新建任务。允许无机会席，整批无采样则拒绝。单独的投影无法验证被整段删除的原始记录、物理掩码依据、回执送达、清场或首终点真实性，均要求评审先对全包独立核验。
+- `core.py` 使用本人当拍记录和前史。保持、调查、巡查各组分数扣 ln(组大小)，一次稳定 softmax，保持在先，累计严格大于 u 才命中。抽号按 tag 与席独立从 1 起，只在 open/cue 前进。每个旧任务及执行号最多一次 cue，抽中保持也计。G1 数值容差 2e−11，概率与对数 2e−12，离散选择和抽数严格相同。每个样本 R = ±0.99^((终点帧−提案帧)/60)。Actor 导数为 (V−R)×(所选激活−概率加权平均激活)，Critic 导数为 (V−R)×[价值隐层,1]。优势对 V 停梯度。逐局用 math.fsum，合并后除以固定 200，最后统一限范数 1。
+- 主包 100 局 720 提案、165 张排名票，80 open、19 cue、453 greedy、144 forced、24 empty。99 个采样项中 6 次 cue 保持。120 个零样本席仍在分母内。损失 −0.14167387912206478，范数 0.5429820114648646，65 维预裁剪梯度字节摘要 `8106c9bc7cdb16616dbf440b741de65ab1a000e380e8b797c873ef71e6d1c4a4`。中心差分在原动作与固定优势下只扰动局部标量，最大绝对差 4.19e−12。手例另测连续同票 cue、稀疏整局、裁剪、复载、错序、截断、旧批及小分块等。合成结果不能代表实局或真实资源峰值。
 
-主包四个终点为人工 600/1200/1800/2400 帧，胜负依次真、假、真、假。29 次提案里 a0 两席首拍各一次 open，a1 的 h0 在第 1 帧 open、第 280 帧 cue，b0、b1 无样本。合计 4 项，损失 −0.12808864437007916，预裁剪范数 0.6122057424173952。65 维中心差分最大绝对差 3.97e−12。手例另有 8 项含 4 次采样保持，范数 4.756663803409115，裁后为 1。手例初次变异测试因内存列表共享同时改了两处，改为逐个 JSON 字段变异后按预定原因拒收。
+## 仅供未来签收、批准之后使用
 
-## 未来正式接口，本轮禁用
-
-只有新的用户启动指令、原生采集完成并由评审独立签收后才会有正式输入。以下仅为接口说明。当前不生成任何注册、批准文件或占位锁。
-
-1. `learner.py identity` 输出程序清单。以 guard-learning 为根，取 `g3_learning/{core,replay,learner,native}.py` 和 `validation_graph/{reference,stream}.py` 六件相对路径至原字节 SHA-256 的映射，按键排序、紧凑 JSON 加 LF，再作 SHA-256。程序摘要 `fb9eafc8ca8a4b8da123637962e09d5833ecc5f2dd6b911507de9159bd1253a7`。契约 `1b44721aadfff27581a8af87360ff60f06be220e404f2b4b69a34ee8dbc698a1` 另钉两份父模型。
-2. 评审侧从全量 ZIP 独立准备 `OUT/{batch,review,gradient}.json`。OUT 约定为本机登录用户 `Library/Application Support/Deep-Diving-Armory/ResearchArchives/g3-first-001/review`。以下称其父目录为登记根。review 至少含 schema=intent-native-review/1、status=PASS_NATIVE_REVIEW、batch=g3-first-001、source=native 和 archive、data、contract、graphModel、modulesModel、program、gradient。archive、data、gradient 分别钉 ZIP、batch.json、gradient.json 原字节，均为 64 位小写 SHA-256。batch 必须是契约原格式，source=native 且 archive 相符。
-3. gradient 严格含 schema=intent-gradient/1、data、denominator=8、samples、loss、gradient。末项为 65 个裁前损失导数，依次为 score 32 项不含偏置、value 32 项及末偏置。损失与各维绝对差不超过 1e−10，计数及绑定严格相同。未来只读核对接口为 `python3 -I -B -S g3_learning/native.py check ZIP OUT REVIEW_SHA256`。它核归档字节和投影，依赖评审全流签收，不能替代该审核。
-4. 另一次外部批准由评审独立登记在固定根下的 `approval.json`，文件严格含 review、上述七个摘要、schema=intent-update-approval/1、batch=g3-first-001、scope=readouts-only、initialStep=0、steps=1、output=readouts.json。review 指签收文件原字节 SHA。review 和 approval 外钉摘要均须来自独立受信评审。程序不自签，不把文件自报的摘要当作外部授信。固定目录及其保留由评审管理，同一账户任意改写登记根不在防护范围内。
-5. 未来唯一执行接口为 `python3 -I -B -S g3_learning/native.py update ZIP OUT REVIEW_SHA256 --approval-sha256 APPROVAL_SHA256`。每次自行重验。全部通过才独占创建固定 `step-0001/`，登记来源后一次无动量 SGD，学习率 0.003。只存独立读出，不动 Actor 偏置或任何父件。目录存在即阻断重入，包括中断状态，不换名重试。目录仅含 reservation.json、readouts.json、receipt.json，最后落完整收据才可验收。之后以同参数将 update 换成 verify，在新进程复读 65 项与绑定。真实入口三种命令本轮都未调用。
+1. 训练实现摘要 `5437d21a6c1ebb7a41b7a64129072fc4cc53e0b39cd94aa106dc106a548480db` 为六个相对路径至文件 SHA-256 的映射按键排序、紧凑 JSON 加单 LF 的 SHA-256。包括 `g3_learning/{core,replay,learner,native}.py` 与 `validation_graph/{reference,stream}.py`。契约和 G1/G2 两个模型另钉，详见 identity。
+2. 评审在完整原生 ZIP、审批、四进程退出和清场、所有执行、G2 与首终点审核通过后，独立产出 `OUT/{batch,review,gradient}.json`。登记根为登录用户的 `Library/Application Support/Deep-Diving-Armory/ResearchArchives/g3-first-100-001`，OUT 为其 review 子目录。review 至少含 schema=intent-native-review/1、status=PASS_NATIVE_REVIEW、batch=g3-first-100-001、source=native，以及 archive、data、contract、graphModel、modulesModel、program、gradient 七个原字节摘要。batch 必须是契约原格式，source=native 且 archive 相符。
+3. gradient.json 严格含 schema=intent-gradient/1、data、denominator=200、samples、loss、gradient，末项依次为 score 非偏置 32 项和 value 含末偏置 33 项原始损失导数。逐项及 loss 绝对差不超过 1e−10。未来只读命令为 `python3 -I -B -S g3_learning/native.py check ZIP OUT REVIEW_SHA256`。验证 archive 文件摘要与投影，不替代评审的原始审计。
+4. 必须另行明确通知更新，并由评审在固定登记根下注册 `approval.json`。严格含 review、上述七个摘要、schema=intent-update-approval/1、batch=g3-first-100-001、scope=readouts-only、initialStep=0、steps=1、output=readouts.json。review 为签收文件 SHA。两份外钉摘要分别由受信评审提供，训练器无签发功能。固定根与占位保留由评审管理，不能防止同账户任意删除或改写整个登记根。
+5. 未来唯一执行接口为 `python3 -I -B -S g3_learning/native.py update ZIP OUT REVIEW_SHA256 --approval-sha256 APPROVAL_SHA256`。必须自行重验，原子独占创建 `step-0001/` 后只做一次学习率 0.003、无动量 SGD。独立保存读出，不动 Actor 偏置或父件。目录存在即拒绝更新，包括中断状态。必须有 reservation.json、readouts.json 和最终 receipt.json，之后将 update 换成 verify 在另一进程复核绑定与全部 65 项。此次未运行任何真实入口或构造真实许可。

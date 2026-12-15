@@ -113,7 +113,10 @@ class Script:
 def fixture():
     cfg,w=c.parents()
     games=[]
-    for tag,frame,win in zip(c.TAGS,(120,5400,240,5400),(True,False,False,True)):
+    # This deliberately sparse, independent fixture is not the common BCL suite.
+    # 96 whole games have no proposals, but their seats retain their normal weight.
+    for tag in c.TAGS:
+        frame,win={'a0':(120,True),'b0':(240,False),'d24':(5400,True)}.get(tag,(5400,False))
         game=dict(tag=tag,game='synthetic-g3-'+tag,seed=27255,actors=[7,9],
                   terminal=dict(frame=frame,win=win),graph=[])
         games.append(game)
@@ -136,7 +139,7 @@ def fixture():
             x.turn(5,only=True)
             x.turn(7,clue=True)
             x.turn(200,clear=True)
-        else:
+        elif tag=='d24':
             y.turn(5399,only=True)
     return dict(schema=cfg['trajectory']['schema'],batch=cfg['batch'],contract=c.PIN,
                 graphModel=cfg['graphModel'],modulesModel=cfg['modulesModel'],

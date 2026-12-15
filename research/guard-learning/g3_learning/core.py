@@ -10,15 +10,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'validation_graph'))
 import reference as ref
 
-PIN = '1b44721aadfff27581a8af87360ff60f06be220e404f2b4b69a34ee8dbc698a1'
-TAGS = ('a0','a1','b0','b1')
+PIN = '90c14dab3f5652e36ab36c926d0fd7967cb146d2227f7dc96699383bb558a86a'
+BATCH = 'g3-first-100-001'
+TAGS = tuple(f'{lane}{i}' for lane in 'abcd' for i in range(25))
 SEATS = ('h0','h1')
+DENOMINATOR = len(TAGS)*len(SEATS)
 TOL = 2e-11
 require, finite = ref.require, ref.finite
 
 
 def encode(obj):
-    return (json.dumps(obj, sort_keys=True, separators=(',',':'), allow_nan=False)+'\n').encode()
+    return (json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',',':'), allow_nan=False)+'\n').encode()
 
 
 def sha(raw):
@@ -33,6 +35,8 @@ def checked(path, expected):
 
 def parents():
     cfg = ref.strict(checked(ROOT/'intent_batch/contract.json', PIN))
+    exact([cfg['batch'],cfg['tags'],cfg['roles'],cfg['learning']['denominator']],
+          [BATCH,list(TAGS),list(SEATS),DENOMINATOR],'contract layout')
     w = ref.model((ROOT/'intent_graph/model.json').read_bytes(),cfg['graphModel'])
     checked(ROOT/'intent_modules/model.json', cfg['modulesModel'])
     return cfg,w
@@ -197,14 +201,19 @@ def credit(acts,probs,idx,values,v,frame,end,win):
                 gradient=actor+critic)
 
 
-def reduce_terms(terms):
-    require(terms,'no sampled decisions')
-    grad = [math.fsum(col)/8 for col in zip(*(t['gradient'] for t in terms))]
+def contribution(terms):
+    """Unnormalised totals. A seat/game without opportunities adds zero."""
+    return (math.fsum(t['policy'] for t in terms),math.fsum(t['baseline'] for t in terms),
+            *(math.fsum(t['gradient'][j] for t in terms) for j in range(65)))
+
+
+def combine(totals,count):
+    require(len(totals)==len(TAGS),'incomplete totals')
+    require(count>0,'no sampled decisions')
+    actor,critic,*grad = (math.fsum(col)/DENOMINATOR for col in zip(*totals))
     require(len(grad)==65 and all(map(finite,grad)), 'batch gradient')
     norm = math.sqrt(dot(grad,grad))
     factor = 1./max(1.,norm)
-    actor = math.fsum(t['policy'] for t in terms)/8
-    critic = math.fsum(t['baseline'] for t in terms)/8
-    return dict(denominator=8,samples=len(terms),actorLoss=actor,valueLoss=critic,
+    return dict(denominator=DENOMINATOR,samples=count,actorLoss=actor,valueLoss=critic,
                 loss=actor+critic,gradient=grad,norm=norm,clipFactor=factor,
                 clipped=[x*factor for x in grad])

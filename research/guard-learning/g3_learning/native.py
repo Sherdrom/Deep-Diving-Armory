@@ -17,7 +17,7 @@ else:
     from . import core as c, learner, replay
 
 require, exact = c.require,c.exact
-BATCH = 'g3-first-001'
+BATCH = c.BATCH
 RESULT = 'step-0001'
 TOL = 1e-10
 
@@ -53,7 +53,7 @@ def archive_check(path,pin):
 def check_reference(other,bindings,sums):
     replay.keys(other,'schema data denominator samples loss gradient','gradient fields')
     exact([other[k] for k in ('schema','data','denominator','samples')],
-          ['intent-gradient/1',bindings['data'],8,sums['samples']],'gradient source')
+          ['intent-gradient/1',bindings['data'],c.DENOMINATOR,sums['samples']],'gradient source')
     c.near(other['loss'],sums['loss'],'independent loss',TOL)
     require(type(other['gradient']) is list and len(other['gradient'])==65,'gradient size')
     for j,(theirs,ours) in enumerate(zip(other['gradient'],sums['gradient'])):
@@ -84,15 +84,13 @@ def inspect_inputs(archive,folder,pin):
     bindings = check_review(review,ident)
     bindings['review'] = pin
     archive_check(archive,bindings['archive'])
-    raw = file_bytes(folder/'batch.json',bindings['data'])
     expected = c.ref.strict(file_bytes(folder/'gradient.json',bindings['gradient']))
-    cfg,w = c.parents()
-    games = learner.check_batch(raw,bindings['data'],cfg,native_archive=bindings['archive'])
-    results,terms,sums = learner.measure(cfg,w,games)
+    sums = learner.measure_file(folder/'batch.json',bindings['data'],archive_sha256=bindings['archive'])
     check_reference(expected,bindings,sums)
+    _,w = c.parents()
     exact(learner.identity(),ident,'implementation changed')
-    evidence = dict(batch=BATCH,bindings=bindings,denominator=8,samples=len(terms),games=results,
-                    termsSha256=c.sha(c.encode(terms)),loss=sums['loss'],norm=sums['norm'],
+    evidence = dict(batch=BATCH,bindings=bindings,denominator=c.DENOMINATOR,samples=sums['samples'],
+                    games=sums['games'],termsSha256=sums['termsSha256'],loss=sums['loss'],norm=sums['norm'],
                     checkedGradient=c.sha(c.encode(sums['gradient'])),clipFactor=sums['clipFactor'],
                     clippedSha256=c.sha(c.encode(sums['clipped'])))
     return evidence,w,sums

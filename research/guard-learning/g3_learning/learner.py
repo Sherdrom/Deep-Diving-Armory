@@ -1,5 +1,9 @@
-"""Synthetic-only G3 preflight. No optimizer, weight output, training grant or cursor."""
+"""Read-only G3 measurements. The preflight CLI accepts synthetic batches only."""
 import argparse
+import codecs
+from hashlib import sha256
+from io import BytesIO
+import json
 from pathlib import Path
 import sys
 
@@ -21,24 +25,86 @@ def identity():
                 program=c.sha(c.encode(files)),files=files)
 
 
-def check_batch(raw, expected, cfg, *, native_archive=None):
-    c.require(c.sha(raw)==expected,'batch digest')
-    c.require(raw.endswith(b'\n') and not raw.endswith(b'\n\n') and b'\r' not in raw,'UTF-8 LF')
-    batch = c.ref.strict(raw.decode('utf-8'))
-    spec = cfg['trajectory']
-    replay.keys(batch,spec['fields'],'batch fields')
-    if native_archive is None:
-        c.require(batch['source']=='synthetic' and batch['archive'] is None,'synthetic only')
-    else:
-        c.require(batch['source']=='native' and batch['archive']==native_archive and
-                  replay.HEX.fullmatch(native_archive),'native archive')
-    for key,value in dict(schema=spec['schema'],batch=cfg['batch'],contract=c.PIN,
-                          graphModel=cfg['graphModel'],modulesModel=cfg['modulesModel']).items():
-        c.exact(batch[key],value,key)
-    games = batch['games']
-    c.require(type(games) is list and len(games)==4 and len({g['game'] for g in games})==4,
-              'four different games')
-    return games
+def envelope(cfg,archive):
+    if archive is not None:
+        c.require(isinstance(archive,str) and replay.HEX.fullmatch(archive),'native archive')
+    return dict(schema=cfg['trajectory']['schema'],batch=c.BATCH,contract=c.PIN,
+                graphModel=cfg['graphModel'],modulesModel=cfg['modulesModel'],
+                source='synthetic' if archive is None else 'native',archive=archive,games=[])
+
+
+def game_stream(fp,expected,cfg,archive=None,block=65536):
+    """One canonical UTF-8 JSON document, incrementally decoded at game boundaries.
+
+    File inputs are pinned before inference and rehashed as consumed. Pipes (synthetic
+    preflight only) are checked at EOF. No report escapes before suffix and SHA match.
+    """
+    c.require(isinstance(expected,str) and replay.HEX.fullmatch(expected),'batch digest')
+    if fp.seekable():
+        initial = sha256()
+        for part in iter(lambda:fp.read(1<<20),b''):
+            initial.update(part)
+        c.require(initial.hexdigest()==expected,'batch digest')
+        fp.seek(0)
+    reader = codecs.getreader('utf-8')(fp)
+    digest = sha256()
+
+    def read(n):
+        data = reader.read(n)
+        digest.update(data.encode('utf-8'))
+        return data
+
+    header,tail = c.encode(envelope(cfg,archive)).decode().split('"games":[]')
+    header += '"games":['
+    tail = ']'+tail
+    pre = read(len(header))
+    if pre!=header:
+        c.require(pre.startswith('{"archive":'),'batch fields or duplicate key')
+        c.require(pre.startswith(header.split(',"batch"')[0]),
+                  'synthetic only' if archive is None else 'native archive')
+        raise ValueError('batch fields, batch identity or contract')
+    decoder = json.JSONDecoder()
+    rest = ''
+    names = set()
+    for i,tag in enumerate(c.TAGS):
+        if len(rest)<2:
+            rest += read(block)
+        if i:
+            c.require(rest.startswith(','),f'missing game {tag}')
+            rest = rest[1:]
+        c.require(rest.startswith('{'),f'game object {tag}')
+        while True:
+            try:
+                game,end = decoder.raw_decode(rest)
+                break
+            except json.JSONDecodeError as error:
+                # Avoid reparsing every short chunk of a large game.
+                extra = read(max(block,len(rest)))
+                if not extra or '\n' in rest:
+                    raise ValueError(f'invalid game {tag}: {error}') from error
+                rest += extra
+        c.require(rest[:end]==c.encode(game)[:-1].decode(),'noncanonical game or duplicate key '+tag)
+        rest = rest[end:]
+        c.require(game.get('tag')==tag,'game tag '+tag)
+        name = game.get('game')
+        c.require(type(name) is str and name not in names,'duplicate or missing game '+tag)
+        names.add(name)
+        yield game
+        del game
+    rest += read(len(tail)+1)
+    if rest!=tail:
+        c.require(rest.startswith(']'),'extra game or unclosed array')
+        other = c.ref.strict(header+rest)
+        replay.keys(other,cfg['trajectory']['fields'],'batch fields')
+        for key,value in envelope(cfg,archive).items():
+            c.exact(other[key],value,key)
+        raise ValueError('batch suffix must be canonical UTF-8 LF')
+    c.require(digest.hexdigest()==expected,'batch digest')
+
+
+def check_batch(raw,expected,cfg,*,native_archive=None):
+    """In-memory convenience wrapper for small synthetic fixtures."""
+    return list(game_stream(BytesIO(raw),expected,cfg,native_archive))
 
 
 def zero(cfg,data_pin):
@@ -48,34 +114,57 @@ def zero(cfg,data_pin):
                 cursor=None,outputs=[],authorized=False,committed=False)
 
 
-def measure(cfg,w,games):
-    results,terms,bindings = [],[],set()
-    for g,tag in zip(games,c.TAGS):
-        game,items = replay.game_rows(cfg,w,g,tag,bindings)
+def measure(cfg,w,games,*,detail=False):
+    results,totals,bindings = [],[],set()
+    terms = [] if detail else None
+    digest = sha256(b'[')
+    count = 0
+    for i,g in enumerate(games):
+        c.require(i<len(c.TAGS),'extra game')
+        game,items = replay.game_rows(cfg,w,g,c.TAGS[i],bindings)
         results.append(game)
-        terms.extend(items)
-    c.require(len(terms)==sum(s['samples'] for r in results for s in r['seats'].values()),'accounting')
-    return results,terms,c.reduce_terms(terms)
+        totals.append(c.contribution(items))
+        for t in items:
+            if count:
+                digest.update(b',')
+            digest.update(c.encode(t)[:-1])
+            count+=1
+        if detail:
+            terms.extend(items)
+        del g,items
+    digest.update(b']\n')
+    c.require(count==sum(s['samples'] for r in results for s in r['seats'].values()),'accounting')
+    sums = c.combine(totals,count)
+    sums.update(games=results,termsSha256=digest.hexdigest())
+    if detail:
+        sums.update(terms=terms)
+    return sums
+
+
+def measure_file(path,data_sha256,*,archive_sha256=None):
+    """Arithmetic only. A named archive hash here is not an admission decision."""
+    cfg,w = c.parents()
+    path = Path(path)
+    c.require(path.is_file() and not path.is_symlink(),'batch file')
+    with path.open('rb') as fp:
+        return measure(cfg,w,game_stream(fp,data_sha256,cfg,archive_sha256))
 
 
 def preflight(raw,expected,*,detail=False,resume=None):
     cfg,w = c.parents()
-    games = check_batch(raw,expected,cfg)
     state = zero(cfg,expected)
     if resume is not None:
-        # Only replay from the untouched batch boundary. A partial or nonzero
-        # checkpoint, even rehashed by the caller, cannot enter this path.
         c.exact(resume,state,'zero-step checkpoint')
-    results,terms,sums = measure(cfg,w,games)
+    fp = BytesIO(raw) if isinstance(raw,bytes) else raw
+    sums = measure(cfg,w,game_stream(fp,expected,cfg),detail=detail)
     grad = sums.pop('gradient')
     clipped = sums.pop('clipped')
     report = dict(schema='g3-preflight/1',status='SYNTHETIC_PREFLIGHT_ONLY',source='synthetic',
                   batch=cfg['batch'],trainable=False,authorized=False,readiness=cfg['readiness'],
-                  checkpoint=state,checkpointSha256=c.sha(c.encode(state)),games=results,
-                  termsSha256=c.sha(c.encode(terms)),gradientSha256=c.sha(c.encode(grad)),
-                  clippedSha256=c.sha(c.encode(clipped)),**sums)
+                  checkpoint=state,checkpointSha256=c.sha(c.encode(state)),
+                  gradientSha256=c.sha(c.encode(grad)),clippedSha256=c.sha(c.encode(clipped)),**sums)
     if detail:
-        report.update(terms=terms,gradient=grad,clipped=clipped)
+        report.update(gradient=grad,clipped=clipped)
     return report
 
 
@@ -105,9 +194,12 @@ def main():
             report = (sys.stdin.buffer.read() if str(a.resume_report)=='-' else a.resume_report.read_bytes())
             c.require(c.sha(report)==a.report_sha256,'prior report digest')
             prior = c.ref.strict(report)
-        raw = sys.stdin.buffer.read() if str(a.batch)=='-' else a.batch.read_bytes()
-        result = preflight(raw,a.sha256,detail=a.detail,
-                           resume=prior['checkpoint'] if prior is not None else None)
+        options = dict(detail=a.detail,resume=prior['checkpoint'] if prior is not None else None)
+        if str(a.batch)=='-':
+            result = preflight(sys.stdin.buffer,a.sha256,**options)
+        else:
+            with a.batch.open('rb') as fp:
+                result = preflight(fp,a.sha256,**options)
         if prior is not None:
             c.exact(prior,result,'recomputed preflight differs')
         sys.stdout.buffer.write(c.encode(result))
