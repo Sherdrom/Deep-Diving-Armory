@@ -13,10 +13,12 @@ static partial class Probe
 {
     internal static readonly List<(int round, string kind, WeakReference[] refs)> Cohorts=new();
     static RoundItems itemWatch;
+    static ActorLeases actorWatch;
 
     static void BeginItems() {
-        Need(itemWatch==null && Old.Count%6==0,"previous item watch");
+        Need(itemWatch==null && actorWatch==null && Old.Count%6==0,"previous ownership watch");
         itemWatch=new RoundItems(Old.Count/6,worlds,GameMain.GameSession,Entity.Spawner);
+        actorWatch=new ActorLeases(Old.Count/6);
         WatchItems();
     }
 
@@ -28,6 +30,7 @@ static partial class Probe
     }
 
     static void ObserveItems() {
+        foreach(var actor in Character.CharacterList)actorWatch.Observe(actor);
         foreach(var item in Item.ItemList)
             itemWatch.Observe(item,item.Components,static c=>c.Item);
     }
@@ -41,9 +44,16 @@ static partial class Probe
         Paths.BeginOwners();
         ObserveItems();
         // EndGame clears this per-round native log. Read it once, before teardown.
-        foreach(var e in Rules.EntityEventManager.UniqueEvents)
-            if(e.Data is EntitySpawner.SpawnEntity birth && birth.Entity is Item item)
+        foreach(var actor in roster)actorWatch.Observe(actor);
+        foreach(var e in Rules.EntityEventManager.UniqueEvents) {
+            if(e.Data is not EntitySpawner.SpawnEntity birth)continue;
+            if(birth.Entity is Item item)
                 itemWatch.Birth(e.Entity,item,item.Components,static c=>c.Item);
+            else if(birth.Entity is Character actor) {
+                Need(ReferenceEquals(e.Entity,Entity.Spawner),"foreign character birth");
+                actorWatch.Observe(actor);
+            }
+        }
         var scope=itemWatch.Seal(index,worlds,GameMain.GameSession,Entity.Spawner,MapEntity.MapEntityList);
         itemWatch=null;
         Cohorts.Add((index,"components",scope.Components));
@@ -51,28 +61,36 @@ static partial class Probe
         Watch("bodies",GameMain.World.BodyList);
         Cohorts.Add((index,"map",scope.Map));
         Watch("submarines",Submarine.Loaded);
-        Watch("characters",Character.CharacterList.Concat(roster));
-        Watch("ai",roster.Select(c=>c.AIController));
-        Watch("bridge",new object[]{manager,life});
-        Watch("managers",new object[]{GameMain.GameSession.GameMode,Rules.TraitorManager,Entity.Spawner});
         var queue=Coroutines;
-        lock(queue)Watch("coroutines",queue);
+        WeakReference[] handles;
+        lock(queue) {
+            handles=queue.Cast<object>().Select(h=>new WeakReference(h)).ToArray();
+            actorWatch.Capture(scope,handles,GameMain.GameSession.GameMode,Rules.TraitorManager,Entity.Spawner);
+        }
+        Cohorts.Add((index,"characters",actorWatch.Characters));
+        Cohorts.Add((index,"ai",actorWatch.Controllers));
+        Watch("bridge",new object[]{manager,life});
+        Cohorts.Add((index,"managers",actorWatch.Managers));
+        Cohorts.Add((index,"coroutines",handles));
         return scope;
     }
 
     // Snapshot handles by reference before EndGame. Unknown work stays untouched and blocks reuse.
-    static void RetireCallbacks(RoundItems.Snapshot scope) {
+    static void RetireCallbacks(RoundItems.Snapshot scope,ActorLeases actors) {
         var handles=Cohorts.Last(x=>x.kind=="coroutines");
         WeakReference[] SameRound(string k)=>Cohorts.Single(x=>x.round==handles.round && x.kind==k).refs;
         var queue=(List<CoroutineHandle>)Coroutines;
         var pass=(List<CoroutineHandle>)Field(typeof(CoroutineManager),"coroutinePass");
         Need(ReferenceEquals(scope.Components,SameRound("components")) &&
+             ReferenceEquals(actors.Characters,SameRound("characters")) &&
+             ReferenceEquals(actors.Controllers,SameRound("ai")) &&
+             ReferenceEquals(actors.Managers,SameRound("managers")) &&
              ReferenceEquals(scope.Map,SameRound("map")),"foreign callback witnesses");
         RoutineLease.Report report;
         lock(queue)report=RoutineLease.Drain(handles.round,queue,pass.Count,typeof(CoroutineManager),handles.refs,
             scope,h=>h.Coroutine,
             target=>target is Barotrauma.Items.Components.ItemComponent component && component.Item is {Removed:true}
-                    ? component.Item : null,CoroutineManager.StopCoroutines,h=>h.AbortRequested);
+                    ? component.Item : null,CoroutineManager.StopCoroutines,h=>h.AbortRequested,actors.Released);
         Emit("retired_callbacks",report);
     }
 
@@ -110,6 +128,8 @@ static partial class Probe
     }
 
     static void Retire(Type hunter,Submarine[] subs,RoundItems.Snapshot scope) {
+        var actors=actorWatch;
+        actorWatch=null;
         var session=GameMain.GameSession;
         var oldWorld=GameMain.World;
         var spawner=Entity.Spawner;
@@ -131,12 +151,12 @@ static partial class Probe
              owned && (held || GameMain.GameSession==null) && (stale || Rules.TraitorManager==null) &&
              (Entity.Spawner==null || ReferenceEquals(spawner,Entity.Spawner)), "unowned shutdown");
         // GameServer.EndGame clears before Submarine.Unload. Removing entities can enqueue more.
-        Emit("native_end",new {pending,held,owned,stale,
+        Emit("native_end",new {pending,held,owned,stale,bindings=actors.Links,
              tracking=new {round=scope.Round,start=scope.Start,pumps=scope.Pumps,items=scope.Items,
                            births=scope.Births,components=scope.Components.Length},
              target=held && ReferenceEquals(Old[^6].Target,GameMain.GameSession),
              world=ReferenceEquals(Old[^5].Target,oldWorld)});
-        RetireCallbacks(scope);
+        RetireCallbacks(scope,actors);
         manager.Clear();
         if(stale)typeof(GameServer).GetField("traitorManager",Flags).SetValue(Rules,null);
         if(held)GameMain.GameSession=null;

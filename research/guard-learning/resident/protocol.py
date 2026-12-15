@@ -70,7 +70,8 @@ def inspect_round(ev,idx,record):
     limit=check_tracking(end.get('tracking'),idx,sizes,loaded['worlds'],endpoint['worlds'],
                          one('before_clear')['counts']['items'])
     # Only the leading item slots of the merged map cohort may own a callback.
-    check_callbacks(callbacks,idx,dict(sizes,map=limit),end['pending']['coroutines'],one('retention')['proof']['instances'])
+    check_callbacks(callbacks,idx,dict(sizes,map=limit),end['pending']['coroutines'],
+                    one('retention')['proof']['instances'],end.get('bindings',[]))
     record['deferred']=callbacks
     queue=one('unloaded')['conditions']
     size=one('scratch')['Item.itemsWithPendingConditionUpdates']
@@ -128,19 +129,53 @@ def check_tracking(d,idx,sizes,start,end,active):
     return d['items']
 
 
-def check_callbacks(d,idx,sizes,pending,instances):
+def check_callbacks(d,idx,sizes,pending,instances,bindings=()):
     engine,=[m for m in instances if m['live'] and 'Barotrauma.GameMain' in m['active']]
     need(set(d)=={'round','before','pending','pass','owners','stopped','after','refusal'}
          and d['round']==idx and d['before']==sizes['coroutines'] and not d['refusal']
          and d['pass']==d['after']==0 and d['pending']==pending==d['stopped']==len(d['owners'])
          and 0<=pending<=d['before'],'coroutine boundary')
+    # MethodDef tokens are scoped to this exact native module. Old component
+    # receipts keep their original shape. Extra roles require a pre-unload link.
+    roles={100685716:'objective',100682626:'character',100666963:'controller',
+           100684483:'item',100684488:'item'}
+    native=engine['mvid']=='367c218b-7f67-4b55-b3bb-d522f824b6d7'
+    links={}
+    controllers={}
+    managers={}
+    need(type(bindings) is list or bindings==(),'registration ledger')
+    for b in bindings:
+        need(native and set(b)=={'handle','kind','character','controller','manager','item','module','method'}
+             and b['module']==engine['mvid'] and type(b['method']) is int
+             and b['method'] in roles and roles[b['method']]==b['kind']
+             and type(b['handle']) is int and 0<=b['handle']<d['before'] and b['handle'] not in links,
+             'callback registration')
+        links[b['handle']]=b
+        k=b['kind']
+        for field,group,present in [('character','characters',k!='item'),('item','map',k=='item'),
+                                    ('controller','ai',k in ('objective','controller')),
+                                    ('manager','managers',k=='objective')]:
+            n=b[field]
+            need(type(n) is int and (0<=n<sizes[group] if present else n==-1),'callback owner slot')
+        if b['controller']>=0:
+            need(controllers.setdefault(b['controller'],b['character'])==b['character'],'controller owner')
+        if k=='objective':
+            need(managers.setdefault(b['manager'],b['controller'])==b['controller'],'objective manager')
     seen=set()
     owners={}
     for row in d['owners']:
-        need(set(row)=={'handle','component','item','module','method'} and
-             row['module']==engine['mvid'] and 0x06000000<row['method']<0x07000000 and
-             row['handle'] not in seen and all(type(row[k]) is int and 0<=row[k]<sizes[group]
-             for k,group in [('handle','coroutines'),('component','components'),('item','map')])
-             and owners.setdefault(row['component'],row['item'])==row['item'],
-             'coroutine identity')
-        seen.add(row['handle'])
+        fields={'handle','component','item','module','method'}
+        need(row['module']==engine['mvid'] and all(type(row[k]) is int for k in fields-{'module'})
+             and 0x06000000<row['method']<0x07000000 and 0<=row['handle']<sizes['coroutines']
+             and row['handle'] not in seen,'coroutine identity')
+        slot=row['handle']
+        seen.add(slot)
+        if slot in links:
+            b=links[slot]
+            need(set(row)==fields|{'binding'} and row['binding']==b
+                 and all(type(row['binding'][k]) is type(v) for k,v in b.items()) and row['component']==-1
+                 and b['method']==row['method'] and b['item']==row['item'],'changed callback binding')
+        else:
+            need(set(row)==fields and not (native and row['method'] in roles)
+                 and 0<=row['component']<sizes['components'] and 0<=row['item']<sizes['map']
+                 and owners.setdefault(row['component'],row['item'])==row['item'],'coroutine component')

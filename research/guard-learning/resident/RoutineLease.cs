@@ -96,16 +96,42 @@ sealed class RoundItems
 static class RoutineLease
 {
     const BindingFlags Field = BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance;
-    internal sealed record Ticket(int handle,int component,int item,Guid module,int method);
+    internal sealed record Binding(int handle,string kind,int character,int controller,int manager,
+                                   int item,Guid module,int method);
+    internal sealed record Ticket(int handle,int component,int item,Guid module,int method) {
+        [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+        public Binding binding {get;init;}
+    }
     internal sealed record Report(int round,int before,int pending,int pass,Ticket[] owners,
                                   int stopped,int after,string refusal) {
         [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
         public object detail {get;init;}
     }
 
+    internal static string Resolve(object state,Type scheduler,out Action call,out object owner) {
+        call=null;
+        owner=null;
+        Type type=state?.GetType();
+        if(type==null || type.DeclaringType!=scheduler ||
+           !type.Name.StartsWith("<DoInvokeAfter>",StringComparison.Ordinal) ||
+           !type.IsDefined(typeof(CompilerGeneratedAttribute),false))
+            return "unknown iterator";
+        if(type.GetField("action",Field)?.GetValue(state) is not Action action ||
+           action.GetInvocationList().Length!=1 || action.Target==null ||
+           action.Method.Module!=scheduler.Module || action.Target.GetType().Module!=scheduler.Module)
+            return "unknown callback";
+        call=action;
+        var target=call.Target;
+        owner=target.GetType().IsDefined(typeof(CompilerGeneratedAttribute),false)
+            ? target.GetType().GetField("<>4__this",Field)?.GetValue(target)
+            : target;
+        return "";
+    }
+
     internal static Report Drain<T>(int round,List<T> queue,int pass,Type scheduler,
         WeakReference[] handles,RoundItems.Snapshot scope,
-        Func<T,object> iterator,Func<object,object> removedItem,Action<T> stop,Func<T,bool> stopped)
+        Func<T,object> iterator,Func<object,object> removedItem,Action<T> stop,Func<T,bool> stopped,
+        Func<int,T,Action,object,Binding> bound=null)
         where T:class
     {
         lock(queue) {
@@ -121,26 +147,21 @@ static class RoutineLease
             foreach(var h in list) {
                 int slot=Locate(handles,h);
                 if(slot<0 || owners.Any(o=>o.handle==slot))return Result("unknown handle");
-                var state=iterator(h);
-                Type type=state?.GetType();
-                if(type==null || type.DeclaringType!=scheduler ||
-                   !type.Name.StartsWith("<DoInvokeAfter>",StringComparison.Ordinal) ||
-                   !type.IsDefined(typeof(CompilerGeneratedAttribute),false))
-                    return Result("unknown iterator");
-                if(type.GetField("action",Field)?.GetValue(state) is not Action call ||
-                   call.GetInvocationList().Length!=1 || call.Target==null ||
-                   call.Method.Module!=scheduler.Module || call.Target.GetType().Module!=scheduler.Module)
-                    return Result("unknown callback");
+                var reason=Resolve(iterator(h),scheduler,out var call,out var owner);
+                if(reason!="")return Result(reason);
                 var target=call.Target;
-                // Compiler captures this directly, or in the display class alongside locals.
-                var owner=target.GetType().IsDefined(typeof(CompilerGeneratedAttribute),false)
-                    ? target.GetType().GetField("<>4__this",Field)?.GetValue(target)
-                    : target;
                 int component=Locate(scope.Components,owner);
                 Report Refuse(string why)=>Result(why) with {detail=new {handle=slot,component,
                     module=call.Method.Module.ModuleVersionId,method=call.Method.MetadataToken,
-                    captured=!ReferenceEquals(target,owner),resolved=owner!=null}};
-                if(component<0)return Refuse("unknown component");
+                    captured=!ReferenceEquals(target,owner),resolved=owner!=null,
+                    ownerType=owner?.GetType().MetadataToken}};
+                if(component<0) {
+                    var b=bound?.Invoke(slot,h,call,owner);
+                    if(b==null || b.handle!=slot || b.module!=call.Method.Module.ModuleVersionId ||
+                       b.method!=call.Method.MetadataToken)return Refuse("unknown component");
+                    owners.Add(new(slot,-1,b.item,b.module,b.method){binding=b});
+                    continue;
+                }
                 int item=Locate(scope.Map,removedItem(owner));
                 if(item<0 || item>=scope.Items)return Refuse("live or foreign item");
                 if(scope.Owners[component]!=item)return Refuse("changed component owner");

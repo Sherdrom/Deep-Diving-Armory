@@ -30,6 +30,38 @@ def verify(rows):
     ctx={'need':need}
     exec(compile(module,'protocol.py','exec'),ctx)
     tracking,callbacks=ctx['check_tracking'],ctx['check_callbacks']
+    if any('mixed' in r for r in rows):
+        # Synthetic reader fixtures only. Never modify the C# transcript. Its
+        # methods have unit-test tokens, which the production reader must reject.
+        from copy import deepcopy
+        image='367c218b-7f67-4b55-b3bb-d522f824b6d7'
+        engine=[dict(live=True,active=['Barotrauma.GameMain'],mvid=image)]
+        sizes=dict(map=2,components=1,coroutines=6,characters=1,ai=1,managers=1)
+        for row in (r for r in rows if 'mixed' in r):
+            args=(row['round'],sizes,6,engine)
+            deny(callbacks,row['mixed'],*args,row['bindings'])
+            r=deepcopy(row['mixed'])
+            links=[]
+            tokens=[100690716,100685716,100682626,100684483,100685716,100685716]
+            for ticket,token in zip(r['owners'],tokens):
+                ticket.update(module=image,method=token)
+                if 'binding' in ticket:
+                    ticket['binding'].update(module=image,method=token)
+                    links.append(dict(ticket['binding']))
+            callbacks(r,*args,links)
+            deny(callbacks,r,*args,links[1:])
+            deny(callbacks,r,*args,links+[links[0]])
+            for change in (dict(character=1),dict(controller=-1),dict(manager=-1),
+                           dict(method=100690716),dict(kind='character'),dict(module='other')):
+                deny(callbacks,r,*args,[dict(links[0],**change)]+links[1:])
+            bad=deepcopy(r)
+            bad['owners'][-1]['binding']['handle']=1
+            deny(callbacks,bad,*args,links)
+            bad=deepcopy(r)
+            bad['owners'][-1].pop('binding')
+            bad['owners'][-1].update(item=0,component=0)
+            deny(callbacks,bad,*args,links[:-1])
+        return
     by_name={row['name']:row for row in rows}
     for name,row in by_name.items():
         d=row['tracking']
@@ -68,7 +100,7 @@ with tempfile.TemporaryDirectory(prefix='lease-bcl-',dir='/private/tmp') as dire
         if len(sys.argv)!=2 or hashlib.sha256(scheduler.read_bytes()).hexdigest()!=(
                 'b3ca17eebd7b4dd4c548245a68acdbc07375b145b77f6cd86240934306416d6e'):
             raise ValueError('scheduler source mismatch')
-        files=[root/'RoutineLease.cs',root/'tests/NativeQueue.cs',scheduler]
+        files=[root/'RoutineLease.cs',root/'ActorLeases.cs',root/'tests/NativeQueue.cs',scheduler]
     else:
         files=[root/'RoutineLease.cs',root/'tests/Routines.cs']
     subprocess.run([dotnet,sdk,'-nologo','-nostdlib','-deterministic','-optimize+','-target:exe','-define:SERVER',
@@ -76,6 +108,5 @@ with tempfile.TemporaryDirectory(prefix='lease-bcl-',dir='/private/tmp') as dire
         check=True,env=env,cwd=t,timeout=40)
     print(json.dumps({f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in files},sort_keys=True),flush=True)
     data=subprocess.check_output([dotnet,'Check.dll'],env=env,cwd=t,timeout=15)
-    if not sys.argv[1:]:
-        verify([json.loads(line) for line in data.splitlines()[:-1]])
+    verify([json.loads(line) for line in data.splitlines()[:-1]])
     sys.stdout.buffer.write(data)
