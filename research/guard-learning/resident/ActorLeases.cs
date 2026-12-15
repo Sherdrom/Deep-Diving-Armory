@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Barotrauma;
 
 // Observed during play. A callback is never used to enroll an owner. Only weak
@@ -11,6 +12,10 @@ sealed class ActorLeases
     readonly int round;
     readonly List<WeakReference> people=new(),controllers=new(),managers=new();
     readonly Dictionary<int,Proof> proofs=new();
+    readonly Dictionary<int,string> refused=new();
+    readonly ConditionalWeakTable<CoroutineHandle,Registration> registrations=new();
+    sealed record Registration(WeakReference Manager,WeakReference Objective,WeakReference Controller);
+    readonly ItemRoutines direct=new();
     sealed record Proof(RoutineLease.Binding Link,WeakReference Handle,WeakReference Call,
                         WeakReference Owner,WeakReference Objective);
     RoundItems.Snapshot items;
@@ -35,7 +40,15 @@ sealed class ActorLeases
         var ai=c.AIController;
         Track(controllers,ai);
         if(ai==null || !ReferenceEquals(ai.Character,c))return;
-        if(ai is HumanAIController human)Track(managers,human.ObjectiveManager);
+        if(ai is not HumanAIController human || human.ObjectiveManager is not {} manager)return;
+        Track(managers,manager);
+        // The action removes the registration one tick before the scheduler
+        // drops the successful iterator. Keep only a weak identity witness.
+        foreach(var pair in manager.DelayedObjectives) {
+            if(pair.Value==null || registrations.TryGetValue(pair.Value,out _) ||
+               !ReferenceEquals(pair.Key.character,c) || !ReferenceEquals(pair.Key.objectiveManager,manager))continue;
+            registrations.Add(pair.Value,new(new(manager),new(pair.Key),new(human)));
+        }
     }
 
     internal void Capture(RoundItems.Snapshot scope,WeakReference[] handles,params object[] services) {
@@ -46,8 +59,14 @@ sealed class ActorLeases
         Controllers=controllers.ToArray();
         Managers=managers.ToArray();
         for(int i=0;i<handles.Length;i++) {
-            if(handles[i].Target is not CoroutineHandle h ||
-               RoutineLease.Resolve(h.Coroutine,typeof(CoroutineManager),out var call,out var owner)!="")continue;
+            if(handles[i].Target is not CoroutineHandle h)continue;
+            var reason=RoutineLease.Resolve(h.Coroutine,typeof(CoroutineManager),out var call,out var owner);
+            if(reason!="") {
+                if(reason=="unknown iterator" &&
+                   direct.Capture(i,h,scope,Characters,out var native,out reason))Links.Add(native);
+                else refused[i]=reason;
+                continue;
+            }
             var link=Identify(i,h,call,owner,false,out var objective);
             if(link==null)continue;
             proofs.Add(i,new(link,new(h),new(call),new(owner),objective==null?null:new(objective)));
@@ -55,11 +74,21 @@ sealed class ActorLeases
         }
     }
 
+    internal string Rejection(int slot)=>refused.GetValueOrDefault(slot,"no registration");
+
+    internal RoutineLease.Binding Direct(int slot,CoroutineHandle h) {
+        var now=direct.Released(slot,h,items,Characters,out var reason);
+        if(now==null && !refused.ContainsKey(slot))refused[slot]=reason;
+        return now;
+    }
+
     // Re-read the exact registration after unload, before stopping ANY handle.
     // In particular, do not clear DelayedObjectives or run its optional callback.
     internal RoutineLease.Binding Released(int slot,CoroutineHandle h,Action call,object owner) {
-        if(!proofs.TryGetValue(slot,out var p) || !ReferenceEquals(p.Handle.Target,h) ||
-           !ReferenceEquals(p.Call.Target,call) || !ReferenceEquals(p.Owner.Target,owner))return null;
+        if(!proofs.TryGetValue(slot,out var p))return null;
+        refused[slot]="changed registration";
+        if(!ReferenceEquals(p.Handle.Target,h) || !ReferenceEquals(p.Call.Target,call) ||
+           !ReferenceEquals(p.Owner.Target,owner))return null;
         var now=Identify(slot,h,call,owner,true,out var objective);
         return now!=null && now==p.Link && ReferenceEquals(p.Objective?.Target,objective)?now:null;
     }
@@ -68,29 +97,42 @@ sealed class ActorLeases
                                   out AIObjective objective) {
         objective=null;
         var t=call.Target.GetType();
-        if(call.Method.DeclaringType!=t || h.AbortRequested)return null;
+        if(call.Method.DeclaringType!=t || h.AbortRequested || h.Exception!=null)return null;
         var method=call.Method.Name;
         string kind;
         int character=-1,controller=-1,manager=-1,item=-1;
         Character c;
         if(owner is AIObjectiveManager m && t.DeclaringType==typeof(AIObjectiveManager) &&
            method=="<AddObjective>b__0") {
+            refused[slot]="objective actor or controller";
             if(t.GetField("objective",Field)?.GetValue(call.Target) is not AIObjective obj ||
                !ReferenceEquals(obj.objectiveManager,m) || obj.character is not {} actor ||
                actor.AIController is not HumanAIController human ||
                !ReferenceEquals(human.Character,actor) || !ReferenceEquals(human.ObjectiveManager,m) ||
                !ReferenceEquals(m.HumanAIController,human))return null;
             // Match both sides by reference, never by objective type or value equality.
+            refused[slot]="objective handle mismatch";
             int matches=0;
             foreach(var pair in m.DelayedObjectives) {
-                if(!ReferenceEquals(pair.Value,h))continue;
-                if(!ReferenceEquals(pair.Key,obj))return null;
+                bool byHandle=ReferenceEquals(pair.Value,h),byObjective=ReferenceEquals(pair.Key,obj);
+                if(byHandle!=byObjective)return null;
+                if(!byHandle)continue;
                 matches++;
             }
             controller=Slot(Controllers,human);
             manager=Slot(Managers,m);
-            if(matches!=1 || controller<0 || manager<0)return null;
-            kind="objective";
+            if(controller<0 || manager<0)return null;
+            if(ReferenceEquals(h.Coroutine.Current,CoroutineStatus.Success)) {
+                refused[slot]="completed objective without prior registration";
+                if(matches!=0 || !registrations.TryGetValue(h,out var seen) ||
+                   !ReferenceEquals(seen.Manager.Target,m) || !ReferenceEquals(seen.Controller.Target,human) ||
+                   !ReferenceEquals(seen.Objective.Target,obj))return null;
+                kind="objectiveDone";
+            } else {
+                refused[slot]="missing pending objective";
+                if(matches!=1)return null;
+                kind="objective";
+            }
             objective=obj;
             c=actor;
         } else if(owner is Character speaker && t.DeclaringType==typeof(Character) &&
@@ -112,9 +154,11 @@ sealed class ActorLeases
             c=null;
         } else return null;
         if(item<0) {
+            refused[slot]="unknown or live actor";
             character=Slot(Characters,c);
             if(character<0 || (unloaded && !c.Removed))return null;
         }
+        refused.Remove(slot);
         return new(slot,kind,character,controller,manager,item,call.Method.Module.ModuleVersionId,call.Method.MetadataToken);
     }
 }

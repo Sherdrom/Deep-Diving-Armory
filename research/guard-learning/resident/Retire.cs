@@ -90,7 +90,8 @@ static partial class Probe
         lock(queue)report=RoutineLease.Drain(handles.round,queue,pass.Count,typeof(CoroutineManager),handles.refs,
             scope,h=>h.Coroutine,
             target=>target is Barotrauma.Items.Components.ItemComponent component && component.Item is {Removed:true}
-                    ? component.Item : null,CoroutineManager.StopCoroutines,h=>h.AbortRequested,actors.Released);
+                    ? component.Item : null,CoroutineManager.StopCoroutines,h=>h.AbortRequested,
+            actors.Released,actors.Direct,actors.Rejection);
         Emit("retired_callbacks",report);
     }
 

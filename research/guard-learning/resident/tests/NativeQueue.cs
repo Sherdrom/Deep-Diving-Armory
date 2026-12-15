@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Barotrauma;
+using Barotrauma.Items.Components;
 
 namespace Barotrauma
 {
@@ -18,6 +19,12 @@ namespace Barotrauma
     class Item {
         public bool Removed;
         public CoroutineHandle ForceSay(int n)=>CoroutineManager.Invoke(()=>{NativeQueue.calls+=n;GC.KeepAlive(this);},1);
+        public CoroutineHandle Post(Connection connection)=>CoroutineManager.StartCoroutine(DelaySignal(connection));
+        IEnumerable<CoroutineStatus> DelaySignal(Connection connection) {
+            yield return CoroutineStatus.Running;
+            GC.KeepAlive(this);GC.KeepAlive(connection);
+            NativeQueue.calls++;
+        }
     }
     class AIController { public Character Character; }
     class EnemyAIController:AIController {}
@@ -50,6 +57,30 @@ namespace Barotrauma
         public static void NewMessage(string message)=>throw new InvalidOperationException("unexpected console");
         public static void ThrowError(string message)=>throw new InvalidOperationException("unexpected error");
         public static string CleanupStackTrace(this string value)=>throw new InvalidOperationException("unexpected exception");
+    }
+}
+namespace Barotrauma.Items.Components
+{
+    class Connection { public Item Item; }
+    class ItemComponent { public Item Item; }
+    class ItemLabel:ItemComponent {}
+    class LightComponent:ItemComponent {
+        public CoroutineHandle sendStateCoroutine;
+        public CoroutineHandle Post()=>sendStateCoroutine=CoroutineManager.StartCoroutine(SendStateAfterDelay());
+        IEnumerable<CoroutineStatus> SendStateAfterDelay() {
+            yield return CoroutineStatus.Running;
+            sendStateCoroutine=null;
+            yield return CoroutineStatus.Success;
+        }
+    }
+    class Pickable:ItemComponent {
+        public CoroutineHandle pickingCoroutine;
+        public CoroutineHandle Post(Character who)=>pickingCoroutine=CoroutineManager.StartCoroutine(WaitForPick(who));
+        IEnumerable<CoroutineStatus> WaitForPick(Character picker) {
+            yield return CoroutineStatus.Running;
+            GC.KeepAlive(this);GC.KeepAlive(picker);
+            NativeQueue.calls++;
+        }
     }
 }
 static class NativeQueue
@@ -183,11 +214,81 @@ static class NativeQueue
             .Concat(scope.Map).Concat(scope.Components).Concat(Weak(objectives)).ToArray();
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static WeakReference[] LastTick(int round) {
+        var queue=List("Coroutines");
+        Require(queue.Count==0);
+        var c=new Character();
+        var m=new AIObjectiveManager(c);
+        var obj=new AIObjective{character=c,objectiveManager=m};
+        var lease=new ActorLeases(round);
+        object session=new(),spawner=new();
+        var items=new RoundItems(round,0,session,spawner);
+        var item=new Item();
+        var connection=new Connection{Item=item};
+        var light=new LightComponent{Item=item};
+        var pick=new Pickable{Item=item};
+        items.Frame(0,session,spawner);
+        items.Observe(item,new List<ItemComponent>{light,pick},x=>x.Item);
+        var finished=m.AddObjective(obj);
+        CoroutineManager.Update(false,1f/60);
+        lease.Observe(c);
+        var state=light.Post();
+        var signal=item.Post(connection);
+        var picking=pick.Post(c);
+        // Execute a legitimate last world tick, never another tick during cleanup.
+        int before=calls;
+        CoroutineManager.Update(false,2);
+        Require(calls==before+1 && m.DelayedObjectives.Count==0 &&
+                ReferenceEquals(finished.Coroutine.Current,CoroutineStatus.Success) && queue.Count==4);
+        items.Frame(1,session,spawner);
+        var scope=items.Seal(round,1,session,spawner,Array.Empty<object>());
+        var handles=Weak(queue);
+        var late=new ActorLeases(round);
+        late.Observe(c);
+        late.Capture(scope,handles);
+        lease.Capture(scope,handles);
+        Require(lease.Links.Select(b=>b.kind).SequenceEqual(new[]{"objectiveDone","state","signal","pick"}));
+        RoutineLease.Report Drain(ActorLeases a)=>RoutineLease.Drain(round,queue,
+            List("coroutinePass").Count,typeof(CoroutineManager),handles,scope,
+            x=>x.Coroutine,x=>null,CoroutineManager.StopCoroutines,x=>x.AbortRequested,a.Released,a.Direct,a.Rejection);
+        void Reject(ActorLeases a,int count) {
+            var no=Drain(a);
+            Require(no.refusal!="" && no.detail!=null && no.stopped==0 && no.owners.Length==count &&
+                    queue.Count==4 && queue.All(x=>!x.AbortRequested));
+        }
+        c.Removed=true;
+        Reject(lease,1); // owner in the old scope, but still live
+        item.Removed=true;
+        Reject(late,0); // seeing Success alone is insufficient
+        m.DelayedObjectives[obj]=signal;
+        Reject(lease,0);
+        m.DelayedObjectives.Clear();
+        light.sendStateCoroutine=picking;
+        Reject(lease,1);
+        light.sendStateCoroutine=state;
+        connection.Item=new Item{Removed=true};
+        Reject(lease,2);
+        connection.Item=item;
+        pick.pickingCoroutine=null;
+        Reject(lease,3);
+        pick.pickingCoroutine=picking;
+        var yes=Drain(lease);
+        Require(yes.refusal=="" && yes.after==0 && yes.stopped==4 && calls==before+1);
+        CoroutineManager.Update(false,2);
+        Require(calls==before+1 && queue.Count==0);
+        Console.WriteLine(JsonSerializer.Serialize(new{round,last= yes,bindings=lease.Links,executed=calls-before}));
+        calls=before;
+        return handles.Concat(scope.Map).Concat(scope.Components).Concat(lease.Characters)
+            .Concat(lease.Controllers).Concat(lease.Managers).Concat(Weak(new[]{obj})).ToArray();
+    }
+
     static void Main() {
         var witnesses=new List<WeakReference>();
         for(int i=0;i<2;i++) {
             witnesses.AddRange(Close(i));
             witnesses.AddRange(Mixed(i));
+            witnesses.AddRange(LastTick(i));
             GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
             Require(!witnesses.Any(w=>w.IsAlive));
         }

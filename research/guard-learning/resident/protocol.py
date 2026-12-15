@@ -138,28 +138,36 @@ def check_callbacks(d,idx,sizes,pending,instances,bindings=()):
     # MethodDef tokens are scoped to this exact native module. Old component
     # receipts keep their original shape. Extra roles require a pre-unload link.
     roles={100685716:'objective',100682626:'character',100666963:'controller',
-           100684483:'item',100684488:'item'}
+           100684483:'item',100684488:'item',100684498:'signal',100690947:'pick',
+           100690497:'state',100690508:'state',100690832:'state',100690875:'state'}
     native=engine['mvid']=='367c218b-7f67-4b55-b3bb-d522f824b6d7'
     links={}
     controllers={}
     managers={}
     need(type(bindings) is list or bindings==(),'registration ledger')
     for b in bindings:
-        need(native and set(b)=={'handle','kind','character','controller','manager','item','module','method'}
+        k=b['kind']
+        obj=k in ('objective','objectiveDone')
+        component=k in ('pick','state')
+        fields={'handle','kind','character','controller','manager','item','module','method'}
+        if component:
+            fields.add('component')
+            need(type(b.get('component')) is int and 0<=b['component']<sizes['components'],'iterator component')
+        need(native and set(b)==fields
              and b['module']==engine['mvid'] and type(b['method']) is int
-             and b['method'] in roles and roles[b['method']]==b['kind']
+             and b['method'] in roles and roles[b['method']]==('objective' if obj else k)
              and type(b['handle']) is int and 0<=b['handle']<d['before'] and b['handle'] not in links,
              'callback registration')
         links[b['handle']]=b
-        k=b['kind']
-        for field,group,present in [('character','characters',k!='item'),('item','map',k=='item'),
-                                    ('controller','ai',k in ('objective','controller')),
-                                    ('manager','managers',k=='objective')]:
+        for field,group,present in [('character','characters',k not in ('item','signal','state')),
+                                    ('item','map',component or k in ('item','signal')),
+                                    ('controller','ai',obj or k=='controller'),
+                                    ('manager','managers',obj)]:
             n=b[field]
             need(type(n) is int and (0<=n<sizes[group] if present else n==-1),'callback owner slot')
         if b['controller']>=0:
             need(controllers.setdefault(b['controller'],b['character'])==b['character'],'controller owner')
-        if k=='objective':
+        if obj:
             need(managers.setdefault(b['manager'],b['controller'])==b['controller'],'objective manager')
     seen=set()
     owners={}
@@ -173,8 +181,11 @@ def check_callbacks(d,idx,sizes,pending,instances,bindings=()):
         if slot in links:
             b=links[slot]
             need(set(row)==fields|{'binding'} and row['binding']==b
-                 and all(type(row['binding'][k]) is type(v) for k,v in b.items()) and row['component']==-1
+                 and all(type(row['binding'][k]) is type(v) for k,v in b.items())
+                 and row['component']==b.get('component',-1)
                  and b['method']==row['method'] and b['item']==row['item'],'changed callback binding')
+            if 'component' in b:
+                need(owners.setdefault(b['component'],b['item'])==b['item'],'iterator item owner')
         else:
             need(set(row)==fields and not (native and row['method'] in roles)
                  and 0<=row['component']<sizes['components'] and 0<=row['item']<sizes['map']

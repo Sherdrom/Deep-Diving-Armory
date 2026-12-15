@@ -43,15 +43,28 @@ python3 -I -B implementation/tests.py bench2 leasea | cmp - tests-bench2.json
    待更新物品。清场时要求每一项均为当局地图弱引用表中同一实例、唯一并且已删除，才执行一次零步长清理。
    不调用存活物品的同步分支。记录处理前后大小与对象序号。实际对照取自原版 1.15.38.1 PE 以及
    BarotraumaShared/SharedSource/Items/Item.cs、Map/MapEntity.cs 和 BarotraumaServer/ServerSource/Networking/GameServer.cs。
-4. RoutineLease.cs 在 EndGame 前见证协程句柄，退场后沿原生延迟回调查找组件和已撤销的所属物品。
-   所有槽均须属于本局。先核完整队列，再在调度锁内用 CoroutineManager.StopCoroutines(handle) 逐个停止。
-   不推进时钟、不执行延迟回调。运行中调度、重复、未知所有者或停止失败均不得签收。
-   tests/routines.py 可在相同本机 SDK 和本地缓存下编译无引擎的 13 个纯库用例，运行时不依赖旧游戏记录。
+4. RoutineLease.cs 在 EndGame 前见证协程句柄，退场后核对实际对象。ActorLeases.cs 在对局中用弱引用记录
+   AI 任务、管理器、控制器和句柄。任务刚执行完时，等待表已经移除该条，协程可能尚未出队。
+   只有先见过同一登记、迭代器已成功、没有冲突登记、角色退场，才按 `objectiveDone` 收尾。
+   ItemRoutines.cs 单独核对原生物品的延迟信号、拾取和状态发送，要求状态机、组件或连接及物品归属一致。
+   先核完整队列，再在调度锁内用 CoroutineManager.StopCoroutines(handle) 逐个停止。不推进时钟、不执行延迟回调。
+   调度中、重复、未知所有者、跨局引用或停止失败均不得签收。拒收记录含迭代器或回调身份及检查阶段。
 5. 调用栈退出后集中全代 GC。首次残留即写 initial_residual，额外路径诊断不得把原失败改成通过。
    弱引用、弱表和运行库跳过项都不作为强边。命中需二次重取根实例、模块、上下文和逐跳对象身份。
    只有目标全灭、活动表与订阅清零、原生裁判与资源均通过，才允许监护在 24 秒内放行。进入第二局和
    进程最终退出之前再验旧对象。外监护按 PID、出生时间、父进程、映像、子进程和 IP 核验，退出用
    完整交接、wait4、消失复查、私有目录删除及原指纹核对。任一进程失败时同时取消另一侧。
+
+## 清场回归
+
+从 `research/guard-learning` 执行。第一条检查组件队列和拒错。第二条用本机固定摘要的原版
+CoroutineManager 与测试对象编译，覆盖同一队列混合多种回调、最后一帧任务完成、归属更换和对象回收。
+两条均不启动游戏。真实两局之间的清理、换版和训练接续另见[无人值守复核](../scheduler/CONTINUOUS.md)。
+
+```sh
+python3 -I -B -S resident/tests/routines.py
+python3 -I -B -S resident/tests/routines.py "$HOME/Projects/Barotrauma/Barotrauma/BarotraumaShared/SharedSource/CoroutineManager.cs"
+```
 
 ## 未来授权批次的制作方式
 

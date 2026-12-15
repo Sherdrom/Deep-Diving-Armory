@@ -97,7 +97,10 @@ static class RoutineLease
 {
     const BindingFlags Field = BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance;
     internal sealed record Binding(int handle,string kind,int character,int controller,int manager,
-                                   int item,Guid module,int method);
+                                   int item,Guid module,int method) {
+        [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+        public int? component {get;init;}
+    }
     internal sealed record Ticket(int handle,int component,int item,Guid module,int method) {
         [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
         public Binding binding {get;init;}
@@ -131,7 +134,8 @@ static class RoutineLease
     internal static Report Drain<T>(int round,List<T> queue,int pass,Type scheduler,
         WeakReference[] handles,RoundItems.Snapshot scope,
         Func<T,object> iterator,Func<object,object> removedItem,Action<T> stop,Func<T,bool> stopped,
-        Func<int,T,Action,object,Binding> bound=null)
+        Func<int,T,Action,object,Binding> bound=null,Func<int,T,Binding> direct=null,
+        Func<int,string> rejection=null)
         where T:class
     {
         lock(queue) {
@@ -147,14 +151,25 @@ static class RoutineLease
             foreach(var h in list) {
                 int slot=Locate(handles,h);
                 if(slot<0 || owners.Any(o=>o.handle==slot))return Result("unknown handle");
-                var reason=Resolve(iterator(h),scheduler,out var call,out var owner);
-                if(reason!="")return Result(reason);
+                var state=iterator(h);
+                var reason=Resolve(state,scheduler,out var call,out var owner);
+                if(reason!="") {
+                    var link=reason=="unknown iterator"?direct?.Invoke(slot,h):null;
+                    if(link==null || link.handle!=slot || link.module!=scheduler.Module.ModuleVersionId ||
+                       link.item<0 || link.item>=scope.Items ||
+                       (link.component is int part && (part<0 || part>=scope.Components.Length ||
+                        scope.Owners[part]!=link.item)))
+                        return Result(reason) with {detail=new {handle=slot,iterator=state?.GetType().FullName,
+                            module=state?.GetType().Module.ModuleVersionId,stage=rejection?.Invoke(slot)}};
+                    owners.Add(new(slot,link.component??-1,link.item,link.module,link.method){binding=link});
+                    continue;
+                }
                 var target=call.Target;
                 int component=Locate(scope.Components,owner);
                 Report Refuse(string why)=>Result(why) with {detail=new {handle=slot,component,
                     module=call.Method.Module.ModuleVersionId,method=call.Method.MetadataToken,
                     captured=!ReferenceEquals(target,owner),resolved=owner!=null,
-                    ownerType=owner?.GetType().MetadataToken}};
+                    ownerType=owner?.GetType().MetadataToken,stage=rejection?.Invoke(slot)}};
                 if(component<0) {
                     var b=bound?.Invoke(slot,h,call,owner);
                     if(b==null || b.handle!=slot || b.module!=call.Method.Module.ModuleVersionId ||

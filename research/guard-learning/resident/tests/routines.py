@@ -36,6 +36,34 @@ def verify(rows):
         from copy import deepcopy
         image='367c218b-7f67-4b55-b3bb-d522f824b6d7'
         engine=[dict(live=True,active=['Barotrauma.GameMain'],mvid=image)]
+        edge=[r for r in rows if 'last' in r]
+        assert [r['round'] for r in edge]==[0,1]
+        for row in edge:
+            sizes=dict(map=1,components=2,coroutines=4,characters=1,ai=1,managers=1)
+            args=(row['round'],sizes,4,engine)
+            deny(callbacks,row['last'],*args,row['bindings'])
+            r=deepcopy(row['last'])
+            links=deepcopy(row['bindings'])
+            assert row['executed']==1 and len(links)==len(r['owners'])==4
+            for ticket,link,token in zip(r['owners'],links,[100685716,100690508,100684498,100690947]):
+                for part in (ticket,ticket['binding'],link):
+                    part.update(module=image,method=token)
+            callbacks(r,*args,links)
+            deny(callbacks,r,*args,links[:1])
+            for slot,change in [(0,dict(controller=-1)),(1,dict(component=2)),
+                                (1,dict(method=100684498)),(2,dict(item=-1)),
+                                (3,dict(character=-1)),(3,dict(method=100690508))]:
+                bad=deepcopy(r)
+                altered=deepcopy(links)
+                bad['owners'][slot]['binding'].update(change)
+                altered[slot].update(change)
+                for key in ('method','component','item'):
+                    if key in change:
+                        bad['owners'][slot][key]=change[key]
+                deny(callbacks,bad,*args,altered)
+            for token in (100690497,100690832,100690875):
+                links[1]['method']=r['owners'][1]['method']=r['owners'][1]['binding']['method']=token
+                callbacks(r,*args,links)
         sizes=dict(map=2,components=1,coroutines=6,characters=1,ai=1,managers=1)
         for row in (r for r in rows if 'mixed' in r):
             args=(row['round'],sizes,6,engine)
@@ -100,7 +128,8 @@ with tempfile.TemporaryDirectory(prefix='lease-bcl-',dir='/private/tmp') as dire
         if len(sys.argv)!=2 or hashlib.sha256(scheduler.read_bytes()).hexdigest()!=(
                 'b3ca17eebd7b4dd4c548245a68acdbc07375b145b77f6cd86240934306416d6e'):
             raise ValueError('scheduler source mismatch')
-        files=[root/'RoutineLease.cs',root/'ActorLeases.cs',root/'tests/NativeQueue.cs',scheduler]
+        files=[root/'RoutineLease.cs',root/'ActorLeases.cs',root/'ItemRoutines.cs',
+               root/'tests/NativeQueue.cs',scheduler]
     else:
         files=[root/'RoutineLease.cs',root/'tests/Routines.cs']
     subprocess.run([dotnet,sdk,'-nologo','-nostdlib','-deterministic','-optimize+','-target:exe','-define:SERVER',
