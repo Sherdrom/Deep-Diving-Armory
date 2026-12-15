@@ -115,13 +115,52 @@ def check_cold_join(t):
               for d in issued), 'game started before paired readiness')
 
 
+def check_clear_join(t):
+    """Reconstruct both pre-offer prefixes without trusting the live broker."""
+    workers, issued = {}, []
+    for name in ('a','b'):
+        p = t/'output'/name
+        obs = read(p/'observed.json')
+        job = read(p/'jobs.json')[0]['episode']
+        proof = read(p/'clear-join.json')
+        with (p/'capture/events.jsonl').open('rb') as tape:
+            prefix = bytearray()
+            for line in tape:
+                prefix.extend(line)
+                e = json.loads(line)
+                if e['kind']=='retention':
+                    break
+            else:
+                raise ValueError('missing first cleanup')
+            offer = json.loads(tape.readline())
+        check(e['game']==offer['game']==job and e['pid']==offer['pid']==obs['pid'] and
+              e['data']['index']==offer['data']['index']==0 and offer['kind']=='round_end',
+              'transition identity')
+        stamp = digest(('%d:%s:%s'%(obs['pid'],obs['nonce'],job)).encode())
+        workers[name]=dict(pid=obs['pid'],stamp=stamp,prefix=digest(prefix),ready=e['mono'])
+        check(set(proof)=={'at','workers','sample'} and type(proof['sample']) is int
+              and 1<=proof['sample']<=len(obs['samples']), 'cleanup sample')
+        s = obs['samples'][proof['sample']-1]
+        check(s['kind']=='live' and s['pid']==obs['pid'] and
+              obs['stageSend']<=s['at']<=proof['at']<=offer['mono']<obs['hard']
+              and obs['stageSend']<=e['mono']<=proof['at'], 'cleanup timing')
+        issued.append(proof)
+    start, last = sorted(d['ready'] for d in workers.values())
+    check(workers['a']['pid']!=workers['b']['pid'] and
+          all(encode(d['workers'])==encode(workers) and last<=d['at']<start+120 for d in issued),
+          'unpaired or expired cleanup')
+
+
 def _replay(t):
     sys.path.insert(0, str(t/'pending/source'))
     import audit, journal, wavecheck
     sys.addaudithook(journal.guard)
     result = wavecheck.replay(t)
-    if read(t/'pending/request.json')['schema']=='resident-training/1':
+    request = read(t/'pending/request.json')
+    if request['schema']=='resident-training/1':
         check_cold_join(t)
+        if request['cap']==2:
+            check_clear_join(t)
     return result, journal.rows
 
 

@@ -18,6 +18,7 @@ class Broker:
         self.pairs = [g for g in request['groups'] for _ in range(request['cap'])]
         self.arrived = [set() for _ in self.pairs]
         self.loaded = {}
+        self.cleared = {}
         self.condition = threading.Condition()
         self.failure = None
         self.current = -1
@@ -134,6 +135,54 @@ class Broker:
                        sample=len(status['samples']), packet=hot.key(packet)))
             queue.save(private, packet)
             host.joined = True
+            return True
+
+    def clear_ready(self, host, cwd):
+        """Keep polling both children while they finish their independent cleanup.
+
+        Synchronize before the native offer starts its existing 25s clock. No
+        write to gate0.ack occurs here. Full review still runs on both prefixes.
+        """
+        if getattr(host, 'paired', False):
+            return True
+        marker, answer = cwd/'pair.ready', cwd/'pair.open'
+        for path in (answer, cwd/'gate0.ready', cwd/'gate0.ack'):
+            need(not path.exists() and not path.is_symlink(), 'early pair release')
+        need(not marker.is_symlink(), 'linked peer marker')
+        if not marker.exists():
+            need(host.name not in self.cleared, 'lost peer marker')
+            return False
+        self.authorize()
+        s = host.status
+        game = host.jobs[0]['episode']
+        stamp = queue.digest(f"{host.pid}:{s['nonce']}:{game}".encode())
+        need(marker.is_file() and marker.stat().st_nlink==1 and marker.read_bytes()==stamp.encode(),
+             'peer marker identity')
+        with self.condition:
+            now = time.clock_gettime(time.CLOCK_MONOTONIC)
+            sample = s['samples'][-1]
+            names = self.pairs[0]
+            need(self.lease and self.request['cap']==2 and self.current==0 and
+                 host.name in names and not self.failure and host.joined and
+                 s['pid']==host.pid==sample['pid'] and sample['exe']==host.exe and
+                 sample['kind']=='live' and s['stageSend']<=sample['at']<=now<s['hard'],
+                 'peer identity or deadline')
+            if host.name not in self.cleared:
+                raw = (host.w/'capture/events.jsonl').read_bytes()
+                need(raw.endswith(b'\n'), 'torn cleanup')
+                end = json.loads(raw.splitlines()[-1])
+                need(end['kind']=='retention' and end['game']==game and end['pid']==host.pid
+                     and end['data']['index']==0 and s['stageSend']<=end['mono']<=now,
+                     'unbound cleanup')
+                self.cleared[host.name] = dict(pid=host.pid, stamp=stamp, prefix=queue.digest(raw),
+                                               ready=end['mono'])
+            need(now-min(d['ready'] for d in self.cleared.values()) < 120, 'peer cleanup timeout')
+            if set(self.cleared) != set(names):
+                return False
+            need(len({d['pid'] for d in self.cleared.values()})==2, 'peer PID reuse')
+            queue.save(host.p/'clear-join.json',dict(workers=self.cleared, at=now, sample=len(s['samples'])))
+            queue.save(answer, stamp)
+            host.paired = True
             return True
 
     def barrier(self, host, i, records, sample, status):

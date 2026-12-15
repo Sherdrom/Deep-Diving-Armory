@@ -81,6 +81,13 @@ def native(d, t, trust):
     return src
 
 
+def pair_gate(src):
+    # Leave the standalone and single-pair protocols byte-identical.
+    shutil.copyfile(HERE/'PairGate.cs',src/'PairGate.cs')
+    pause = '        Resident.Pause(index,game,decisions,emit);'
+    alter(src/'Cycle.cs', [(pause, '        if(index==0) PairGate.Join(game);\n'+pause)])
+
+
 def readers(s, official=False, cap=2):
     groups = [['a', 'b']] if official else GROUPS
     schema = 'resident-training/1' if official else 'local-hotcheck/1'
@@ -103,6 +110,9 @@ def readers(s, official=False, cap=2):
         ("    def stage(self):", "    def stage(self):\n        if not self.broker.start_ready(self):return False"),
         ("            self.check('private.ready')", "            self.broker.deliver(self,0)\n            self.check('private.ready')"),
         ('        self.sent=now()', '        self.broker.barrier(self,i,records,sample,status)\n        self.sent=now()')])
+    if official and cap == 2:
+        request = "        if not request.exists():return"
+        alter(s/'control.py', [(request, "        if i==0 and not self.broker.clear_ready(self,cwd):return\n"+request)])
     alter(s/'waves.py', [
         ('import threading','import threading\nimport broker'),
         ('    front=Front()', '    front=Front()\n    class Session(base):pass'),
@@ -178,6 +188,8 @@ def main(w, tag, config=None):
     subprocess.run(['/bin/cp', '-cR', w/'tree', t/'tree'], check=True, timeout=45)
     shutil.copytree(w/'bin', t/'bin')
     src = native(d, t, trust)
+    if config is not None and cap == 2:
+        pair_gate(src)
     base.compile_probe(t, src, c.read(d/'build.json'), c.read(d/'Probe.build'))
     release = derive(project.release, [
         ("schema='local-engineering/1'", "schema="+repr(schema)),

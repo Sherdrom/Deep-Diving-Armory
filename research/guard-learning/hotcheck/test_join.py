@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_review import parent, put
-from review import encode, read, check_cold_join
+from review import encode, read, check_cold_join, check_clear_join
 import broker
 
 
@@ -77,6 +77,72 @@ class Joined(unittest.TestCase):
             put(path,dict(proof,**bad))
             with self.assertRaises(ValueError):
                 check_cold_join(self.root)
+
+    def after_stage(self):
+        self.joined()
+        self.b.request['cap'] = 2
+        self.b.cleared = {}
+        self.now = 161.
+        for h in self.hosts:
+            h.status.update(nonce='test'+h.name, hard=580., staged=140.)
+            h.status['samples'].append(dict(pid=h.pid,kind='live',exe=h.exe,at=160.))
+            put(h.p/'observed.json',h.status)
+            put(h.p/'jobs.json',h.jobs)
+
+    def settled(self, h, t):
+        stamp = broker.queue.digest(f"{h.pid}:{h.status['nonce']}:{h.jobs[0]['episode']}".encode())
+        (h.w/'pair.ready').write_text(stamp)
+        row = dict(pid=h.pid, game=h.jobs[0]['episode'], kind='retention', mono=t, data=dict(index=0))
+        with (h.w/'capture/events.jsonl').open('ab') as f:
+            f.write(encode(row))
+
+    def test_slow_peer_and_independent_review(self):
+        self.after_stage()
+        self.settled(self.a,160.)
+        self.assertFalse(self.b.clear_ready(self.a,self.a.w))
+        self.now = 247.
+        for h in self.hosts:
+            self.assertFalse(self.b.clear_ready(h,h.w))
+            self.assertFalse((h.w/'pair.open').exists())
+        self.settled(self.c,246.)
+        for h in (self.c, self.a):
+            self.assertTrue(self.b.clear_ready(h,h.w))
+            self.assertEqual(read(h.w/'pair.open'),(h.w/'pair.ready').read_text())
+            self.assertFalse((h.w/'gate0.ack').exists())
+            self.assertFalse((h.w/'packet1.json').exists())
+            end = dict(pid=h.pid,game=h.jobs[0]['episode'],kind='round_end',mono=248.,data=dict(index=0))
+            (h.p/'capture/events.jsonl').write_bytes((h.w/'capture/events.jsonl').read_bytes()+encode(end))
+        check_clear_join(self.root)
+        log = self.a.p/'clear-join.json'
+        proof = read(log)
+        for bad in [dict(at=245.),dict(at=249.),dict(sample=False),dict(workers={})]:
+            put(log,dict(proof,**bad))
+            with self.assertRaises(ValueError):
+                check_clear_join(self.root)
+
+    def test_pair_clock_and_cancel(self):
+        self.after_stage()
+        self.settled(self.a,160.)
+        self.assertFalse(self.b.clear_ready(self.a,self.a.w))
+        self.now = 280.
+        self.settled(self.c,279.)
+        with self.assertRaisesRegex(ValueError,'cleanup timeout'):
+            self.b.clear_ready(self.c,self.c.w)
+        self.b.abort(ValueError('peer stopped'))
+        with self.assertRaisesRegex(ValueError,'cancelled'):
+            self.b.clear_ready(self.a,self.a.w)
+        self.assertFalse(any((h.w/'pair.open').exists() for h in self.hosts))
+
+    def test_preoffer_marker(self):
+        self.after_stage()
+        self.settled(self.a,160.)
+        put(self.a.w/'gate0.ready',{})
+        with self.assertRaisesRegex(ValueError,'early pair'):
+            self.b.clear_ready(self.a,self.a.w)
+        self.settled(self.c,160.)
+        self.c.status['nonce'] = self.a.status['nonce']
+        with self.assertRaisesRegex(ValueError,'marker identity'):
+            self.b.clear_ready(self.c,self.c.w)
 
     def test_changing_ready_prefix(self):
         self.ready(self.a,19.)
