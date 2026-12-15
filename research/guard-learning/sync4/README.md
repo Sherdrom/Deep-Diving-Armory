@@ -1,5 +1,7 @@
 # 原生四进程共同训练短测
 
+[20 局实测结果和复核命令](RESULT.md)已归档。四槽共享模型完成 5 次私有更新。续局布置的总耗时未见改善，正式调度器和训练指针保持原样。
+
 每个进程拥有自己的一份游戏世界和一份只读策略。协调器持有唯一的优化器和检查点。进程结束本局时先清场，等齐四份完整记录后，协调器按 [预定口径](PRESET.md) 做一次更新。下一局只有收到同一新检查点的分槽副本才能开始。最后一轮只产生子检查点。
 
 [prepare_sync4.py](prepare_sync4.py) 核对固定的双槽实现，重新构造短测专用入口。沿用原调度器的文件名，例如 `pair-0` 仅为批次键，每次实际需要 a、b、c、d 四份不同记录。[cohort.py](cohort.py) 对进程错峰、抽号、观测上限、读者与梯度分母逐项修改，源内的替换位置和次数必须吻合。只有实验副本接受新协议，原版双槽入口、正式发布和历史包继续按原口径工作。地图装载阶段的改动与计时见 [map_setup](../map_setup/README.md)。
@@ -14,6 +16,7 @@ python3.11 -I -B -S sync4/prepare_sync4.py pin
 python3.11 -I -B -S sync4/test_sync4.py
 python3.11 -I -B -S map_setup/test_setup.py
 python3.11 -I -B -S validation_sync4/test_sync4.py -v
+python3.11 -I -B -S sync4/test_metrics.py -v
 ```
 
 测试用不可执行的占位树，完整入口仅编译。另在纯库进程执行四槽选路。用相同的调度器和手写输入测试冷启动会合、清场门、同模型分发、所有完局排列、串槽和错序拒收、抽号跳过与终态重入。
@@ -33,4 +36,4 @@ python3.11 -I -B -S validation_sync4/test_sync4.py -v
 
 ## 只读复核
 
-已知主包摘要后，先核摘要和包内封存，再按结果页的命令复读。主包内的 `evidence/verify.sh` 从原始流重建收据。[proof.py](proof.py) 读取外钟与主包，调用独立的 [四槽审核程序](../validation_sync4/audit.py)，重新计算地图分组和等待时间。它不执行来自压缩包的代码。核验命令只消费既有资料，不占用新的游戏或优化许可。
+先核两包摘要和包内封存，再按[结果页](RESULT.md)的命令复读。主包内的 `evidence/verify.sh` 从原始流重建收据。[proof.py](proof.py) 读取外钟与主包，调用独立的[四槽审核程序](../validation_sync4/audit.py)，重新计算地图分组和等待时间。它不执行来自压缩包的代码。[impact.py](impact.py) 读取复核结果并在同一批输入上比较两个检查点的选择分布。核验命令只消费既有资料，不占用新的游戏或优化许可。
