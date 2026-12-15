@@ -1,4 +1,5 @@
 """Only the host may update the policy after both slots have reported."""
+import json
 import threading
 import time
 from pathlib import Path
@@ -16,6 +17,7 @@ class Broker:
         self.keys = request['table']
         self.pairs = [g for g in request['groups'] for _ in range(request['cap'])]
         self.arrived = [set() for _ in self.pairs]
+        self.loaded = {}
         self.condition = threading.Condition()
         self.failure = None
         self.current = -1
@@ -86,8 +88,53 @@ class Broker:
             game = self.keys[host.name]['keys'][i]
             a = hot.packet(self.cp, game, i, slot)
             need(self.current == n and game == host.jobs[i]['episode'], 'stale delivery')
-            for folder in (host.p, host.w):
-                queue.save(folder/f'packet{i}.json', a)
+            queue.save(host.p/f'packet{i}.json', a)
+            # For official runs the private first packet doubles as the start signal.
+            # It must not exist while the other worker is still inside Boot().
+            if i or not self.lease:
+                queue.save(host.w/f'packet{i}.json', a)
+
+    def start_ready(self, host):
+        """Nonblocking. Called from the normal identity/resource poll before first stage."""
+        if not self.lease or getattr(host, 'joined', False):
+            return True
+        private = host.w/'packet0.json'
+        need(not private.exists() and not private.is_symlink(), 'premature packet')
+        tape = host.w/'capture/events.jsonl'
+        if not tape.is_file():
+            return False
+        raw = tape.read_bytes()
+        if not raw.endswith(b'\n') or b'"kind":"ready"' not in raw:
+            return False
+        ev = [json.loads(line) for line in raw.splitlines()]
+        need([x['kind'] for x in ev] == ['boot','hook','hook','content','ready'] and
+             all(x['pid']==host.pid and not x['game'] and x['tick']==0 for x in ev), 'boot sequence')
+        ready = ev[-1]['data']
+        need(ready['peer'] is None and ready['started'] is False and ready['steam'] is False
+             and ready['clients']==0 and ready['errors']==[], 'offline condition')
+        self.authorize()
+        with self.condition:
+            status = host.status
+            now = time.clock_gettime(time.CLOCK_MONOTONIC)
+            last = status['samples'][-1]
+            need(status['pid']==host.pid==last['pid'] and last['exe']==host.exe
+                 and last['kind']=='live' and status['staged'] is None
+                 and ev[-1]['mono']<=now<status['cold'], 'cold identity or deadline')
+            pair = self.pairs[0]
+            need(self.current==0 and host.name in pair and not self.failure, 'stale start')
+            proof = dict(pid=host.pid, prefix=queue.digest(raw), ready=ev[-1]['mono'])
+            need(self.loaded.setdefault(host.name, proof)==proof, 'boot prefix changed')
+            if set(self.loaded) != set(pair):
+                return False
+            need(len(set(x['pid'] for x in self.loaded.values()))==2, 'boot PID reuse')
+            packet = queue.read(host.p/'packet0.json')
+            need(packet==hot.packet(self.cp, host.jobs[0]['episode'], 0, pair.index(host.name)),
+                 'changed cold packet')
+            queue.save(host.p/'cold-join.json', dict(workers=self.loaded,at=now,
+                       sample=len(status['samples']), packet=hot.key(packet)))
+            queue.save(private, packet)
+            host.joined = True
+            return True
 
     def barrier(self, host, i, records, sample, status):
         with self.condition:

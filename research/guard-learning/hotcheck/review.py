@@ -1,4 +1,5 @@
 """Offline replay of the pinned native receipts, whole-game labels and each training transition."""
+import json
 import math
 from pathlib import Path
 import sys
@@ -82,11 +83,46 @@ def _scope(v, cp):
     return official
 
 
+def check_cold_join(t):
+    """Rebuild the two ready prefixes directly from the private engine event streams."""
+    workers, issued = {}, []
+    for name in ('a', 'b'):
+        path = t/'output'/name
+        proof = read(path/'cold-join.json')
+        w = read(path/'observed.json')
+        with (path/'capture/events.jsonl').open('rb') as f:
+            raw = [f.readline() for _ in range(5)]
+            event = [json.loads(row) for row in raw]
+            bind = json.loads(f.readline())
+        ready = event[-1]
+        check([x['kind'] for x in event]==['boot','hook','hook','content','ready']
+              and all(x['pid']==w['pid'] and x['game']=='' and x['tick']==0 for x in event)
+              and ready['data']['errors']==[] and not ready['data']['clients']
+              and not ready['data']['steam'] and not ready['data']['started']
+              and ready['data']['peer'] is None, 'pair readiness')
+        workers[name] = dict(pid=w['pid'], prefix=digest(b''.join(raw)), ready=ready['mono'])
+        check(bind['kind']=='binding' and bind['pid']==w['pid'] and bind['data']['index']==0
+              and proof['packet']==bind['data']['packet']==digest((path/'packet0.json').read_bytes())
+              and type(proof['sample']) is int and 1<=proof['sample']<=len(w['samples']),
+              'cold packet identity')
+        sample = w['samples'][proof['sample']-1]
+        check(sample['kind']=='live' and sample['pid']==w['pid']
+              and sample['at']<=proof['at']<=bind['mono']<=w['stageSend']<w['cold'],
+              'cold packet timing')
+        issued.append(proof)
+    check(workers['a']['pid']!=workers['b']['pid'] and
+          all(d['workers']==workers and d['at']>=max(x['ready'] for x in workers.values())
+              for d in issued), 'game started before paired readiness')
+
+
 def _replay(t):
     sys.path.insert(0, str(t/'pending/source'))
     import audit, journal, wavecheck
     sys.addaudithook(journal.guard)
-    return wavecheck.replay(t), journal.rows
+    result = wavecheck.replay(t)
+    if read(t/'pending/request.json')['schema']=='resident-training/1':
+        check_cold_join(t)
+    return result, journal.rows
 
 
 def review(t, pin):

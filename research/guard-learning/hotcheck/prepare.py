@@ -100,6 +100,7 @@ def readers(s, official=False, cap=2):
          "v['fork']==v['files']['fork.json'] and "+budget),
         ('-{n}-{i}-N','-{n}-{i}-L')])
     alter(s/'control.py', [
+        ("    def stage(self):", "    def stage(self):\n        if not self.broker.start_ready(self):return False"),
         ("            self.check('private.ready')", "            self.broker.deliver(self,0)\n            self.check('private.ready')"),
         ('        self.sent=now()', '        self.broker.barrier(self,i,records,sample,status)\n        self.sent=now()')])
     alter(s/'waves.py', [

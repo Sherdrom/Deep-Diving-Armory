@@ -12,7 +12,17 @@ sealed class HotPolicy {
     internal readonly string Packet;
     internal HotPolicy(string game,int index) {
         var dir=Environment.GetEnvironmentVariable("N8_RESEARCH_OUTPUT");
-        var raw=File.ReadAllBytes(Path.Combine(dir,"..","packet"+index+".json"));
+        var path=Path.Combine(dir,"..","packet"+index+".json");
+        if(index==0) {
+            // The parent observes both ready events before atomically delivering packet 0.
+            // The original native cold watchdog also covers this wait and map loading.
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            while(!File.Exists(path)) {
+                Resident.Check(watch.Elapsed.TotalSeconds<177,"pair start deadline");
+                System.Threading.Thread.Sleep(10);
+            }
+        }
+        var raw=File.ReadAllBytes(path);
         Packet=Resident.Hash(raw);
         using var doc=JsonDocument.Parse(raw);
         var p=doc.RootElement;
