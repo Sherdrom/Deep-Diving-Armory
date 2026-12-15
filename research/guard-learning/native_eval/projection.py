@@ -94,6 +94,10 @@ def native(d,t,trust):
            'source=Trust.Source,n=++Count,nIndex=n,original,index=pick,target=pick<0?0:legal[pick]'),
           ('return n;','return pick;'),('episode,requests,cursor=0','episode,requests,cursor=Trust.Role=="L"?requests:0'))
     alter(src/'Entry.cs',
+          # The registration orders the two hunters by ID, then the entrant.
+          # An entrant allocated a lower ID must not become the h0 profile.
+          ('.OrderBy(d=>int.Parse(d["id"])).ToArray();',
+           '.OrderBy(d=>Array.IndexOf(ids,int.Parse(d["id"]))).ToArray();'),
           ('auto adaptive","role=hunter"', 'auto "+(Trust.Role=="F"?"follow":"adaptive"),"role=hunter"'),
           ('Command($"duty {id} hunter station"', 'if(Trust.Role!="F") Command($"duty {id} hunter station"'),
           ('            Need(new[]{$"id={id} N8 ",', '''            if(Trust.Role=="F") {
@@ -175,7 +179,8 @@ if __name__=='__main__':
            """job['lifeRule']==RULE and all(job[k]==ref['job'][k] for k in ('tier','profile','mode')) and
          (job['seed']!=ref['job']['seed'] or
           dict(job,episode=ref['job']['episode'],build=ref['job']['build'])==dict(ref['job'],lifeRule=RULE))"""),
-          (a[a.index('    for h in ids[:2]:'):a.index("    name=job['episode']")],"""    evalspec.roles(ev,ids,commands,arm)
+          (a[a.index('    for h in ids[:2]:'):a.index("    name=job['episode']")],"""    evalspec.roster(ev,ids,s['profile'])
+    evalspec.roles(ev,ids,commands,arm)
     evalspec.placement(ev,job)
 """),
           ("delta=max(abs(a[i]-b[i]) for a,b in zip(initial,ref['initial']) for i in [1,2])",
@@ -185,7 +190,10 @@ if __name__=='__main__':
           ('engine(p,pre+ev,job,exe,first)',"engine(p,pre+ev,job,exe,first,j['arm'])"),
           ('    model=None', '    model=evalspec.snapshot(p,j)'),
           ("schema='resident-diagnostic/122'", "schema='native-eval-record/1',follow=evalspec.follow_counts(ev,ids,j['arm'])"))
-    alter(s/'journal.py',("        raise ValueError('N only')","""        import evalspec
+    alter(s/'journal.py',
+          ("prev==(closed.get(prior) if seat not in active else None)",
+           "encode(prev)==encode(closed.get(prior) if seat not in active else None)"),
+          ("        raise ValueError('N only')","""        import evalspec
         need(j['arm']=='L' and rank['pick']['status']=='external','native routing')
         idx,err=evalspec.score(model,i,values,mask,proposal['sample'])"""))
     for f in s.glob('*.py'):

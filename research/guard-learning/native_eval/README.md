@@ -12,15 +12,21 @@
 
 ## 只读检查和草案
 
-在项目根目录操作。依赖基准为 `a0431272`。依赖表逐项核对所用源码，原 HotPolicy.cs 取自第 204 批封存 ZIP 的投影，文件字节与基准一致。未使用的训练冷启同步和训练测试不进入封印。原 107、108、122、131、134 归档、N8 舞台、插件及实装清单仍由原构建和监护核验。
+在项目根目录操作。依赖以 `a0431272` 为基准，只有 resident 的 ItemRoutines.cs、Retire.cs、RoutineLease.cs、protocol.py 更新到 `da769b73`。原 HotPolicy.cs 取自第 204 批封存 ZIP 的投影，文件字节与基准一致。未使用的训练冷启同步和训练测试不进入封印。原 107、108、122、131、134 归档、N8 舞台、插件及实装清单仍由原构建和监护核验。
 
 ```sh
 umask 077
 s=research/guard-learning/native_eval
 python3 -I -B -S "$s/test_eval.py"
+python3 -I -B -S -c 'import sys; sys.path.insert(0,sys.argv[1]); import prepare_eval as p; print(p.code_pin())' "$s"
+shasum -a 256 "$s/dependencies.json" "$s/evalspec.py" "$s/review_eval.py"
 ```
 
-单测只读冻结归档和静态引用。离线重建五份职责源码，按 107 的 stage 表逐一核对。静态编译完整入口，实际只运行纯 BCL 假输入，覆盖 L/F、L/N、L/L、跨局绑定、零项、强制、多选、故障和临时互斥。部署夹具使用空的合成清单，不能签发或启动。测试没有使用训练线在写的集合文件。
+单测用第 204 批原件的三个 C# 文件和撤去该批训练专用替换的 protocol.py 反核旧依赖表，再逐项核对 62 条新依赖。新旧表分别为 `23cb3dc50d0a420c15b9b96b12f0b41e0bfabb3cd06daa82d28b826bb6b772db`、`b841626aa2489888306e031464ceb5aac8980dc085e63a189967a4ef7e66c0cd`。第 204 批 HotPolicy 原文为 `38a3783d8f95aaad0493a7814ec10437b8a4b6a1cc01dadcf04ecfdbb01d4a24`，投影到独立评价抽数域后为 `f62d14ea3b41c259d881e33d613db8b1851ed7c09bb5a18e19f8b940123badc9`。发布测试核对三份退役源码逐字节相同，协议从 inspect_round 起与 resident 相同，保留当局角色、转化阶段、全队归属和残留拒收门。旧包仍用原封存读者。
+
+离线重建五份职责源码，按 107 的 stage 表逐一核对。取已固定的 `eval_splits/openings-01.json`，规范化后的集合摘要为 `adb035cd65b06b77485749b8de122ec1c41d699683b0207dd4e9a537bbc09251`。W1 的四个目标舱均有静态 Path 点。两份完整 L/N、L/F 入口只编译。纯库夹具以两种进程顺序和相反开局顺序核对部署、本人回执、同拍到期、死亡、移除、队友继续和首终点。角色表按本局实际两名猎手 ID 升序、再入侵者排列，并复核原始 roster 与 stage status，兼容入侵者 ID 较小或居中。前序回执须连同字段类型逐项匹配。
+
+纯库测试复用实际 Resident、Life、Follow、冻结选路头和原 ActionExecutor。角色、图、时钟和物理输入为合成小例，不能证明 W1 真实通行或 F 实战表现。另测 L/L、零项、强制、多选和临时互斥。发布夹具使用空的合成库存，签发和启动均不可用。test_ 文件不进入部署或 code pin。
 
 登记文件必须用 UTF-8、Python `json.dumps(sort_keys=True,separators=(',',':'),allow_nan=False)` 默认转义、末尾单 LF。顶层严格为 `schema="native-eval-openings/1"`、`set`（英文数字和点、横线、下划线）、`openings` 数组。每项严格为 `seed` 非负整数、`sub` 小写 SHA-256 和 `fixture`。示例仅供离线输入，尚未登记为留出。
 

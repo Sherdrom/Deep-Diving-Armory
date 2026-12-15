@@ -3,6 +3,7 @@ import gzip
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +41,7 @@ class Pure {
         using var doc=Resident.Load();
         int i=int.Parse(args[0]);
         var job=doc.RootElement[i];
+        if(args.Length==2) { Probe.Tape(job,i); return; }
         var game=job.GetProperty("episode").GetString();
         void Record(string kind,object data)=>Console.WriteLine(JsonSerializer.Serialize(new {kind,data}));
         var r=new Resident(job,i,Record);
@@ -87,14 +89,22 @@ def compile_offline(w,d,src,full):
     if full:
         compile_to(w/'static-only.dll',sorted(src.glob('*.cs')),refs+libs)
     (w/'Pure.cs').write_text(BCL)
+    # Exercise Stage's actual ordering expression, including interleaved entity IDs.
+    order, = re.findall(r'\.OrderBy\(d=>Array\.IndexOf\(ids,int\.Parse\(d\["id"\]\)\)\)',(src/'Entry.cs').read_text())
+    (w/'Tape.cs').write_text(base.once((HERE/'test_flow.cs').read_text(),'/* Ordering from projected Stage */',order))
+    executor = HERE.parent/'duties/training/ActionExecutor.cs'
+    witness, = [v for k,v in s.load(d/'source.json')['tree'].items() if k.endswith('/EnemyAI/ActionExecutor.cs')]
+    s.need(base.pin(executor)==witness, 'deployed action executor')
     unit = w/'Pure.dll'
-    compile_to(unit,[w/'Pure.cs',*[src/(k+'.cs') for k in ('Resident','HotPolicy','Scorer','Trust')]],refs)
+    compile_to(unit,[w/'Pure.cs',w/'Tape.cs',executor,
+                     *[src/(k+'.cs') for k in ('Resident','HotPolicy','Scorer','Trust','Follow','Life')]],refs)
     base.write(w/'Pure.runtimeconfig.json',dict(runtimeOptions=dict(tfm='net11.0',framework=dict(
         name='Microsoft.NETCore.App',version='11.0.0'))))
-    def exercise(p,i):
+    def exercise(p,i,flow=False):
         (p/'capture').mkdir(exist_ok=True)
         game = s.load(p/'jobs.json')[0]['episode']
-        lines = subprocess.check_output([dotnet,unit,str(i)],env=dict(env,GAME=game,N8_RESEARCH_OUTPUT=str(p/'capture')),
+        lines = subprocess.check_output([dotnet,unit,str(i)]+(['flow'] if flow else []),
+                                        env=dict(env,GAME=game,N8_RESEARCH_OUTPUT=str(p/'capture')),
                                         cwd=p,timeout=12)
         return [json.loads(x) for x in lines.splitlines()]
     return exercise
@@ -107,8 +117,12 @@ class Evaluation(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
         cls.root = Path(tmp.name)
         cls.path = cls.root/'open.json'
-        base.write(cls.path,OPEN)
-        cls.e = prep.draft('check',cls.path,s.key(OPEN),[210058,210398],A,'F')
+        w1 = HERE.parent/'eval_splits/openings-01.json'
+        s.need(base.pin(w1)=='9a05ac0f36d012758c842a3604cae43cdf53a3eb6012ec50b15a4d650386e549','W1 input')
+        cls.registry = json.loads(w1.read_bytes(),object_pairs_hook=s.head.strict)
+        s.exact(cls.registry,dict(OPEN,set='n8dev01'),'W1 fixtures')
+        base.write(cls.path,cls.registry)
+        cls.e = prep.draft('check',cls.path,s.key(cls.registry),[210058,210398],A,'F')
         cls.models = prep.resolve(cls.e)
         cls.engine = prep.template()[1]
 
@@ -121,6 +135,12 @@ class Evaluation(unittest.TestCase):
         xml = ET.fromstring(gzip.decompress(f.read_bytes()))
         self.assertEqual((xml.get('name'),xml.get('type')),(LAYOUT,'Wreck'))
         self.assertTrue(set(a['rooms']+b['rooms'])<={int(x.get('ID')) for x in xml if x.tag=='Hull'})
+        ids = sorted(int(x.get('ID')) for x in xml if int(x.get('ID',0))>0)
+        self.assertEqual(ids,list(range(1,len(ids)+1)))
+        for h in set(a['rooms']+b['rooms']):
+            x,y,w,height = map(int,next(i for i in xml if i.tag=='Hull' and i.get('ID')==str(h)).get('rect').split(','))
+            self.assertTrue(any(i.tag=='WayPoint' and i.get('spawn')=='Path' and i.get('IsDisabled')=='false'
+                and x<int(i.get('x'))<x+w and y-height<int(i.get('y'))<y for i in xml))
         for seeds in ([210398,210398],[1],[],[1,2,3]):
             with self.assertRaises(ValueError):
                 s.validate(dict(self.e,seeds=seeds),self.engine)
@@ -133,7 +153,7 @@ class Evaluation(unittest.TestCase):
                 s.validate(dict(self.e,**patch),self.engine)
 
     def test_publications(self):
-        e = prep.draft('both',self.path,s.key(OPEN),[210058],A,B)
+        e = prep.draft('both',self.path,self.e['allow'],[210058],A,B)
         models = prep.resolve(e)
         packets = [s.project(e,self.engine,'abcdefgh',k,models[k])['packet0'] for k in s.LANES]
         self.assertNotEqual(packets[0]['model'],packets[1]['model'])
@@ -143,7 +163,46 @@ class Evaluation(unittest.TestCase):
             s.project(e,self.engine,'abcdefgh','a',models['b'])
         for left,right in [(A,A),('N','F'),(A[:-1]+'2',B),(A.replace('finished','retired'),B)]:
             with self.assertRaises(ValueError):
-                prep.draft('invalid',self.path,s.key(OPEN),[210398],left,right)
+                prep.draft('invalid',self.path,self.e['allow'],[210398],left,right)
+
+    def test_frozen_sources(self):
+        # Reconstruct the old manifest from sealed bytes, never from a running trainer.
+        bundle = prep.series.ARCH/'resident-wave-0204-9f08b52693a45b46.zip'
+        self.assertEqual(base.pin(bundle),'bb899d3e71bb2e89b79ee77b614dccefa3173c31f67707ecf014203633e5e434')
+        pins = s.load(HERE/'dependencies.json',s.BASE)
+        prior = pins.copy()
+        with prep.ZipFile(bundle) as z:
+            prefix = 'evidence/run/pending/'
+            policy = z.read(prefix+'projected/HotPolicy.cs')
+            self.assertEqual(s.sha(policy),pins['hotcheck/HotPolicy.cs'])
+            for name in ('ItemRoutines.cs','RoutineLease.cs','Retire.cs'):
+                prior['resident/'+name] = s.sha(z.read(prefix+'projected/'+name))
+            code = z.read(prefix+'source/protocol.py').decode()
+            for old,new in [('resident-l-check/1','resident-n/1'),('resident-training','native-residency-development'),
+                            ("model='hot/1'",'model=None')]:
+                code = base.once(code,old,new)
+            prior['resident/protocol.py'] = s.sha(code.encode())
+            for lane in s.LANES:
+                folder = 'evidence/run/output/'+lane+'/'
+                jobs = json.loads(z.read(folder+'jobs.json'))
+                # Keep only deployment evidence, without replaying an old decision.
+                with z.open(folder+'capture/events.jsonl') as f:
+                    for job in jobs:
+                        ev = []
+                        for line in f:
+                            if not any(needle in line for needle in (b'"kind":"command"',b'"kind":"load"',b'"kind":"stage"')):
+                                continue
+                            x = json.loads(line)
+                            if x['game']==job['episode'] and x['kind'] in ('command','load','stage'):
+                                ev.append(x)
+                                if x['kind']=='stage':break
+                        stage = ev[-1]['data']
+                        s.roster(ev,stage['ids'],stage['profile'])
+                        s.placement(ev,job)
+                        s.roles(ev,stage['ids'],{x['data']['cmd']:' '.join(x['data']['answer'])
+                                                for x in ev if x['kind']=='command'},'L')
+        self.assertEqual(sum(v!=pins[k] for k,v in prior.items()),4)
+        self.assertEqual(s.key(prior),'23cb3dc50d0a420c15b9b96b12f0b41e0bfabb3cd06daa82d28b826bb6b772db')
 
     def test_follow(self):
         ids = [12,20,33]
@@ -270,7 +329,7 @@ class Evaluation(unittest.TestCase):
     def test_draft_cli(self):
         path = self.root/'plan.json'
         cmd = [sys.executable,'-I','-B','-S',HERE/'prepare_eval.py','draft','--run','check',
-               '--registry',self.path,'--sha',s.key(OPEN),'--seeds','210058','210398',
+               '--registry',self.path,'--sha',self.e['allow'],'--seeds','210058','210398',
                '--a',A,'--b','F','--out',path]
         self.assertIn(s.key(self.e),subprocess.check_output(cmd,text=True))
         self.assertEqual(self.e,s.load(path))
@@ -294,14 +353,21 @@ class Evaluation(unittest.TestCase):
         base.write(w/'template.json',dict(test=True))
         base.write(t/'pending/eval.json',self.e)
         shutil.copyfile(HERE/'dependencies.json',t/'pending/dependencies.json')
-        base.write(t/'pending/build.json',dict(entry='fixture',host='fixture',observer='fixture'))
-        _,table = pr.workers(t,self.e,self.engine,self.models)
+        trust,table = pr.workers(t,self.e,self.engine,self.models)
+        src = pr.native(d,t,trust)
+        registered = c.hashes(src)
+        self.assertFalse(any(f.startswith('test_') for f in registered))
+        base.write(t/'pending/build.json',dict(entry='fixture',host='fixture',observer='fixture',registered=registered))
         with mock.patch.object(c,'check_tree',return_value=s.load(d/'inventory.json')), \
              mock.patch.object(c,'inventory',return_value={}), \
              mock.patch.object(c,'baseline',return_value=s.load(d/'source.json')['base']), \
              contextlib.redirect_stdout(io.StringIO()):
             pr.release(t,d,table,2,time.monotonic())
         src = t/'pending/source'
+        request = s.load(t/'pending/request.json')
+        self.assertEqual({k[10:]:v for k,v in request['files'].items() if k.startswith('projected/')}, registered)
+        self.assertEqual(request['files']['source/evalspec.py'],base.pin(HERE/'evalspec.py'))
+        self.assertEqual(request['files']['dependencies.json'],s.BASE)
         cmd = [sys.executable,'-I','-B','-S','-c',
                'import sys;sys.path.insert(0,sys.argv[1]);import run,protocol;'
                'v=run.validate(run.T,sys.argv[2]);'
@@ -309,6 +375,11 @@ class Evaluation(unittest.TestCase):
                '[protocol.check(run.T/"output"/k,False,prelaunch=True) for k in v["table"]]',
                src,base.pin(t/'pending/request.json')]
         subprocess.run(cmd,check=True)
+        lease = t/'pending/projected/RoutineLease.cs'
+        original = lease.read_bytes()
+        lease.write_bytes(original+b' ')
+        self.assertIn(b'release bytes',subprocess.run(cmd,capture_output=True).stderr)
+        lease.write_bytes(original)
         with mock.patch.object(evalguard,'ARCH',w):
             (w/'scheduler').mkdir()
             with self.assertRaises(FileNotFoundError):
@@ -322,11 +393,18 @@ class Evaluation(unittest.TestCase):
     def test_offline_projection(self):
         w = self.root/'dda-resident.abcdefgh'
         w.mkdir(mode=0o700)
-        d,_,_ = base.boot.prior.seed(w)
+        d,bridge,_ = base.boot.prior.seed(w)
+        self.assertEqual(s.sha(bridge.encode()),s.load(d/'source.json')['adapter'])
+        self.assertIn('previousSeq=previous?.Seq',bridge)
+        self.assertIn('if (Ended113(actor)) throw',bridge)
+        self.assertIn('seats.ContainsKey(c) && !Ended113(c)',bridge)
+        self.assertIn('recipient!=null && !Ended113(recipient)',bridge)
         sys.path[:0] = [str(d/'source'),str(base.HERE)]
         import project
-        for role in ('F','N','L'):
-            e = prep.draft('test'+role.lower(),self.path,s.key(OPEN),[210058,210398],A,B if role=='L' else role)
+        for left,right in [(A,'F'),(A,'N'),('F',A),('N',A),(A,B)]:
+            role = right if right in ('F','N') else 'L'
+            order = [210058,210398] if left==A else [210398,210058]
+            e = prep.draft('test'+left[0].lower()+right[0].lower(),self.path,self.e['allow'],order,left,right)
             t = w/e['run']
             (t/'pending').mkdir(parents=True)
             base.write(t/'pending/eval.json',e)
@@ -335,8 +413,16 @@ class Evaluation(unittest.TestCase):
             src = pr.native(d,t,trust)
             source = project.project(t,d,table,True)
             pr.readers(source)
+            self.assertEqual(base.pin(src/'HotPolicy.cs'),'f62d14ea3b41c259d881e33d613db8b1851ed7c09bb5a18e19f8b940123badc9')
+            for f in ('Retire.cs','RoutineLease.cs','ItemRoutines.cs'):
+                self.assertEqual((src/f).read_bytes(),(base.HERE/f).read_bytes())
+            def checks(f):return f.read_bytes().split(b'def inspect_round(',1)[1]
+            self.assertEqual(checks(source/'protocol.py'),checks(base.HERE/'protocol.py'))
             for lane in s.LANES:
                 base.write(t/'output'/lane/'engine.json',self.engine)
+                dest=t/'output'/lane/'source'
+                dest.mkdir()
+                shutil.copyfile(d/'source/route-v6.json',dest/'route-v6.json')
             req = dict(root=str(t),cap=2,mode='pair',groups=[['a','b']],evaluation=s.key(e))
             base.write(t/'pending/request.json',req)
             for lane in s.LANES:s.worker(t/'output'/lane)
@@ -348,11 +434,17 @@ class Evaluation(unittest.TestCase):
             journal = types.ModuleType('projected_journal')
             journal.__file__ = str(source/'journal.py')
             exec(compile(Path(journal.__file__).read_text(),journal.__file__,'exec'),vars(journal))
-            run = compile_offline(t,d,src,role=='F')
+            run = compile_offline(t,d,src,left==A and right in ('F','N'))
+            if right!=B:
+                flows = {lane:[run(t/'output'/lane,i,True) for i in range(2)] for lane in s.LANES}
+                verified = subprocess.check_output([sys.executable,'-I','-B','-S',HERE/'test_flow.py',t],
+                                                   input=s.raw(flows),timeout=15)
+                records = json.loads(verified)
+                self.assertEqual([p['seed'] for p in review_eval.paired(e,records)],order)
             for lane in s.LANES:
                 p = t/'output'/lane
                 for i,j in enumerate(s.load(p/'plan.json')['jobs']):
-                    if role!='F' and (lane=='a' or i):continue
+                    if left!=A or (role!='F' and (lane=='a' or i)):continue
                     out = run(p,i)
                     self.assertEqual(out[0]['data']['packet'],j['packet'])
                     if j['arm']=='F':
@@ -386,7 +478,7 @@ class Evaluation(unittest.TestCase):
                         for patch in [dict(counter=k+1),dict(draw=s.head.unit('sample',k)),dict(index=99)]:
                             with self.assertRaises(ValueError):
                                 s.score(pkt,k,rows,proposal['mask'],dict(sample,**patch))
-            a = t/'output/a'
+            a = t/'output'/('a' if left==A else 'b')
             (a/'packet1.json').write_bytes((a/'packet0.json').read_bytes())
             with self.assertRaises(ValueError):s.worker(a)
 

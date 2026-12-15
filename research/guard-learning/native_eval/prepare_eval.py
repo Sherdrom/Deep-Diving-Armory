@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parent
-DEPENDENCIES = '23cb3dc50d0a420c15b9b96b12f0b41e0bfabb3cd06daa82d28b826bb6b772db'
+DEPENDENCIES = 'b841626aa2489888306e031464ceb5aac8980dc085e63a189967a4ef7e66c0cd'
 
 
 def check_deps():
@@ -37,7 +37,7 @@ def check_deps():
             continue
         path = SRC/name
         if path.resolve()!=path or hashlib.sha256(path.read_bytes()).hexdigest()!=pin:
-            raise ValueError('a0431272 dependency mismatch '+name)
+            raise ValueError('evaluation dependency mismatch '+name)
 
 
 check_deps()

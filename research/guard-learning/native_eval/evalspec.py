@@ -9,7 +9,7 @@ need, raw, key, sha = head.need, head.encode, head.digest, head.sha
 SOURCE = {'F':'native-follow', 'N':'native-route-v6', 'L':'frozen-six/1'}
 SCOPE = 'native-evaluation'
 TEMPLATE = '8f6a9073453334d93599249f5120467abe6b0662f6751fc798b91e54efd1541c'
-BASE = '23cb3dc50d0a420c15b9b96b12f0b41e0bfabb3cd06daa82d28b826bb6b772db'
+BASE = 'b841626aa2489888306e031464ceb5aac8980dc085e63a189967a4ef7e66c0cd'
 PREFIX = 'LocalMods/Deep-Diving-Armory/sub/'
 LANES = ('a','b')
 
@@ -159,6 +159,22 @@ def score(a,i,rows,mask,sample):
         errors.append(max((abs(x-y) for x,y in zip(actual,expected)),default=0))
     need(max(errors)<=2e-12,'policy replay')
     return idx,errors
+
+
+def roster(events,ids,profile):
+    """Bind the final successful roster queries to the actual deployed actors."""
+    need(len(ids)==len(set(ids))==3 and all(type(h) is int and 0<h<=65535 for h in ids),
+         'invalid deployment IDs')
+    replies = {x['data']['cmd']:x['data']['answer'] for x in events if x['kind']=='command'}
+    for cmd,actors in [('roster deep_ghost_hunter_elite 0',ids[:2]),('roster ddacrew 1',ids[2:])]:
+        found = [int(line.split()[1][3:]) for line in replies.get(cmd,[]) if line.startswith('DDACAST id=')]
+        need(sorted(found)==actors,'deployed roster')
+    rows = []
+    for line in replies.get('stage status',[]):
+        if line.startswith('DDASTAGED'):
+            rows.append(head.strict(re.findall(r'(\w+)=([^\s]+)',line)))
+    need(len(rows)==3 and [x['id'] for x in profile]==list(map(str,ids)), 'stage identities')
+    exact(sorted(rows,key=lambda x:x['id']), sorted(profile,key=lambda x:x['id']), 'stage profile')
 
 
 def roles(events,ids,commands,arm):
