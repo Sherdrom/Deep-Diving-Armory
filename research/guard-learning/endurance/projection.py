@@ -82,6 +82,9 @@ def after_project(source: Path, cap: int):
     """Install identical gate and cold readers on both sides of the source comparison."""
     need(cap in TIERS, 'unknown gate count')
     delta.install(source)
+    amend(source/'delta.py', ("'fault' not in names", "not {'fault','life_identity_fault'}.intersection(names)"))
+    amend(source/'audit122.py', ("'fault' not in kinds",
+          "not {'fault','life_identity_fault'}.intersection(kinds)", 2))
 
 
 def verifier():
@@ -148,6 +151,21 @@ def check_grant"""))
 
     def native(self,d,t,trust,domain):
         src = old.proj.native(d,t,trust,domain)
+        # Capture the exact arguments of the rejected check. No second lookup, no change to acceptance.
+        guard = 'Check(!Live(i) && current==null && !listed,"unproved disappearance");'
+        amend(src/'Life.cs', (guard, '''try {
+                ''' + guard + '''
+            } catch(InvalidOperationException) {
+                try {
+                    emit("life_identity_fault",new {
+                        slot=i, id=ids[i], frame=t, gone, dead, listed, unchanged,
+                        live=Live(i), previouslyRemoved=removed.Contains(i),
+                        occupied=current!=null, same=ReferenceEquals(actor,current),
+                        registeredType=current?.GetType().FullName
+                    });
+                } catch(Exception) { /* A failed diagnostic write must not replace the original rejection. */ }
+                throw;
+            }'''))
         amend(src/'Cycle.cs',('jobs.Length==4',f'jobs.Length=={self.cap}'))
         amend(src/'HotPolicy.cs',('index<4','index<Trust.Cap'))
         amend(src/'Entry.cs',('Math.Min(555,Now+177)',f'Math.Min({self.process-45},Now+177)'),

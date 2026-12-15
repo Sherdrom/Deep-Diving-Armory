@@ -76,6 +76,7 @@ def compile_project(w,t,n):
         ('using System;', 'using System;\nusing System.Diagnostics;\nusing System.Threading;\nusing System.Security.Cryptography;'),
         ('    static void Main() {',load+pause+'''
     static void Main() {
+        IdentityCases.Run();
         using var jobs=Load();
         Check(jobs.RootElement.GetArrayLength()==Trust.Cap && Trust.Deployed.Length==Trust.Cap,"cap");'''),
         ('i<4;i++','i<Trust.Cap;i++'),
@@ -112,7 +113,9 @@ def compile_project(w,t,n):
     need(f'int Cap={n};' in trust,'compiled cap')
     program+='\n'+trust
     compile_only=derive(orig.build,[("shutil.copyfile(HERE/'Fixture.cs',bcl/'Fixture.cs')",
-                                     "(bcl/'Fixture.cs').write_text(program)")],program=program)
+                                     """(bcl/'Fixture.cs').write_text(program)
+    shutil.copyfile(src/'Life.cs',bcl/'Life.cs')
+    shutil.copyfile(cases,bcl/'IdentityCases.cs')""")], program=program, cases=HERE/'IdentityCases.cs')
     return compile_only(w,t)
 
 

@@ -87,8 +87,12 @@ def diagnostic(root, pin):
                     break
                 event = json.loads(raw)
                 kind, data = event['kind'], event['data']
-                if kind in ('life_end', 'life_removed', 'fault', 'life_endpoint'):
+                if kind in ('life_end', 'life_removed', 'fault', 'life_endpoint', 'life_identity_fault'):
                     note = dict(line=n, game=event['game'], kind=kind, frame=event['tick'])
+                    if kind == 'life_identity_fault':
+                        require(data['frame'] == event['tick'] and data['gone'] is True
+                                and (data['live'] or data['occupied'] or data['listed']), 'identity witness')
+                        note['identity'] = data
                     if 'key' in data:
                         note['key'] = data['key']
                     if kind == 'fault':
