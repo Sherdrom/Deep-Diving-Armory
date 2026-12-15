@@ -22,7 +22,7 @@ from trusted import sc, spec, head, equal, key, need, encode, unpack
 import metrics
 
 panel = t.local('opportunity_panel','eval_campaign/reconcile.py',
-                '30417a68526ea6ebf4717645355672a835eacdc266d935ec17f1532582b8eca1')
+                '7836ad0b993d34a8b112976adbe3c7043bf4c936df2632593013269358d8807e')
 SOURCE = 'reviewed-native-projection'
 
 

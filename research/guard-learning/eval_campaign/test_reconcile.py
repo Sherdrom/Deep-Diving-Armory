@@ -48,6 +48,17 @@ class Grid(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'archive digest'):
             r.complete(self.docs,self.path,None)
 
+    def test_relocated_output(self):
+        listing=r.report_archives(self.rows)
+        old=[dict(x,archive='/previous/'+Path(x['archive']).name) for x in self.rows]
+        self.assertEqual(r.encode(listing),r.encode(r.report_archives(old)))
+        self.assertTrue(all(Path(x['archive']).is_absolute() for x in self.rows))
+        self.assertEqual([x['archive'] for x in listing],[j['run']+'.zip' for j in self.jobs])
+        for k in ('archive','receipt','sha256','request','approval'):
+            moved=[dict(x) for x in old]
+            moved[0][k]+='0'
+            self.assertNotEqual(r.key(listing),r.key(r.report_archives(moved)))
+
     def test_missing_duplicate_or_reversed(self):
         with self.assertRaisesRegex(ValueError,'missing runs'):
             r.joint(self.docs,self.rows[:-1])

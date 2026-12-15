@@ -97,6 +97,12 @@ def one(job,docs,item,witness):
                 evaluation=key(e),score=None)
 
 
+def report_archives(items):
+    # Validate using absolute local files, then omit the reviewer's temporary folder.
+    # The hash still covers the file name, payload, receipt, role, order and approvals.
+    return [dict(x,archive=Path(x['archive']).name) for x in items]
+
+
 def complete(docs,path,witness):
     items=[entry(j,path) for j in docs['design.json']['jobs']]
     groups=joint(docs,items)
@@ -116,7 +122,8 @@ def complete(docs,path,witness):
             for k,x in [('game',g['game']),('raw',g['raw']),('decision',g['receipt']['sha'])]:
                 need((k,x) not in seen,'reused '+k)
                 seen.add((k,x))
-        details[name]=dict(archives=seq,manifest=key(seq),plan=key(plan),
+        listing=report_archives(seq)
+        details[name]=dict(archives=listing,manifest=key(listing),plan=key(plan),
                            report=report,projected=projected)
     return dict(status='COMPLETE',main=docs['design.json']['main'],games=len(seen)//3,
                 contrasts=details,training=False,finalHoldout=False,promotion=False)
