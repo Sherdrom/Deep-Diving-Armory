@@ -31,10 +31,8 @@ local function loadScripts(server, multiplayer, csActive, vceInstalled)
     dofile("Lua/Scripts/BenzeneTechnology/reloadPatch.lua")
     dofile("Lua/Scripts/BenzeneTechnology/VirtualMagazineReload.lua")
     dofile("Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua")
-    if server or not multiplayer then
-        -- NpcMagazineLoadout moved to C#; its Lua script is disabled and no longer registers hooks.
-        assert(hooks["ContainerConditionTransfer.Update"], "legacy press failed to load")
-    end
+    -- NpcMagazineLoadout and ContainerConditionTransfer moved to C#; their Lua scripts are
+    -- disabled with `do return end` and no longer register hooks.
     return hooks["DDA.VirtualMagazine.Reload"], registrations
 end
 

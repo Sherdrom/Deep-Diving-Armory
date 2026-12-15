@@ -28,9 +28,19 @@ public class SlotCompatibilityTests
         }
         Assert.NotNull(root);
         var init = File.ReadAllText(Path.Combine(root.FullName, "Lua/Autorun/init.lua"));
-        // Hooks still registered by active Lua scripts. InitializeItem/GiveJobItems moved to
-        // C# (NpcMagazineLoadoutPatch), so their Lua scripts are disabled and no longer dofile'd.
-        var methods = new HashSet<string> { "Equip", "RespondToAttack" };
+        // Hooks still registered by active Lua scripts. InitializeItem/GiveJobItems
+        // (NpcMagazineLoadoutPatch), Equip (AdjustEquipmentStatPatch) and RespondToAttack
+        // (EnemyBattleBehaviorPatch) moved to C#, so their Lua scripts are disabled and no longer dofile'd.
+        var methods = new HashSet<string>
+        {
+            "Control",
+            "Launch",
+            "ApplyWaterForces",
+            "Use",
+            "OnItemLoaded",
+            "OnItemContained",
+            "OnItemRemoved",
+        };
         var checkedMethods = new HashSet<string>();
         var gameAssembly = typeof(Item).Assembly;
         var systemAssembly = typeof(object).Assembly;

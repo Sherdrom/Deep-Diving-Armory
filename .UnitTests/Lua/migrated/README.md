@@ -15,3 +15,6 @@ re-enabled.
 | `HeadShotMultiplier.test.lua` | `Lua/Scripts/PeachTechnology/HeadShotMultiplier.lua` | `SharedSource/HeadShotMultiplier/` |
 | `DamageFallOffAll.test.lua` | `Lua/Scripts/PeachTechnology/DamageFallOffAll.lua` | `SharedSource/DamageFallOff/` |
 | `NoFriendlyDamage.test.lua` | `Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua` | `SharedSource/NoFriendlyDamage/` |
+| `AdjustEquipmentSpawnSync.test.lua` | `Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua` | `SharedSource/AdjustEquipmentStat/` |
+| `AdjustEquipmentStatvalue.test.lua` | `Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua` | `SharedSource/AdjustEquipmentStat/` |
+| `EnemyBattleBehavior.test.lua` | `Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua` | `SharedSource/EnemyBattleBehavior/` |
