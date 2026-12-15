@@ -1,0 +1,181 @@
+{
+  "schema": "dda.intent-architecture/1",
+  "baseline": {
+    "git": "3bcd1adc967e3f2f320a82a6e6be56a10610a916",
+    "routeStep": 219,
+    "routeSHA256": "a4f838220c3c1df13d6622e856d9784f4bf8fd16bc4ab4cb4f4093c25294e91e",
+    "intentSHA256": "9372d4033351a26eefe71ac5321f67d4c0d6ffabf4a20c443b956750a45d3c3f",
+    "pointSHA256": "70de7da2d539fdbcc36a3c219bcb51de5e437bcfefec2bceb16e90f756b87a53"
+  },
+  "slot": "dda.patrol.intent_graph/1",
+  "eventSchema": "intent-graph/1",
+  "modelSchema": "patrol-graph/2",
+  "origin": "synthetic-navigation/2",
+  "nodes": [
+    "ownAge",
+    "ownKnown",
+    "peerAge",
+    "peerKnown",
+    "claimAge",
+    "claimKnown",
+    "inverseHops",
+    "degree",
+    "here",
+    "goal",
+    "clue",
+    "width",
+    "height",
+    "distance"
+  ],
+  "scene": [
+    "ongoing",
+    "timeLeft",
+    "elapsed",
+    "gap",
+    "progressKnown",
+    "progress",
+    "pathKnown",
+    "blocked",
+    "final",
+    "interval",
+    "clueKnown",
+    "clueAge",
+    "duration",
+    "confirmed",
+    "covered",
+    "issued"
+  ],
+  "extra": [
+    "vitality",
+    "vitalityKnown",
+    "oxygen",
+    "oxygenKnown",
+    "legalCount",
+    "anyFreshClaim"
+  ],
+  "inputs": [
+    "scene",
+    "hereX",
+    "regionMeanX",
+    "goalX",
+    "extra"
+  ],
+  "region": "here_or_inverseHops_positive",
+  "aggregate": "self_then_mean_neighbors_or_zero",
+  "hidden": "old_plus_update_times_proposal_minus_old",
+  "matrix": "rows_output_columns_input_then_bias",
+  "layers": {
+    "encoder1": [
+      64,
+      128,
+      "tanh"
+    ],
+    "encoder2": [
+      128,
+      64,
+      "tanh"
+    ],
+    "graphContext": [
+      64,
+      16,
+      "tanh"
+    ],
+    "neighbor1": [
+      60,
+      32,
+      "tanh"
+    ],
+    "neighbor2": [
+      64,
+      32,
+      "tanh"
+    ],
+    "update": [
+      128,
+      64,
+      "sigmoid"
+    ],
+    "reset": [
+      128,
+      64,
+      "sigmoid"
+    ],
+    "proposal": [
+      128,
+      64,
+      "tanh"
+    ],
+    "fusion": [
+      160,
+      64,
+      "tanh"
+    ],
+    "actor": [
+      112,
+      32,
+      "tanh"
+    ],
+    "score": [
+      32,
+      1,
+      "linear"
+    ],
+    "critic": [
+      64,
+      32,
+      "tanh"
+    ],
+    "value": [
+      32,
+      1,
+      "linear"
+    ]
+  },
+  "fusion": [
+    "hidden",
+    "hereG",
+    "regionMeanG",
+    "goalG"
+  ],
+  "actor": [
+    "fused",
+    "nodeG",
+    "nodeX",
+    "isCurrentGoal",
+    "isNewClueGoal"
+  ],
+  "selection": {
+    "maxLegal": 64,
+    "candidateOrder": "keep_then_original_legal",
+    "sameGoal": "mask_new_when_keep_is_valid",
+    "tie": "first_max",
+    "empty": {
+      "index": -1,
+      "target": 0,
+      "goal": null
+    },
+    "critic": "read_only"
+  },
+  "modes": {
+    "off": "unbound",
+    "shadow": "parent_executes",
+    "active": "consume_rank_bind_once_per_evaluate"
+  },
+  "execution": {
+    "space": "room_local_point",
+    "cooperation": "outgoing_route_report",
+    "state": "request_transit_gait",
+    "interaction": "native_path_interaction"
+  },
+  "training": {
+    "hiddenScope": [
+      "game",
+      "seat",
+      "actor"
+    ],
+    "recurrentCommit": "once_on_return",
+    "liveOptimizer": false,
+    "policy": "deterministic_argmax"
+  },
+  "parameters": 62482
+}
