@@ -83,7 +83,8 @@ def load_parent(name, pin, *, check_cold=False):
             previous = f['previous']
             require(digest(data)==f['receipt'] and stop['previous']==previous and
                     stop['status']=='QUARANTINED' and stop['updates']==stop['accepted']==0
-                    and stop['authorization']['firstBatch']==number
+                    and stop['attempted'] in (2,4) and ('provisional' in stop)==(stop['attempted']==4)
+                    and stop['authorization']['firstBatch']+stop['attempted']//2-1==number
                     and stop['authorization']['plan'][:16]==name[-21:-5] and
                     stop['state']==ref['state'] and stop['next']==ref['cursor']>previous['cursor']
                     and sorted(stop['used']+stop['skipped'])==list(range(previous['cursor'],ref['cursor']))

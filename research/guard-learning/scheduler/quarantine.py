@@ -1,4 +1,4 @@
-"""Explicit review of an aborted first pair. Never retry, learn or certify the rejected games."""
+"""Retire counters for a rejected wave without publishing or repeating provisional updates."""
 import argparse
 import json
 import os
@@ -13,21 +13,38 @@ import series
 from series import ARCH, lease, key
 
 
-def verify_slot(p, slot, game, parent):
+def verify_slot(p, slot, game, parent, index=0, two=False):
     obs = read(p/'observed.json')
     end = read(p/'finish.json')
     f = read(p/'freeze.json')
     pid = obs['pid']
     require(pid==end['pid']==obs['waitPid'] and obs['gone'] and end['deleted']
-            and end['base']==f['base'] and end['absent']['code']==1 and end['first']['admitted']==0
+            and end['base']==f['base'] and end['absent']['code']==1
+            and end['first']['admitted']==(len(list(p.glob('release*.json'))) if two else 0)
             and obs['samples'] and all(x['pid']==pid and x['ip']==x['children']==x['code']==0
                                         and x['exe']==f['exe'] for x in obs['samples']), 'process retirement')
-    require(not any(p.glob('release*.json')) and not (p/'packet1.json').exists(), 'already released')
-    pack = read(p/'packet0.json')
+    require(two or (not any(p.glob('release*.json')) and not (p/'packet1.json').exists()), 'already released')
+    pack = read(p/f'packet{index}.json')
     require(pack['slot']==slot and pack['game']==game and pack['state']==parent['state']
             and pack['model']==parent['model'] and pack['start']==parent['cursor'], 'wrong packet')
     log = [json.loads(line) for line in (p/'capture/events.jsonl').read_bytes().splitlines()]
-    require(all(e['pid']==pid for e in log) and not any(e['kind']=='ack' for e in log), 'actor or ack')
+    require(all(e['pid']==pid for e in log), 'actor')
+    if two:
+        keys = [read(p/f'packet{i}.json')['game'] for i in range(2)]
+        require(pack['index']==index and len(list(p.glob('release*.json'))) in (1,2)
+                and [e['game'] for e in log if e['kind']=='binding']==keys
+                and all(e['game'] in keys for e in log if e['kind'] in ('proposal','life_endpoint','ack')),
+                'extra or missing game')
+        log = [e for e in log if e['game']==game]
+        acks = [e for e in log if e['kind']=='ack']
+        ack = p/f'release{index}.json'
+        require(len(acks)==int(ack.exists()) and (index or acks), 'unconfirmed switch')
+        if acks:
+            record = read(ack)
+            require(record['offer']==acks[0]['data']['offer'] and
+                    record['record']==key(read(p/f'decision{index}.json')), 'changed release')
+    else:
+        require(not any(e['kind']=='ack' for e in log), 'unexpected ack')
     binding, = [e for e in log if e['kind']=='binding']
     endpoint, = [e for e in log if e['kind']=='life_endpoint']
     draws = [e['data']['sample']['counter'] for e in log if e['kind']=='proposal']
@@ -40,6 +57,31 @@ def verify_slot(p, slot, game, parent):
                 counter=draws, end=endpoint['tick'], error=obs['fault'])
 
 
+def provisional(job, row, parent, auth, release, slots):
+    """Account for one consumed first pair. Its child is never the resumed parent."""
+    w = read(job/'window.json',row['window'])
+    claim = lease.reservation(auth,w,release)
+    require(w['n']==0 and w['games']==[s['game'] for s in slots] and w['state']==parent['state']
+            and read(job/'reservation.json')==claim and row['previous']==parent['state']
+            and row['status']=='PASS', 'unbound provisional pair')
+    consumption = dict(reservation=key(claim),inputs=row['inputs'])
+    data = read(job/'input.json',row['inputs'])
+    require(read(job/'consumption.json')==consumption and
+            [[q['counter'] for q in ep['requests']] for ep in data['episodes']]==[s['counter'] for s in slots],
+            'provisional inputs')
+    m = read(job/'metrics.json',row['metrics'])
+    child = read(job/'child.json',row['child']['state'])
+    boundary = parent['cursor']+2*max(len(s['counter']) for s in slots)
+    require(m['updated'] and m['updates']==1 and m['parentState']==child['previous']==parent['state']
+            and m['childState']==row['child']['state'] and m['next']==child['cursor']==row['child']['cursor']==boundary
+            and child['policy']==key(child['model'])==row['child']['model']
+            and child['step']==parent['step']+1==row['child']['step']
+            and m['used']==sorted(j for s in slots for j in s['counter'])
+            and sorted(m['used']+m['skipped'])==list(range(parent['cursor'],boundary)),
+            'provisional accounting')
+    return dict(reservation=claim,consumption=consumption,discarded=row['child'])
+
+
 def analyze(t, parent, auth, release):
     require(not list(t.glob('unit-*')) and not (t/'summary.json').exists(), 'unretired or complete')
     v = read(t/'pending/request.json',release)
@@ -49,22 +91,36 @@ def analyze(t, parent, auth, release):
             'wrong failed request')
     inner, = (t/'hot').glob('*/state.json')
     state = read(inner)
-    job = inner.parent/'batch-00001'
+    index = len(state['history'])
+    require(index in (0,1) and index<v['cap'], 'unexpected batch count')
+    job = inner.parent/('batch-%05d'%(index+1))
     w = read(job/'window.json')
-    require(state['phase']=='FAILED' and not state['history'] and state['pending']['window']==w
-            and state['parent']['state']==parent['state'] and w['n']==0
-            and not list((t/'hot').rglob('consumption.json')) and not list((t/'hot').rglob('child.json'))
-            and not (inner.parent/'batch-00002').exists(), 'ambiguous update')
+    current = state['history'][0]['child'] if index else parent
+    require(state['phase']=='FAILED' and state['pending']['window']==w and w['n']==index
+            and state['parent']['state']==current['state']==w['state'] and w['start']==current['cursor']
+            and len(list((t/'hot').rglob('consumption.json')))==len(list((t/'hot').rglob('child.json')))==index
+            and not (job/'consumption.json').exists() and not (job/'child.json').exists()
+            and not (job/'input.json').exists() and not (job/'metrics.json').exists()
+            and len(list(inner.parent.glob('batch-*')))==index+1, 'ambiguous update')
     claim = lease.reservation(auth,w,release)
     require(read(job/'reservation.json')==claim, 'claim')
-    slots = [verify_slot(t/'output'/k,i,w['games'][i],parent) for i,k in enumerate(('a','b'))]
-    require(len({s['pid'] for s in slots})==2 and len(set(w['games']))==2, 'duplicate')
+    slots = [verify_slot(t/'output'/k,i,v['table'][k]['keys'][j],anchor,j,bool(index))
+             for j,anchor in enumerate([parent,current][:index+1]) for i,k in enumerate(('a','b'))]
+    require(len({s['pid'] for s in slots})==2 and len({s['game'] for s in slots})==len(slots)
+            and [s['game'] for s in slots[-2:]]==w['games'], 'duplicate')
+    extra = {}
+    if index:
+        extra['provisional'] = provisional(inner.parent/'batch-00001',state['history'][0],
+                                            parent,auth,release,slots[:2])
+        require(current['cursor']==parent['cursor']+2*max(len(s['counter']) for s in slots[:2]),
+                'untracked switch')
+        require(not all((t/'output'/k/'release1.json').exists() for k in ('a','b')), 'fully released')
     used = sorted(j for s in slots for j in s['counter'])
-    next_ = parent['cursor']+2*max(len(s['counter']) for s in slots)
+    next_ = current['cursor']+2*max(len(s['counter']) for s in slots[-2:])
     require(next_>parent['cursor'] and next_<2**44, 'counter boundary')
     retired = sorted(set(range(parent['cursor'],next_))-set(used))
     cp = dict(cp,cursor=next_)
-    return dict(status='QUARANTINED',authorized=False,updates=0,accepted=0,attempted=2,
+    return dict(status='QUARANTINED',authorized=False,updates=0,accepted=0,attempted=len(slots),**extra,
                 authorization=auth,release=release,reason=read(t/'wave-a-b/first.json'),reservation=claim,
                 previous=parent,slots=slots,used=used,skipped=retired,next=next_,state=key(cp)), cp
 
@@ -92,10 +148,17 @@ def inspect(root, plan_id):
             and dict(original,cursor=result['next'])==cp,'weight change')
     claim=result['reservation']
     names=lease.markers(claim)
-    require(read(ARCH/'scheduler-claims'/(parent['state']+'.json'))==claim and
+    if 'provisional' in result:
+        previous = result['provisional']['reservation']
+        first = lease.markers(previous)
+        require(read(ARCH/'scheduler-claims'/(parent['state']+'.json'))==previous and
+                all(read(lease.TMP/k)==previous for k in first[:-1]) and
+                read(lease.TMP/first[-1])==result['provisional']['consumption'], 'first pair locks')
+    require(read(ARCH/'scheduler-claims'/(claim['state']+'.json'))==claim and
             all(read(lease.TMP/k)==claim for k in names[:-1]) and
             not os.path.lexists(lease.TMP/names[-1]), 'ambiguous locks')
     result['remaining']=p['maxGames']-4*len(state['history'])-result['attempted']
+    require(0<=result['remaining'] and result['attempted']<=2*w['pairs'], 'exceeded game budget')
     result['fence']=item['identity']
     return result,cp,t,job
 
@@ -134,7 +197,7 @@ def commit(root, plan_id, pin):
         result,cp,t,job=inspect(root,plan_id)
         require(key(result)==pin, 'inspect and pin the rejection before retiring any counters')
         z=archive(result,cp,t,job)
-        n=result['authorization']['firstBatch']
+        n=result['authorization']['firstBatch']+result['attempted']//2-1
         suffix='%04d-%s'%(n,plan_id[:16])
         pack=dict(file='resident-abort-'+suffix+'.zip',sha256=digest(z.read_bytes()))
         series.pairs.publish(z,ARCH/pack['file'],pack['sha256'])

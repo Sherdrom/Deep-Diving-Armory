@@ -160,6 +160,38 @@ class Test(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'already released'):
             quarantine.verify_slot(p,1,'example',cp)
 
+    def test_provisional_update_is_bound_but_never_promoted(self):
+        parent = dict(state=key('before'),cursor=7,step=23,model=key('old'))
+        auth = dict(firstBatch=150)
+        w = dict(parent,n=0,games=['a','b'],start=7)
+        d = self.arch/'provisional'
+        d.mkdir()
+        counters = [[7,9],[8]]
+        slots = [dict(game=g,counter=c) for g,c in zip(w['games'],counters)]
+        child = dict(previous=parent['state'],model=dict(theta=[0]),cursor=11,step=24)
+        child['policy'] = key(child['model'])
+        claim = lease.reservation(auth,w,key('release'))
+        inputs = dict(episodes=[dict(requests=[dict(counter=j) for j in seq]) for seq in counters])
+        metrics = dict(updated=True,updates=1,parentState=parent['state'],childState=key(child),
+                       next=11,used=[7,8,9],skipped=[10])
+        row = dict(window=key(w),inputs=key(inputs),previous=parent['state'],status='PASS',
+                   metrics=key(metrics),child=dict(state=key(child),step=24,model=child['policy'],cursor=11))
+        for name,value in [('window',w),('input',inputs),('metrics',metrics),('reservation',claim),
+                           ('consumption',dict(reservation=key(claim),inputs=key(inputs))),('child',child)]:
+            save(d/(name+'.json'),value)
+        def inspect(first=row,wire=slots):
+            return quarantine.provisional(d,first,parent,auth,key('release'),wire)
+        self.assertEqual(inspect()['discarded'],row['child'])
+        self.assertEqual(parent['step'],23)
+        with self.assertRaisesRegex(ValueError,'provisional inputs'):
+            inspect(wire=[dict(slots[0],counter=[7]), slots[1]])
+        with self.assertRaisesRegex(ValueError,'provisional accounting'):
+            inspect(dict(row,child=dict(row['child'],cursor=10)))
+        bad = dict(metrics,skipped=[9])
+        (d/'metrics.json').write_bytes(series.encode(bad))
+        with self.assertRaisesRegex(ValueError,'provisional accounting'):
+            inspect(dict(row,metrics=key(bad)))
+
 
 if __name__ == '__main__':
     unittest.main()
