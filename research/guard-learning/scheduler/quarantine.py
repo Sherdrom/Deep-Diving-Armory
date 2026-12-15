@@ -46,6 +46,35 @@ def cancelled_prefix(p, log, game):
     return dict(lastTick=log[-1]['tick'],runtimeFrame=runtime[-1]['frame'],prefix=stop['whole'])
 
 
+def cancelled_boot(p, obs, end, freeze, game, event):
+    """An interlocked peer was killed before it could bind the first episode."""
+    raw = (p/'capture/events.jsonl').read_bytes()
+    stop = read(p/'stopped-prefix.json')
+    require(raw.endswith(b'\n') and raw.count(b'\n') == 1 and json.loads(raw) == event
+            and stop == dict(whole=digest(raw), completeLines=1, totalLines=1, starts=0, diagnosis=[])
+            and {f.name for f in (p/'capture').iterdir()} == {'events.jsonl'}
+            and not any(p.glob('decision*')) and not any(p.glob('gate*'))
+            and not any(p.glob('prefix*')), 'not a boot-only prefix')
+    created, engine = read(p/'created.json'), read(p/'engine.json',freeze['engine'])
+    pid = obs['pid']
+    require(created['pid'] == pid and created['job'] == game and created['freeze'] == key(freeze)
+            and read(p/'first.json') == end['first'] and end['first']['pid'] == pid
+            and end['first']['game'] == game and end['first']['admitted'] == 0
+            and obs['fault'] == end['first']['reason'] == 'ValueError: cancelled'
+            and obs['exit'] == -9 and obs['staged'] is None and obs['started'] <= created['at']
+            and obs['started'] <= event['mono'] <= end['first']['at'] <= obs['reapedAt'],
+            'unverified cold cancellation')
+    data = event['data']
+    exe = Path(freeze['exe'])
+    require(event['kind']=='boot' and event['pid']==pid and event['game']==''
+            and event['tick']==event['worlds']==0 and data['exe']==str(exe)
+            and data['engine']==str(exe.with_name('DedicatedServer.dll'))
+            and data['sha']==engine['DedicatedServer.dll']
+            and data['entry']==engine['Probe.dll']==freeze['entry'], 'unverified boot identity')
+    return dict(pid=pid, exit=obs['exit'], samples=len(obs['samples']), game=game, counter=[],
+                end=None, error=obs['fault'], bootOnly=True, prefix=stop['whole'])
+
+
 def verify_slot(p, slot, game, parent, index=0, two=False):
     obs = read(p/'observed.json')
     end = read(p/'finish.json')
@@ -78,6 +107,10 @@ def verify_slot(p, slot, game, parent, index=0, two=False):
                     record['record']==key(read(p/f'decision{index}.json')), 'changed release')
     else:
         require(not any(e['kind']=='ack' for e in log), 'unexpected ack')
+        if index==0 and len(log)==1 and log[0]['kind']=='boot':
+            require(pack['index']==0 and pack['step']==parent['step']
+                    and digest(pack['weights'].encode())==parent['model'], 'unverified initial packet')
+            return cancelled_boot(p,obs,end,f,game,log[0])
     binding, = [e for e in log if e['kind']=='binding']
     endpoints = [e for e in log if e['kind']=='life_endpoint']
     extra = {}
@@ -165,6 +198,10 @@ def analyze(t, parent, auth, release):
         # A closed, longer lane bounds the retirement; never infer it from a partial lane.
         require(not index and slots[fault['slot']]==terminal and terminal['error']==fault['reason']
                 and len(prefix['counter'])<len(terminal['counter']), 'unbounded interrupted pair')
+        if prefix.get('bootOnly'):
+            require(fault['reason']=='ValueError: pair rendezvous timeout'
+                    and fault['at'] <= read(t/'output'/('b' if fault['slot']==0 else 'a')/'first.json')['at'],
+                    'unconfirmed boot cancellation')
     used = sorted(j for s in slots for j in s['counter'])
     next_ = current['cursor']+2*max(len(s['counter']) for s in slots[-2:])
     require(next_>parent['cursor'] and next_<2**44, 'counter boundary')

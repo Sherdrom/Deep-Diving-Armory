@@ -192,6 +192,51 @@ class Test(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'sidecar mismatch'):
             quarantine.cancelled_prefix(p,log,'g')
 
+    def test_cold_cancel_requires_a_single_intact_boot_and_no_game(self):
+        p = self.arch/'peer'
+        cap = p/'capture'
+        cap.mkdir(parents=True)
+        engine = {'DedicatedServer.dll':key(0), 'Probe.dll':key(1)}
+        f = dict(exe='/tmp/world/Probe',entry=key(1),engine=key(engine),base={})
+        cp = dict(step=95,cursor=5401,state=key(2),model=key({}))
+        args = (p,1,'peer-game',cp)
+        cancel = dict(pid=42,game='peer-game',admitted=0,at=19,reason='ValueError: cancelled')
+        sample = dict(pid=42,ip=0,children=0,code=0,exe=f['exe'])
+        obs = dict(pid=42,waitPid=42,reapedAt=20,started=1,exit=-9,gone=True,
+                   staged=None,fault=cancel['reason'],samples=[sample])
+        boot = dict(kind='boot',mono=3,tick=0,worlds=0,pid=42,game='',data=dict(
+            exe=f['exe'],engine='/tmp/world/DedicatedServer.dll',sha=key(0),entry=key(1)))
+        for file,record in [('observed',obs),('engine',engine),('first',cancel),('freeze',f),
+                            ('finish',dict(pid=42,deleted=True,absent=dict(code=1),first=cancel,base={})),
+                            ('created',dict(at=2,pid=42,job='peer-game',freeze=key(f))),
+                            ('packet0',dict(cp,game='peer-game',slot=1,index=0,start=5401,weights='{}\n'))]:
+            save(p/(file+'.json'),record)
+        def write(event):
+            save(cap/'events.jsonl',event,replace=True)
+            save(p/'stopped-prefix.json',dict(whole=key(event),completeLines=1,totalLines=1,
+                                               starts=0,diagnosis=[]),replace=True)
+        write(boot)
+        result = quarantine.verify_slot(*args)
+        self.assertEqual((result['counter'],result['bootOnly'],result['end']),([],True,None))
+        for changed in (dict(boot,game='peer-game'),dict(boot,mono=22),dict(boot,pid=43),
+                        dict(boot,data=dict(boot['data'],entry=key(9)))):
+            write(changed)
+            with self.assertRaises(ValueError):
+                quarantine.verify_slot(*args)
+        write(boot)
+        for output in [p/'decision0.json',p/'gate0.ready',cap/'runtime.jsonl']:
+            output.touch()
+            with self.assertRaisesRegex(ValueError,'boot-only prefix'):
+                quarantine.verify_slot(*args)
+            output.unlink()
+        save(p/'observed.json',dict(obs,staged=4),replace=True)
+        with self.assertRaisesRegex(ValueError,'cold cancellation'):
+            quarantine.verify_slot(*args)
+        save(p/'observed.json',obs,replace=True)
+        (cap/'events.jsonl').write_bytes(series.encode(boot).rstrip(b'\n'))
+        with self.assertRaisesRegex(ValueError,'boot-only prefix'):
+            quarantine.verify_slot(*args)
+
     def test_provisional_update_is_bound_but_never_promoted(self):
         parent = dict(state=key('before'),cursor=7,step=23,model=key('old'))
         auth = dict(firstBatch=150)
