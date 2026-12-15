@@ -1,0 +1,34 @@
+{
+  "openings": [
+    {
+      "fixture": {
+        "entrantKit": 1,
+        "home": 377,
+        "hops": 2,
+        "hunterKit": 0,
+        "hunters": 2,
+        "layout": "deep_meet_on_the_battleground1",
+        "side": -1,
+        "target": 367
+      },
+      "seed": 210058,
+      "sub": "6631d38c8520f5678f9b2ad7ab139da58292e08a3f96c8d09a55c7ba292c1412"
+    },
+    {
+      "fixture": {
+        "entrantKit": 1,
+        "home": 375,
+        "hops": 1,
+        "hunterKit": 0,
+        "hunters": 2,
+        "layout": "deep_meet_on_the_battleground1",
+        "side": -1,
+        "target": 372
+      },
+      "seed": 210398,
+      "sub": "6631d38c8520f5678f9b2ad7ab139da58292e08a3f96c8d09a55c7ba292c1412"
+    }
+  ],
+  "schema": "native-eval-openings/1",
+  "set": "n8dev01"
+}
