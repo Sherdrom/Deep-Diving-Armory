@@ -18,3 +18,11 @@
 2. `plan.py freeze --design DESIGN --pin DESIGN_SHA --child-pin CHILD_SHA --out DIR` 通过末标记反查完整谱系，产生三份计分计划、十八份采集草案和索引摘要。草案不含许可。
 3. `window.py stage WORK DIR INDEX_SHA RELEASE FIRST COUNT` 分块准备私有副本，FIRST 从 1 开始，一次最多准备 6 组。WORK 是外部独占的 `/private/tmp/dda-resident.XXXXXXXX` 目录。独立查看对应的请求、发布字节、布局、模型、唯一键、职责、进程数和原机清单后，才允许单独核准。RELEASE 仅供外部复核。
 4. `window.py consume WORK DIR INDEX_SHA ARCHIVES RELEASE RELEASE_SHA APPROVALS APPROVALS_SHA` 只接受已核准的逐项外部许可和指定运行键到许可摘要的精确映射。前台串行处理这些双进程窗口，不新增或修改审批。任何错误中止，不重复派发。每个成功窗口经独立读取、封包、解包和再读后保存归档记录。后续用独立读者复核原始记录和首终点。
+
+## 独立核对与计分
+
+在外部复核每个 ZIP 的成功收据后，执行 `python3 -I -B -S reconcile.py DIR INDEX_SHA ARCHIVES --run RUN`。逐包方式核对两臂、两局、当前采集与事前计划，复算原始行并返回技术检查结果，分差为空。禁止从一个成功包推算整套结果。
+
+去掉 `--run RUN` 读取完整的 18 个 ZIP 和同名的 18 份 JSON。录入时只在指定的已核目录内查找同名文件，允许从私有暂存移至长期库。程序不执行证据包中的任何代码，按 [独立读者](../eval_review/README.md) 对账，核对原始输入、首终点、槽位换序、各局唯一性和三个比较之间的隔离。仅 72 局都通过才向标准输出给出完整报告，包括列表、逐局投影和三份原计分器结果。程序没有评估许可签发或训练入口。
+
+可用 `python3 -I -B -S test_reconcile.py -v` 核验缺包、错序、复用、标签和列表边界，使用第 220–223 批固定的真实父子档构造只读小例，零新局。
