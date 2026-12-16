@@ -1,3 +1,8 @@
+-- Moved to C#: SharedProject/SharedSource/GrenadeReload/ (GrenadeReload + GrenadeReloadRules + Patch).
+-- Driven by the item XML <GrenadeReload> element.
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- ===== 配置参数 =====
 local RELOAD_CONFIG = {
     Sound = {},

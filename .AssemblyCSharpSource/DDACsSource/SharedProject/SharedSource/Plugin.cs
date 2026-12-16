@@ -19,7 +19,8 @@ public sealed class Plugin : IBarotraumaPlugin
         components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading),
             typeof(global::LimbDamageMultiplier.LimbDamageMultiplier), typeof(global::DamageFallOff.DamageFallOffAll),
             typeof(global::AdjustEquipmentStat.EquipEffects), typeof(global::ConditionTransfer.ConditionTransfer),
-            typeof(global::SpinningBarrels.SpinningBarrels), typeof(global::DeepArmor.DeepArmor));
+            typeof(global::SpinningBarrels.SpinningBarrels), typeof(global::DeepArmor.DeepArmor),
+            typeof(global::GrenadeReload.GrenadeReload), typeof(global::ShotgunReload.ShotgunReload));
         Network.RegisterNetworkHeaders<NetworkHeader>();
         // DLCMobileBase 已停用（暂时用不到）：源码目录在 SharedProject.projitems 中排除编译，恢复时两处一起改。
         // DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
@@ -58,6 +59,10 @@ public sealed class Plugin : IBarotraumaPlugin
         ClaymoreAutoArm.ClaymoreAutoArmPatch.Install(patches.GetHarmony());
         // Ported from Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua (the Lua side is disabled).
         ConditionTransfer.ConditionTransferPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/BenzeneTechnology/ReloadGrenadeLauncher/M32.lua (the Lua side is disabled).
+        GrenadeReload.GrenadeReloadPatch.Install(patches.GetHarmony());
+        // Ported from Lua/Scripts/BenzeneTechnology/ReloadShotGun/* (the Lua side is disabled).
+        ShotgunReload.ShotgunReloadPatch.Install(patches.GetHarmony());
         // Ported from Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua (the Lua side is disabled).
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.Install(patches.GetHarmony());
         // Ported and redesigned from Lua/Scripts/PeachTechnology/KillNotification.lua (the Lua side is disabled).
@@ -148,6 +153,8 @@ public sealed class Plugin : IBarotraumaPlugin
         AdjustEquipmentStat.AdjustEquipmentStatRules.Warm();
         ClaymoreAutoArm.ClaymoreAutoArmRules.Warm();
         ConditionTransfer.ConditionTransferRules.Warm();
+        GrenadeReload.GrenadeReloadRules.Warm();
+        ShotgunReload.ShotgunReloadRules.Warm();
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
         DeepArmor.DeepArmorRules.Warm();
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
@@ -155,6 +162,8 @@ public sealed class Plugin : IBarotraumaPlugin
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
         global::SpinningBarrels.SpinningBarrels.Warm();
+        global::GrenadeReload.GrenadeReload.PreloadSounds();
+        global::ShotgunReload.ShotgunReload.PreloadSounds();
 #endif
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
@@ -198,6 +207,8 @@ public sealed class Plugin : IBarotraumaPlugin
         ClaymoreAutoArm.ClaymoreAutoArmPatch.OnRoundStarted();
         ConditionTransfer.ConditionTransferRules.Warm();
         ConditionTransfer.ConditionTransferPatch.OnRoundStarted();
+        GrenadeReload.GrenadeReloadRules.Warm();
+        ShotgunReload.ShotgunReloadRules.Warm();
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
         DeepArmor.DeepArmorRules.Warm(contentFinal: true);
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
@@ -205,6 +216,8 @@ public sealed class Plugin : IBarotraumaPlugin
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
         global::SpinningBarrels.SpinningBarrels.Warm();
+        global::GrenadeReload.GrenadeReload.PreloadSounds();
+        global::ShotgunReload.ShotgunReload.PreloadSounds();
 #endif
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.OnRoundStarted();
         HeadShotMultiplier.HeadShotMultiplierRule.Warm();
@@ -232,6 +245,8 @@ public sealed class Plugin : IBarotraumaPlugin
         AdjustEquipmentStat.AdjustEquipmentStatPatch.Clear();
         ClaymoreAutoArm.ClaymoreAutoArmPatch.Clear();
         ConditionTransfer.ConditionTransferPatch.Clear();
+        GrenadeReload.GrenadeReloadPatch.ClearRound();
+        ShotgunReload.ShotgunReloadPatch.ClearRound();
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.Clear();
         global::KillNotification.KillNotificationSync.ClearRound();
         global::DeepHitmarker.HitmarkerSync.ClearRound();
@@ -261,6 +276,8 @@ public sealed class Plugin : IBarotraumaPlugin
         GateBeaconStation.GateBeaconStationPatch.Clear();
         ClaymoreAutoArm.ClaymoreAutoArmRules.Clear();
         ConditionTransfer.ConditionTransferRules.Clear();
+        GrenadeReload.GrenadeReloadRules.Clear();
+        ShotgunReload.ShotgunReloadRules.Clear();
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Clear();
         DeepArmor.DeepArmorRules.Clear();
         DeepSlotExpanded.SlotRegistry.ClearForReload();
@@ -280,6 +297,8 @@ public sealed class Plugin : IBarotraumaPlugin
         global::SightZoom.SightZoomRules.Clear();
         global::SpinningBarrels.SpinningBarrels.DisposeGraphics();
         global::DeepArmor.DeepArmorPatch.DisposeGraphics();
+        global::GrenadeReload.GrenadeReload.DisposeGraphics();
+        global::ShotgunReload.ShotgunReload.DisposeGraphics();
 #endif
     }
 }

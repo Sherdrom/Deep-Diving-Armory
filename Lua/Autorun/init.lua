@@ -69,14 +69,14 @@ else
 end
 
 --GL特殊换弹
-dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadGrenadeLauncher/M32.lua")
---霰弹枪特殊换弹
-dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M4_super90.lua")
-dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M590.lua")
-dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M870.lua")
-dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M1887.lua")
-dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/ServerSync.lua")
-dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/supernova.lua")
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadGrenadeLauncher/M32.lua")--(已转为C#插件GrenadeReload,由物品XML的<GrenadeReload>驱动)
+--霰弹枪特殊换弹（已全量转为C#插件ShotgunReload,由物品XML的<ShotgunReload>驱动）
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M4_super90.lua")
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M590.lua")
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M870.lua")
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M1887.lua")
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/ServerSync.lua")
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/supernova.lua")
 --火箭筒贴图修改
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadLaunchers/SaintPredator.lua")
 --机枪贴图修改

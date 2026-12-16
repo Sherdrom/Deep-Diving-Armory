@@ -1,3 +1,6 @@
+-- 已全量迁移至原生 C# 插件 ShotgunReload（双端确定性状态机，零额外网络同步包），此 Lua 停用。
+do return end
+
 if CLIENT then
 --     Networking.Receive("IsShootable", function(message)
 --         local itemID = tonumber(message.ReadString())

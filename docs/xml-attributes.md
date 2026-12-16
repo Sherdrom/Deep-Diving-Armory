@@ -3,7 +3,7 @@
 > **本文件是 DDA 所有自定义 XML 属性的唯一登记处。**
 > 以后新增或修改任何自定义 XML 属性，必须在同一次改动里更新本文件：属性名、作用元素、取值、语义、示例、失败策略和验收记录。不要只写在代码注释、提交信息或聊天记录里。
 >
-> 最后更新：2026-12-15
+> 最后更新：2026-12-16
 
 ## 1. 通用约定
 
@@ -609,6 +609,7 @@ adjustpenetration="0"
 | `<SpinningBarrels>` | `<Item>` 下的子元素（已注册原生 `ItemComponent` + 客户端 `IDrawableComponent`） | 见 §24.1：`texture` / `sourcerect` / `origin` / `barrelcount` / `muzzleattop` / `pivot` / `spindistance` / `depthdelta` / `maxspinspeed` / `spinupaccel` / `spindownaccel` / `triggertimeout` | 纯客户端：手持武器伪 3D 旋转枪管，扣扳机升速、松手惯性停转；零 Harmony 补丁、走原版视锥剔除与深度直传 | `SpinningBarrels` |
 | `<DeepArmor>` | `<Item>` 下的子元素（已注册空宿主 `ItemComponent`，加 `Deep` 前缀避免与 VCE 本体冲突） | 见 §25.1：`type` / `level` / `ricochetchance` / `forcepenoverride` / `aftereffectmultiplier` / `penresistance` / `ignoredamage` / `maxhits` / `maxcondition` / `enablecorrection` / `correctionaffliction` / `correctionmultiplier` / `isplatecarrier` / `ishelmet` / `clamppen` / `protectionarea` / `targetidentifiers` / `playsound` / `ricochetsound` / `soundrange` | 权威端防弹护甲系统（跳弹、穿深等级、插板耐久、钝击修正、客户端共享跳弹音效与 `DeepHitmarker` 直连）；不写 = 原版护甲 | `DeepArmor` |
 | `zoomoffset` / `zoommultiplier` / `zoomminmultiplier` / `zoommaxmultiplier` / `zoomstep` | `<Item>` 元素本身（瞄具 / 自带倍率的枪械） | 见 §26.1 | 纯客户端：本地玩家瞄准且手持（或枪内安装）带这些属性的物品时，按倍率插值缩放相机 `OffsetAmount`；`zoommultiplier` 为固定倍率，`zoomminmultiplier` + `zoommaxmultiplier` 为滚轮可调区间；不写 = 原版视野 | `SightZoom` |
+| `<GrenadeReload>` | `<Item>` 下的自闭合子元素（已注册原生 `ItemComponent`） | 见 §27.1：`style`（`revolver`\|`breakaction`）、`ammo`、`opentime` / `inserttime` / `closetime`、`interruptible`、`opensourcerect`、`opensound` / `insertsound` / `closesound` / `ejectsound`、`ejectdelay` / `ejectparticle` / `ejectsmoke`、`volume` / `range` / `frequencymultiplier` | 极简零分配榴弹发射器真实装填状态机（开仓→逐发插弹→合仓），自动快照合仓贴图与持握基线、程序化平滑动作、追踪实射空壳抛壳、`Use` 拦截锁枪（不污染 `Condition`）与多发战术打断 | `GrenadeReload` |
 
 ## 11. 肢体伤害倍率：`<LimbDamageMultiplier>` / `<LimbDamage>`
 
@@ -1457,3 +1458,129 @@ DDA 主包与 Supporter-Pack 中重复的 `deep_saintpredator` 均已同步更�
 - 编译验收（2026-12-15）：`WindowsSolution.slnf` / `LinuxSolution.slnf` / `OSXSolution.slnf` Release 三端构建均 0 error，`SightZoom` 两个文件无任何 warning；6 个部署产物已刷新（Client DLL 含 `SightZoom` 类型，Server DLL 不编译该客户端模块），Windows 两个 DLL 的 MD5 与 `Data/approvedassemblies.xml` 一致。
 - **验收边界**：镜头 `OffsetAmount` 缩放与鼠标滚轮属于客户端实时输入/渲染表现，无头专服无法构造；客户端内验收需人工开镜观察（或连接带 MCP 的客户端检查 `list_harmony_patches` 命中 `Character.ControlLocalPlayer` owner = `Deep-Diving-ArmoryClient`）。规则解析与车载瞄具/可变瞄具的物品属性已按上述表格全量核对。
 - 无头专服验收（2026-12-15，Dugong 沙盒，MCP `target: server`）：进程 PID 30920 冷启动到大厅，DDA 插件加载且 0 warning、0 error（仅有既有第三方 `clientpermissions.xml`/`health.lua` 噪音）；回合启动后 `[ResistanceLimit]` / `[DamageFallOff]` / `[AdjustEquipmentStat]` / `[DeepArmor]` 等汇总行正常。`spawn_item` 逐一生成当前生效的迁移物品全部成功且无日志报错：`2x_sight`、`2.5x_sight`、`3x_sight`、`8x_sight`、`1_3x_sight`、`thermalgoggles_sight_6x`、`deep_8x_telescope`、`deep_saintpredator`、`deep_sa58_sheep`、`deep_izanagi_paidaxing`、`deep_Gauss_Benzoyl_Peroxide`、`deep_vhs_d3_baka`、`deep_LYXN`、`deep_g36c_roger`。`deep_xm25` / `deep_fgm172a` / `deep_fgm172b` 在 `weapon/explosive/launchers.xml` 与 `weapon/grenadelauncher/gl_tun/xm25.xml` 中已同步属性，但这两个文件未被 `filelist.xml` 引用，属历史未加载内容，因此 `spawn_item` 返回 Unknown item prefab。Server DLL 不编译 `SightZoom`、专服无 `Character.ControlLocalPlayer`，`list_harmony_patches` 在专服无对应条目属预期。
+
+## 27. 榴弹发射器真实装填状态机：`<GrenadeReload>`
+
+实现模块：`SharedProject/SharedSource/GrenadeReload/`（`GrenadeReloadRules.cs` 解析与缓存、`GrenadeReload.cs` 原生 `ItemComponent` 状态机、`GrenadeReloadPatch.cs` 零反射钩子）。已完全替代并停用 `Lua/Scripts/BenzeneTechnology/ReloadGrenadeLauncher/M32.lua`，并统一接管 `deep_m32`、`deep_m79`、`deep_gl40` 的装填流程（彻底移除 `Condition=0` 锁枪 Hack 与大量延迟 `StatusEffect`）。
+
+### 27.1 属性（`<GrenadeReload ... />` 单个自闭合 `<Item>` 子元素，无子标签）
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `style` | `revolver` \| `breakaction`（别名 `break_action` / `single`） | `revolver` | 程序化平滑姿态预设：`revolver` 对应转轮逐发装填（如 M32）；`breakaction` 对应折管单发装填（如 M79 / GL40） |
+| `ammo` | 逗号分隔物品 identifier 或 tag | 缺省=主容器任意物品 | 仅匹配的弹药插入主 `<ItemContainer>` 槽位（`slot < MainContainerCapacity`）时触发装填；子容器槽位永不触发 |
+| `opentime` | 非负有限浮点（秒） | `revolver: 1.15` / `breakaction: 0.45` | 开仓动作持续时长 |
+| `inserttime` | 非负有限浮点（秒） | `revolver: 0.78` / `breakaction: 0.65` | 单发塞弹持续时长；批次内多发连塞按此步进逐发推进 |
+| `closetime` | 非负有限浮点（秒） | `revolver: 0.38` / `breakaction: 0.65` | 关仓归位持续时长 |
+| `interruptible` | `true` \| `false` | `revolver: true` / `breakaction: false` | 装填塞弹阶段按左键开火时，若弹仓内已有弹则立即清空剩余队列并转入 `Closing`，合仓完毕马上可反击 |
+| `opensourcerect` | `x,y,w,h`（`w,h > 0`） | 缺省不换图 | 开仓期间武器 `activeSprite` 裁切区域（按 Prefab 缓存独立开仓 `Sprite` 并重算 `size`/`RelativeOrigin`，合仓自动调用 `SetActiveSprite()` 还原） |
+| `opensound` / `insertsound` / `closesound` / `ejectsound` | 音效路径（支持 `%ModDir%` 与相对路径） | 缺省无音效 | 客户端全局按规范路径去重预加载并在对应阶段播放；`ejectsound` 仅在有实射空壳退壳时播放 |
+| `ejectdelay` | 非负有限浮点（秒） | `0.35` | 进入开仓阶段后触发真实退壳粒子/硝烟/音效的延迟 |
+| `ejectparticle` | 粒子名（如 `deep_casingfirearm_40mm`） | 缺省无 | 开仓时按本次实射空壳数（`_spentShells`）抛出的弹壳粒子 |
+| `ejectsmoke` | `true` \| `false` | `false` | 开仓退壳时伴随少量 `fleshsmoke` 硝烟 |
+| `volume` / `range` / `frequencymultiplier` | `>=0` / `>=0` / `>0` | `1.0` / `500` / `1.0` | 装填音效音量、传播范围与播放速率 |
+
+### 27.2 行为与性能优化
+
+- **零分配确定性状态机（`Idle -> Opening -> Inserting -> Closing -> Idle`）**：
+  - 闲置时 `IsActive = false`（零每帧开销）；装填期间由原版 `ItemComponent.Update(deltaTime)` 驱动，零协程、零闭包分配、游戏暂停自动冻结、`UpdateWhenBroken = true` 防止受损卡态。
+  - 双端均经 `ItemContainer.OnItemContained` 同步进入状态机，按相同时间常量推进，**零额外网络同步包**。
+- **彻底废弃 `Condition=0` 锁枪 Hack**：
+  - `GrenadeReloadPatch` 在 `RangedWeapon.Use` / `SwitchableRangedWeapon.Use` 前置拦截装填期开火（先按 `GrenadeReloadRules.HasRule(prefab.UintIdentifier)` O(1) 短路，非榴弹枪开销 ~2ns），不污染 `Item.Condition`、不误触 `OnBroken`、不致读档坏枪。
+  - 后置补丁在击发成功（`__result == true`）时累加 `_spentShells`，下次开仓仅按真实已打空壳数抛壳与播壳落音（未开火的新枪不会凭空掉空壳）。
+- **自动基线快照、独立开仓贴图与高爆发程序化动画（客户端）**：
+  - `OnItemLoaded()` 自动快照 `<Holdable>` 初始姿态（正确处理 `item.FlippedX` 翻转符号），合仓结束 100% 精准归位；
+  - 开仓贴图按 `ItemPrefab.UintIdentifier` 缓存一份独立只读 `Sprite`（按新 `SourceRect` 重算 `size` 与 `RelativeOrigin`），直接驱动 `item.activeSprite` 并通过 `Item.SetActiveSprite` 末优先级 Postfix 防中途覆盖，不污染同 Prefab 其他实例，合仓时调用 `item.SetActiveSprite()` 无缝还原；
+  - 动作采用 `EaseOutQuart` / `EaseOutBack` 爆发曲线与 `ImpactPulse` 机械顿挫脉冲（开仓甩动、退壳抖腕、探包抓弹、推弹入膛撞击、拍合闭锁过冲），消除慢速平移漂浮感；
+  - 音频与开仓贴图在 `DisposeGraphics()` 中统一释放（含 `Sprite.Remove()` 归还纹理引用计数），防 ALC 卸载泄漏。
+- **失败策略**：`<GrenadeReload>` 内任一属性非法 → 忽略该物品规则并按签名去重 `DebugConsole.ThrowError`，不影响其他物品。
+
+### 27.3 示例
+
+`deep_m32`（`weapon/grenadelauncher/gl_phy/m32.xml`）：
+
+```xml
+<GrenadeReload style="revolver"
+               opentime="1.15" inserttime="0.78" closetime="0.38"
+               opensourcerect="10,132,299,98"
+               opensound="%ModDir%/Sound/Weapons/M32/gunOther/OpenChamber.ogg"
+               insertsound="%ModDir%/Sound/Weapons/M32/gunOther/Insert.ogg"
+               closesound="%ModDir%/Sound/Weapons/M32/gunOther/CloseChamber.ogg"
+               ejectsound="%ModDir%/Sound/Weapons/M32/gunOther/grenadeShell.ogg"
+               ejectdelay="0.38"
+               ejectparticle="deep_casingfirearm_40mm"
+               ejectsmoke="true"
+               volume="1.5" />
+```
+
+`deep_m79`（`weapon/grenadelauncher/gl_steel/m79.xml`）：
+
+```xml
+<GrenadeReload style="breakaction"
+               opentime="0.45" inserttime="0.65" closetime="0.65"
+               opensourcerect="8,132,352,117"
+               opensound="%ModDir%/weapon/ammo/40mm_re.ogg"
+               ejectdelay="0.08"
+               ejectparticle="deep_casingfirearm_40mm"
+               ejectsmoke="true" />
+```
+
+## 28. 霰弹枪真实装填与射后循环：`<ShotgunReload>`
+
+实现模块：`SharedProject/SharedSource/ShotgunReload/`（`ShotgunReloadRules.cs` 解析与缓存、`ShotgunReload.cs` 原生 `ItemComponent` 状态机、`ShotgunReloadPatch.cs` 零反射钩子）。已全量替代并停用 `Lua/Scripts/BenzeneTechnology/ReloadShotGun/` 下全部 6 个脚本（`M4_super90.lua`、`M590.lua`、`M870.lua`、`M1887.lua`、`supernova.lua`、`ServerSync.lua`），并接管 `deep_m4_super90`、`deep_m870`、`deep_1887`、`deep_m590`、`deep_supernova` 的装填、空仓挂机上膛、弹药带快装与射后抽拉/拨杆/枪机循环（彻底移除 `Condition=0` 锁枪 Hack、服务端耐久同步事件以及所有 `*PumbInSprite/*PumbOutSprite` LuaHook）。
+
+### 28.1 属性（`<ShotgunReload ... />` 单个自闭合 `<Item>` 子元素，无子标签）
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `style` | `pump` \| `semiauto` \| `lever`（兼容 `pumpaction`/`semi`/`leveraction`） | `pump` | 装填与射后循环风格：`pump`（泵动，M870/M590/Supernova）、`semiauto`（半自动，M4 Super 90）、`lever`（杠杆顶装，M1887） |
+| `ammo` | 逗号分隔物品 identifier 或 tag | 缺省=主容器任意物品 | 仅匹配的弹药插入主 `<ItemContainer>` 槽位（`slot < MainContainerCapacity`）时触发装填；手电/瞄具/弹药带/芯片子容器永不触发 |
+| `hangtime` | 非负有限浮点（秒） | `1.25` | 空仓挂机上膛时长（空仓塞入首发时开膛直入药室并拍合枪机；`0` 表示跳过空挂直接走塞弹） |
+| `inserttime` | 非负有限浮点（秒） | `0.45` | 单次推弹入仓时长 |
+| `closetime` | 非负有限浮点（秒） | `0.20` | 装填结束或战术打断后高速回正到持枪位的时长 |
+| `cycledelay` | 非负有限浮点（秒） | `pump/lever: 0.14` / `semiauto: 0.02` | 开火成功后开始射后抽拉/拨杆/枪机复进动作的延迟 |
+| `cycletime` | 非负有限浮点（秒） | `pump/lever: 0.48` / `semiauto: 0.22` | 射后循环动作与开膛贴图切换时长（`0` 表示禁用射后循环；此阶段**不阻塞**开火） |
+| `interruptible` | `true` \| `false` | `true` | 塞弹期（`Inserting`）按左键开火时，若弹仓内已有弹则立即清空剩余塞弹队列并进入 `Closing`，归位完毕马上可开火反击 |
+| `fastreloadtag` | 配件 identifier 或 tag（空串表示禁用） | `shotgun_ammo_bag` | 枪内任意槽位装有匹配配件（如侧面弹药带）时，单次塞弹推进 `fastreloadbatch` 发 |
+| `fastreloadbatch` | `>= 1` 整数 | `2` | 触发 `fastreloadtag` 时每次 `inserttime` 推进的弹药发数 |
+| `opensourcerect` | `x,y,w,h`（`w,h > 0`） | 缺省不换图 | 空仓挂机与射后抽拉/开膛期间武器 `activeSprite` 裁切区域（按 Prefab 缓存独立开膛 `Sprite` 并重算 `size`/`RelativeOrigin`，闭锁时自动调用 `SetActiveSprite()` 还原） |
+| `hangsound` / `insertsound` | 音效路径（支持 `%ModDir%` 与相对路径） | 缺省无音效 | 客户端按规范路径全局去重预加载并在空仓挂机 / 每次塞弹时播放 |
+| `volume` / `range` / `frequencymultiplier` | `>=0` / `>=0` / `>0` | `1.5` / `500` / `1.0` | 装填音效音量、传播范围与播放速率 |
+
+### 28.2 行为与性能优化
+
+- **零分配确定性状态机（`Idle / Cycling / Hanging / Inserting / Closing`）**：
+  - 闲置时 `IsActive = false`（零每帧开销）；装填与循环均由原版 `ItemComponent.Update(deltaTime)` 驱动，零协程、零反射、零额外网络同步包；
+  - 槽位余弹统计与 `fastreloadtag` 检测直接遍历 publicized `ItemInventory.slots`，热路径零装箱/零枚举器分配；
+  - `RangedWeapon.Use` / `SwitchableRangedWeapon.Use` 前置补丁仅在 `Hanging` / `Inserting` / `Closing` 期间拦截开火（`Cycling` 期间永不阻塞开火），后置补丁在击发成功后启动 `Cycling` 并自动被装填打断，杜绝旧 XML 延迟 `StatusEffect` 与装填抢姿态的竞态问题；
+  - 音频与开膛贴图在 `DisposeGraphics()` 中统一释放（含 `Sprite.Remove()` 归还纹理引用计数），防 ALC 卸载泄漏。
+- **失败策略**：`<ShotgunReload>` 内任一属性非法 → 忽略该物品规则并按签名去重 `DebugConsole.ThrowError`，不影响其他物品。
+
+### 28.3 示例
+
+`deep_m870`（`weapon/shotgun/shotgun_phy/m870.xml`）：
+
+```xml
+<ShotgunReload style="pump"
+               opensourcerect="11,172,489,156"
+               hangsound="%ModDir%/weapon/ammo/m870Hang.ogg"
+               insertsound="%ModDir%/weapon/ammo/m870Insert.ogg" />
+```
+
+`deep_m4_super90`（`weapon/shotgun/shotgun_phy/m4_super90.xml`）：
+
+```xml
+<ShotgunReload style="semiauto"
+               opensourcerect="15,788,532,113"
+               hangsound="%ModDir%/weapon/ammo/m870Hang.ogg"
+               insertsound="%ModDir%/weapon/ammo/m870Insert.ogg" />
+```
+
+`deep_1887`（`weapon/shotgun/shotgun_steel/m1887.xml`）：
+
+```xml
+<ShotgunReload style="lever"
+               opensourcerect="26,391,572,111"
+               hangsound="%ModDir%/weapon/ammo/m870Hang.ogg"
+               insertsound="%ModDir%/weapon/ammo/m870Insert.ogg" />
+```
