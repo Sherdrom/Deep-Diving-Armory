@@ -33,6 +33,46 @@ internal static class GuardSystem
         internal long DoubleStackCrouches, DoorCloses, HitTurns, BuddyDownAlerts, SensoryEvades;
     }
     internal static NeuralCounters Neural;
+    private static readonly NeuralCounters[] teamCounters = new NeuralCounters[2];
+    private static readonly bool[] teamNeural = [true, true];
+    private static readonly GuardNeuralModel?[] teamHuntOverride = new GuardNeuralModel?[2];
+    private static readonly GuardNeuralModel?[] teamSectorOverride = new GuardNeuralModel?[2];
+    internal static bool SparringMode { get; private set; }
+    private static int TeamSlot(Character c) => c.TeamID == CharacterTeamType.Team1 ? 1 : 0;
+    internal static ref NeuralCounters Counters(Character c) => ref teamCounters[TeamSlot(c)];
+    internal static bool IsManagedTeam(Character c) => !c.IsOnPlayerTeam || (SparringMode && c.IsBot && c.TeamID == CharacterTeamType.Team1);
+    internal static bool IsHostile(Character observer, Character target) =>
+        SparringMode ? (observer.TeamID != target.TeamID && target.TeamID != CharacterTeamType.FriendlyNPC)
+                     : (target.IsOnPlayerTeam && !observer.IsOnPlayerTeam);
+    internal static bool NeuralEnabledFor(Character c) => NeuralEnabled && teamNeural[TeamSlot(c)];
+    internal static GuardNeuralModel? GetModel(Character c, bool sector)
+    {
+        int slot = TeamSlot(c);
+        return sector ? (teamSectorOverride[slot] ?? GuardNeuralModel.SectorInstance)
+                      : (teamHuntOverride[slot] ?? GuardNeuralModel.Instance);
+    }
+    private static NeuralCounters SumCounters()
+    {
+        var a = teamCounters[0];
+        var b = teamCounters[1];
+        return new NeuralCounters
+        {
+            Inferences = a.Inferences + b.Inferences, SafetySkips = a.SafetySkips + b.SafetySkips,
+            SameFrameSafetyYield = a.SameFrameSafetyYield + b.SameFrameSafetyYield, BlockedReplans = a.BlockedReplans + b.BlockedReplans,
+            ReachedRoom = a.ReachedRoom + b.ReachedRoom, ReachedPoint = a.ReachedPoint + b.ReachedPoint,
+            OrdReports = a.OrdReports + b.OrdReports, OrdDelivered = a.OrdDelivered + b.OrdDelivered,
+            CmdHold = a.CmdHold + b.CmdHold, CmdPush = a.CmdPush + b.CmdPush,
+            CmdConverge = a.CmdConverge + b.CmdConverge, CmdOverwatch = a.CmdOverwatch + b.CmdOverwatch,
+            GrenadeFlees = a.GrenadeFlees + b.GrenadeFlees, SidearmSwaps = a.SidearmSwaps + b.SidearmSwaps,
+            CoverDucks = a.CoverDucks + b.CoverDucks, SniperOverwatch = a.SniperOverwatch + b.SniperOverwatch,
+            SuppressShots = a.SuppressShots + b.SuppressShots, AntiStacks = a.AntiStacks + b.AntiStacks,
+            GrenadeStaggers = a.GrenadeStaggers + b.GrenadeStaggers, FlashBreaches = a.FlashBreaches + b.FlashBreaches,
+            SyncBreaches = a.SyncBreaches + b.SyncBreaches, SelfHeals = a.SelfHeals + b.SelfHeals,
+            Scavenges = a.Scavenges + b.Scavenges, DoubleStackCrouches = a.DoubleStackCrouches + b.DoubleStackCrouches,
+            DoorCloses = a.DoorCloses + b.DoorCloses, HitTurns = a.HitTurns + b.HitTurns,
+            BuddyDownAlerts = a.BuddyDownAlerts + b.BuddyDownAlerts, SensoryEvades = a.SensoryEvades + b.SensoryEvades,
+        };
+    }
     private static readonly List<StationDuty> idleOrdinaryScratch = new();
     private static readonly List<Item> activeGrenades = new();
     private static readonly HashSet<ushort> reportedDown = new();
@@ -65,6 +105,12 @@ internal static class GuardSystem
         foreach (var controller in guards.Values) Release(controller);
         guards.Clear();
         Neural = default;
+        teamCounters[0] = default;
+        teamCounters[1] = default;
+        teamNeural[0] = teamNeural[1] = true;
+        teamHuntOverride[0] = teamHuntOverride[1] = null;
+        teamSectorOverride[0] = teamSectorOverride[1] = null;
+        SparringMode = false;
         equipment.Clear();
         GuardSenses.Clear();
         activeGrenades.Clear();
@@ -146,7 +192,7 @@ internal static class GuardSystem
         Clear();
         session = GameMain.GameSession;
     }
-    private static bool Eligible(Character c) => Authority && c.IsBot && !c.IsOnPlayerTeam &&
+    private static bool Eligible(Character c) => Authority && c.IsBot && IsManagedTeam(c) &&
         c.TeamID != CharacterTeamType.FriendlyNPC && c.HumanPrefab is { } prefab &&
         DeepDivingArmory.SupporterPack.Owns(prefab.ContentPackage, DeepDivingArmory.Plugin.Package);
 
@@ -204,8 +250,8 @@ internal static class GuardSystem
             MarkCombatHeat(hull, GameMain.GameSession.RoundDuration);
         foreach (var (listener, guard) in guards)
         {
-            if (listener == source || listener.Removed || !listener.IsBot || listener.IsIncapacitated || listener.IsOnPlayerTeam) { continue; }
-            if (source != null && !source.IsOnPlayerTeam && GuardSenses.CanSee(listener, source)) { continue; }
+            if (listener == source || listener.Removed || !listener.IsBot || listener.IsIncapacitated || !IsManagedTeam(listener)) { continue; }
+            if (source != null && SameSquad(listener, source) && GuardSenses.CanSee(listener, source)) { continue; }
             if (GuardSenses.TryHear(listener, position, hull, kind, range, out var place))
             {
                 guard.Hear(kind, place);
@@ -234,7 +280,7 @@ internal static class GuardSystem
                 if (guard.Station?.Role == StationRole.Outpost) delivered = true;
             }
         }
-        if (delivered && origin?.Station?.Role == StationRole.Ordinary) Neural.OrdDelivered++;
+        if (delivered && origin?.Station?.Role == StationRole.Ordinary) Counters(from).OrdDelivered++;
     }
     internal static WifiComponent? Radio(Character c) => ChatMessage.CanUseRadio(c, out var radio) &&
         radio.Item.Condition > 0 ? radio : null;
@@ -543,7 +589,7 @@ internal static class GuardSystem
     {
         private static void Prefix(Item __instance, Character __0)
         {
-            if (__0 != null && NeuralEnabled && Authority && guards.TryGetValue(__0, out var guard))
+            if (__0 != null && Authority && guards.TryGetValue(__0, out var guard) && NeuralEnabledFor(__0))
                 guard.Duty?.Route?.Brain?.Interacted(__instance.ID);
         }
     }
@@ -760,38 +806,123 @@ internal static class GuardSystem
     private static void Inspect(string[] args)
     {
         ushort id = 0;
-        if (args is ["neural"] or ["neural", "on" or "off" or "status"])
+        if (args is ["neural"] or ["neural", "on" or "off" or "status"] or ["neural", "team0" or "team1", "on" or "off" or "status"])
         {
             if (!Authority) { DebugConsole.NewMessage("DDANEURAL server only"); return; }
-            if (args.Length == 2 && args[1] != "status" && NeuralEnabled != (args[1] == "on"))
+            int filterTeam = args.Length == 3 ? (args[1] == "team1" ? 1 : 0) : -1;
+            string verb = args.Length >= 2 ? args[^1] : "status";
+            if (verb is "on" or "off")
             {
-                NeuralEnabled = args[1] == "on";
-                foreach (var guard in guards.Values)
+                bool enable = verb == "on";
+                if (filterTeam < 0)
                 {
+                    NeuralEnabled = enable;
+                    teamNeural[0] = teamNeural[1] = enable;
+                }
+                else teamNeural[filterTeam] = enable;
+                foreach (var (actor, guard) in guards)
+                {
+                    if (filterTeam >= 0 && TeamSlot(actor) != filterTeam) continue;
                     guard.Duty?.ResetNeural();
-                    if (!NeuralEnabled) guard.Station?.Cancel("neural_off");
+                    if (!NeuralEnabledFor(actor)) guard.Station?.Cancel("neural_off");
                 }
             }
             int active = 0, sectorActive = 0;
             foreach (var (actor, guard) in guards)
-                if (!actor.Removed && !actor.IsDead && guard.Duty?.Route?.Brain is { } brain)
+                if (!actor.Removed && !actor.IsDead && (filterTeam < 0 || TeamSlot(actor) == filterTeam) &&
+                    guard.Duty?.Route?.Brain is { } brain)
                 {
                     active++;
                     if (brain.IsSector) sectorActive++;
                 }
-            string weights = GuardNeuralModel.Instance == null ? "fallback-v6" : "loaded";
-            string sectorWeights = GuardNeuralModel.SectorInstance == null ? "fallback-rule" :
-                (GuardNeuralModel.SectorInstance.HasCommand ? "loaded+cmd" : "loaded");
-            DebugConsole.NewMessage($"DDANEURAL mode={(NeuralEnabled ? "on" : "off")} weights={weights} sector={sectorWeights}" +
-                $" active={active} sectorActive={sectorActive} inferences={Neural.Inferences}" +
-                $" preUrgentSkipped={Neural.SafetySkips} sameFrameSafetyYield={Neural.SameFrameSafetyYield}" +
-                $" blockedReplans={Neural.BlockedReplans} reachedRoom={Neural.ReachedRoom} reachedPoint={Neural.ReachedPoint}" +
-                $" ordReports={Neural.OrdReports} ordDelivered={Neural.OrdDelivered} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge} cmdOverwatch={Neural.CmdOverwatch} grenadeFlees={Neural.GrenadeFlees} sidearmSwaps={Neural.SidearmSwaps} coverDucks={Neural.CoverDucks}" +
-                $" doubleStack={Neural.DoubleStackCrouches} doorCloses={Neural.DoorCloses} hitTurns={Neural.HitTurns} buddyDown={Neural.BuddyDownAlerts} sensoryEvades={Neural.SensoryEvades}" +
-                $" sniperOverwatch={Neural.SniperOverwatch} suppressShots={Neural.SuppressShots} antiStacks={Neural.AntiStacks} grenadeStaggers={Neural.GrenadeStaggers}" +
-                $" flashBreaches={Neural.FlashBreaches} syncBreaches={Neural.SyncBreaches} selfHeals={Neural.SelfHeals} scavenges={Neural.Scavenges}");
+            var c = filterTeam < 0 ? SumCounters() : teamCounters[filterTeam];
+            bool modeOn = filterTeam < 0 ? NeuralEnabled : (NeuralEnabled && teamNeural[filterTeam]);
+            var huntM = filterTeam < 0 ? GuardNeuralModel.Instance : (teamHuntOverride[filterTeam] ?? GuardNeuralModel.Instance);
+            var secM = filterTeam < 0 ? GuardNeuralModel.SectorInstance : (teamSectorOverride[filterTeam] ?? GuardNeuralModel.SectorInstance);
+            string weights = huntM == null ? "fallback-v6" : (filterTeam >= 0 && teamHuntOverride[filterTeam] != null ? "override" : "loaded");
+            string sectorWeights = secM == null ? "fallback-rule" :
+                (secM.HasCommand ? (filterTeam >= 0 && teamSectorOverride[filterTeam] != null ? "override+cmd" : "loaded+cmd") : "loaded");
+            DebugConsole.NewMessage($"DDANEURAL mode={(modeOn ? "on" : "off")} weights={weights} sector={sectorWeights}" +
+                $" active={active} sectorActive={sectorActive} inferences={c.Inferences}" +
+                $" preUrgentSkipped={c.SafetySkips} sameFrameSafetyYield={c.SameFrameSafetyYield}" +
+                $" blockedReplans={c.BlockedReplans} reachedRoom={c.ReachedRoom} reachedPoint={c.ReachedPoint}" +
+                $" ordReports={c.OrdReports} ordDelivered={c.OrdDelivered} cmdHold={c.CmdHold} cmdPush={c.CmdPush} cmdConverge={c.CmdConverge} cmdOverwatch={c.CmdOverwatch} grenadeFlees={c.GrenadeFlees} sidearmSwaps={c.SidearmSwaps} coverDucks={c.CoverDucks}" +
+                $" doubleStack={c.DoubleStackCrouches} doorCloses={c.DoorCloses} hitTurns={c.HitTurns} buddyDown={c.BuddyDownAlerts} sensoryEvades={c.SensoryEvades}" +
+                $" sniperOverwatch={c.SniperOverwatch} suppressShots={c.SuppressShots} antiStacks={c.AntiStacks} grenadeStaggers={c.GrenadeStaggers}" +
+                $" flashBreaches={c.FlashBreaches} syncBreaches={c.SyncBreaches} selfHeals={c.SelfHeals} scavenges={c.Scavenges}");
             return;
         }
+#if SERVER
+        if (args is ["sparring", "on" or "off"] && GameMain.Server is { ConnectedClients.Count: 0 } && GameMain.GameSession != null)
+        {
+            SparringMode = args[1] == "on";
+            DebugConsole.NewMessage("DDASPARRING " + (SparringMode ? "on" : "off"));
+            return;
+        }
+        if (args is ["weights", "reset"] && GameMain.Server is { ConnectedClients.Count: 0 })
+        {
+            teamHuntOverride[0] = teamHuntOverride[1] = null;
+            teamSectorOverride[0] = teamSectorOverride[1] = null;
+            foreach (var g in guards.Values) g.Duty?.ResetNeural();
+            DebugConsole.NewMessage("DDAWEIGHTS reset");
+            return;
+        }
+        if (args.Length is 4 or 5 && args[0] == "weights" && args[1] is "team0" or "team1" && args[2] is "sector" or "hunt" &&
+            GameMain.Server is { ConnectedClients.Count: 0 })
+        {
+            int slot = args[1] == "team1" ? 1 : 0;
+            bool isSector = args[2] == "sector";
+            var loaded = GuardNeuralModel.LoadFromFiles(args[3], args.Length == 5 ? args[4] : null);
+            if (loaded == null) { DebugConsole.NewMessage("DDAWEIGHTS error"); return; }
+            if (isSector) teamSectorOverride[slot] = loaded;
+            else teamHuntOverride[slot] = loaded;
+            foreach (var (actor, g) in guards)
+                if (TeamSlot(actor) == slot) g.Duty?.ResetNeural();
+            DebugConsole.NewMessage($"DDAWEIGHTS ok team={slot} kind={args[2]} cmd={loaded.HasCommand}");
+            return;
+        }
+        if (args is ["arenastate"] && GameMain.Server is { ConnectedClients.Count: 0 } && GameMain.GameSession != null)
+        {
+            foreach (var (actor, g) in guards)
+            {
+                if (actor.Removed) continue;
+                double hp = actor.CharacterHealth != null && actor.MaxVitality > 0 ? Math.Clamp(actor.Vitality / actor.MaxVitality, 0, 1) : 0;
+                double ammo = GuardCombatTactics.AmmoRatio(actor);
+                DebugConsole.NewMessage(FormattableString.Invariant(
+                    $"DDAARENA id={actor.ID} team={TeamSlot(actor)} role={g.RoleName} hull={actor.CurrentHull?.ID ?? 0} goal={g.CurrentGoalHull?.ID ?? 0} dir={g.CurrentDirective} hp={hp:F2} ammo={ammo:F2} eng={(g.Visible != null ? 1 : 0)} alive={(!actor.IsDead && !actor.IsIncapacitated ? 1 : 0)}"));
+            }
+            return;
+        }
+        if (args is ["spawn5", var npcSet, var npcId, "team0" or "team1", var hullStr, var dxStr] &&
+            GameMain.Server is { ConnectedClients.Count: 0 } && GameMain.GameSession != null &&
+            ushort.TryParse(hullStr, out ushort spawnHullId) && Entity.FindEntityByID(spawnHullId) is Hull spawnRoom &&
+            int.TryParse(dxStr, out int spawnDx) && Math.Abs((long)spawnDx) < spawnRoom.Rect.Width / 2)
+        {
+            var spawnPrefab = NPCSet.Get(npcSet.ToIdentifier(), npcId.ToIdentifier());
+            if (spawnPrefab == null || spawnPrefab.ItemSets.Count == 0) { DebugConsole.NewMessage("DDASPAWN5 missing"); return; }
+            bool isTeam1 = args[3] == "team1";
+            var position = spawnRoom.WorldPosition + new Vector2(spawnDx, 72 - spawnRoom.Rect.Height / 2);
+            var node = WayPoint.WayPointList.Where(w => w.CurrentHull == spawnRoom && w.SpawnType == SpawnType.Path && !w.IsDisabled)
+                .OrderBy(w => w.Ladders != null || w.ConnectedGap != null)
+                .ThenBy(w => Vector2.DistanceSquared(position, w.WorldPosition)).FirstOrDefault();
+            if (node == null) { DebugConsole.NewMessage("DDASPAWN5 nowaypoint"); return; }
+            position = node.WorldPosition + new Vector2(Math.Clamp(position.X - node.WorldPosition.X, -22, 22), 10);
+            Entity.Spawner.AddCharacterToSpawnQueue(CharacterPrefab.HumanSpeciesName, position, spawnPrefab.CreateCharacterInfo(), onSpawn: actor =>
+            {
+                actor.HumanPrefab = spawnPrefab;
+                actor.TeamID = CharacterTeamType.None;
+                foreach (var item in spawnPrefab.ItemSets[0].element.GetChildElements("item"))
+                    for (int i = 0; i < item.GetAttributeInt("amount", 1); i++)
+                        HumanPrefab.InitializeItem(actor, item, spawnRoom.Submarine, spawnPrefab);
+                if (isTeam1) actor.TeamID = CharacterTeamType.Team1;
+                spawnPrefab.InitializeCharacter(actor);
+                actor.LoadTalents();
+                GameMain.NetworkMember.CreateEntityEvent(actor, new Character.UpdateTalentsEventData());
+            });
+            DebugConsole.NewMessage("DDASPAWN5 queued");
+            return;
+        }
+#endif
         if (args is ["breach", var breachId, "on" or "off"] && Authority && GameMain.GameSession != null &&
             ushort.TryParse(breachId,out ushort bid) && Entity.FindEntityByID(bid) is Character breacher &&
             Get(breacher) is { Policy.Tier: >= 6 } b)

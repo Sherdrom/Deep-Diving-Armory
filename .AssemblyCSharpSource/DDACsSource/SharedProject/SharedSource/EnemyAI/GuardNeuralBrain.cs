@@ -70,12 +70,12 @@ internal sealed class GuardNeuralBrain
         {
             if (!Final)
             {
-                if (Issued) GuardSystem.Neural.ReachedRoom++;
+                if (Issued) GuardSystem.Counters(actor).ReachedRoom++;
                 enteredAt = now;
             }
             if (Issued && Point != null)
             {
-                if (Gap(Point) <= 70) GuardSystem.Neural.ReachedPoint++;
+                if (Gap(Point) <= 70) GuardSystem.Counters(actor).ReachedPoint++;
                 else if (now - enteredAt < 2) return true;
             }
         }
@@ -194,7 +194,7 @@ internal sealed class GuardNeuralBrain
         extra[9] = GuardCombatTactics.IsWaterSafe(actor) ? 1 : 0;
 
         model.Forward(state, map.Links);
-        GuardSystem.Neural.Inferences++;
+        GuardSystem.Counters(actor).Inferences++;
         lastTime = now;
         var activeMask = sectorHome >= 0 && anySectorLegal ? sectorLegal : legal;
         int chosen = PatrolRoute.Select(state.Scores, activeMask, retryAfter, keep ? task : -1, now);
@@ -205,14 +205,14 @@ internal sealed class GuardNeuralBrain
             {
                 if (perch == here) { Cancel(); return -1; }
                 chosen = perch;
-                GuardSystem.Neural.SniperOverwatch++;
+                GuardSystem.Counters(actor).SniperOverwatch++;
             }
         }
         if (chosen < 0) { Cancel(); return -1; }
         if (!keep || chosen != task)
         {
             if (keep && retryAfter[task] > now && retryAfter[chosen] < retryAfter[task])
-                GuardSystem.Neural.BlockedReplans++;
+                GuardSystem.Counters(actor).BlockedReplans++;
             Cancel();
             task = chosen;
             startedAt = now;

@@ -131,5 +131,21 @@ internal static class NeuralTests
         long secAlloc = GC.GetAllocatedBytesForCurrentThread() - secBefore;
         Console.WriteLine($"Sector G1 + CommandHead v2 ({links.Length} nodes, {repeats} passes): {(double)secAlloc / repeats:F3} B/pass ({secAlloc} B total), err={sectorErr:R}, sum={cmdCheck}.");
         if (secAlloc != 0) throw new Exception($"Sector inference allocated {secAlloc} B.");
+
+        // Hot-reload file loader verification (used by dedicated self-play arena).
+        string tmpG1 = Path.Combine(Path.GetTempPath(), $"dda_test_g1_{Guid.NewGuid():N}.json");
+        string tmpCmd = Path.Combine(Path.GetTempPath(), $"dda_test_cmd_{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllBytes(tmpG1, sectorGraph);
+            File.WriteAllBytes(tmpCmd, sectorCmd);
+            var reloaded = GuardNeuralModel.LoadFromFiles(tmpG1, tmpCmd) ?? throw new Exception("Hot-reload LoadFromFiles failed.");
+            if (!reloaded.HasCommand) throw new Exception("Hot-reloaded sector model missing command head.");
+        }
+        finally
+        {
+            if (File.Exists(tmpG1)) File.Delete(tmpG1);
+            if (File.Exists(tmpCmd)) File.Delete(tmpCmd);
+        }
     }
 }

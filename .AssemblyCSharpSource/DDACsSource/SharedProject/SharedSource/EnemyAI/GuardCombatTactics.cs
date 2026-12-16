@@ -155,7 +155,7 @@ internal static class GuardCombatTactics
         {
             var c = list[i];
             if (c == guard || c == enemy || c.Removed || c.IsDead || c.IsIncapacitated || !c.IsHuman) continue;
-            if (c.IsOnPlayerTeam && !GuardSystem.SameSquad(guard, c)) continue;
+            if (!GuardSystem.SameSquad(guard, c) && GuardSystem.IsHostile(guard, c)) continue;
             if (Vector2.DistanceSquared(c.WorldPosition, targetPos) < r2) return true;
         }
         return false;
@@ -169,7 +169,7 @@ internal static class GuardCombatTactics
         for (int i = 0; i < list.Count; i++)
         {
             var c = list[i];
-            if (c == enemy || c.Removed || c.IsDead || c.IsIncapacitated || !c.IsHuman || !c.IsOnPlayerTeam) continue;
+            if (c == enemy || c.Removed || c.IsDead || c.IsIncapacitated || !c.IsHuman || c.TeamID != enemy.TeamID) continue;
             if (Vector2.DistanceSquared(c.WorldPosition, targetPos) < r2) return true;
         }
         return false;

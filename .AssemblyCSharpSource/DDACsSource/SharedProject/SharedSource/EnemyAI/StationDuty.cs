@@ -98,7 +98,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     {
         if (a.CurrentHull == null || b.CurrentHull == null || a.Submarine != b.Submarine ||
             a.Removed || b.Removed || a.IsIncapacitated || b.IsIncapacitated ||
-            a.IsOnPlayerTeam || b.IsOnPlayerTeam || !GuardSystem.SameSquad(a,b)) return false;
+            !GuardSystem.IsManagedTeam(a) || !GuardSystem.IsManagedTeam(b) || !GuardSystem.SameSquad(a,b)) return false;
         if (GuardSystem.Radio(a) is { } tx && GuardSystem.Radio(b) is { } rx &&
             rx.CanReceive(tx) && tx.CanReceive(rx)) return true;
         return a.CurrentHull == b.CurrentHull && GuardSenses.CanSee(a,b) && GuardSenses.CanSee(b,a);
@@ -239,7 +239,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             }
             if (best == null) return;
             best.AssignTactical(this, home, 0, now + 10);
-            GuardSystem.Neural.CmdHold++;
+            GuardSystem.Counters(Actor).CmdHold++;
             return;
         }
         Hull? target = clueRoom;
@@ -271,10 +271,10 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             if (directive == 1)
             {
                 probeHistory[target] = now;
-                GuardSystem.Neural.CmdPush += sent;
+                GuardSystem.Counters(Actor).CmdPush += sent;
             }
-            else if (directive == 2) GuardSystem.Neural.CmdConverge += sent;
-            else GuardSystem.Neural.CmdOverwatch += sent;
+            else if (directive == 2) GuardSystem.Counters(Actor).CmdConverge += sent;
+            else GuardSystem.Counters(Actor).CmdOverwatch += sent;
         }
     }
 
@@ -288,7 +288,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             {
                 watch = goal;
                 goal = perch != goal ? perch : HunterPatrol.DryChoke(Actor, goal, home);
-                GuardSystem.Neural.SniperOverwatch++;
+                GuardSystem.Counters(Actor).SniperOverwatch++;
             }
         }
         else if (directive == 3)
@@ -340,7 +340,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             else Cancel("cue");
         }
         if (!fresh) lastReport = null;
-        if (urgent || here == null || Actor.LockHands || Actor.IsOnPlayerTeam || here.Submarine != home.Submarine)
+        if (urgent || here == null || Actor.LockHands || !GuardSystem.IsManagedTeam(Actor) || here.Submarine != home.Submarine)
         {
             Cancel("interrupted");
             return null;

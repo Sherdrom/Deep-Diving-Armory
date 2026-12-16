@@ -228,9 +228,9 @@ internal sealed class HunterPatrol
             room = destination = -1;
             return;
         }
-        if (learned && Brain == null && GuardSystem.NeuralEnabled && GuardSystem.Authority)
+        if (learned && Brain == null && GuardSystem.NeuralEnabledFor(actor) && GuardSystem.Authority)
         {
-            var model = sector ? GuardNeuralModel.SectorInstance : GuardNeuralModel.Instance;
+            var model = GuardSystem.GetModel(actor, sector);
             if (model != null)
             {
                 int homeIdx = sector && homeHull != null && map.Index.TryGetValue(homeHull, out int hi) ? hi : (sector ? here : -1);

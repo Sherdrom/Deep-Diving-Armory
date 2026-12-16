@@ -1,0 +1,332 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using Barotrauma;
+using Barotrauma.Debugging;
+using Barotrauma.Networking;
+using Microsoft.Xna.Framework;
+using File = System.IO.File;
+using Path = System.IO.Path;
+using TaskPool = Barotrauma.TaskPool;
+[assembly: AssemblyVersion("1.15.38.1")]
+
+static class ArenaProbe
+{
+    const float Dt=1f/60;
+    const BindingFlags Flags=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance|BindingFlags.Static;
+    static readonly Assembly Engine=typeof(GameMain).Assembly;
+    static readonly Stopwatch Clock=Stopwatch.StartNew();
+    static readonly List<string> Lines=new();
+    static readonly List<string> Errors=new();
+    static readonly FieldInfo Peer=typeof(GameServer).GetField("serverPeer",Flags);
+    static readonly FieldInfo Started=typeof(GameServer).GetField("started",Flags);
+    static GameServer Rules => GameMain.Server;
+    static Action<float>[] pre,post;
+    static Func<Item,bool> loaded, grenade;
+    static Action settings;
+    static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
+    static void Need(bool ok,string msg) { if(!ok) throw new InvalidOperationException(msg); }
+    static Action<float>[] Hooks(string name)
+    {
+        var t=Engine.GetType("Barotrauma."+name,true);
+        var get=Engine.GetType("Barotrauma.PluginData").GetMethod("GetHooks",Flags).MakeGenericMethod(t);
+        return ((IEnumerable)get.Invoke(null,null)).Cast<Delegate>()
+            .Select(d=>new Action<float>(dt=>d.DynamicInvoke(dt))).ToArray();
+    }
+    static readonly Type DebugType=Engine.GetType("Barotrauma.DebugConsole",true);
+    static readonly Func<bool> SteamActive=Engine.GetType("Barotrauma.Steam.SteamManager",true)
+        .GetProperty("IsInitialized",Flags).GetMethod.CreateDelegate<Func<bool>>();
+    static readonly Action<string> Execute=DebugType.GetMethod("ExecuteCommand",Flags).CreateDelegate<Action<string>>();
+    static readonly Action DebugUpdate=DebugType.GetMethod("Update",Flags).CreateDelegate<Action>();
+    static void Offline()
+    {
+        Need(Thread.CurrentThread==GameMain.MainThread && !SteamActive() &&
+             Peer.GetValue(Rules)==null && !(bool)Started.GetValue(Rules) && Rules.ConnectedClients.Count==0 &&
+             Rules.ServerSettings.HasPassword && !Rules.ServerSettings.IsPublic && !Rules.ServerSettings.EnableUPnP &&
+             !Rules.ServerSettings.RequireAuthentication && !Rules.ServerSettings.AutoRestart,"isolation");
+    }
+    static void Boot(JsonElement plan)
+    {
+        var message=DebugType.GetMethod("NewMessage",new[]{typeof(string),typeof(Color?),typeof(bool)});
+        var error=DebugType.GetMethods().Single(m=>m.Name=="ThrowError" && m.GetParameters()[0].ParameterType==typeof(string));
+        DebugConsoleCore.Init((s,c)=>message.Invoke(null,new object[]{s,c,false}),
+            DebugType.GetMethod("Log",new[]{typeof(string)}).CreateDelegate<Action<string>>(),
+            (s,e)=>error.Invoke(null,new object[]{s,e,null,null,false,false}));
+        ((NamedEvent<ColoredText>)DebugType.GetField("MessageHandler",Flags).GetValue(null)).Register("arena-eval".ToIdentifier(), msg=>{
+            if (msg.IsError) { lock(Errors) Errors.Add(msg.Text); Console.Error.WriteLine(msg.Text); }
+            if (msg.Text.StartsWith("DDA",StringComparison.Ordinal) || msg.Text.StartsWith("id=",StringComparison.Ordinal)) Lines.Add(msg.Text);
+        });
+        var app=new GameMain(new[]{"-ownerkey"});
+        app.Init();
+        pre=Hooks("PluginOnPreUpdateDelegate");
+        post=Hooks("PluginOnPostUpdateDelegate");
+        settings=Engine.GetType("Barotrauma.Plugins.SettingsService").GetMethod("Update",Flags).CreateDelegate<Action>();
+        var ai=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetType("DDA.EnemyAI.GuardSystem")!=null);
+        Need(Hash(ai.Location)==plan.GetProperty("dll").GetString(),"unexpected DDA build");
+        var tactics=ai.GetType("DDA.EnemyAI.GuardCombatTactics",true);
+        loaded=tactics.GetMethod("HasLoadedRound",Flags).CreateDelegate<Func<Item,bool>>();
+        grenade=tactics.GetMethod("IsGrenadeWeapon",Flags).CreateDelegate<Func<Item,bool>>();
+        GameMain.Server=new GameServer("ArenaProbe",0,0,false,Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),false,1,
+                                      Option<int>.None(),Option<P2PEndpoint>.None());
+        Offline();
+        GameMain.NetLobbyScreen.Select();
+        GameMain.NetLobbyScreen.RandomizeSettings();
+        Rules.ServerSettings.SelectedLevelDifficulty=20f;
+        GameMain.NetLobbyScreen.SelectedShuttle=SubmarineInfo.SavedSubmarines.First(s=>s.Name==Rules.ServerSettings.SelectedShuttle);
+        Need(Errors.Count==0,"initialization errors");
+    }
+    static void Pump(bool world)
+    {
+        Offline();
+        CrossThread.ProcessTasks();
+        foreach(var hook in pre) hook(Dt);
+        Timing.TotalTime+=Timing.Step;
+        Timing.TotalTimeUnpaused+=Timing.Step;
+        DebugUpdate();
+        if(world) {
+            GameMain.GameScreen.Update(Dt);
+            Rules.RespawnManager?.Update(Dt);
+            Rules.EntityEventManager.Update((List<Client>)Rules.ConnectedClients);
+            Rules.TraitorManager?.Update(Dt);
+            Rules.Voting.Update(Dt);
+        }
+        settings();
+        TaskPool.Update();
+        CoroutineManager.Update(false,Dt);
+        foreach(var hook in post) hook(Dt);
+        Offline();
+        lock(Errors) if(Errors.Count>0) throw new Exception(Errors[0]);
+    }
+    static void Step(int count) { for(int i=0;i<count;i++) Pump(true); }
+    static string[] Command(string cmd,string want=null)
+    {
+        Offline();
+        Lines.Clear();
+        Execute(cmd=="enablecheats"?cmd:"ddaai "+cmd);
+        var answer=Lines.ToArray();
+        if(want!=null) Need(answer.Any(s=>s.Contains(want)),cmd+" failed: "+string.Join("/",answer));
+        return answer;
+    }
+    static Dictionary<string,string> Fields(string line) =>
+        Regex.Matches(line,@"(\w+)=([^\s]+)").ToDictionary(m=>m.Groups[1].Value,m=>m.Groups[2].Value);
+    static void Load(string map,int seed)
+    {
+        Offline();
+        Rand.SetLocalRandom(seed);
+        var lobby=GameMain.NetLobbyScreen;
+        lobby.SelectedSub=new SubmarineInfo(Path.GetFullPath($"LocalMods/Deep-Diving-Armory/sub/{map}.sub"));
+        lobby.SelectedModeIdentifier=GameModePreset.Sandbox.Identifier;
+        lobby.LevelSeed="dda-arena-"+seed;
+        Need(Rules.TryStartGame()==GameServer.TryStartGameResult.Success,"round not accepted");
+        for(int i=0;!Rules.GameStarted;i++) { Need(i<240,"loading coroutine"); Pump(false); }
+        Rand.SetLocalRandom(seed);
+        Rand.SetSyncedSeed(seed);
+        Command("enablecheats");
+    }
+    static void Clear()
+    {
+        Rules.EndGame();
+        Rules.EntityEventManager.Clear();
+        typeof(GameServer).GetField("traitorManager",Flags).SetValue(Rules,null);
+        GameMain.GameSession=null;
+        Entity.Spawner=null;
+        var routines=(IList)typeof(CoroutineManager).GetField("Coroutines",Flags).GetValue(null);
+        foreach(var h in routines.Cast<CoroutineHandle>().ToArray()) CoroutineManager.StopCoroutines(h);
+        CoroutineManager.Update(false,Dt);
+        CrossThread.ProcessTasks();
+        Need(!Rules.GameStarted && Level.Loaded==null && Character.CharacterList.Count==0 && Errors.Count==0,"residual state");
+        Offline();
+    }
+
+    static readonly (string Set, string Id, string Slot)[] CoSquad = [
+        ("deep_co_elite","deep_co_leader_elite","leader"),
+        ("deep_co","deep_co_sniper","sniper"),
+        ("deep_co","deep_co_heavy","heavy"),
+        ("deep_co","deep_co_grenadier","grenadier"),
+        ("deep_co","deep_co_soldier","soldier"),
+    ];
+    static readonly (string Set, string Id, string Slot)[] SepSquad = [
+        ("deep_separatists_hard","deep_separatist_leader_hard","leader"),
+        ("deep_separatists_hard","deep_separatist_sniper_hard","sniper"),
+        ("deep_separatists_hard","deep_separatist_heavy_hard","heavy"),
+        ("deep_separatists_hard","deep_separatist_grenadier_hard","grenadier"),
+        ("deep_separatists_hard","deep_separatist_soldier_hard","soldier"),
+    ];
+
+    static string OptString(JsonElement obj, string key) =>
+        obj.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    static void ApplyWeights(string team, string kind, string g1, string cmd)
+    {
+        if (string.IsNullOrEmpty(g1)) return;
+        string c = string.IsNullOrEmpty(cmd) ? $"weights {team} {kind} {g1}" : $"weights {team} {kind} {g1} {cmd}";
+        Command(c, "DDAWEIGHTS ok");
+    }
+
+    static void Play(JsonElement job)
+    {
+        double start=Clock.Elapsed.TotalSeconds;
+        string map=job.GetProperty("map").GetString();
+        int seed=job.GetProperty("seed").GetInt32();
+        int home=job.GetProperty("home").GetInt32();
+        int target=job.GetProperty("target").GetInt32();
+        int side=job.GetProperty("side").GetInt32();
+        string f0=job.GetProperty("team0Faction").GetString();
+        string f1=job.GetProperty("team1Faction").GetString();
+        bool n0=job.GetProperty("team0Neural").GetBoolean();
+        bool n1=job.GetProperty("team1Neural").GetBoolean();
+        int maxFrames=job.TryGetProperty("maxFrames", out var mf) ? mf.GetInt32() : 7200;
+        bool recordTraj=job.TryGetProperty("recordTraj", out var rt) && rt.GetBoolean();
+
+        Load(map,seed);
+        Command("sparring on","DDASPARRING on");
+        Command("neural on","mode=on");
+        Command($"neural team0 {(n0 ? "on" : "off")}", n0 ? "mode=on" : "mode=off");
+        Command($"neural team1 {(n1 ? "on" : "off")}", n1 ? "mode=on" : "mode=off");
+        ApplyWeights("team0", "sector", OptString(job, "team0G1"), OptString(job, "team0Cmd"));
+        ApplyWeights("team1", "hunt", OptString(job, "team1G1"), null);
+        ApplyWeights("team1", "sector", OptString(job, "team1SectorG1"), OptString(job, "team1Cmd"));
+
+        var sq0 = f0 == "co" ? CoSquad : SepSquad;
+        var sq1 = f1 == "co" ? CoSquad : SepSquad;
+        var homeHull=(Hull)Entity.FindEntityByID((ushort)home);
+        var targetHull=(Hull)Entity.FindEntityByID((ushort)target);
+        int maxDx0 = Math.Max(20, Math.Min(90, homeHull.Rect.Width / 2 - 20));
+        int maxDx1 = Math.Max(20, Math.Min(90, targetHull.Rect.Width / 2 - 20));
+        int[] offsets0 = [0, -maxDx0/2, maxDx0/2, -maxDx0, maxDx0];
+        int[] offsets1 = [0, -maxDx1/2, maxDx1/2, -maxDx1, maxDx1];
+
+        for(int i=0;i<5;i++)
+            Command($"spawn5 {sq0[i].Set} {sq0[i].Id} team0 {home} {side*offsets0[i]}","DDASPAWN5 queued");
+        for(int i=0;i<5;i++)
+            Command($"spawn5 {sq1[i].Set} {sq1[i].Id} team1 {target} {side*offsets1[i]}","DDASPAWN5 queued");
+
+        var team0=new Character[5];
+        var team1=new Character[5];
+        var starts0=new Vector2[5];
+        var starts1=new Vector2[5];
+        for(int attempt=0;attempt<80;attempt++)
+        {
+            Step(1);
+            for(int i=0;i<5;i++)
+            {
+                if(team0[i]==null)
+                {
+                    var line=Command($"roster {sq0[i].Id} 0").SingleOrDefault(s=>s.StartsWith("DDACAST id="));
+                    if(line!=null)
+                    {
+                        team0[i]=(Character)Entity.FindEntityByID(ushort.Parse(Fields(line)["id"]));
+                        starts0[i]=team0[i].WorldPosition-Submarine.MainSub.WorldPosition;
+                        team0[i].AIController.Enabled=false;
+                        team0[i].AnimController.Frozen=true;
+                    }
+                }
+                if(team1[i]==null)
+                {
+                    var line=Command($"roster {sq1[i].Id} 1").SingleOrDefault(s=>s.StartsWith("DDACAST id="));
+                    if(line!=null)
+                    {
+                        team1[i]=(Character)Entity.FindEntityByID(ushort.Parse(Fields(line)["id"]));
+                        starts1[i]=team1[i].WorldPosition-Submarine.MainSub.WorldPosition;
+                        team1[i].AIController.Enabled=false;
+                        team1[i].AnimController.Frozen=true;
+                    }
+                }
+            }
+            if(team0.All(c=>c!=null) && team1.All(c=>c!=null)) break;
+        }
+        Need(team0.All(c=>c!=null) && team1.All(c=>c!=null),"5v5 roster spawn incomplete");
+        Step(180);
+
+        var all=team0.Concat(team1).ToArray();
+        var guns=all.Select(c=>c.Inventory.AllItems.Where(item=>!grenade(item) && loaded(item))
+            .Select(item=>item.Prefab.Identifier.Value).ToArray()).ToArray();
+        Need(guns.All(g=>g.Length>0),"5v5 fighter missing live firearm: "+JsonSerializer.Serialize(guns));
+
+        for(int i=0;i<5;i++)
+        {
+            team0[i].AnimController.Frozen=false;
+            team0[i].TeleportTo(Submarine.MainSub.WorldPosition+starts0[i]);
+            team0[i].AIController.Enabled=true;
+            team1[i].AnimController.Frozen=false;
+            team1[i].TeleportTo(Submarine.MainSub.WorldPosition+starts1[i]);
+            team1[i].AIController.Enabled=true;
+        }
+
+        // Team0: Wave 1 Sector Commander + 4 specialist ordinaries.
+        Command($"duty {team0[0].ID} outpost station","station=Outpost");
+        for(int i=1;i<5;i++) Command($"duty {team0[i].ID} ordinary station","station=Ordinary");
+        // Team1: 2 full-map Wave 2 Hunters (Leader + Grenadier) + 3 assault specialists pushing outpost.
+        Command($"duty {team1[0].ID} hunter station","station=Hunter");
+        Command($"duty {team1[3].ID} hunter station","station=Hunter");
+        foreach(int idx in new[]{1,2,4})
+        {
+            Command($"duty {team1[idx].ID} ordinary station","station=Ordinary");
+            if (team1[idx].AIController is HumanAIController hai)
+                hai.ObjectiveManager.AddObjective(new AIObjectiveGoTo(homeHull, team1[idx], hai.ObjectiveManager, repeat:true));
+        }
+        Command("combat registered","DDACOMBAT registered");
+        foreach(var c in all) Command($"breach {c.ID} on","DDABREACH on");
+
+        int frames=0;
+        string winner="timeout";
+        var trajFrames=new List<object>();
+        while(frames<maxFrames)
+        {
+            Pump(true);
+            frames++;
+            if(recordTraj && frames%30==0)
+            {
+                var snap=Command("arenastate").Where(s=>s.StartsWith("DDAARENA ")).Select(Fields).ToArray();
+                trajFrames.Add(new { t=Math.Round(frames/60d,2), units=snap });
+            }
+            int alive0=team0.Count(c=>!c.IsDead && !c.IsIncapacitated);
+            int alive1=team1.Count(c=>!c.IsDead && !c.IsIncapacitated);
+            if(alive1==0) { winner="team0"; break; }
+            if(alive0==0) { winner="team1"; break; }
+        }
+        int finalAlive0=team0.Count(c=>!c.IsDead && !c.IsIncapacitated);
+        int finalAlive1=team1.Count(c=>!c.IsDead && !c.IsIncapacitated);
+        var rolesAlive0=Enumerable.Range(0,5).Where(i=>!team0[i].IsDead && !team0[i].IsIncapacitated).Select(i=>sq0[i].Slot).ToArray();
+        var rolesAlive1=Enumerable.Range(0,5).Where(i=>!team1[i].IsDead && !team1[i].IsIncapacitated).Select(i=>sq1[i].Slot).ToArray();
+        var nLine0=Command("neural team0 status","DDANEURAL").First(s=>s.StartsWith("DDANEURAL"));
+        var nLine1=Command("neural team1 status","DDANEURAL").First(s=>s.StartsWith("DDANEURAL"));
+        var nf0=Fields(nLine0);
+        var nf1=Fields(nLine1);
+        Clear();
+
+        var row=new {
+            job, winner, frames, seconds=frames/60d,
+            alive0=finalAlive0, alive1=finalAlive1,
+            rolesAlive0, rolesAlive1,
+            neural0=nf0, neural1=nf1,
+            wall=Clock.Elapsed.TotalSeconds-start
+        };
+        File.AppendAllText("results.jsonl",JsonSerializer.Serialize(row)+"\n");
+        if(recordTraj)
+        {
+            var traj=new { job, winner, seconds=frames/60d, alive0=finalAlive0, alive1=finalAlive1, frames=trajFrames };
+            File.AppendAllText("trajectories.jsonl",JsonSerializer.Serialize(traj)+"\n");
+        }
+    }
+    static int Main()
+    {
+        try
+        {
+            using var doc=JsonDocument.Parse(File.ReadAllBytes("jobs.json"));
+            Boot(doc.RootElement);
+            File.WriteAllText("ready","ok");
+            foreach(var job in doc.RootElement.GetProperty("jobs").EnumerateArray()) Play(job);
+            return 0;
+        }
+        catch(Exception e) { Console.Error.WriteLine(e); return 1; }
+    }
+}

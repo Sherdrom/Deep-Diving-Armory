@@ -1,0 +1,254 @@
+"""5v5 Combined-Arms Neural Arena benchmark + hot-reload weights + trajectory collector."""
+import argparse
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import random
+import shutil
+import subprocess
+import tempfile
+import time
+from xml.etree import ElementTree as ET
+
+from stage import DLL, GAME, HERE, MOD, PLAYER, SETTINGS, check, clone, sha
+from evaluate import OPENINGS, SEEDS, stop
+
+ARENA_MAPS = ('deep_close_combat_4', 'deep_close_combat_3', 'deep_meet_on_the_battleground')
+TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'doubleStack', 'doorCloses', 'hitTurns',
+           'buddyDown', 'sensoryEvades', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeStaggers',
+           'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges')
+
+
+def compile_arena_probe(tmp):
+    sdk = subprocess.check_output(['dotnet', '--list-sdks'], text=True).splitlines()[-1]
+    csc = Path(sdk.split('[')[1].rstrip(']')) / sdk.split()[0] / 'Roslyn/bincore/csc.dll'
+    refs = list((Path.home() / '.nuget/packages/microsoft.netcore.app.ref/8.0.34/ref/net8.0').glob('*.dll'))
+    refs += [GAME / (x + '.dll') for x in ('DedicatedServer', 'BarotraumaCore', 'Farseer.NetStandard', 'XNATypes', 'Lidgren.NetStandard')]
+    subprocess.run(['dotnet', csc, '-nologo', '-noconfig', '-nostdlib+', '-langversion:latest', '-optimize+',
+                    '-target:exe', '-out:Probe.dll', *['-r:' + str(p) for p in refs], HERE / 'ArenaProbe.cs'],
+                   check=True, cwd=tmp)
+    subprocess.run(['clang', '-arch', 'x86_64', '-O2', HERE / 'host.c', '-o', 'Probe'], cwd=tmp, check=True)
+    deps = json.loads((GAME / 'DedicatedServer.deps.json').read_bytes())
+    target = deps['targets'][deps['runtimeTarget']['name']]
+    version = next(k.split('/')[1] for k in target if k.startswith('DedicatedServer/'))
+    target['Probe/1.0.0'] = {'dependencies': {'DedicatedServer': version}, 'runtime': {'Probe.dll': {}}}
+    deps['libraries']['Probe/1.0.0'] = {'type': 'project', 'serviceable': False, 'sha512': ''}
+    (tmp / 'Probe.deps.json').write_text(json.dumps(deps))
+    shutil.copyfile(GAME / 'DedicatedServer.runtimeconfig.json', tmp / 'Probe.runtimeconfig.json')
+    return version
+
+
+def prepare_arena(work, dll, jobs, weight_files):
+    game = work / 'game'
+    home = work / 'home'
+    home.mkdir(parents=True)
+    (work / 'tmp').mkdir()
+    clone([p for p in GAME.iterdir() if p.name in ('Content', 'Data', 'DLC', 'Submarines', 'creature_metrics.xml', 'hintmanager.xml')
+           or p.is_file() and p.suffix in ('.dll', '.dylib', '.config', '.json') and not p.name.startswith('Barotrauma.')], game)
+    clone(work.parent.glob('Probe*'), game)
+    config = ET.parse(GAME / 'config_player.xml')
+    config.getroot().attrib.update(savepath='../home/saves', savedebugconsolelogs='false', senduserstatistics='false')
+    packages = config.find('.//regularpackages')
+    for node in list(packages):
+        src = (GAME / node.get('path')).resolve().parent
+        if src.name == 'BarotraumaMCP':
+            packages.remove(node)
+            continue
+        name = {'2559634234': 'LuaCsForBarotrauma', '3827696145': 'GunsmithFramework',
+                '3413495302': 'Press-R-to-Reload'}.get(src.name, src.name)
+        clone([f for f in src.iterdir() if (not f.name.startswith('.') or f.name == '.Test') and
+               f.name not in ('research', 'Source', 'docs', 'Docs', 'CsProjectSource', 'LocalMods', 'logs')], game / 'LocalMods' / name)
+        node.set('path', 'LocalMods/' + name + '/filelist.xml')
+    config.write(game / 'config_player.xml', encoding='utf-8')
+    settings = ET.parse(GAME / 'serversettings.xml')
+    attr = settings.getroot().attrib
+    for key in list(attr):
+        if key.lower() in {k.lower() for k in SETTINGS} | {'password'}:
+            del attr[key]
+    import secrets
+    attr.update(SETTINGS, password=secrets.token_hex(32))
+    settings.write(game / 'serversettings.xml', encoding='utf-8')
+    dest = game / 'LocalMods' / MOD.name / DLL
+    shutil.copyfile(dll, dest)
+    # Stage hot-reloadable weight files inside the worker sandbox.
+    wdir = game / 'weights'
+    wdir.mkdir(exist_ok=True)
+    staged = {}
+    for key, src in weight_files.items():
+        if src is not None:
+            dst = wdir / f'{key}.json'
+            shutil.copyfile(src, dst)
+            staged[key] = str(dst)
+    rewritten = []
+    for j in jobs:
+        j2 = dict(j)
+        for k in ('team0G1', 'team0Cmd', 'team1G1', 'team1SectorG1', 'team1Cmd'):
+            if j2.get(k) in staged:
+                j2[k] = staged[j2[k]]
+        rewritten.append(j2)
+    (game / 'jobs.json').write_text(json.dumps(dict(jobs=rewritten, dll=sha(dll))))
+    policy = f'''(version 1)
+(allow default)
+(deny network*)
+(deny process-fork)
+(deny process-exec)
+(allow process-exec (literal "{game}/Probe"))
+(deny file-write*)
+(allow file-write* (subpath "{work}") (literal "/dev/null") (literal "/dev/tty") (subpath "/dev/fd"))
+(deny file-read* (subpath "{GAME}") (subpath "{PLAYER}") (subpath "{Path.home()}/Library/Application Support/Deep-Diving-Armory/ResearchArchives"))
+'''
+    (work / 'policy.sb').write_text(policy)
+    env = {k: str(home) for k in ('HOME', 'CFFIXED_USER_HOME', 'DOTNET_CLI_HOME', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME')}
+    env.update(TMPDIR=str(work / 'tmp') + '/', MONOMOD_HelperDropPath=str(work / 'tmp'), BAROTRAUMA_GAME_DIR=str(game),
+               DOTNET_EnableDiagnostics='0', DOTNET_CLI_TELEMETRY_OPTOUT='1', PATH='/usr/bin:/bin', LANG='en_US.UTF-8')
+    return dict(args=['/usr/bin/sandbox-exec', '-f', work / 'policy.sb', game / 'Probe'], env=env, cwd=game)
+
+
+def run_batch(tmp, plans, weight_files, timeout):
+    instances = []
+    try:
+        for i, (dll, jobs) in enumerate(plans):
+            work = tmp / f'w{i}'
+            options = prepare_arena(work, dll, jobs, weight_files)
+            with (work / 'server.log').open('wb') as log:
+                p = subprocess.Popen(**options, stdin=subprocess.DEVNULL, stdout=log,
+                                     stderr=subprocess.STDOUT, start_new_session=True)
+            now = time.monotonic()
+            instances.append(dict(p=p, start=now, work=work, jobs=jobs, deadline=now + 180, n=-1))
+            print('worker', i, 'pid', p.pid, len(jobs), 'games', flush=True)
+        remaining = len(instances)
+        while remaining:
+            for i, w in enumerate(instances):
+                if 'elapsed' in w:
+                    continue
+                game = w['work'] / 'game'
+                p = w['p']
+                if (game / 'ready').exists() and w['n'] < 0:
+                    w.update(n=0, deadline=time.monotonic() + timeout)
+                path = game / 'results.jsonl'
+                if path.exists():
+                    with path.open('rb') as f:
+                        f.seek(w.get('offset', 0))
+                        for line in f:
+                            if not line.endswith(b'\n'):
+                                break
+                            row = json.loads(line)
+                            w.setdefault('rows', []).append(row)
+                            w.update(n=w['n'] + 1, offset=w.get('offset', 0) + len(line), deadline=time.monotonic() + timeout)
+                            n0, n1 = row['neural0'], row['neural1']
+                            print(i, w['n'], row['job']['arm'], row['job']['map'], row['job']['seed'],
+                                  f"{row['job']['team0Faction']}v{row['job']['team1Faction']}",
+                                  f"win={row['winner']}", f"{row['seconds']:.1f}s",
+                                  f"alive={row['alive0']}:{row['alive1']}",
+                                  f"inf=({n0.get('inferences','0')},{n1.get('inferences','0')})",
+                                  f"cmd0=({n0.get('cmdHold','0')},{n0.get('cmdPush','0')},{n0.get('cmdConverge','0')},{n0.get('cmdOverwatch','0')})",
+                                  flush=True)
+                if p.poll() is not None:
+                    if p.returncode != 0 or w['n'] != len(w['jobs']):
+                        raise RuntimeError(f"worker {i} exited {p.returncode} after {w['n']} games\n" +
+                                           (w['work'] / 'server.log').read_text(errors='replace')[-3200:])
+                    w['elapsed'] = time.monotonic() - w['start']
+                    remaining -= 1
+                elif time.monotonic() > w['deadline']:
+                    raise TimeoutError(f"worker {i} timed out")
+            time.sleep(.1)
+        trajs = []
+        for w in instances:
+            tp = w['work'] / 'game' / 'trajectories.jsonl'
+            if tp.exists():
+                trajs.extend(tp.read_text().splitlines())
+    finally:
+        for w in instances:
+            stop(w['p'])
+    return [r for w in instances for r in w['rows']], trajs
+
+
+def summarize(rows):
+    n = len(rows)
+    def nsum(side, k):
+        return sum(int(r[side].get(k, 0)) for r in rows)
+    t0_wins = [r for r in rows if r['winner'] == 'team0']
+    t1_wins = [r for r in rows if r['winner'] == 'team1']
+    return dict(
+        games=n,
+        team0Wins=len(t0_wins), team1Wins=len(t1_wins), timeouts=n - len(t0_wins) - len(t1_wins),
+        meanSeconds=sum(r['seconds'] for r in rows) / n,
+        meanAlive0=sum(r['alive0'] for r in rows) / n,
+        meanAlive1=sum(r['alive1'] for r in rows) / n,
+        inf0=nsum('neural0', 'inferences'), inf1=nsum('neural1', 'inferences'),
+        cmd0=[nsum('neural0', k) for k in ('cmdHold', 'cmdPush', 'cmdConverge', 'cmdOverwatch')],
+        tactics0={k: nsum('neural0', k) for k in TACTICS},
+        tactics1={k: nsum('neural1', k) for k in TACTICS},
+        safetyYield=nsum('neural0', 'sameFrameSafetyYield') + nsum('neural1', 'sameFrameSafetyYield'),
+    )
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--maps', nargs='+', default=list(ARENA_MAPS))
+    p.add_argument('--seeds', nargs='+', type=int, default=[27255, 27256])
+    p.add_argument('--mode', choices=['mirror', 'vs-rule', 'both'], default='both')
+    p.add_argument('--workers', type=int, default=4)
+    p.add_argument('--max-frames', type=int, default=7200)
+    p.add_argument('--no-traj', action='store_true')
+    p.add_argument('--team0-g1', type=Path, default=None)
+    p.add_argument('--team0-cmd', type=Path, default=None)
+    p.add_argument('--team1-g1', type=Path, default=None)
+    p.add_argument('--out', type=Path, default=HERE.parent / 'runs/arena_5v5.json')
+    p.add_argument('--traj-out', type=Path, default=HERE.parent / 'runs/arena_5v5_trajectories.jsonl')
+    args = p.parse_args()
+
+    dll = MOD / DLL
+    check(dll.is_file(), 'missing production Server DLL')
+    weight_files = dict(t0_g1=args.team0_g1, t0_cmd=args.team0_cmd, t1_g1=args.team1_g1)
+
+    arms = ['mirror', 'vs-rule'] if args.mode == 'both' else [args.mode]
+    jobs = []
+    for name in args.maps:
+        choices = OPENINGS[name]
+        for seed in args.seeds:
+            home, target = choices[(seed - SEEDS[0]) % len(choices)]
+            side = random.Random(seed).choice([-1, 1])
+            f0, f1 = ('co', 'sep') if seed % 2 == 1 else ('sep', 'co')
+            for arm in arms:
+                jobs.append(dict(
+                    arm=arm, map=name, seed=seed, home=home, target=target, side=side,
+                    team0Faction=f0, team1Faction=f1,
+                    team0Neural=True, team1Neural=(arm == 'mirror'),
+                    team0G1='t0_g1' if args.team0_g1 else None,
+                    team0Cmd='t0_cmd' if args.team0_cmd else None,
+                    team1G1='t1_g1' if (args.team1_g1 and arm == 'mirror') else None,
+                    maxFrames=args.max_frames, recordTraj=not args.no_traj,
+                ))
+
+    start = time.monotonic()
+    with tempfile.TemporaryDirectory(dir='/tmp', prefix='dda-arena-') as folder:
+        tmp = Path(folder).resolve()
+        version = compile_arena_probe(tmp)
+        n = min(len(jobs), args.workers)
+        plans = [(dll, jobs[i::n]) for i in range(n)]
+        rows, trajs = run_batch(tmp, plans, weight_files, 150)
+    elapsed = time.monotonic() - start
+
+    grouped = defaultdict(list)
+    for r in rows:
+        grouped[r['job']['arm']].append(r)
+    summary = {arm: summarize(grouped[arm]) for arm in arms}
+    args.out.parent.mkdir(exist_ok=True)
+    args.out.write_text(json.dumps(dict(engine=version, dll=sha(dll), maps=args.maps, seeds=args.seeds,
+                                        games=len(rows), wall=elapsed, summary=summary, rows=rows), indent=2) + '\n')
+    if not args.no_traj:
+        args.traj_out.write_text('\n'.join(trajs) + ('\n' if trajs else ''))
+
+    print('\n=== 5v5 COMBINED-ARMS ARENA SUMMARY ===')
+    for arm in arms:
+        s = summary[arm]
+        print(f"{arm:8s} | t0={s['team0Wins']}/{s['games']} t1={s['team1Wins']}/{s['games']} to={s['timeouts']} | avg={s['meanSeconds']:.1f}s | alive={s['meanAlive0']:.2f}:{s['meanAlive1']:.2f} | inf=({s['inf0']},{s['inf1']}) | cmd0={s['cmd0']} | safetyYield={s['safetyYield']}")
+        print('   team0:', ' '.join(f'{k}={s["tactics0"][k]}' for k in ('ordDelivered', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeFlees', 'grenadeStaggers', 'sidearmSwaps', 'coverDucks', 'selfHeals', 'buddyDown')))
+        print('   team1:', ' '.join(f'{k}={s["tactics1"][k]}' for k in ('ordDelivered', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeFlees', 'grenadeStaggers', 'sidearmSwaps', 'coverDucks', 'selfHeals', 'buddyDown')))
+    if not args.no_traj:
+        print(f"Trajectories saved: {len(trajs)} episodes -> {args.traj_out}")
+
+
+if __name__ == '__main__':
+    main()

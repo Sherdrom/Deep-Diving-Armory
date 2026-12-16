@@ -23,6 +23,19 @@ internal sealed class GuardNeuralModel
         catch (Exception) { return null; }
     }
 
+    internal static GuardNeuralModel? LoadFromFiles(string graphPath, string? commandPath = null)
+    {
+        try
+        {
+            var assembly = typeof(GuardNeuralModel).Assembly;
+            using var graph = System.IO.File.OpenRead(graphPath);
+            using var modules = assembly.GetManifestResourceStream("DDA.GuardModuleWeights");
+            using var command = string.IsNullOrEmpty(commandPath) ? null : System.IO.File.OpenRead(commandPath);
+            return TryLoad(graph, modules, command);
+        }
+        catch (Exception) { return null; }
+    }
+
     internal static GuardNeuralModel? TryLoad(System.IO.Stream? graph, System.IO.Stream? modules, System.IO.Stream? command = null)
     {
         if (graph == null || modules == null) return null;
