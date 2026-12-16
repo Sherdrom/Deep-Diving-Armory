@@ -14,6 +14,7 @@ from stage import DLL, GAME, HERE, MOD, PLAYER, SETTINGS, check, clone, sha
 from evaluate import OPENINGS, SEEDS, stop
 
 ARENA_MAPS = ('deep_close_combat_4', 'deep_close_combat_3', 'deep_meet_on_the_battleground')
+LARGE_MAP_FRAMES = {'deep_meet_on_the_battleground': 10800}
 TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'doubleStack', 'doorCloses', 'hitTurns',
            'buddyDown', 'sensoryEvades', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeStaggers',
            'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges')
@@ -218,7 +219,7 @@ def main():
                     team0G1='t0_g1' if args.team0_g1 else None,
                     team0Cmd='t0_cmd' if args.team0_cmd else None,
                     team1G1='t1_g1' if (args.team1_g1 and arm == 'mirror') else None,
-                    maxFrames=args.max_frames, recordTraj=not args.no_traj,
+                    maxFrames=max(args.max_frames, LARGE_MAP_FRAMES.get(name, args.max_frames)), recordTraj=not args.no_traj,
                 ))
 
     start = time.monotonic()
@@ -227,7 +228,7 @@ def main():
         version = compile_arena_probe(tmp)
         n = min(len(jobs), args.workers)
         plans = [(dll, jobs[i::n]) for i in range(n)]
-        rows, trajs = run_batch(tmp, plans, weight_files, 150)
+        rows, trajs = run_batch(tmp, plans, weight_files, 240)
     elapsed = time.monotonic() - start
 
     grouped = defaultdict(list)

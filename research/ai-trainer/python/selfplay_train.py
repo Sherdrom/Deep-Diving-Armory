@@ -32,7 +32,9 @@ def ensure_league():
     LEAGUE.mkdir(exist_ok=True)
     mf = LEAGUE / "manifest.json"
     if mf.is_file():
-        return json.loads(mf.read_text())
+        m = json.loads(mf.read_text())
+        m.setdefault("matchups", {})
+        return m
     def_g1 = LEAGUE / "def_gen0_g1.json"
     def_cmd = LEAGUE / "def_gen0_cmd.json"
     atk_g1 = LEAGUE / "atk_gen0_g1.json"
@@ -45,6 +47,7 @@ def ensure_league():
         championAtk="atk_gen0",
         defenders=[dict(id="def_gen0", gen=0, elo=1000.0, g1=def_g1.name, cmd=def_cmd.name, sha256=sha256_file(def_g1))],
         attackers=[dict(id="atk_gen0", gen=0, elo=1000.0, g1=atk_g1.name, sha256=sha256_file(atk_g1))],
+        matchups={},
     )
     mf.write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
@@ -52,6 +55,100 @@ def ensure_league():
 
 def save_manifest(manifest):
     (LEAGUE / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+def matchup_key(def_id: str, atk_id: str) -> str:
+    return f"{def_id}_vs_{atk_id}"
+
+
+def record_matchup(manifest, def_id: str, atk_id: str, sc: dict):
+    manifest.setdefault("matchups", {})[matchup_key(def_id, atk_id)] = dict(
+        defWinRate=round(float(sc["defWinRate"]), 4),
+        atkWinRate=round(float(sc["atkWinRate"]), 4),
+        timeoutRate=round(float(sc["timeoutRate"]), 4),
+        score0=round(float(sc["defWinRate"] + 0.5 * sc["timeoutRate"]), 4),
+    )
+
+
+def select_anchors(pool, champ_id: str, my_id: str, matchups: dict, side: str, max_k: int = 8):
+    """Select up to max_k anti-forgetting anchors: Gen-0 + champion + latest 3 + top-2 Elo + top-2 nemeses."""
+    if len(pool) <= max_k:
+        return list(pool)
+    by_id = {x["id"]: x for x in pool}
+    picks = []
+    def add(item):
+        if item and item["id"] not in [p["id"] for p in picks]:
+            picks.append(item)
+    add(pool[0])
+    add(by_id.get(champ_id))
+    for item in pool[-3:]:
+        add(item)
+    for item in sorted(pool, key=lambda x: -float(x.get("elo", 1000.0)))[:2]:
+        add(item)
+    def my_score(opp):
+        k = matchup_key(my_id, opp["id"]) if side == "def" else matchup_key(opp["id"], my_id)
+        m = matchups.get(k)
+        if not m:
+            return 0.5
+        return m["score0"] if side == "def" else (1.0 - m["score0"])
+    for item in sorted(pool, key=my_score)[:2]:
+        add(item)
+    for item in reversed(pool):
+        if len(picks) >= max_k:
+            break
+        add(item)
+    return picks[:max_k]
+
+
+def pfsp_probs(pool, my_id: str, matchups: dict, side: str) -> np.ndarray:
+    """AlphaStar-style Prioritized Fictitious Self-Play: focus training on historical nemeses."""
+    weights = []
+    for opp in pool:
+        k = matchup_key(my_id, opp["id"]) if side == "def" else matchup_key(opp["id"], my_id)
+        m = matchups.get(k)
+        sc = (m["score0"] if side == "def" else 1.0 - m["score0"]) if m else 0.5
+        weights.append((1.0 - sc) ** 2 + 0.08)
+    w = np.asarray(weights, dtype=np.float64)
+    return w / w.sum()
+
+
+def recompute_elo(manifest, iters: int = 80, k_step: float = 20.0):
+    """Anchored Bradley-Terry / iterative Elo across all recorded Defender x Attacker league matchups."""
+    ratings = {d["id"]: float(d.get("elo", 1000.0)) for d in manifest["defenders"]}
+    ratings.update({a["id"]: float(a.get("elo", 1000.0)) for a in manifest["attackers"]})
+    matchups = manifest.get("matchups", {})
+    pairs = []
+    for key, val in matchups.items():
+        if "_vs_" not in key:
+            continue
+        did, aid = key.split("_vs_", 1)
+        if did in ratings and aid in ratings:
+            pairs.append((did, aid, float(val["score0"])))
+    if not pairs:
+        return ratings
+    for _ in range(iters):
+        delta = {k: 0.0 for k in ratings}
+        cnt = {k: 0 for k in ratings}
+        for did, aid, s0 in pairs:
+            exp0 = 1.0 / (1.0 + 10.0 ** ((ratings[aid] - ratings[did]) / 400.0))
+            err = s0 - exp0
+            delta[did] += err
+            delta[aid] -= err
+            cnt[did] += 1
+            cnt[aid] += 1
+        for k in ratings:
+            if cnt[k] > 0:
+                ratings[k] += k_step * (delta[k] / cnt[k])
+        # Anchor Gen-0 pair mean at 1000.0 so Elo scale never drifts across generations
+        if "def_gen0" in ratings and "atk_gen0" in ratings:
+            shift = 1000.0 - 0.5 * (ratings["def_gen0"] + ratings["atk_gen0"])
+            for k in ratings:
+                ratings[k] += shift
+    for d in manifest["defenders"]:
+        d["elo"] = round(ratings[d["id"]], 1)
+    for a in manifest["attackers"]:
+        a["elo"] = round(ratings[a["id"]], 1)
+    return ratings
 
 
 @torch.no_grad()
@@ -291,18 +388,24 @@ def train_generation(args):
         for p in m_.parameters():
             p.requires_grad_(True)
 
-    # Preload historical league opponents
-    hist_atks = [Policy.restore((LEAGUE / a["g1"]).read_bytes()).float() for a in manifest["attackers"]]
-    hist_defs = [(Policy.restore((LEAGUE / d["g1"]).read_bytes()).float(),
-                  CommandHead.restore((LEAGUE / d["cmd"]).read_bytes()).float()) for d in manifest["defenders"]]
+    # Preload historical league anchors & PFSP sampling probabilities
+    atk_anchors = select_anchors(manifest["attackers"], champ_atk["id"], champ_def["id"], manifest["matchups"], "def")
+    def_anchors = select_anchors(manifest["defenders"], champ_def["id"], champ_atk["id"], manifest["matchups"], "atk")
+    hist_atks = [(a["id"], Policy.restore((LEAGUE / a["g1"]).read_bytes()).float()) for a in atk_anchors]
+    hist_defs = [(d["id"], Policy.restore((LEAGUE / d["g1"]).read_bytes()).float(),
+                  CommandHead.restore((LEAGUE / d["cmd"]).read_bytes()).float()) for d in def_anchors]
+    pfsp_atk_p = pfsp_probs(atk_anchors, champ_def["id"], manifest["matchups"], "def")
+    pfsp_def_p = pfsp_probs(def_anchors, champ_atk["id"], manifest["matchups"], "atk")
 
     opt_d, act_d, crt_d = make_opt(def_net, args.lr, def_cmd)
     opt_a, act_a, crt_a = make_opt(atk_net, args.lr)
 
     t0 = perf_counter()
     print(f"=== SELF-PLAY GEN {gen} (champDef={champ_def['id']}, champAtk={champ_atk['id']}) ===", flush=True)
+    print(f"PFSP atk anchors: {[(a['id'], round(float(p), 3)) for a, p in zip(atk_anchors, pfsp_atk_p)]}", flush=True)
+    print(f"PFSP def anchors: {[(d['id'], round(float(p), 3)) for d, p in zip(def_anchors, pfsp_def_p)]}", flush=True)
 
-    # 1. Left-Foot: Train Defender vs 40% latest Atk + 30% League Atk + 30% 4 Human Archetypes
+    # 1. Left-Foot: Train Defender vs 40% latest Atk + 30% PFSP League Atk + 30% 4 Human Archetypes
     def _val_def():
         sc_m = eval_5v5(val_maps, def_net, def_cmd, atk_net, 36, 61000, "neural")
         hum_w = float(np.mean([eval_5v5(val_maps, def_net, def_cmd, None, 16, 61500 + i * 10, a)["defWinRate"] for i, a in enumerate(HUMAN_ARCHETYPES)]))
@@ -318,7 +421,8 @@ def train_generation(args):
         if u < 0.40:
             arch, opp_a = "neural", atk_net
         elif u < 0.70:
-            arch, opp_a = "neural", hist_atks[int(rng.integers(len(hist_atks)))]
+            idx = int(rng.choice(len(hist_atks), p=pfsp_atk_p))
+            arch, opp_a = "neural", hist_atks[idx][1]
         else:
             arch, opp_a = HUMAN_ARCHETYPES[int(rng.integers(len(HUMAN_ARCHETYPES)))], None
         env = Arena5v5(mp, args.batch, args.seed + 1000 * gen + r_i, atk_archetype=arch)
@@ -333,7 +437,7 @@ def train_generation(args):
     def_net.load_state_dict(best_d_state)
     def_cmd.load_state_dict(best_c_state)
 
-    # 2. Right-Foot: Train Attacker vs 40% updated Def + 30% League Def + 30% Rule Def
+    # 2. Right-Foot: Train Attacker vs 40% updated Def + 30% PFSP League Def + 30% Rule Def
     def _val_atk():
         sc_m = eval_5v5(val_maps, def_net, def_cmd, atk_net, 36, 62000, "neural")
         sc_r = eval_5v5(val_maps, None, None, atk_net, 36, 62500, "neural")
@@ -348,7 +452,8 @@ def train_generation(args):
         if u < 0.40:
             opp_d, opp_c = def_net, def_cmd
         elif u < 0.70:
-            opp_d, opp_c = hist_defs[int(rng.integers(len(hist_defs)))]
+            idx = int(rng.choice(len(hist_defs), p=pfsp_def_p))
+            opp_d, opp_c = hist_defs[idx][1], hist_defs[idx][2]
         else:
             opp_d, opp_c = None, None
         env = Arena5v5(mp, args.batch, args.seed + 2000 * gen + r_i, atk_archetype="neural")
@@ -376,62 +481,112 @@ def train_generation(args):
     g2_d = g2_alignment(Policy.restore(cand_def_g1.read_bytes()), def_base, hold_maps[0], 73000)
     g2_a = g2_alignment(Policy.restore(cand_atk_g1.read_bytes()), atk_base, hold_maps[0], 73001)
 
-    # 4. 3-Front Holdout Gate Comparison (Candidate vs Gen-0 Champion)
+    # 4. Full-League Anti-Forgetting Holdout Exam (all historical anchors + new opponent + human/rule)
     def score_defender(dn, dc):
-        vs_atk0 = eval_5v5(hold_maps, dn, dc, atk_base, 48, 74000, "neural")
-        vs_atkn = eval_5v5(hold_maps, dn, dc, atk_net, 48, 74100, "neural")
-        humans = [eval_5v5(hold_maps, dn, dc, None, 20, 74200 + i * 10, arch) for i, arch in enumerate(HUMAN_ARCHETYPES)]
+        per_atk = {}
+        raw_atk = {}
+        for i, (aid, anet) in enumerate(hist_atks):
+            sc = eval_5v5(hold_maps, dn, dc, anet, 32, 74000 + 50 * i, "neural")
+            per_atk[aid] = sc["defWinRate"]
+            raw_atk[aid] = sc
+        league_mean = float(np.mean(list(per_atk.values())))
+        vs_atkn = eval_5v5(hold_maps, dn, dc, atk_net, 32, 74500, "neural")
+        humans = [eval_5v5(hold_maps, dn, dc, None, 16, 74600 + i * 10, arch) for i, arch in enumerate(HUMAN_ARCHETYPES)]
         hum_wr = float(np.mean([h["defWinRate"] for h in humans]))
-        return dict(vsChampAtk=vs_atk0["defWinRate"], vsNewAtk=vs_atkn["defWinRate"], vsHumans=hum_wr,
-                    avgAlive=vs_atk0["defAlive"], haz=vs_atk0["haz0"],
-                    composite=0.35 * vs_atk0["defWinRate"] + 0.30 * vs_atkn["defWinRate"] + 0.35 * hum_wr)
+        champ_sc = raw_atk.get(champ_atk["id"], next(iter(raw_atk.values())))
+        return dict(
+            leagueMean=league_mean, perAtk=per_atk, vsNewAtk=vs_atkn["defWinRate"], vsHumans=hum_wr,
+            avgAlive=champ_sc["defAlive"], haz=champ_sc["haz0"],
+            composite=0.40 * league_mean + 0.25 * vs_atkn["defWinRate"] + 0.35 * hum_wr,
+        ), raw_atk, vs_atkn
 
     def score_attacker(an):
-        vs_def0 = eval_5v5(hold_maps, def_base, def_cmd_base, an, 48, 75000, "neural")
-        vs_defn = eval_5v5(hold_maps, def_net, def_cmd, an, 48, 75100, "neural")
-        vs_rule = eval_5v5(hold_maps, None, None, an, 48, 75200, "neural")
-        return dict(vsChampDef=vs_def0["atkWinRate"], vsNewDef=vs_defn["atkWinRate"], vsRuleDef=vs_rule["atkWinRate"],
-                    avgAlive=vs_def0["atkAlive"], haz=vs_def0["haz1"],
-                    composite=0.40 * vs_def0["atkWinRate"] + 0.30 * vs_defn["atkWinRate"] + 0.30 * vs_rule["atkWinRate"])
+        per_def = {}
+        raw_def = {}
+        for i, (did, dnet, dcmd) in enumerate(hist_defs):
+            sc = eval_5v5(hold_maps, dnet, dcmd, an, 32, 75000 + 50 * i, "neural")
+            per_def[did] = sc["atkWinRate"]
+            raw_def[did] = sc
+        league_mean = float(np.mean(list(per_def.values())))
+        vs_defn = eval_5v5(hold_maps, def_net, def_cmd, an, 32, 75500, "neural")
+        vs_rule = eval_5v5(hold_maps, None, None, an, 32, 75600, "neural")
+        champ_sc = raw_def.get(champ_def["id"], next(iter(raw_def.values())))
+        return dict(
+            leagueMean=league_mean, perDef=per_def, vsNewDef=vs_defn["atkWinRate"], vsRuleDef=vs_rule["atkWinRate"],
+            avgAlive=champ_sc["atkAlive"], haz=champ_sc["haz1"],
+            composite=0.45 * league_mean + 0.25 * vs_defn["atkWinRate"] + 0.30 * vs_rule["atkWinRate"],
+        ), raw_def, vs_defn
 
-    old_d_sc = score_defender(def_base, def_cmd_base)
-    new_d_sc = score_defender(def_net, def_cmd)
-    old_a_sc = score_attacker(atk_base)
-    new_a_sc = score_attacker(atk_net)
+    old_d_sc, old_d_raw, _ = score_defender(def_base, def_cmd_base)
+    new_d_sc, new_d_raw, new_d_vs_new_a = score_defender(def_net, def_cmd)
+    old_a_sc, old_a_raw, _ = score_attacker(atk_base)
+    new_a_sc, new_a_raw, _ = score_attacker(atk_net)
+
+    worst_reg_d = min(new_d_sc["perAtk"][k] - old_d_sc["perAtk"][k] for k in old_d_sc["perAtk"])
+    worst_reg_a = min(new_a_sc["perDef"][k] - old_a_sc["perDef"][k] for k in old_a_sc["perDef"])
+    new_d_sc["worstRegression"] = worst_reg_d
+    new_a_sc["worstRegression"] = worst_reg_a
+
+    # Always record baseline champion matchups into manifest for Elo accuracy
+    for aid, sc in old_d_raw.items():
+        record_matchup(manifest, champ_def["id"], aid, sc)
+    for did, sc in old_a_raw.items():
+        record_matchup(manifest, did, champ_atk["id"], sc)
+
+    promoted_def_id = None
+    promoted_atk_id = None
+    if args.promote:
+        if (new_d_sc["composite"] > old_d_sc["composite"]
+                and worst_reg_d >= -args.max_regression
+                and g2_d["fusedCos"] >= 0.98):
+            promoted_def_id = f"def_gen{gen}"
+            dg1 = LEAGUE / f"{promoted_def_id}_g1.json"
+            dcmd = LEAGUE / f"{promoted_def_id}_cmd.json"
+            dg1.write_bytes(cand_def_g1.read_bytes())
+            dcmd.write_bytes(cand_def_cmd.read_bytes())
+            manifest["defenders"].append(dict(id=promoted_def_id, gen=gen, elo=1000.0, g1=dg1.name, cmd=dcmd.name, sha256=sha256_file(dg1)))
+            manifest["championDef"] = promoted_def_id
+            for aid, sc in new_d_raw.items():
+                record_matchup(manifest, promoted_def_id, aid, sc)
+        if (new_a_sc["composite"] > old_a_sc["composite"]
+                and worst_reg_a >= -args.max_regression
+                and g2_a["fusedCos"] >= 0.98):
+            promoted_atk_id = f"atk_gen{gen}"
+            ag1 = LEAGUE / f"{promoted_atk_id}_g1.json"
+            ag1.write_bytes(cand_atk_g1.read_bytes())
+            manifest["attackers"].append(dict(id=promoted_atk_id, gen=gen, elo=1000.0, g1=ag1.name, sha256=sha256_file(ag1)))
+            manifest["championAtk"] = promoted_atk_id
+            for did, sc in new_a_raw.items():
+                record_matchup(manifest, did, promoted_atk_id, sc)
+        if promoted_def_id and promoted_atk_id:
+            record_matchup(manifest, promoted_def_id, promoted_atk_id, new_d_vs_new_a)
+        if promoted_def_id or promoted_atk_id:
+            manifest["generation"] = gen
+    recompute_elo(manifest)
+    save_manifest(manifest)
+
+    def _fmt(d):
+        return {k: (round(v, 4) if isinstance(v, float) else {kk: round(vv, 4) for kk, vv in v.items()}) for k, v in d.items()}
 
     report = dict(
         gen=gen, wallSeconds=round(perf_counter() - t0, 2),
+        promotedDef=promoted_def_id, promotedAtk=promoted_atk_id,
+        championDef=manifest["championDef"], championAtk=manifest["championAtk"],
         defender=dict(old=old_d_sc, cand=new_d_sc, g2=g2_d, parity=chk_d, g1=str(cand_def_g1), cmd=str(cand_def_cmd)),
         attacker=dict(old=old_a_sc, cand=new_a_sc, g2=g2_a, parity=chk_a, g1=str(cand_atk_g1)),
+        elo=dict(
+            defenders=[(d["id"], d["elo"]) for d in manifest["defenders"]],
+            attackers=[(a["id"], a["elo"]) for a in manifest["attackers"]],
+        ),
     )
     (RUNS / f"sp_gen{gen}_report.json").write_text(json.dumps(report, indent=2) + "\n")
-    print("\n=== SELF-PLAY HOLDOUT 3-FRONT GATE ===")
-    print("DEFENDER old :", {k: round(v, 4) for k, v in old_d_sc.items()})
-    print("DEFENDER cand:", {k: round(v, 4) for k, v in new_d_sc.items()}, f"g2Cos={g2_d['fusedCos']:.4f}")
-    print("ATTACKER old :", {k: round(v, 4) for k, v in old_a_sc.items()})
-    print("ATTACKER cand:", {k: round(v, 4) for k, v in new_a_sc.items()}, f"g2Cos={g2_a['fusedCos']:.4f}")
-
-    if args.promote:
-        promoted = False
-        if new_d_sc["composite"] > old_d_sc["composite"] and g2_d["fusedCos"] >= 0.98:
-            dg1 = LEAGUE / f"def_gen{gen}_g1.json"
-            dcmd = LEAGUE / f"def_gen{gen}_cmd.json"
-            dg1.write_bytes(cand_def_g1.read_bytes())
-            dcmd.write_bytes(cand_def_cmd.read_bytes())
-            manifest["defenders"].append(dict(id=f"def_gen{gen}", gen=gen, elo=1000.0, g1=dg1.name, cmd=dcmd.name, sha256=sha256_file(dg1)))
-            manifest["championDef"] = f"def_gen{gen}"
-            promoted = True
-            print(f"Promoted Defender -> def_gen{gen}")
-        if new_a_sc["composite"] > old_a_sc["composite"] and g2_a["fusedCos"] >= 0.98:
-            ag1 = LEAGUE / f"atk_gen{gen}_g1.json"
-            ag1.write_bytes(cand_atk_g1.read_bytes())
-            manifest["attackers"].append(dict(id=f"atk_gen{gen}", gen=gen, elo=1000.0, g1=ag1.name, sha256=sha256_file(ag1)))
-            manifest["championAtk"] = f"atk_gen{gen}"
-            promoted = True
-            print(f"Promoted Attacker -> atk_gen{gen}")
-        if promoted:
-            manifest["generation"] = gen
-            save_manifest(manifest)
+    print("\n=== FULL-LEAGUE ANTI-FORGETTING HOLDOUT GATE ===")
+    print("DEFENDER old :", _fmt(old_d_sc))
+    print("DEFENDER cand:", _fmt(new_d_sc), f"g2Cos={g2_d['fusedCos']:.4f} promoted={promoted_def_id}")
+    print("ATTACKER old :", _fmt(old_a_sc))
+    print("ATTACKER cand:", _fmt(new_a_sc), f"g2Cos={g2_a['fusedCos']:.4f} promoted={promoted_atk_id}")
+    print("LEAGUE ELO   : Def=", report["elo"]["defenders"], "| Atk=", report["elo"]["attackers"])
+    return report
 
 
 def main():
@@ -441,6 +596,7 @@ def main():
     p.add_argument("--batch", type=int, default=48)
     p.add_argument("--lr", type=float, default=3.5e-4)
     p.add_argument("--anchor", type=float, default=0.6)
+    p.add_argument("--max-regression", type=float, default=0.03)
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--seed", type=int, default=5101)
     p.add_argument("--promote", action="store_true")
