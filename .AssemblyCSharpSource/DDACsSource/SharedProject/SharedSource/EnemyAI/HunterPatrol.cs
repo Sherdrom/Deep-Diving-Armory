@@ -63,6 +63,34 @@ internal sealed class HunterPatrol
     }
 
     private static readonly ConditionalWeakTable<Submarine,Map> maps = new();
+    internal static Hull Overwatch(Character actor, Hull target)
+    {
+        if (actor.CurrentHull is not { } from || from.Submarine == null || target.Submarine != from.Submarine)
+            return target;
+        var map = maps.GetValue(from.Submarine, static s => new Map(s));
+        if (!map.Index.TryGetValue(from,out int here) || !map.Index.TryGetValue(target,out int clue)) return target;
+        int best = OverwatchIndex(map, here, clue, null, null, 0);
+        return best < 0 ? target : map.Rooms[best];
+    }
+
+    internal static int OverwatchIndex(Map map, int here, int clue, bool[]? legal, double[]? retryAfter, double now)
+    {
+        int best = -1, distance = int.MaxValue;
+        for (int i = 0; i < map.Rooms.Length; i++)
+        {
+            Hull room = map.Rooms[i];
+            int hops = map.Distance[here,i];
+            if (hops >= distance || i != here && (hops <= 0 || legal != null && !legal[i]) ||
+                here != clue && map.Distance[here,clue] > 0 && hops >= map.Distance[here,clue] + map.Distance[i,clue] ||
+                retryAfter != null && retryAfter[i] > now || room.Removed || room.FireCount > 0 || room.LethalPressure > 0 ||
+                map.Goals[i].IsDisabled || map.Goals[i].Removed ||
+                !GuardCombatPolicy.Overwatch(map.Distance[i,clue], room.Rect.Width)) continue;
+            best = i;
+            distance = hops;
+        }
+        return best;
+    }
+
     internal static bool LeadsTo(Hull from, Hull next, Hull goal)
     {
         if (from == goal || from.Submarine == null || next.Submarine != from.Submarine || goal.Submarine != from.Submarine) return false;

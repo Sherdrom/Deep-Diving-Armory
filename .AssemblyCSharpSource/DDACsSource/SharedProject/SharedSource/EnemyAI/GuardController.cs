@@ -41,6 +41,16 @@ internal sealed class GuardController
     private double fleeUntil, nextWeaponCheck, coverActiveUntil = double.NegativeInfinity, lastHitTurnAt = double.NegativeInfinity;
     private float lastVitality = float.NaN;
     private GuardCombatCover cover;
+    private GuardTacticalRole role;
+    internal bool IsSniper => Policy.Tier >= 6 && role == GuardTacticalRole.Sniper;
+    internal Item? SpecialUse { get; private set; }
+    internal Hull? PatrolEntry { get; private set; }
+    private double lostAt = double.NegativeInfinity, burstAt, nextTreatment, nextLoot, lootSince, nextStagger;
+    private double spacingUntil, spacingRetry, entrySince, syncRetry, entryRetry, holdUntil, chargeUntil;
+    private float spacingX;
+    private Hull? spacingRoom, waitingAt, throwingAt, perch, pendingRoom;
+    private Item? loot, entryGrenade, pendingThrow;
+    private bool hit, visualReport;
     internal bool FleeingGrenade => fleeingGrenade;
     internal bool EvadingSensory => evadingSensory;
     internal bool IsTakingCover => cover.Active && Visible != null && !fleeingGrenade && !environmentalEmergency;
@@ -121,7 +131,7 @@ internal sealed class GuardController
         clue = post;
     }
 
-    internal void Hear(CueKind kind, GuardPlace place)
+    internal void Hear(CueKind kind, GuardPlace place, bool confirmed = false)
     {
         if (Visible != null) { return; }
         if (kind == CueKind.Footstep && Station?.ConfirmFriendlyStep(place) == true) return;
@@ -129,6 +139,7 @@ internal sealed class GuardController
         if (now - clueTime < 0.85 && kind < Cue) { return; }
         if (kind != Cue || now - clueTime > 0.85) { clueSince = now; }
         Cue = kind;
+        visualReport = confirmed;
         clue = place;
         clueTime = now;
         sameDoorway = hasLoss && Vector2.DistanceSquared(clue.World, lastLoss.World) < 220 * 220;
@@ -149,6 +160,17 @@ internal sealed class GuardController
     internal void Fired()
     {
         Breach?.Fired();
+        if (SpecialUse != null && throwingAt == null) GuardSystem.Neural.SuppressShots++;
+        else if (SpecialUse != null && throwingAt != null)
+        {
+            GuardSystem.GrenadeThrown(guard,throwingAt);
+            GuardSystem.Neural.FlashBreaches++;
+            holdUntil = now + 1;
+            entryRetry = now + 6;
+            entryGrenade = null;
+        }
+        else if (GuardCombatTactics.IsLethalGrenade(combat?.Weapon) && Visible?.CurrentHull is { } target)
+            GuardSystem.GrenadeThrown(guard,target);
         projectiles++;
         if (projectiles == 1 || now - lastLoggedShot > 1) { Record(now, "shot"); lastLoggedShot = now; }
     }
@@ -157,6 +179,15 @@ internal sealed class GuardController
     internal bool Tick(AIObjectiveManager manager, float deltaTime)
     {
         now += deltaTime;
+        PatrolEntry = null;
+        hit = guard.Vitality < lastVitality;
+        if (hit)
+        {
+            waitingAt = null;
+            entryGrenade = null;
+            holdUntil = 0;
+            entryRetry = now + .5;
+        }
         // HumanAIController clears last frame's inputs before this decision. Only the same
         // held, powered scope may contribute the observation from our previous survey input.
         var previousAim = surveyWeapon ?? Breach?.AimedWeapon;
@@ -168,6 +199,9 @@ internal sealed class GuardController
             sameDoorway = hasLoss && Vector2.DistanceSquared(lastLoss.World, clue.World) < 220 * 220;
             hasLoss = true;
             lastLoss = clue;
+            lostAt = Action == GuardAction.Engage && !Visible.Removed && !Visible.IsIncapacitated && Visible.IsOnPlayerTeam && !ai.IsFriendly(Visible)
+                ? now : double.NegativeInfinity;
+            burstAt = double.PositiveInfinity;
             Cue = CueKind.LastSeen;
             clueSince = clueTime = now;
             Visible = null;
@@ -214,6 +248,7 @@ internal sealed class GuardController
         lastVitality = guard.Vitality;
         if (now >= scanAt)
         {
+            if (Policy.Tier >= 6) role = GuardCombatTactics.Role(guard);
             scanAt = now + 0.12 + guard.ID % 7 * 0.009;
             anotherResponding = false;
             Breach?.Heat.Prune(now);
@@ -305,6 +340,12 @@ internal sealed class GuardController
         }
         if (Visible != null)
         {
+            lostAt = double.NegativeInfinity;
+            loot = null;
+            waitingAt = null;
+            entryGrenade = null;
+            holdUntil = 0;
+            perch = null;
             clue = GuardPlace.At(Visible.Submarine, Visible.WorldPosition);
             Cue = CueKind.LastSeen;
             Breach?.Heat.SeeHostile(clue,now);
@@ -376,7 +417,6 @@ internal sealed class GuardController
             Breach.Scope = GuardOptics.HeldScope(guard,powered:true,previousAim);
             if (Visible != null && Action is GuardAction.Aim or GuardAction.Engage && Breach!.Window(Visible,now,deltaTime))
                 return false;
-            if (Visible == null && Breach.TryHeat(now,deltaTime)) return false;
         }
         if (!obstacles || Visible != null || Duty == null || Action is not (GuardAction.Investigate or GuardAction.Patrol))
             Breach?.Cancel();
@@ -398,6 +438,38 @@ internal sealed class GuardController
         {
             doubleStackCrouching = false;
             return false;
+        }
+        if (Visible == null && !guard.LockHands && !guard.BothHandsDisabled && guard.CurrentHull is { } here)
+        {
+            if (now < holdUntil) { ai.SteeringManager.Reset(); return false; }
+            if (TrySuppress(here,deltaTime)) return false;
+            if (obstacles && Breach!.TryHeat(now,deltaTime)) return false;
+            if (GuardCombatPolicy.ShouldHeal(Policy.Tier,now,nextTreatment,false,
+                guard.Vitality / Math.Max(guard.MaxVitality,1),guard.Bleeding))
+            {
+                nextTreatment = now + 6;
+                if (GuardCombatTactics.Heal(guard)) GuardSystem.Neural.SelfHeals++;
+            }
+            if (TryScavenge(here)) return false;
+            if (Action == GuardAction.Hold && Station?.Overwatch is { } watch)
+            {
+                HoldSight(watch.WorldPosition);
+                return false;
+            }
+            if (Action == GuardAction.Investigate && IsSniper && clue.Sub == here.Submarine &&
+                Hull.FindHull(clue.World,here) is { } target)
+            {
+                var room = HunterPatrol.Overwatch(guard,target);
+                if (room != target)
+                {
+                    if (perch != room) GuardSystem.Neural.SniperOverwatch++;
+                    perch = room;
+                    if (room == here) { HoldSight(clue.World); return false; }
+                    Seek(room.WorldPosition);
+                    return false;
+                }
+            }
+            else if (now - clueTime >= 5.5) perch = null;
         }
         if (Action == GuardAction.Guard)
         {
@@ -434,6 +506,7 @@ internal sealed class GuardController
         };
         if (Action is GuardAction.Return or GuardAction.Investigate or GuardAction.Patrol)
         {
+            if (Policy.Tier >= 8 && Action != GuardAction.Return && TryEntry(destination,deltaTime)) return false;
             if (obstacles && Duty != null && Action is GuardAction.Patrol or GuardAction.Investigate &&
                 Breach!.Route(destination,now,deltaTime)) return false;
             Breach?.Cancel();
@@ -476,6 +549,231 @@ internal sealed class GuardController
         }
         return false;
     }
+    private void Seek(Vector2 point)
+    {
+        ai.AutoFaceMovement = true;
+        Vector2 sim = Submarine.GetRelativeSimPositionFromWorldPosition(point,guard.Submarine,guard.Submarine);
+        if (ai.SteeringManager is IndoorsSteeringManager indoors)
+            indoors.SteeringSeek(sim,1f,startNodeFilter: indoors.IsStartNodeOnCharactersSide,checkVisiblity:false);
+        else ai.SteeringManager.SteeringSeek(sim);
+    }
+
+    private void HoldSight(Vector2 point)
+    {
+        ai.SteeringManager.Reset();
+        ai.AutoFaceMovement = false;
+        guard.AnimController.TargetDir = point.X >= guard.WorldPosition.X ? Direction.Right : Direction.Left;
+        guard.CursorPosition = point - guard.Submarine.Position;
+        guard.SetInput(InputType.Aim,false,true);
+    }
+
+    internal bool PositionCombatant(float dt)
+    {
+        if (Policy.Tier < 6 || Visible == null || guard.CurrentHull is not { } here ||
+            guard.AnimController is not HumanoidAnimController { OnGround: true, IsClimbing: false, InWater: false } human)
+            return false;
+        float x = guard.WorldPosition.X, y = guard.WorldPosition.Y;
+        int dir = Visible.WorldPosition.X >= x ? 1 : -1;
+        if (now >= spacingRetry)
+        {
+            int crowd = 0;
+            bool hasFront = false, stacked = false, later = false;
+            float otherX = x;
+            foreach (var ally in Character.CharacterList)
+            {
+                if (ally == guard || ally.Removed || ally.CurrentHull != here || ally.IsIncapacitated ||
+                    !GuardSystem.SameSquad(guard,ally) || !GuardSystem.IsGuardEngaging(ally)) continue;
+                float ax = ally.WorldPosition.X;
+                if (Math.Abs(ally.WorldPosition.Y - y) >= 60 || Math.Abs(ax - x) >= 70) continue;
+                crowd++;
+                float behind = (ax - x) * dir;
+                if (behind < 0 || behind == 0 && guard.ID <= ally.ID) continue;
+                if (!hasFront || behind < (otherX - x) * dir)
+                {
+                    hasFront = true;
+                    otherX = ax;
+                    later = guard.ID > ally.ID;
+                    stacked = !human.Crouching && (ally.IsKeyDown(InputType.Crouch) ||
+                        ally.AnimController is HumanoidAnimController { Crouching: true });
+                }
+            }
+            if (hasFront)
+            {
+                bool areaThreat = crowd == 1 && GuardCombatTactics.IsAreaThreat(Visible);
+                float offset = GuardCombatPolicy.SpacingOffset(Policy.Tier,x,otherX,dir,later,stacked,
+                    here.WorldRect.X + 45,here.WorldRect.Right - 45,crowd,areaThreat);
+                if (offset != 0)
+                {
+                    spacingRoom = here;
+                    spacingX = x + offset - here.WorldPosition.X;
+                    spacingUntil = now + .85;
+                    spacingRetry = now + 1.8;
+                    GuardSystem.Neural.AntiStacks++;
+                }
+            }
+        }
+        if (spacingRoom == here && now < spacingUntil)
+        {
+            float dx = here.WorldPosition.X + spacingX - x;
+            if (Math.Abs(dx) > 18 && dx * dir < 0)
+            {
+                ai.SteeringManager.Reset();
+                ai.SteeringManager.SteeringManual(dt,new Vector2(-dir,0));
+                return true;
+            }
+            spacingRoom = null;
+        }
+        if (!IsSniper || combat?.Weapon is not { } gun || gun.GetComponent<RangedWeapon>() == null ||
+            GuardCombatTactics.IsGrenadeWeapon(gun) || !GuardCombatTactics.HasLoadedRound(gun)) return false;
+        ai.SteeringManager.Reset();
+        return true;
+    }
+
+    private void UseAt(Item item, Vector2 point, float dt, Hull? room = null)
+    {
+        ai.SteeringManager.Reset();
+        ai.AutoFaceMovement = false;
+        if (!GuardCombatTactics.Aligned(guard,item,point,dt)) return;
+        SpecialUse = item;
+        throwingAt = room;
+        try { item.Use(dt,guard); }
+        finally { SpecialUse = null; throwingAt = null; }
+    }
+
+    private bool TrySuppress(Hull here, float dt)
+    {
+        if (Policy.Tier < 6 || Cue != CueKind.LastSeen || now - lostAt >= 1.2 || now - burstAt >= .6 ||
+            guard.Submarine == null || lastLoss.Sub != guard.Submarine ||
+            Hull.FindHull(lastLoss.World,here) is not { } room) return false;
+        for (int i = 0; i < 2; i++)
+        {
+            if (GuardCombatTactics.Hand(guard,i) is not { } gun) continue;
+            int rounds = GuardCombatTactics.Ammunition(gun,out int capacity);
+            if (!GuardCombatPolicy.Suppress(Policy.Tier,Visible != null,Cue,now-lostAt,now-burstAt,rounds,capacity,
+                rounds > 0 && GuardCombatTactics.ClearLine(guard,lastLoss.World,room,false))) continue;
+            burstAt = Math.Min(burstAt,now);
+            Breach?.Cancel();
+            UseAt(gun,lastLoss.World,dt);
+            return true;
+        }
+        return false;
+    }
+
+    internal void Stagger()
+    {
+        if (now >= nextStagger)
+        {
+            GuardSystem.Neural.GrenadeStaggers++;
+            nextStagger = now + 1;
+        }
+    }
+
+    internal void BeginThrow(Item item, Hull room)
+    {
+        pendingThrow = item;
+        pendingRoom = room;
+        GuardSystem.GrenadeThrown(guard,room,pending:true);
+    }
+
+    internal void Thrown(Item item)
+    {
+        if (item != pendingThrow || pendingRoom == null) return;
+        GuardSystem.GrenadeThrown(guard,pendingRoom);
+        pendingThrow = null;
+        pendingRoom = null;
+    }
+
+    private bool TryEntry(Vector2 destination, float dt)
+    {
+        if (now < entryRetry || guard.LockHands || guard.BothHandsDisabled || guard.CurrentHull is not { } here ||
+            guard.Submarine == null || clue.Sub != guard.Submarine || !GuardCombatPolicy.Confirmed(Cue,now-clueTime,visualReport) ||
+            Hull.FindHull(destination,here) is not { } target || target == here || Hull.FindHull(clue.World,here) != target ||
+            GuardCombatTactics.Entry(here,target) is not { } door) return false;
+        float distance = Vector2.Distance(guard.WorldPosition,door.Item.WorldPosition);
+        if (Action == GuardAction.Patrol && now >= syncRetry)
+        {
+            PatrolEntry = target;
+            bool partner = GuardSystem.EntryPartner(guard,target,out bool ready);
+            if (waitingAt != target) entrySince = now;
+            if (GuardCombatPolicy.WaitForEntry(Policy.Tier,distance,partner,ready,now-entrySince,hit))
+            {
+                if (waitingAt != target) GuardSystem.Neural.SyncBreaches++;
+                waitingAt = target;
+                ai.SteeringManager.Reset();
+                return true;
+            }
+            if (waitingAt != null || ready && distance < 180)
+            {
+                waitingAt = null;
+                syncRetry = now + 2;
+            }
+        }
+        var point = target.WorldPosition;
+        float range = Vector2.Distance(guard.WorldPosition,point);
+        if (distance >= 220 || range is < GuardCombatPolicy.GrenadeMinSafeDist or > GuardCombatPolicy.GrenadeMaxThrowDist ||
+            !GuardCombatPolicy.ClearRoom(Policy.Tier,distance,door.IsOpen || door.IsBroken,
+                GuardCombatPolicy.Confirmed(Cue,now-clueTime,visualReport),GuardCombatTactics.ClearLine(guard,point,target,true),
+                GuardSystem.GrenadeReady(guard,target)))
+            return false;
+        if (entryGrenade == null)
+        {
+            entryGrenade = GuardCombatTactics.EquipGrenade(guard);
+            if (entryGrenade == null) { entryRetry = now + 2; return false; }
+            chargeUntil = now + 1.25;
+        }
+        if (now >= chargeUntil || entryGrenade.Removed ||
+            GuardCombatTactics.Hand(guard,0) != entryGrenade && GuardCombatTactics.Hand(guard,1) != entryGrenade)
+        {
+            entryGrenade = null;
+            entryRetry = now + 3;
+            return false;
+        }
+        Breach?.Cancel();
+        UseAt(entryGrenade,point,dt,target);
+        return true;
+    }
+
+    private bool TryScavenge(Hull here)
+    {
+        if (loot == null && now < nextLoot) return false;
+        Hull? danger = GuardCombatPolicy.Confirmed(Cue,now-clueTime) && clue.Sub == guard.Submarine
+            ? Hull.FindHull(clue.World,here) : null;
+        Item? primary = null;
+        bool armed = GuardCombatTactics.Armed(guard,guard.Inventory,ref primary);
+        if (!GuardCombatPolicy.CanScavenge(Visible != null,armed,here.FireCount == 0 && here.LethalPressure <= 0,
+            now,loot == null ? nextLoot : 0))
+        {
+            loot = null;
+            nextLoot = now + 4;
+            return false;
+        }
+        if (loot == null)
+        {
+            nextLoot = now + 4;
+            loot = GuardCombatTactics.FindLoot(guard,here,primary,danger);
+            if (loot == null) return false;
+            lootSince = now;
+        }
+        if (GuardCombatPolicy.LootExpired(now,lootSince) ||
+            !GuardCombatTactics.LootPosition(guard,here,loot,danger,out var pos))
+        {
+            loot = null;
+            nextLoot = now + 4;
+            return false;
+        }
+        if (Vector2.DistanceSquared(guard.WorldPosition,pos) < 130*130 &&
+            (loot.ParentInventory?.Owner is Character body ? guard.CanInteractWith(body) : guard.CanInteractWith(loot)))
+        {
+            if (GuardCombatTactics.UsefulLoot(loot,primary) && guard.Inventory.TryPutItem(loot,guard,CharacterInventory.AnySlot))
+                GuardSystem.Neural.Scavenges++;
+            loot = null;
+            nextLoot = now + 4;
+            return false;
+        }
+        Seek(pos);
+        return true;
+    }
+
     private bool HeadingToClue(Character ally)
     {
         Vector2 direction = clue.World - ally.WorldPosition;
@@ -508,7 +806,7 @@ internal sealed class GuardController
 
     private void ApplyDoubleStackCrouch()
     {
-        if (Visible == null || IsTakingCover || !GuardCombatTactics.ShouldCrouchDoubleStack(guard, Visible))
+        if (Visible == null || IsTakingCover || !GuardCombatTactics.ShouldCrouchDoubleStack(guard, Visible, GuardSystem.IsGuardEngaging))
         {
             doubleStackCrouching = false;
             return;
@@ -649,12 +947,19 @@ internal sealed class GuardController
         return guard.WorldPosition + away * 500f;
     }
 
+    private bool AllowedGrenade(Hull? target)
+    {
+        if (target == null || GuardSystem.GrenadeReady(guard,target)) return true;
+        Stagger();
+        return false;
+    }
     internal bool CanFire => CanFireWeapon(null);
     internal bool CanFireWeapon(Item? weapon) => !environmentalEmergency && !fleeingGrenade &&
         (Action == GuardAction.Engage || (Action == GuardAction.Aim && GuardSystem.IsInstantWeapon(weapon))) &&
         Visible is { IsOnPlayerTeam: true } && !ai.IsFriendly(Visible) && GuardSenses.CanSee(guard, Visible) &&
         (!GuardCombatTactics.IsLethalGrenade(weapon) ||
-            GuardCombatPolicy.AllowLethalGrenadeFire(Vector2.Distance(guard.WorldPosition, Visible.WorldPosition))) &&
+            GuardCombatPolicy.AllowLethalGrenadeFire(Vector2.Distance(guard.WorldPosition, Visible.WorldPosition)) &&
+            AllowedGrenade(Visible.CurrentHull)) &&
         (Breach == null || Visible.Submarine != guard.Submarine ||
             !GuardBarrier.Trace(guard,Visible.AnimController.MainLimb.WorldPosition,out _));
     private void Record(double now, string message)
@@ -663,7 +968,7 @@ internal sealed class GuardController
         history.Enqueue($"{now:F2} {message}");
     }
     internal string Describe() =>
-        $"id={guard.ID} N{Policy.Tier} {Action} visible={Visible?.ID ?? 0} cue={Cue} " +
+        $"id={guard.ID} N{Policy.Tier} {Action} visible={Visible?.ID ?? 0} cue={Cue} role={role} " +
         $"estimateLocal=({clue.Local.X:F0},{clue.Local.Y:F0}) projectiles={projectiles} " +
         $"radio={GuardSystem.Radio(guard)?.Channel.ToString() ?? "off"} thermalRange={thermalRange:F0} scannerRange={scannerRange:F0} scanBleeding={scannedBleeding} executor={(GuardSystem.RegisterCombat(this) ? "registered" : "private")} registered={registered} hazard={environmentalEmergency} {Breach?.Describe()}| {string.Join(" | ", history)}";
 }

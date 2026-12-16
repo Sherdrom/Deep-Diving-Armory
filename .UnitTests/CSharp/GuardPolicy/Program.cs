@@ -224,3 +224,89 @@ if (GuardCombatPolicy.ComputeHitTurnDir(200, 50, 1) != -1 ||
     GuardCombatPolicy.ComputeHitTurnDir(200, 202, 1) != -1)
     throw new Exception("Hit-turn direction checks failed.");
 Console.WriteLine("CQB combat tactics (grenade window, sidearm swap, reload/low-HP cover, double-stack, sensory, hit-turn) passed.");
+
+static void Require(bool ok, string scenario)
+{
+    if (!ok) throw new Exception(scenario);
+}
+
+static void CheckP2()
+{
+    Require(!GuardCombatPolicy.OrdinaryGarrison("deep_separatist_leader_hard") &&
+        !GuardCombatPolicy.OrdinaryGarrison("deep_co_leader") &&
+        !GuardCombatPolicy.OrdinaryGarrison("deep_co_soldier_elite") &&
+        GuardCombatPolicy.OrdinaryGarrison("deep_separatist_sniper_moderate"), "Station leadership");
+    Require(GuardCombatPolicy.Role("deep_co_sniper",false) == GuardTacticalRole.Sniper &&
+        GuardCombatPolicy.Role("deep_co_soldier",true) == GuardTacticalRole.Sniper &&
+        GuardCombatPolicy.Role("deep_co_striker",false) == GuardTacticalRole.Assault &&
+        GuardCombatPolicy.Role("deep_separatist_dreadnaught",false) == GuardTacticalRole.Heavy &&
+        GuardCombatPolicy.Role("deep_grizzlies_heavy_gl_elite",false) == GuardTacticalRole.Grenadier &&
+        GuardCombatPolicy.Role("deep_co_blaster",false) == GuardTacticalRole.Grenadier &&
+        GuardCombatPolicy.Role("deep_medicaldoctor_enemy",false) == GuardTacticalRole.Medic &&
+        GuardCombatPolicy.Role("deep_grizzlies_political_commissar",false) == GuardTacticalRole.Medic,
+        "Tactical roles and scope override");
+    Require(GuardCombatPolicy.Overwatch(1,550) && GuardCombatPolicy.Overwatch(2,810) &&
+        !GuardCombatPolicy.Overwatch(0,800) && !GuardCombatPolicy.Overwatch(3,900) &&
+        !GuardCombatPolicy.Overwatch(1,549), "Overwatch adjacency and corridor width");
+    for (int tier = 3; tier <= 9; tier++)
+    {
+        Require(GuardCombatPolicy.Suppress(tier,false,CueKind.LastSeen,1.19,.59,10,30,true) == (tier >= 6),
+            "Suppression tier");
+        Require(GuardCombatPolicy.SpacingOffset(tier,300,369,1,true,false,0,900) == (tier >= 6 ? -140 : 0),
+            "Spacing tier");
+        Require(GuardCombatPolicy.ShouldHeal(tier,6,6,false,.64f,0) == (tier >= 6), "Treatment tier");
+        Require(GuardCombatPolicy.ClearRoom(tier,219,true,true,true,true) == (tier >= 8), "Entry tier");
+        Require(GuardCombatPolicy.WaitForEntry(tier,179,true,false,1.49,false) == (tier >= 8), "Sync tier");
+    }
+    Require(!GuardCombatPolicy.Suppress(6,true,CueKind.LastSeen,.1,.1,20,30,true) &&
+        !GuardCombatPolicy.Suppress(7,false,CueKind.Report,.1,.1,20,30,true) &&
+        !GuardCombatPolicy.Suppress(8,false,CueKind.LastSeen,1.2,.1,20,30,true) &&
+        !GuardCombatPolicy.Suppress(8,false,CueKind.LastSeen,.8,.6,20,30,true) &&
+        !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,9,30,true) &&
+        !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,0,0,true) &&
+        !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,20,30,false), "Suppression cutoffs, ammo and visibility");
+    Require(GuardCombatPolicy.SpacingOffset(6,300,250,-1,true,false,0,420) == 120 &&
+        GuardCombatPolicy.SpacingOffset(7,300,300,1,false,false,0,900) == 0 &&
+        GuardCombatPolicy.SpacingOffset(7,300,300,1,true,false,0,900) == -140 &&
+        GuardCombatPolicy.SpacingOffset(7,300,370,1,true,false,0,900) == 0 &&
+        GuardCombatPolicy.SpacingOffset(7,300,349,1,true,true,0,900) == 0 &&
+        GuardCombatPolicy.SpacingOffset(7,300,299,1,true,false,0,900) == 0 &&
+        GuardCombatPolicy.SpacingOffset(7,110,120,1,true,false,20,900) == 0 &&
+        GuardCombatPolicy.SpacingOffset(7,300,340,1,true,false,0,900,crowd:1,areaThreat:false) == 0 &&
+        GuardCombatPolicy.SpacingOffset(7,300,340,1,true,false,0,900,crowd:1,areaThreat:true) == -140 &&
+        GuardCombatPolicy.SpacingOffset(7,300,340,1,true,false,0,900,crowd:2,areaThreat:false) == -140, "Spacing ties, crouch, 2-man focus fire and hull bounds");
+    Require(GuardCombatPolicy.GrenadeReady(10,6) && !GuardCombatPolicy.GrenadeReady(9.99,6), "Squad throw cooldown");
+    Require(!GuardCombatPolicy.Confirmed(CueKind.Footstep,0) && !GuardCombatPolicy.Confirmed(CueKind.Thermal,1) &&
+        !GuardCombatPolicy.Confirmed(CueKind.Report,1,false) && GuardCombatPolicy.Confirmed(CueKind.Report,1,true) &&
+        !GuardCombatPolicy.Confirmed(CueKind.LastSeen,4), "Stale or unconfirmed entry cue");
+    Require(!GuardCombatPolicy.ClearRoom(9,220,true,true,true,true) &&
+        !GuardCombatPolicy.ClearRoom(9,150,false,true,true,true) &&
+        !GuardCombatPolicy.ClearRoom(9,150,true,false,true,true) &&
+        !GuardCombatPolicy.ClearRoom(9,150,true,true,false,true) &&
+        !GuardCombatPolicy.ClearRoom(9,150,true,true,true,false), "Entry door, ally and cooldown");
+    Require(!GuardCombatPolicy.WaitForEntry(8,180,true,false,0,false) &&
+        !GuardCombatPolicy.WaitForEntry(8,140,false,false,0,false) &&
+        !GuardCombatPolicy.WaitForEntry(8,140,true,true,0,false) &&
+        !GuardCombatPolicy.WaitForEntry(8,140,true,false,1.5,false) &&
+        !GuardCombatPolicy.WaitForEntry(8,140,true,false,.1,true), "Sync release on arrival, timeout or interruption");
+    Require(GuardCombatPolicy.ShouldHeal(6,6,6,false,.65f,15) &&
+        !GuardCombatPolicy.ShouldHeal(6,6,6,false,.65f,14.99f) &&
+        !GuardCombatPolicy.ShouldHeal(6,5.9,6,false,.4f,30) &&
+        !GuardCombatPolicy.ShouldHeal(6,6,6,true,.4f,30), "Treatment cooldown, bleeding and line of sight");
+    Require(GuardCombatPolicy.CanScavenge(false,false,true,4,4) &&
+        !GuardCombatPolicy.CanScavenge(true,false,true,4,4) &&
+        !GuardCombatPolicy.CanScavenge(false,true,true,4,4) &&
+        !GuardCombatPolicy.CanScavenge(false,false,false,4,4) &&
+        !GuardCombatPolicy.CanScavenge(false,false,true,3.99,4) &&
+        GuardCombatPolicy.LootExpired(10,4) && !GuardCombatPolicy.LootExpired(9.99,4), "Rearm window");
+    Require(GuardCombatPolicy.CanTake(true,false,true,false) && GuardCombatPolicy.CanTake(false,true,false,true) &&
+        !GuardCombatPolicy.CanTake(false,false,true,true) && !GuardCombatPolicy.CanTake(true,false,false,false),
+        "Only usable ground or corpse supplies");
+}
+
+CheckP2();
+long beforeP2 = GC.GetAllocatedBytesForCurrentThread();
+for (int i = 0; i < 10000; i++) CheckP2();
+long bytesP2 = GC.GetAllocatedBytesForCurrentThread() - beforeP2;
+Require(bytesP2 == 0, "P2-A pure rules allocated on hot path");
+Console.WriteLine($"P2-A roles, overwatch, suppression, spacing, stagger, entry, treatment and rearm passed, {bytesP2/10000d:F3} B/pass.");

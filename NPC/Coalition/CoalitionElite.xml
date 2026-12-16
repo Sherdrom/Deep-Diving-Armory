@@ -130,6 +130,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
+				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_mk3" equip="true">
 					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
@@ -154,6 +155,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
+				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_mk3" equip="true">
 					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
@@ -178,6 +180,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
+				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_mk3" equip="true">
 					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
@@ -204,6 +207,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
+				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_coalition" equip="true">
 					<Item identifier="deep_338lm_virtual_10_awm" amount="2" />
@@ -228,6 +232,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
+				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_coalition" equip="true">
 					<Item identifier="deep_762x51_virtual_20_kac" amount="2" />
@@ -252,6 +257,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
+				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_coalition" equip="true">
 					<Item identifier="deep_127x99_virtual_10_m82a1" amount="2" />
@@ -278,6 +284,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
+				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_coalition" equip="true">
 					<Item identifier="antibleeding1" amount="2" />

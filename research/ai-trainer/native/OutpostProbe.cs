@@ -30,6 +30,7 @@ static class OutpostProbe
     static readonly FieldInfo Started=typeof(GameServer).GetField("started",Flags);
     static GameServer Rules => GameMain.Server;
     static Action<float>[] pre,post;
+    static Func<Item,bool> loaded, grenade;
     static Action settings;
     static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
     static void Need(bool ok,string msg) { if(!ok) throw new InvalidOperationException(msg); }
@@ -73,6 +74,9 @@ static class OutpostProbe
         settings=Engine.GetType("Barotrauma.Plugins.SettingsService").GetMethod("Update",Flags).CreateDelegate<Action>();
         var ai=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetType("DDA.EnemyAI.GuardSystem")!=null);
         Need(Hash(ai.Location)==plan.GetProperty("dll").GetString(),"unexpected DDA build");
+        var tactics=ai.GetType("DDA.EnemyAI.GuardCombatTactics",true);
+        loaded=tactics.GetMethod("HasLoadedRound",Flags).CreateDelegate<Func<Item,bool>>();
+        grenade=tactics.GetMethod("IsGrenadeWeapon",Flags).CreateDelegate<Func<Item,bool>>();
         GameMain.Server=new GameServer("OutpostProbe",0,0,false,Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),false,1,
                                       Option<int>.None(),Option<P2PEndpoint>.None());
         Offline();
@@ -158,35 +162,63 @@ static class OutpostProbe
         int side=job.GetProperty("side").GetInt32();
         Load(map,seed);
         Command(arm=="neural" ? "neural on" : "neural off", arm=="neural" ? "mode=on" : "mode=off");
-        // 1 Outpost Elite + 2 Ordinary Garrison at sector home; 1 Team1 attacker at target room.
-        Command($"fixture resident 0 {home} 0","DDAFIXTURE queued");
-        Command($"fixture ordinary 0 {home} {-side*35}","DDAFIXTURE queued");
-        Command($"fixture ordinary 0 {home} {side*35}","DDAFIXTURE queued");
-        Command($"fixture entrant 0 {target} {side*40}","DDAFIXTURE queued");
-        int[] Roster(string type)=>Command("roster "+type).Where(s=>s.StartsWith("DDACAST id="))
-            .Select(s=>int.Parse(Fields(s)["id"])).Order().ToArray();
-        int[] elites=null, ords=null, attackers=null;
-        for(int i=0;i<20;i++)
+        // Keep both arms on the same kits. Ordinary troops must share the commander's faction.
+        bool mixed=job.GetProperty("mixed").GetBoolean();
+        string[] slots=mixed ? ["sep_leader","sep_sniper","sep_striker","co_entrant"] : ["resident","sniper","ordinary","entrant"];
+        string[] prefabs=mixed
+            ? ["deep_separatist_leader_hard","deep_separatist_sniper_moderate","deep_separatist_striker_moderate","deep_co_soldier"]
+            : ["deep_co_leader_elite","deep_co_sniper","deep_co_soldier","deep_separatist_soldier_hard"];
+        int[] offsets=[0,-side*35,side*35,side*40];
+        for(int i=0;i<4;i++)
+            Command($"fixture {slots[i]} 0 {(i==3?target:home)} {offsets[i]}","DDAFIXTURE queued");
+        var roster=new Character[4];
+        var starts=new Vector2[4];
+        var tiers=new int[4];
+        for(int attempt=0;attempt<60;attempt++)
         {
-            Step(3);
-            elites=Roster("deep_grizzlies_political_commissar_elite 0");
-            ords=Roster("deep_grizzlies_political_commissar 0");
-            attackers=Roster("deep_pirate_soldier 1");
-            if(elites.Length==1 && ords.Length==2 && attackers.Length==1) break;
+            Step(1);
+            for(int i=0;i<4;i++)
+            {
+                if(roster[i]!=null) continue;
+                var line=Command($"roster {prefabs[i]} {(i==3?1:0)}").SingleOrDefault(s=>s.StartsWith("DDACAST id="));
+                if(line==null) continue;
+                var fields=Fields(line);
+                roster[i]=(Character)Entity.FindEntityByID(ushort.Parse(fields["id"]));
+                tiers[i]=int.Parse(fields["tier"]);
+                Need(roster[i].AIController is HumanAIController { Enabled:true },"inactive AI");
+                starts[i]=roster[i].WorldPosition-Submarine.MainSub.WorldPosition;
+                roster[i].AIController.Enabled=false;
+                roster[i].AnimController.Frozen=true;
+            }
+            if(roster.All(c=>c!=null)) break;
         }
-        Need(elites.Length==1 && ords.Length==2 && attackers.Length==1,"outpost roster");
-        var elite=(Character)Entity.FindEntityByID((ushort)elites[0]);
-        var ord0=(Character)Entity.FindEntityByID((ushort)ords[0]);
-        var ord1=(Character)Entity.FindEntityByID((ushort)ords[1]);
-        var attacker=(Character)Entity.FindEntityByID((ushort)attackers[0]);
+        Need(roster.All(c=>c!=null) && tiers.SequenceEqual(mixed ? new[]{7,6,6,7} : new[]{7,7,7,7}),"N6-N7 roster");
+        var elite=roster[0];
+        var ord0=roster[1];
+        var ord1=roster[2];
+        var attacker=roster[3];
         var homeHull=(Hull)Entity.FindEntityByID((ushort)home);
-        // Settle initial spawn & weapon draw.
-        Step(15);
+        // Hold both sides for the same spawn window. Otherwise native AI can discard an empty
+        // magazine before the NPC loadout hook and VCE projectile spawn queue have both completed.
+        Step(180);
+        var guns=roster.Select(c=>c.Inventory.AllItems.Where(item=>!grenade(item) && loaded(item))
+            .Select(item=>item.Prefab.Identifier.Value).ToArray()).ToArray();
+        Need(guns.All(g=>g.Length>0),"kit 0 has no live firearm: "+JsonSerializer.Serialize(guns));
+        for(int i=0;i<4;i++)
+        {
+            roster[i].AnimController.Frozen=false;
+            roster[i].TeleportTo(Submarine.MainSub.WorldPosition+starts[i]);
+            roster[i].AIController.Enabled=true;
+        }
+        Need(roster.All(c=>!c.IsIncapacitated && c.LastAttacker==null) &&
+             roster.Take(3).All(c=>c.CurrentHull?.ID==home) && attacker.CurrentHull?.ID==target,
+             $"opening mismatch {map} {seed} {home}/{target}: "+string.Join(",",
+                 roster.Select(c=>$"{c.ID} hull={c.CurrentHull?.ID} attacker={c.LastAttacker?.ID} down={c.IsIncapacitated}")));
         Command($"duty {elite.ID} outpost station","station=Outpost");
         Command($"duty {ord0.ID} ordinary station","station=Ordinary");
         Command($"duty {ord1.ID} ordinary station","station=Ordinary");
         Command("combat registered","DDACOMBAT registered");
-        Command($"breach {elite.ID} on","DDABREACH on");
+        foreach(var defender in roster.Take(3)) Command($"breach {defender.ID} on","DDABREACH on");
         // Give the Team1 attacker an assault objective toward the outpost home room (native AI handles combat when spotting defenders).
         if (attacker.AIController is HumanAIController attackerAi)
         {
@@ -215,10 +247,11 @@ static class OutpostProbe
         var neuralLine=Command("neural status","DDANEURAL").First(s=>s.StartsWith("DDANEURAL"));
         var neuralFields=Fields(neuralLine);
         int defendersAlive=(elite.IsDead||elite.IsIncapacitated?0:1)+(ord0.IsDead||ord0.IsIncapacitated?0:1)+(ord1.IsDead||ord1.IsIncapacitated?0:1);
+        bool eliteAlive=!(elite.IsDead||elite.IsIncapacitated);
         Clear();
         var row=new {
-            job, win, outcome, frames, seconds=frames/60d,
-            eliteAlive=!(elite.IsDead||elite.IsIncapacitated), defendersAlive,
+            job, prefabs, tiers, guns, missingItem, win, outcome, frames, seconds=frames/60d,
+            eliteAlive, defendersAlive,
             eliteAwayFrames, ordAwayFrames, sameRoomFrames,
             neural=neuralFields,
             wall=Clock.Elapsed.TotalSeconds-start

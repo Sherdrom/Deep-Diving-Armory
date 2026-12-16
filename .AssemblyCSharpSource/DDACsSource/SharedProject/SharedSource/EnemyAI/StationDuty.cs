@@ -22,13 +22,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     internal bool IsIdleOrdinary => Role == StationRole.Ordinary && order == null && tactical == null &&
         Now >= retryAt && !Actor.LockHands && Actor.CurrentHull != null && !Actor.Removed && !Actor.IsIncapacitated;
     internal bool LinkedTo(StationDuty other) => Linked(Actor, other.Actor);
-    private sealed class TacticalOrder(StationDuty owner, Hull goal, int directive, double until)
-    {
-        internal readonly StationDuty Owner = owner;
-        internal readonly Hull Goal = goal;
-        internal readonly int Directive = directive;
-        internal readonly double Until = until;
-    }
+    private readonly record struct TacticalOrder(StationDuty Owner, Hull Goal, int Directive, double Until, Hull? Watch);
+    internal Hull? Overwatch => tactical is { Watch: { } target } tac && Actor.CurrentHull == tac.Goal ? target : null;
     private int accepted, covered, checkedRooms, failures;
     private string lastResult = "none";
     private readonly Dictionary<Hull,double>? roundAttempts = cadence > 0 ? new() : null;
@@ -194,7 +189,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             tactical = null;
             Destination = null;
             lastResult = reason;
-            if (reason == "blocked") retryAt = Now + 3;
+            // A cached directive can span many simulation ticks. Do not reissue it on every tick.
+            retryAt = Now + (reason == "blocked" ? 3 : .75);
         }
         if (order is not { } job) return;
         // A disconnected peer will independently time out its last message.
@@ -254,6 +250,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             {
                 if (!peer.IsIdleOrdinary || peer.Actor.CurrentHull is not { } room || room == target || room.Submarine != target.Submarine) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, target.WorldPosition);
+                if (directive == 1 && GuardSystem.IsSniper(peer.Actor)) d += 1e10f;
                 if (d < closest) { closest = d; best = peer; }
             }
             if (best == null) break;
@@ -273,7 +270,18 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
 
     private void AssignTactical(StationDuty owner, Hull goal, int directive, double until)
     {
-        tactical = new(owner, goal, directive, until);
+        Hull? watch = null;
+        if (directive == 2 && GuardSystem.IsSniper(Actor))
+        {
+            var perch = HunterPatrol.Overwatch(Actor, goal);
+            if (perch != goal)
+            {
+                watch = goal;
+                goal = perch;
+                GuardSystem.Neural.SniperOverwatch++;
+            }
+        }
+        tactical = new(owner, goal, directive, until, watch);
         cachedRoom = null;
         accepted++;
         owner.accepted++;
@@ -360,7 +368,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         if (rule == GuardAction.Listen) return null;
         if (Role == StationRole.Ordinary && tactical is { } tac)
         {
-            if (tac.Goal.Removed || tac.Goal.Submarine != here.Submarine || now >= tac.Until ||
+            if (tac.Goal.Removed || tac.Watch is { Removed: true } || tac.Goal.Submarine != here.Submarine || now >= tac.Until ||
                 !Linked(Actor, tac.Owner.Actor))
             {
                 Cancel(now >= tac.Until ? "expired" : "lost");
@@ -368,6 +376,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             }
             if (here == tac.Goal)
             {
+                // Stay assigned while covering the reported room, including when already in position.
+                if (tac.Watch != null) return GuardAction.Hold;
                 checkedRooms++;
                 Cancel("checked");
                 return tac.Directive == 0 ? GuardAction.Hold : GuardAction.Search;

@@ -102,6 +102,7 @@ Hook.Add("M870Reload", "PrecisionReloadHandler", function(effect, deltaTime, ite
         Timer.Wait(function()
             -- 解锁开火同时枪械归位
             Timer.Wait(function()
+                if not item or item.Removed then return end
                 item.Condition = 200
                 local property = item.SerializableProperties[Identifier("Condition")]
                 Networking.CreateEntityEvent(item, Item.ChangePropertyEventData(property, item))
@@ -193,6 +194,7 @@ Hook.Add("M4_super90Reload", "PrecisionReloadHandler", function(effect, deltaTim
         Timer.Wait(function()
             -- 解锁开火同时枪械归位
             Timer.Wait(function()
+                if not item or item.Removed then return end
                 item.Condition = 200
                 local property = item.SerializableProperties[Identifier("Condition")]
                 Networking.CreateEntityEvent(item, Item.ChangePropertyEventData(property, item))
@@ -284,6 +286,7 @@ Hook.Add("M590Reload", "PrecisionReloadHandler", function(effect, deltaTime, ite
         Timer.Wait(function()
             -- 解锁开火同时枪械归位
             Timer.Wait(function()
+                if not item or item.Removed then return end
                 item.Condition = 200
                 local property = item.SerializableProperties[Identifier("Condition")]
                 Networking.CreateEntityEvent(item, Item.ChangePropertyEventData(property, item))
@@ -375,6 +378,7 @@ Hook.Add("M1887Reload", "PrecisionReloadHandler", function(effect, deltaTime, it
         Timer.Wait(function()
             -- 解锁开火同时枪械归位
             Timer.Wait(function()
+                if not item or item.Removed then return end
                 item.Condition = 200
                 local property = item.SerializableProperties[Identifier("Condition")]
                 Networking.CreateEntityEvent(item, Item.ChangePropertyEventData(property, item))
@@ -466,6 +470,7 @@ Hook.Add("supernovaReload", "PrecisionReloadHandler", function(effect, deltaTime
         Timer.Wait(function()
             -- 解锁开火同时枪械归位
             Timer.Wait(function()
+                if not item or item.Removed then return end
                 item.Condition = 200
                 local property = item.SerializableProperties[Identifier("Condition")]
                 Networking.CreateEntityEvent(item, Item.ChangePropertyEventData(property, item))
@@ -495,6 +500,7 @@ DDAControlHub.RegisterControl(function(instance, ptable)
                 state.executed = true
                 Timer.Wait(function()
                     Timer.Wait(function()
+                        if not state.item or state.item.Removed then return end
                         -- if Game.IsMultiplayer then
                         --     local message = Networking.Start("IsShootable")
                         --     message.WriteString(state.item.ID)

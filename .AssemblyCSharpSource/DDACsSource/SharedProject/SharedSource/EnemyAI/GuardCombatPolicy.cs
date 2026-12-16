@@ -1,5 +1,7 @@
 namespace DDA.EnemyAI;
 
+internal enum GuardTacticalRole { Assault, Sniper, Heavy, Grenadier, Medic }
+
 // Pure CQB combat micro-tactics rules shared between the game runtime and unit tests.
 internal static class GuardCombatPolicy
 {
@@ -10,6 +12,56 @@ internal static class GuardCombatPolicy
     internal const float GrenadeObstacleClearDist = 220f;
     internal const float LowHealthRatio = 0.45f;
     internal const float HeavyBleedThreshold = 25f;
+
+    internal static bool OrdinaryGarrison(string id) => !id.EndsWith("_elite", StringComparison.Ordinal) &&
+        !id.EndsWith("_leader", StringComparison.Ordinal) && !id.Contains("_leader_", StringComparison.Ordinal);
+
+    internal static GuardTacticalRole Role(string id, bool scopedRifle)
+    {
+        if (id.Contains("sniper", StringComparison.Ordinal) || scopedRifle) return GuardTacticalRole.Sniper;
+        if (id.Contains("grenadier", StringComparison.Ordinal) || id.Contains("blaster", StringComparison.Ordinal) ||
+            id.Contains("_gl_", StringComparison.Ordinal) || id.EndsWith("_gl", StringComparison.Ordinal))
+            return GuardTacticalRole.Grenadier;
+        if (id.Contains("juggernaut", StringComparison.Ordinal) || id.Contains("machinegun", StringComparison.Ordinal) ||
+            id.Contains("heavy", StringComparison.Ordinal) || id.Contains("dreadnaught", StringComparison.Ordinal))
+            return GuardTacticalRole.Heavy;
+        if (id.Contains("commissar", StringComparison.Ordinal) || id == "deep_medicaldoctor_enemy")
+            return GuardTacticalRole.Medic;
+        return GuardTacticalRole.Assault;
+    }
+
+    internal static bool Overwatch(int hops, int width) => hops is 1 or 2 && width >= 550;
+
+    internal static bool Suppress(int tier, bool visible, CueKind cue, double lossAge, double burstAge,
+        int rounds, int capacity, bool clear) => tier >= 6 && !visible && cue == CueKind.LastSeen &&
+        lossAge is >= 0 and < 1.2 && burstAge < 0.6 && capacity > 0 && rounds > capacity * 0.3f && clear;
+
+    // Keep 2-man fire concentration against normal firearms; spread on 3+ clumping or 2+ facing shotgun/AoE threats.
+    internal static float SpacingOffset(int tier, float x, float other, int dir, bool later, bool stacked,
+        float left, float right, int crowd = 2, bool areaThreat = false)
+    {
+        if (crowd < 2 && !(crowd >= 1 && areaThreat)) return 0;
+        float behind = (other - x) * dir;
+        if (tier < 6 || stacked || behind < 0 || behind >= 70 || behind == 0 && !later) return 0;
+        float room = dir > 0 ? x - left : right - x;
+        return room >= 100 ? -dir * MathF.Min(room, 140) : 0;
+    }
+
+    internal static bool GrenadeReady(double now, double last) => now - last >= 4;
+    internal static bool Confirmed(CueKind cue, double age, bool visualReport = true) =>
+        age < 4 && (cue is CueKind.LastSeen or CueKind.Gunshot || cue == CueKind.Report && visualReport);
+    internal static bool ClearRoom(int tier, float doorDistance, bool open, bool confirmed, bool clear, bool ready) =>
+        tier >= 8 && doorDistance < 220 && open && confirmed && clear && ready;
+    internal static bool WaitForEntry(int tier, float doorDistance, bool partnerApproaching, bool partnerReady,
+        double elapsed, bool interrupted) => tier >= 8 && doorDistance < 180 && partnerApproaching &&
+        !partnerReady && elapsed < 1.5 && !interrupted;
+    internal static bool ShouldHeal(int tier, double now, double next, bool visible, float health, float bleeding) =>
+        tier >= 6 && !visible && now >= next && (health < .65f || bleeding >= 15);
+    internal static bool CanScavenge(bool visible, bool armed, bool safe, double now, double next) =>
+        !visible && !armed && safe && now >= next;
+    internal static bool LootExpired(double now, double since) => now - since >= 6;
+    internal static bool CanTake(bool ground, bool deadOwner, bool loadedGun, bool matchingAmmo) =>
+        (ground || deadOwner) && (loadedGun || matchingAmmo);
 
     internal static float AdjustGrenadePriority(float basePriority, float dist, bool isSmoke,
         bool allyNearTarget, bool closeObstacle, bool differentRoom, bool clustered)

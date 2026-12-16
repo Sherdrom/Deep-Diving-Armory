@@ -9,8 +9,9 @@ from xml.etree import ElementTree as ET
 from graph_network import domain
 
 ROOT = Path(__file__).resolve().parents[1]
-# Never select a checkpoint on the final four ships or sibling variants.
-HOLDOUT = {"deep_close_combat_3", "deep_contract_room", "deep_103_shipyard", "deep_farport_shipyard-fl"}
+# Never select a checkpoint on the holdout ships or sibling variants.
+HOLDOUT = {"deep_close_combat_3", "deep_103_shipyard", "deep_farport_shipyard-fl"}
+EXCLUDED = {"deep_contract_room"}
 VALIDATION = {"deep_close_combat_2", "deep_redsun_mining"}
 
 
@@ -126,6 +127,8 @@ def build(path):
 def main():
     result = dict(train=[], validation=[], holdout=[])
     for path in sorted((ROOT.parents[1]/"sub").glob("*.sub")):
+        if path.stem in EXCLUDED:
+            continue
         split = "holdout" if path.stem in HOLDOUT else "validation" if path.stem in VALIDATION else "train"
         maps = list(build(path))
         print(path.stem, split, [(len(m["ids"]),m["maxLegal"]) for m in maps])

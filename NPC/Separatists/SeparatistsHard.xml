@@ -6,6 +6,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="deep_6b23" equip="true">
 					<Item identifier="deep_plate_metal_6" />
@@ -30,6 +31,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="deep_6b23" equip="true">
 					<Item identifier="deep_plate_metal_6" />
@@ -56,6 +58,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="thor" equip="true">
 					<Item identifier="deep_plate_metal_5" />
@@ -80,6 +83,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="thor" equip="true">
 					<Item identifier="deep_plate_metal_5" />
@@ -107,6 +111,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="deep_defender" equip="true">
 					<Item identifier="deep_plate_metal_7" />
@@ -131,6 +136,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="deep_defender" equip="true">
 					<Item identifier="deep_plate_metal_7" />
@@ -158,6 +164,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="deep_bagariy" equip="true">
 					<Item identifier="deep_plate_metal_7" />
@@ -167,13 +174,13 @@
 				</Item>
 				<Item identifier="deep_bb102" equip="true" />
 				<Item identifier="deep_AK12">
-					<Item identifier="deep_556x45_virtual_30_stanag" amount="1" />
+					<Item identifier="deep_545x39_virtual_30_6l23" amount="1" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_M1911">
 					<Item identifier="deep_45acp_virtual_7_m1911" />
 				</Item>
-				<Item identifier="deep_556x45_virtual_30_stanag" amount="6" />
+				<Item identifier="deep_545x39_virtual_30_6l23" amount="6" />
 				<Item identifier="deep_medical_kit_small" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" />
 				<Item identifier="deep_knife" equip="false" />
@@ -353,6 +360,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="deep_medical_kit_small" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="deep_6b23" equip="true">
@@ -371,6 +379,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="deep_hpc" equip="true">
 					<Item identifier="deep_plate_ceramic_6" />
@@ -395,6 +404,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="deep_hpc" equip="true">
 					<Item identifier="deep_plate_ceramic_6" />
@@ -420,6 +430,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="deep_hpc" equip="true">
 					<Item identifier="deep_plate_ceramic_6" />
@@ -447,6 +458,7 @@
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tac_mask" equip="true" />
+				<Item identifier="gssh01_headset" equip="true" />
 				<Item identifier="green_combat_suit" equip="true" />
 				<Item identifier="thor" equip="true">
 					<Item identifier="deep_plate_ceramic_6" />

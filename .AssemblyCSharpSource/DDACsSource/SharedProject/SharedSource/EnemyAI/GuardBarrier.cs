@@ -18,8 +18,8 @@ internal readonly record struct GuardBarrier(MapEntity Entity, int Section, Vect
     internal static bool Trace(Character actor, Vector2 point, out GuardBarrier barrier, MapEntity? ignore = null)
     {
         var eye = actor.AnimController.GetLimb(LimbType.Head) ?? actor.AnimController.MainLimb;
-        var body = Submarine.CheckVisibility(eye.SimPosition,eye.SimPosition + ConvertUnits.ToSimUnits(point - eye.WorldPosition),
-            blocksVisibilityPredicate: ignore == null ? null : f => f.Body.UserData != ignore && f.UserData != ignore);
+        var end = eye.SimPosition + ConvertUnits.ToSimUnits(point - eye.WorldPosition);
+        var body = ignore == null ? Submarine.CheckVisibility(eye.SimPosition,end) : TraceIgnoring(eye.SimPosition,end,ignore);
         barrier = default;
         if (body == null) return false;
         if (body.UserData is MapEntity entity && entity.Submarine == actor.Submarine)
@@ -30,6 +30,9 @@ internal readonly record struct GuardBarrier(MapEntity Entity, int Section, Vect
         }
         return true;
     }
+
+    private static FarseerPhysics.Dynamics.Body? TraceIgnoring(Vector2 from, Vector2 to, MapEntity ignore) =>
+        Submarine.CheckVisibility(from,to,blocksVisibilityPredicate: f => f.Body.UserData != ignore && f.UserData != ignore);
 
     internal bool Interior(Character actor)
     {

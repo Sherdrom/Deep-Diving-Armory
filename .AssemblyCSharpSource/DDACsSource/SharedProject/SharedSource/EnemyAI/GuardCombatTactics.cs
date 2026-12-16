@@ -8,6 +8,8 @@ internal static class GuardCombatTactics
 {
     private static readonly Identifier HandGrenadeTag = "handgrenade".ToIdentifier();
     private static readonly Identifier GrenadeTag = "grenade".ToIdentifier();
+    private static readonly Identifier ShotgunTag = "deep_shotgun".ToIdentifier();
+    private static readonly Identifier Zoom6 = "zoom6x".ToIdentifier(), Zoom8 = "zoom8x".ToIdentifier();
     private static readonly Identifier SmokeId = "deep_m18".ToIdentifier();
     private static readonly Identifier SmokeWeaponId = "deep_m18_weapon".ToIdentifier();
 
@@ -32,22 +34,57 @@ internal static class GuardCombatTactics
 
     internal static bool IsLethalGrenade(Item? item) => IsGrenadeWeapon(item) && !IsSmokeGrenade(item);
 
-    internal static bool HasLoadedRound(Item gun)
+    internal static bool IsAreaThreat(Character? enemy)
     {
-        if (gun.Removed || gun.Condition <= 0) return false;
+        if (enemy?.Inventory is not { } inv) return false;
+        return IsAreaWeapon(inv.GetItemInLimbSlot(InvSlotType.RightHand)) ||
+               IsAreaWeapon(inv.GetItemInLimbSlot(InvSlotType.LeftHand));
+    }
+
+    private static bool IsAreaWeapon(Item? item)
+    {
+        if (item == null || item.Removed) return false;
+        if (IsLethalGrenade(item) || item.HasTag(ShotgunTag) || item.Prefab.Subcategory == "shotgun") return true;
+        string id = item.Prefab.Identifier.Value;
+        return id.Contains("shotgun", StringComparison.OrdinalIgnoreCase) ||
+               id.Contains("m79", StringComparison.OrdinalIgnoreCase) ||
+               id.Contains("launcher", StringComparison.OrdinalIgnoreCase) ||
+               id.Contains("flamer", StringComparison.OrdinalIgnoreCase) ||
+               id.Contains("rpg", StringComparison.OrdinalIgnoreCase) ||
+               id.Contains("m32", StringComparison.OrdinalIgnoreCase) && !id.Contains("headset", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // VCE's ordinary magazine lookup uses an iterator. Read the active slot directly on the hot path.
+    private static readonly AccessTools.FieldRef<SwitchableRangedWeapon,List<int>>? activeSlots =
+        AccessTools.Field(typeof(SwitchableRangedWeapon),"switchableSlots")?.FieldType == typeof(List<int>)
+            ? AccessTools.FieldRefAccess<SwitchableRangedWeapon,List<int>>("switchableSlots") : null;
+
+    internal static bool HasLoadedRound(Item gun) => LoadedRound(gun) != null;
+
+    private static Projectile? LoadedRound(Item gun)
+    {
+        if (gun.Removed || gun.Condition <= 0) return null;
         var weapon = gun.GetComponent<RangedWeapon>();
-        if (weapon == null) return false;
+        if (weapon == null) return null;
         Projectile? round;
         if (weapon is BackpackFedWeapon pack)
         {
             Item? container = null;
             round = pack.FindProjectile(ref container);
         }
+        else if (weapon is SwitchableRangedWeapon sw && activeSlots != null && activeSlots(sw) is { Count: > 0 } slots)
+        {
+            int index = (uint)sw.CurrentSelected < slots.Count ? slots[sw.CurrentSelected] : 0;
+            var chamber = gun.OwnInventory?.GetItemAt(index);
+            if (chamber == null || sw.checkMagCondition && chamber.Condition <= 0) return null;
+            round = chamber.GetComponent<Projectile>();
+            if (round == null && chamber.OwnInventory is { } mag)
+                for (int i = 0; i < mag.Capacity && round == null; i++)
+                    round = mag.GetItemAt(i)?.GetComponent<Projectile>();
+        }
         else round = weapon is SwitchableRangedWeapon switchable ? switchable.FindProjectile() : weapon.FindProjectile();
-        if (round == null || round.Item.Condition <= 0) return false;
-        if (round.Item.ParentInventory is ItemInventory { Container: VirtualizedMagazine mag })
-            return mag.LoadedCount > 0;
-        return true;
+        if (round == null || round.Item.Condition <= 0) return null;
+        return round.Item.ParentInventory is ItemInventory { Container: VirtualizedMagazine { LoadedCount: 0 } } ? null : round;
     }
 
     internal static bool HasOtherLoadedFirearm(Character guard, Item? exclude)
@@ -145,7 +182,7 @@ internal static class GuardCombatTactics
         return Vector2.DistanceSquared(guard.WorldPosition, hit.Point) < clear2;
     }
 
-    internal static bool ShouldCrouchDoubleStack(Character guard, Character enemy)
+    internal static bool ShouldCrouchDoubleStack(Character guard, Character enemy, Func<Character,bool> engaging)
     {
         if (guard.CurrentHull is not { } hull) return false;
         if (guard.AnimController is not HumanoidAnimController { OnGround: true, InWater: false, IsClimbing: false }) return false;
@@ -157,7 +194,7 @@ internal static class GuardCombatTactics
             var ally = list[i];
             if (ally == guard || ally == enemy || ally.Removed || ally.IsDead || ally.IsIncapacitated ||
                 !ally.IsHuman || ally.CurrentHull != hull || !GuardSystem.SameSquad(guard, ally)) continue;
-            if (!GuardSystem.IsGuardEngaging(ally)) continue;
+            if (!engaging(ally)) continue;
             Vector2 aPos = ally.WorldPosition;
             if (GuardCombatPolicy.ShouldCrouchForDoubleStack(gPos.X, gPos.Y, enemyX, aPos.X, aPos.Y))
                 return true;
@@ -217,5 +254,250 @@ internal static class GuardCombatTactics
             return true;
         }
         return false;
+    }
+    internal static Item? Hand(Character actor, int hand) =>
+        actor.Inventory.GetItemInLimbSlot(hand == 0 ? InvSlotType.RightHand : InvSlotType.LeftHand);
+
+    internal static GuardTacticalRole Role(Character actor)
+    {
+        for (int h = 0; h < 2; h++)
+        {
+            if (Hand(actor,h) is not { Condition: > 0, OwnInventory: { } slots } gun ||
+                gun.GetComponent<RangedWeapon>() == null) continue;
+            for (int i = 0; i < slots.Capacity; i++)
+                if (slots.GetItemAt(i) is { Condition: > 0 } sight &&
+                    (sight.HasTag(Zoom6) || sight.HasTag(Zoom8))) return GuardTacticalRole.Sniper;
+        }
+        return GuardCombatPolicy.Role(actor.HumanPrefab.Identifier.Value, false);
+    }
+
+    internal static Door? Entry(Hull from, Hull target)
+    {
+        foreach (var gap in from.ConnectedGaps)
+        {
+            if (gap.Removed || !gap.IsRoomToRoom || gap.ConnectedDoor is not { IsHorizontal: false } door ||
+                door.Item.Removed) continue;
+            foreach (var link in gap.linkedTo)
+                if (link == target) return door;
+        }
+        return null;
+    }
+
+    internal static bool ClearLine(Character actor, Vector2 point, Hull room, bool clearRoom)
+    {
+        if (actor.CurrentHull is not { } here || actor.Submarine != room.Submarine ||
+            here != room && Entry(here,room) == null ||
+            GuardBarrier.Trace(actor,point,out _)) return false;
+        foreach (var other in Character.CharacterList)
+        {
+            if (other == actor || other.Removed || other.IsDead || other.TeamID != actor.TeamID) continue;
+            if (clearRoom && (other.CurrentHull == room || Vector2.DistanceSquared(other.WorldPosition,point) <
+                GuardCombatPolicy.GrenadeAllyClearDist * GuardCombatPolicy.GrenadeAllyClearDist)) return false;
+            if (GuardHeatContacts.NearLine(other.WorldPosition,actor.WorldPosition,point,75)) return false;
+        }
+        return true;
+    }
+
+    internal static bool Aligned(Character actor, Item gun, Vector2 point, float dt)
+    {
+        actor.AnimController.TargetDir = point.X >= actor.WorldPosition.X ? Direction.Right : Direction.Left;
+        actor.CursorPosition = point - actor.Submarine.Position;
+        actor.SetInput(InputType.Aim,false,true);
+        gun.SecondaryUse(dt,actor);
+        var line = point - gun.WorldPosition;
+        return gun.body != null && line.LengthSquared() > 1 &&
+            Vector2.Dot(VectorExtensions.Forward(gun.body.TransformedRotation),line) > .97f * line.Length();
+    }
+
+    internal static int Ammunition(Item gun, out int capacity)
+    {
+        capacity = 0;
+        if (IsGrenadeWeapon(gun) || LoadedRound(gun)?.Item.ParentInventory is not ItemInventory slot) return 0;
+        if (slot.Container is VirtualizedMagazine mag)
+        {
+            capacity = mag.MaxSize;
+            return mag.LoadedCount;
+        }
+        int count = 0;
+        for (int i = 0; i < slot.Container.MainContainerCapacity; i++)
+        {
+            capacity += slot.Container.GetMaxStackSize(i);
+            if (slot.GetItemsAt(i) is not IReadOnlyList<Item> stack) continue;
+            for (int j = 0; j < stack.Count; j++)
+                if (stack[j].Condition > 0 && stack[j].GetComponent<Projectile>() != null) count++;
+        }
+        return count;
+    }
+
+    private static readonly InvSlotType[] handSlots = [InvSlotType.RightHand, InvSlotType.LeftHand];
+    internal static Item? EquipGrenade(Character actor)
+    {
+        var inv = actor.Inventory;
+        Item? selected = null;
+        for (int i = 0; i < inv.Capacity; i++)
+        {
+            var item = inv.GetItemAt(i);
+            if (!IsLethalGrenade(item) || item == null || !HasLoadedRound(item)) continue;
+            selected = item;
+            if (item.Prefab.Identifier == "deep_stun_grenade_weapon") break;
+        }
+        if (selected == null || selected == Hand(actor,0) || selected == Hand(actor,1)) return selected;
+        if (inv.TryPutItem(selected,actor,handSlots)) return selected;
+        if (Hand(actor,0) is { } held && inv.TryPutItem(held,actor,CharacterInventory.AnySlot) &&
+            inv.TryPutItem(selected,actor,handSlots)) return selected;
+        return null;
+    }
+
+    private static readonly Identifier[] treatable = ["bleeding".ToIdentifier(), "deep_gunwound".ToIdentifier(),
+        "damage".ToIdentifier(), "burn".ToIdentifier()];
+    internal static bool Heal(Character actor)
+    {
+        Item? best = null;
+        Limb? target = null;
+        float score = 0;
+        foreach (var type in treatable)
+        {
+            float strength = 0;
+            Limb? worst = null;
+            foreach (var limb in actor.AnimController.Limbs)
+            {
+                if (limb.IsSevered) continue;
+                float value = actor.CharacterHealth.GetAfflictionStrength(type,limb,false);
+                if (value <= strength) continue;
+                strength = value;
+                worst = limb;
+            }
+            if (worst == null) continue;
+            FindTreatment(actor,actor.Inventory,type,strength,worst,0,ref best,ref target,ref score);
+        }
+        if (best == null || target == null) return false;
+        best.ApplyTreatment(actor,actor,target);
+        return true;
+    }
+
+    private static void FindTreatment(Character actor, Inventory inv, Identifier type, float strength, Limb limb,
+        int depth, ref Item? best, ref Limb? target, ref float score)
+    {
+        for (int i = 0; i < inv.Capacity; i++)
+        {
+            if (inv.GetItemAt(i) is not { Removed: false, Condition: > 0, NonInteractable: false } item) continue;
+            if (depth < 2 && item.OwnInventory is { } nested && item.GetComponent<RangedWeapon>() == null)
+                FindTreatment(actor,nested,type,strength,limb,depth+1,ref best,ref target,ref score);
+            if (!item.UseInHealthInterface || item.Prefab.RequireAmputableLimb ||
+                actor.AnimController.FunctionalHandCount < item.Prefab.UseInHealthInterfaceMinHandsRequired) continue;
+            float suitability = item.Prefab.GetTreatmentSuitability(type) * strength;
+            if (suitability <= score) continue;
+            best = item;
+            target = limb;
+            score = suitability;
+        }
+    }
+
+    private static bool LiveAmmo(Item item)
+    {
+        if (item.Condition <= 0 || item.Removed) return false;
+        if (item.GetComponent<Projectile>() != null) return true;
+        if (item.OwnInventory is not { } inv || item.GetComponent<RangedWeapon>() != null) return false;
+        if (inv.Container is VirtualizedMagazine mag) return mag.LoadedCount > 0;
+        for (int i = 0; i < inv.Container.MainContainerCapacity; i++)
+            if (inv.GetItemAt(i) is { Condition: > 0 } round && round.GetComponent<Projectile>() != null) return true;
+        return false;
+    }
+
+    // A full magazine well still accepts a compatible spare after the empty magazine is ejected.
+    private static bool Fits(Item gun, Item ammo)
+    {
+        var rules = gun.OwnInventory?.Container.ContainableItems;
+        if (rules == null) return false;
+        for (int i = 0; i < rules.Count; i++)
+            if (rules[i].MatchesItem(ammo)) return true;
+        return false;
+    }
+
+    private static bool HasSpare(Inventory inv, Item gun, int depth)
+    {
+        for (int i = 0; i < inv.Capacity; i++)
+        {
+            if (inv.GetItemsAt(i) is not IReadOnlyList<Item> stack) continue;
+            for (int j = 0; j < stack.Count; j++)
+            {
+                Item item = stack[j];
+                if (item == gun || item.Removed || item.GetComponent<RangedWeapon>() != null) continue;
+                if (!item.NonInteractable && LiveAmmo(item) && Fits(gun,item)) return true;
+                if (depth < 3 && item.OwnInventory is { } bag && bag.Container is not VirtualizedMagazine &&
+                    HasSpare(bag,gun,depth+1)) return true;
+            }
+        }
+        return false;
+    }
+
+    internal static bool Armed(Character actor, Inventory inv, ref Item? primary, int depth = 0)
+    {
+        for (int i = 0; i < inv.Capacity; i++)
+        {
+            if (inv.GetItemsAt(i) is not IReadOnlyList<Item> stack) continue;
+            for (int j = 0; j < stack.Count; j++)
+            {
+                var item = stack[j];
+                if (item.Removed || item.Condition <= 0 || IsGrenadeWeapon(item)) continue;
+                if (item.GetComponent<RangedWeapon>() != null)
+                {
+                    if (HasLoadedRound(item) || HasSpare(actor.Inventory,item,0)) return true;
+                    if (primary == null || Hand(actor,0) == item) primary = item;
+                }
+                else if (depth < 3 && item.OwnInventory is { } bag && bag.Container is not VirtualizedMagazine &&
+                    Armed(actor,bag,ref primary,depth+1)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool SafeLootRoom(Character actor, Hull here, Hull room)
+    {
+        if (room.Removed || room.Submarine != here.Submarine || room.FireCount > 0 ||
+            room.LethalPressure > 0 || room.WaterPercentage > 50) return false;
+        if (room == here) return true;
+        foreach (var gap in here.ConnectedGaps)
+        {
+            if (gap.Removed || !gap.IsRoomToRoom || gap.ConnectedDoor is { IsOpen: false, IsBroken: false } door &&
+                actor.AIController.SteeringManager is IndoorsSteeringManager indoors && !indoors.CanAccessDoor(door)) continue;
+            foreach (var link in gap.linkedTo)
+                if (link == room) return true;
+        }
+        return false;
+    }
+
+    internal static bool LootPosition(Character actor, Hull here, Item item, Hull? danger, out Vector2 pos)
+    {
+        var owner = item.ParentInventory?.Owner as Character;
+        pos = owner?.WorldPosition ?? item.WorldPosition;
+        var room = owner?.CurrentHull ?? item.CurrentHull;
+        return (item.ParentInventory == null || owner is { IsDead: true, Removed: false, Enabled: true }) &&
+            !item.Removed && item.Condition > 0 && !item.NonInteractable && room != null && room != danger &&
+            SafeLootRoom(actor,here,room);
+    }
+
+    internal static bool UsefulLoot(Item item, Item? primary)
+    {
+        bool gun = item.GetComponent<RangedWeapon>() != null;
+        return GuardCombatPolicy.CanTake(item.ParentInventory == null,item.ParentInventory?.Owner is Character { IsDead: true },
+            gun && HasLoadedRound(item),!gun && primary != null && LiveAmmo(item) && Fits(primary,item));
+    }
+
+    internal static Item? FindLoot(Character actor, Hull here, Item? primary, Hull? danger)
+    {
+        Item? best = null;
+        float closest = float.MaxValue;
+        foreach (var item in Item.ItemList)
+        {
+            if (item.ParentInventory != null && item.ParentInventory.Owner is not Character { IsDead: true }) continue;
+            if (item.Removed || item.Condition <= 0 || IsGrenadeWeapon(item) ||
+                !LootPosition(actor,here,item,danger,out var pos)) continue;
+            float distance = Vector2.DistanceSquared(actor.WorldPosition,pos);
+            if (distance >= closest || !UsefulLoot(item,primary)) continue;
+            best = item;
+            closest = distance;
+        }
+        return best;
     }
 }

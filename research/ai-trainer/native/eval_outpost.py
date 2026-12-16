@@ -1,4 +1,4 @@
-"""Paired native A/B benchmark for Wave 1 Outpost Squad (1 Elite + 2 Ordinary vs Attacker) using production DLL."""
+"""Paired native A/B benchmark for Wave 1 N6–N7 Outpost Squad (1 Elite + 2 Ordinary vs Attacker) using production DLL."""
 import argparse
 from collections import Counter, defaultdict
 import json
@@ -15,7 +15,10 @@ from xml.etree import ElementTree as ET
 from stage import DLL, GAME, HERE, MOD, PLAYER, SETTINGS, check, clone, sha
 from evaluate import OPENINGS, SEEDS, stop
 
-OUTPOST_MAPS = ('deep_close_combat_4', 'deep_close_combat_3', 'deep_meet_on_the_battleground', 'deep_contract_room')
+TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'doubleStack', 'doorCloses', 'hitTurns',
+           'buddyDown', 'sensoryEvades', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeStaggers',
+           'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges')
+OUTPOST_MAPS = ('deep_close_combat_4', 'deep_close_combat_3', 'deep_meet_on_the_battleground')
 
 
 def compile_outpost_probe(tmp):
@@ -156,6 +159,7 @@ def summarize(rows):
         outcomes=dict(Counter(r['outcome'] for r in rows)),
         inferences=nsum('inferences'), safetyYield=nsum('sameFrameSafetyYield'),
         blockedReplans=nsum('blockedReplans'), ordReports=nsum('ordReports'),
+        **{key: sum(int(r['neural'][key]) for r in rows) for key in TACTICS},
         cmdHold=nsum('cmdHold'), cmdPush=nsum('cmdPush'), cmdConverge=nsum('cmdConverge'),
     )
 
@@ -165,7 +169,7 @@ def main():
     p.add_argument('--maps', nargs='+', default=list(OUTPOST_MAPS))
     p.add_argument('--seeds', nargs='+', type=int, default=[27255, 27256, 27257, 27258, 27259, 27260])
     p.add_argument('--workers', type=int, default=4)
-    p.add_argument('--out', type=Path, default=HERE.parent / 'runs/native_outpost_ab.json')
+    p.add_argument('--out', type=Path, default=HERE.parent / 'runs/native_outpost_n67_ab.json')
     args = p.parse_args()
     dll = MOD / DLL
     check(dll.is_file(), 'missing production Server DLL')
@@ -176,7 +180,7 @@ def main():
             home, target = choices[(seed - SEEDS[0]) % len(choices)]
             side = random.Random(seed).choice([-1, 1])
             for arm in ('neural', 'rule'):
-                jobs.append(dict(map=name, seed=seed, home=home, target=target, side=side, arm=arm))
+                jobs.append(dict(map=name, seed=seed, home=home, target=target, side=side, mixed=seed % 2 == 0, arm=arm))
     start = time.monotonic()
     with tempfile.TemporaryDirectory(dir='/tmp', prefix='dda-outpost-') as folder:
         tmp = Path(folder).resolve()
@@ -190,6 +194,14 @@ def main():
         grouped[r['job']['arm'], r['job']['map']].append(r)
         grouped[r['job']['arm'], 'total'].append(r)
     summary = {arm: {m: summarize(grouped[arm, m]) for m in [*args.maps, 'total']} for arm in ('neural', 'rule')}
+    for r in rows:
+        nf = r['neural']
+        check(nf['mode'] == ('on' if r['job']['arm'] == 'neural' else 'off'), 'unexpected neural mode')
+        check(nf['sector'] == 'loaded+cmd', 'missing sector or command model')
+    neural = summary['neural']['total']
+    check(neural['inferences'] > 0, 'no N6-N7 inference')
+    check(neural['cmdHold'] + neural['cmdPush'] + neural['cmdConverge'] > 0, 'no squad orders')
+    check(summary['rule']['total']['inferences'] == 0, 'rule inference leakage')
     result = dict(engine=version, dll=sha(dll), maps=args.maps, seeds=args.seeds, games=len(rows),
                   wall=elapsed, gamesPerHour=3600 * len(rows) / elapsed, summary=summary, rows=rows)
     args.out.parent.mkdir(exist_ok=True)
@@ -197,7 +209,10 @@ def main():
     print('\n=== OUTPOST SQUAD NATIVE A/B SUMMARY ===')
     for arm in ('neural', 'rule'):
         t = summary[arm]['total']
-        print(f"{arm:8s} | wins={t['wins']:2d}/{t['games']} ({t['winRate']*100:5.1f}%) | repel={t['meanRepelSeconds']:.1f}s | surv={t['meanSurvivors']:.2f}/3 | eliteAway={t['eliteAwayRate']*100:4.1f}% | ordAway={t['ordAwayRate']*100:4.1f}% | sameR={t['sameRoomRate']*100:4.1f}% | ordRep={t['ordReports']} | cmd=({t['cmdHold']},{t['cmdPush']},{t['cmdConverge']}) | safetyYield={t['safetyYield']}")
+        repel = f"{t['meanRepelSeconds']:.1f}s" if t['wins'] else "n/a"
+        print(f"{arm:8s} | wins={t['wins']:2d}/{t['games']} ({t['winRate']*100:5.1f}%) | repel={repel} | surv={t['meanSurvivors']:.2f}/3 | eliteAway={t['eliteAwayRate']*100:4.1f}% | ordAway={t['ordAwayRate']*100:4.1f}% | sameR={t['sameRoomRate']*100:4.1f}% | ordRep={t['ordReports']} | cmd=({t['cmdHold']},{t['cmdPush']},{t['cmdConverge']}) | safetyYield={t['safetyYield']}")
+        print('  ', ' '.join(f'{k}={t[k]}' for k in ('inferences', *TACTICS)))
+    print('Known contract map missing prefab ammoreload_machine:', sum(r['missingItem'] for r in rows))
     for m in args.maps:
         print(f"  [{m}]")
         for arm in ('neural', 'rule'):

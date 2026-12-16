@@ -20,7 +20,7 @@ internal static class GuardSystem
     private static bool? combatOverride;
     private static bool MissionCombat => GameMain.GameSession?.Campaign != null || GameMain.GameSession?.GameMode?.Preset == GameModePreset.Mission;
     internal static bool RegisterCombat(GuardController guard) => combatOverride ??
-        (MissionCombat && guard.Policy.Tier >= 8 && guard.Station?.MissionCombat == true);
+        (MissionCombat && guard.Policy.Tier >= 6 && guard.Station?.MissionCombat == true);
     private static bool recordNext;
     private static GuardRecording? recording;
     private static GameSession? session;
@@ -28,7 +28,8 @@ internal static class GuardSystem
     internal struct NeuralCounters
     {
         internal long Inferences, SafetySkips, SameFrameSafetyYield, BlockedReplans, ReachedRoom, ReachedPoint;
-        internal long OrdReports, CmdHold, CmdPush, CmdConverge, GrenadeFlees, SidearmSwaps, CoverDucks;
+        internal long OrdReports, OrdDelivered, CmdHold, CmdPush, CmdConverge, GrenadeFlees, SidearmSwaps, CoverDucks;
+        internal long SniperOverwatch, SuppressShots, AntiStacks, GrenadeStaggers, FlashBreaches, SyncBreaches, SelfHeals, Scavenges;
         internal long DoubleStackCrouches, DoorCloses, HitTurns, BuddyDownAlerts, SensoryEvades;
     }
     internal static NeuralCounters Neural;
@@ -36,6 +37,7 @@ internal static class GuardSystem
     private static readonly List<Item> activeGrenades = new();
     private static readonly HashSet<ushort> reportedDown = new();
     private static readonly Dictionary<Door, double> doorOpenedAt = new();
+    private static readonly Dictionary<(CharacterTeamType, Hull), double> grenades = new(64);
     private static double nextGrenadeScan;
     internal static bool NeuralEnabled { get; private set; } = true;
     internal static bool Authority => GameMain.NetworkMember is not { IsClient: true };
@@ -67,6 +69,7 @@ internal static class GuardSystem
         activeGrenades.Clear();
         reportedDown.Clear();
         doorOpenedAt.Clear();
+        grenades.Clear();
         nextGrenadeScan = 0;
         session = null;
         nextPrune = 0;
@@ -119,10 +122,10 @@ internal static class GuardSystem
                     }
                     if (role != StationRole.Ordinary)
                     {
-                        controller.Duty = new(c, hunter, missionTable, controller.Policy.Tier >= 8 ? missionPatrol : PatrolStyle.Original,
-                            controller.Policy.Tier >= 8 ? missionHandoff : null);
-                        if (MissionCombat && controller.Policy.Tier >= 8) controller.EnableBreach(true);
+                        controller.Duty = new(c, hunter, missionTable, controller.Policy.Tier >= 6 ? missionPatrol : PatrolStyle.Original,
+                            controller.Policy.Tier >= 6 ? missionHandoff : null);
                     }
+                    if (MissionCombat && controller.Policy.Tier >= 6) controller.EnableBreach(true);
                 }
             }
             GuardSenses.PruneSmoke();
@@ -170,12 +173,8 @@ internal static class GuardSystem
     internal static bool HunterPrefab(Character c) => c.HumanPrefab.Identifier.Value.EndsWith("_hunter_elite", StringComparison.Ordinal) ||
         (c.HumanPrefab.NpcSetIdentifier == "deep_pigcat_team" && c.HumanPrefab.Identifier.Value.EndsWith("_hunter", StringComparison.Ordinal));
     private static bool? MissionDuty(Character c) => HunterPrefab(c) ? true :
-        Tier(c) >= 8 && SpawnMission(c)?.StartsWith("deep_destory_", StringComparison.Ordinal) == true ? false : null;
-    private static bool OrdinaryGarrison(Character c)
-    {
-        string id = c.HumanPrefab.Identifier.Value;
-        return !id.EndsWith("_elite", StringComparison.Ordinal) && !id.EndsWith("_leader", StringComparison.Ordinal);
-    }
+        Tier(c) >= 6 && SpawnMission(c)?.StartsWith("deep_destory_", StringComparison.Ordinal) == true ? false : null;
+    private static bool OrdinaryGarrison(Character c) => GuardCombatPolicy.OrdinaryGarrison(c.HumanPrefab.Identifier.Value);
 
     private static string? SpawnMission(Character c) =>
         GameMain.GameSession.Missions.FirstOrDefault(m => m.characters.Contains(c))?.Prefab.Identifier.Value;
@@ -215,6 +214,7 @@ internal static class GuardSystem
         origin?.Duty?.Relay?.Offer(clue);
         WifiComponent? sender = Radio(from);
         if (sender == null) { return; }
+        bool delivered = false;
         foreach (var (c, guard) in guards)
         {
             if (c == from || c.Removed || c.IsIncapacitated || guard.Policy.Tier < 6 || !SameSquad(from, c)) { continue; }
@@ -224,10 +224,13 @@ internal static class GuardSystem
                 // Report the observed compartment, without an entity handle or a fresh target position.
                 var cell = new Vector2(MathF.Round(clue.Local.X / 200) * 200, MathF.Round(clue.Local.Y / 200) * 200);
                 var reported = new GuardPlace(clue.Sub, cell);
-                guard.Hear(CueKind.Report, reported);
-                if (origin?.Visible is { } seen && GuardSenses.CanSee(from,seen)) guard.Breach?.Heat.Report(reported,guard.Clock);
+                bool visual = origin?.Visible is { } seen && GuardSenses.CanSee(from,seen);
+                guard.Hear(CueKind.Report, reported,visual);
+                if (visual) guard.Breach?.Heat.Report(reported,guard.Clock);
+                if (guard.Station?.Role == StationRole.Outpost) delivered = true;
             }
         }
+        if (delivered && origin?.Station?.Role == StationRole.Ordinary) Neural.OrdDelivered++;
     }
     internal static WifiComponent? Radio(Character c) => ChatMessage.CanUseRadio(c, out var radio) &&
         radio.Item.Condition > 0 ? radio : null;
@@ -364,6 +367,32 @@ internal static class GuardSystem
     internal static bool IsGuardEngaging(Character c) =>
         guards.TryGetValue(c, out var g) && g.Visible != null && g.Action is GuardAction.Aim or GuardAction.Engage;
 
+    internal static bool IsSniper(Character c) => guards.TryGetValue(c, out var g) && g.IsSniper;
+
+    internal static bool GrenadeReady(Character actor, Hull room) =>
+        !grenades.TryGetValue((actor.TeamID,room),out double last) ||
+        GuardCombatPolicy.GrenadeReady(GameMain.GameSession.RoundDuration,last);
+
+    internal static void GrenadeThrown(Character actor, Hull room, bool pending = false) =>
+        grenades[(actor.TeamID,room)] = GameMain.GameSession.RoundDuration - (pending ? 3 : 0);
+
+    internal static bool EntryPartner(Character actor, Hull target, out bool ready)
+    {
+        ready = false;
+        bool approaching = false;
+        foreach (var (peer,g) in guards)
+        {
+            if (peer == actor || peer.Removed || peer.IsIncapacitated || peer.CurrentHull is not { } room ||
+                room == actor.CurrentHull || room == target || g.PatrolEntry != target || !SameSquad(actor,peer) ||
+                GuardCombatTactics.Entry(room,target) is not { } door) continue;
+            approaching = true;
+            if (Vector2.DistanceSquared(peer.WorldPosition,door.Item.WorldPosition) >= 180 * 180) continue;
+            ready = true;
+            break;
+        }
+        return approaching;
+    }
+
     internal static bool TryMarkDownReported(ushort id) => reportedDown.Add(id);
 
     private static bool ShouldBlockDoorClose(Character user, Door door)
@@ -432,7 +461,23 @@ internal static class GuardSystem
         {
             bool owned = guards.TryGetValue(__instance.character,out var previous) && previous.OwnsRegistered(__instance);
             var guard = Get(__instance.character);
-            return guard == null ? !owned : guard.Visible == __instance.Enemy && guard.CanFireWeapon(__instance.Weapon);
+            if (guard == null) return !owned;
+            if (guard.Visible != __instance.Enemy || !guard.CanFireWeapon(__instance.Weapon)) return false;
+            // Throwable starts an asynchronous animation. Reserve its room until the actual drop.
+            if (__instance.Weapon is { } item && item.GetComponent<Throwable>() != null &&
+                GuardCombatTactics.IsLethalGrenade(item) && guard.Visible?.CurrentHull is { } room)
+                guard.BeginThrow(item,room);
+            return true;
+        }
+    }
+
+    [HarmonyPatch(typeof(Item), nameof(Item.Drop))]
+    private static class ThrowRelease
+    {
+        private static void Prefix(Item __instance, Character dropper)
+        {
+            if (dropper != null && guards.TryGetValue(dropper,out var g) &&
+                __instance.GetComponent<Throwable>()?.CurrentThrower == dropper) g.Thrown(__instance);
         }
     }
 
@@ -442,6 +487,13 @@ internal static class GuardSystem
         private static void Postfix(AIObjectiveCombat __instance, ItemComponent weapon, ref float __result)
         {
             if (__result <= 0f || !Authority || !guards.TryGetValue(__instance.character, out _)) return;
+            if (GuardCombatTactics.IsLethalGrenade(weapon.Item) && __instance.Enemy?.CurrentHull is { } target &&
+                !GrenadeReady(__instance.character,target))
+            {
+                __result = 0;
+                guards[__instance.character].Stagger();
+                return;
+            }
             __result = GuardCombatTactics.AdjustWeaponPriority(__instance.character, __instance.Enemy, weapon, __result);
         }
     }
@@ -449,9 +501,10 @@ internal static class GuardSystem
     [HarmonyPatch(typeof(AIObjectiveCombat), "Move")]
     private static class CombatCoverMove
     {
-        private static bool Prefix(AIObjectiveCombat __instance)
+        private static bool Prefix(AIObjectiveCombat __instance, float deltaTime)
         {
-            if (!Authority || !guards.TryGetValue(__instance.character, out var guard) || !guard.IsTakingCover) return true;
+            if (!Authority || !guards.TryGetValue(__instance.character, out var guard)) return true;
+            if (!guard.IsTakingCover) return !guard.PositionCombatant(deltaTime);
             guard.SteerCover();
             return false;
         }
@@ -559,7 +612,8 @@ internal static class GuardSystem
     private static class DirectShot
     {
         private static bool Prefix(Item __instance, ItemComponent ic, Character? user) =>
-            ic is not RangedWeapon || user == null || Get(user) is not { } guard || guard.CanFireWeapon(__instance) || guard.Breach?.FiringWeapon == __instance;
+            ic is not RangedWeapon || user == null || Get(user) is not { } guard || guard.SpecialUse == __instance ||
+            guard.CanFireWeapon(__instance) || guard.Breach?.FiringWeapon == __instance;
 
         private static void Postfix(Item __instance, ItemComponent ic, Character? user, bool __result)
         {
@@ -674,8 +728,8 @@ internal static class GuardSystem
                 g.Trial = null;
                 g.DutyDisabled = false;
                 g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps,timeBids) : null);
-                g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 8 ? Style(policy) : PatrolStyle.Original,
-                    g.Policy.Tier >= 8 ? HandoffPolicy.Parse(policy) : null);
+                g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 6 ? Style(policy) : PatrolStyle.Original,
+                    g.Policy.Tier >= 6 ? HandoffPolicy.Parse(policy) : null);
                 DebugConsole.NewMessage((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());
                 return;
             }
@@ -712,13 +766,15 @@ internal static class GuardSystem
                 $" active={active} sectorActive={sectorActive} inferences={Neural.Inferences}" +
                 $" preUrgentSkipped={Neural.SafetySkips} sameFrameSafetyYield={Neural.SameFrameSafetyYield}" +
                 $" blockedReplans={Neural.BlockedReplans} reachedRoom={Neural.ReachedRoom} reachedPoint={Neural.ReachedPoint}" +
-                $" ordReports={Neural.OrdReports} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge} grenadeFlees={Neural.GrenadeFlees} sidearmSwaps={Neural.SidearmSwaps} coverDucks={Neural.CoverDucks}" +
-                $" doubleStack={Neural.DoubleStackCrouches} doorCloses={Neural.DoorCloses} hitTurns={Neural.HitTurns} buddyDown={Neural.BuddyDownAlerts} sensoryEvades={Neural.SensoryEvades}");
+                $" ordReports={Neural.OrdReports} ordDelivered={Neural.OrdDelivered} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge} grenadeFlees={Neural.GrenadeFlees} sidearmSwaps={Neural.SidearmSwaps} coverDucks={Neural.CoverDucks}" +
+                $" doubleStack={Neural.DoubleStackCrouches} doorCloses={Neural.DoorCloses} hitTurns={Neural.HitTurns} buddyDown={Neural.BuddyDownAlerts} sensoryEvades={Neural.SensoryEvades}" +
+                $" sniperOverwatch={Neural.SniperOverwatch} suppressShots={Neural.SuppressShots} antiStacks={Neural.AntiStacks} grenadeStaggers={Neural.GrenadeStaggers}" +
+                $" flashBreaches={Neural.FlashBreaches} syncBreaches={Neural.SyncBreaches} selfHeals={Neural.SelfHeals} scavenges={Neural.Scavenges}");
             return;
         }
         if (args is ["breach", var breachId, "on" or "off"] && Authority && GameMain.GameSession != null &&
             ushort.TryParse(breachId,out ushort bid) && Entity.FindEntityByID(bid) is Character breacher &&
-            Get(breacher) is { Policy.Tier: >= 8 } b)
+            Get(breacher) is { Policy.Tier: >= 6 } b)
         {
             b.EnableBreach(args[2] == "on");
             DebugConsole.NewMessage("DDABREACH " + args[2]);
@@ -758,18 +814,23 @@ internal static class GuardSystem
         }
         // Paired dedicated trials spawn every participant in place with a specified stock item set
         // before the first update. A random lobby spawn can leak a sighting before the trial starts.
-        if (args is ["fixture", "hunter" or "entrant" or "resident" or "ordinary", var kit, var hullId, var dx] &&
+        if (args is ["fixture", "hunter" or "entrant" or "resident" or "ordinary" or "sniper" or
+            "sep_leader" or "sep_sniper" or "sep_striker" or "co_entrant", var kit, var hullId, var dx] &&
             GameMain.Server is { } server && !server.ConnectedClients.Any() && GameMain.GameSession != null &&
             ushort.TryParse(hullId,out ushort fixtureId) && Entity.FindEntityByID(fixtureId) is Hull room &&
             int.TryParse(kit,out int set) && int.TryParse(dx,out int spawnOffset) && Math.Abs((long)spawnOffset) < room.Rect.Width/2)
         {
-            bool defender = args[1] != "entrant";
+            bool defender = args[1] is not ("entrant" or "co_entrant");
             var fixturePrefab = args[1] switch
             {
                 "hunter" => NPCSet.Get("deep_grizzlies_elite".ToIdentifier(),"deep_grizzlies_hunter_elite".ToIdentifier()),
-                "resident" => NPCSet.Get("deep_grizzlies_elite".ToIdentifier(),"deep_grizzlies_political_commissar_elite".ToIdentifier()),
-                "ordinary" => NPCSet.Get("deep_grizzlies".ToIdentifier(),"deep_grizzlies_political_commissar".ToIdentifier()),
-                _ => NPCSet.Get("deep_pirate".ToIdentifier(),"deep_pirate_soldier".ToIdentifier())
+                "resident" => NPCSet.Get("deep_co_elite".ToIdentifier(),"deep_co_leader_elite".ToIdentifier()),
+                "ordinary" or "co_entrant" => NPCSet.Get("deep_co".ToIdentifier(),"deep_co_soldier".ToIdentifier()),
+                "sniper" => NPCSet.Get("deep_co".ToIdentifier(),"deep_co_sniper".ToIdentifier()),
+                "sep_leader" => NPCSet.Get("deep_separatists_hard".ToIdentifier(),"deep_separatist_leader_hard".ToIdentifier()),
+                "sep_sniper" => NPCSet.Get("deep_separatists_moderate".ToIdentifier(),"deep_separatist_sniper_moderate".ToIdentifier()),
+                "sep_striker" => NPCSet.Get("deep_separatists_moderate".ToIdentifier(),"deep_separatist_striker_moderate".ToIdentifier()),
+                _ => NPCSet.Get("deep_separatists_hard".ToIdentifier(),"deep_separatist_soldier_hard".ToIdentifier())
             };
             if (fixturePrefab == null || (uint)set >= fixturePrefab.ItemSets.Count) return;
             var position = room.WorldPosition + new Vector2(spawnOffset, 72 - room.Rect.Height / 2);
@@ -781,10 +842,12 @@ internal static class GuardSystem
             Entity.Spawner.AddCharacterToSpawnQueue(CharacterPrefab.HumanSpeciesName,position,fixturePrefab.CreateCharacterInfo(),onSpawn: actor =>
             {
                 actor.HumanPrefab = fixturePrefab;
-                actor.TeamID = defender ? CharacterTeamType.None : CharacterTeamType.Team1;
+                // NPC magazine initialization queues only non-crew kits. Join Team1 after the kit is issued.
+                actor.TeamID = CharacterTeamType.None;
                 foreach (var item in fixturePrefab.ItemSets[set].element.GetChildElements("item"))
                     for (int i = 0; i < item.GetAttributeInt("amount",1); i++)
                         HumanPrefab.InitializeItem(actor,item,room.Submarine,fixturePrefab);
+                if (!defender) actor.TeamID = CharacterTeamType.Team1;
                 fixturePrefab.InitializeCharacter(actor);
                 actor.LoadTalents();
                 GameMain.NetworkMember.CreateEntityEvent(actor,new Character.UpdateTalentsEventData());
@@ -803,7 +866,7 @@ internal static class GuardSystem
         {
             foreach (var person in Character.CharacterList)
                 if (!person.Removed && person.HumanPrefab?.Identifier.Value == prefab && (int)person.TeamID == teamId)
-                    DebugConsole.NewMessage($"DDACAST id={person.ID}");
+                    DebugConsole.NewMessage($"DDACAST id={person.ID} tier={Tier(person)}");
             return;
         }
         if (args is ["optics",var observerId,var subjectId] && Authority &&
@@ -835,7 +898,7 @@ internal static class GuardSystem
         if (args.Length >= 2 && args[0] == "trial")
         {
             if (!Authority || !ushort.TryParse(args[1], out id) || Entity.FindEntityByID(id) is not Character c ||
-                Get(c) is not { Policy.Tier: >= 8 } guard) { DebugConsole.NewMessage("Trial requires a live N8/N9 guard."); return; }
+                Get(c) is not { Policy.Tier: >= 6 } guard) { DebugConsole.NewMessage("Trial requires a live N6+ guard."); return; }
             if (args.Length == 2) { DebugConsole.NewMessage(guard.Trial?.Describe() ?? "DDAEXP1 off"); return; }
             if (args is [_, _, "off"]) { guard.Trial = null; DebugConsole.NewMessage("DDAEXP1 off"); return; }
             if (args.Length <= 4 && GuardTrial.Create(args[2], args.Length == 4 ? args[3] : null) is { } trial)

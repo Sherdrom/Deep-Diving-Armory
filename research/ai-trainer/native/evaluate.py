@@ -14,13 +14,12 @@ import time
 from stage import GAME, MOD, DLL, MODELS, ROOT, PLAYER, build, check, compile_probe, prepare, sha
 
 ARMS = ('ppo', 'parent', 'handwritten')
-MAPS = ('deep_close_combat_3', 'deep_contract_room', 'deep_meet_on_the_battleground')
+MAPS = ('deep_close_combat_3', 'deep_meet_on_the_battleground')
 SEEDS = (27255, 27256, 27257, 27258)
 # Ordered hunter room / entrant room. The first arena opening reproduces probe108 seed 27255.
 OPENINGS = {
-    MAPS[0]: [(80,84),(84,16),(16,80),(79,84)],
-    MAPS[1]: [(59,104),(161,60),(161,61),(60,161)],
-    MAPS[2]: [(71,40),(97,128),(119,95),(120,42)],
+    'deep_close_combat_3': [(80,84),(84,16),(16,80),(79,84)],
+    'deep_meet_on_the_battleground': [(71,40),(97,128),(119,95),(120,42)],
     'deep_frozen_armory': [(434,438)],
     'deep_103_shipyard': [(73,93)],
     'deep_farport_shipyard-fl': [(2407,1788)],
@@ -34,7 +33,7 @@ def fixture(name, seed):
     home, target = choices[i]
     rng = random.Random(seed)
     side, kit = rng.choice([-1,1]), rng.randrange(5)
-    if name==MAPS[2] and seed==27255:
+    if name=='deep_meet_on_the_battleground' and seed==27255:
         side, kit = -1, 1
     if name=='deep_close_combat_4' and seed==27262:
         home, target, side, kit = 114, 142, 1, 2

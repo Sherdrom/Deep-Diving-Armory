@@ -189,6 +189,16 @@ internal sealed class GuardNeuralBrain
         lastTime = now;
         var activeMask = sectorHome >= 0 && anySectorLegal ? sectorLegal : legal;
         int chosen = PatrolRoute.Select(state.Scores, activeMask, retryAfter, keep ? task : -1, now);
+        if (clue >= 0 && !keep && GuardSystem.IsSniper(actor))
+        {
+            int perch = HunterPatrol.OverwatchIndex(map, here, clue, activeMask, retryAfter, now);
+            if (perch >= 0)
+            {
+                if (perch == here) { Cancel(); return -1; }
+                chosen = perch;
+                GuardSystem.Neural.SniperOverwatch++;
+            }
+        }
         if (chosen < 0) { Cancel(); return -1; }
         if (!keep || chosen != task)
         {
