@@ -78,7 +78,8 @@ internal static class DeepArmorPatch
     {
         MethodInfo? damageLimb = AccessTools.DeclaredMethod(typeof(Character), nameof(Character.DamageLimb),
             [typeof(Vector2), typeof(Limb), typeof(IEnumerable<Affliction>), typeof(float), typeof(bool), typeof(Vector2),
-             typeof(Character), typeof(float), typeof(bool), typeof(float), typeof(bool), typeof(bool), typeof(bool)]);
+             typeof(Character), typeof(float), typeof(bool), typeof(float), typeof(bool), typeof(bool), typeof(bool),
+             typeof(bool)]);
 
         if (damageLimb is null)
         {

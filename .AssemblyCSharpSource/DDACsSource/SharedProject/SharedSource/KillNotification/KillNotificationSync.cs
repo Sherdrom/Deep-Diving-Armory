@@ -69,7 +69,8 @@ internal static class KillNotificationSync
             [typeof(Character), typeof(Vector2), typeof(Attack), typeof(float), typeof(Vector2), typeof(bool), typeof(Limb), typeof(float)]);
         MethodInfo? damageLimb = AccessTools.DeclaredMethod(typeof(Character), nameof(Character.DamageLimb),
             [typeof(Vector2), typeof(Limb), typeof(IEnumerable<Affliction>), typeof(float), typeof(bool), typeof(Vector2),
-             typeof(Character), typeof(float), typeof(bool), typeof(float), typeof(bool), typeof(bool), typeof(bool)]);
+             typeof(Character), typeof(float), typeof(bool), typeof(float), typeof(bool), typeof(bool), typeof(bool),
+             typeof(bool)]);
         MethodInfo? applyAffliction = AccessTools.DeclaredMethod(typeof(CharacterHealth), nameof(CharacterHealth.ApplyAffliction),
             [typeof(Limb), typeof(Affliction), typeof(bool), typeof(bool), typeof(bool)]);
         MethodInfo? kill = AccessTools.DeclaredMethod(typeof(Character), nameof(Character.Kill),
