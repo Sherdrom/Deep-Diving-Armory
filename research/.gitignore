@@ -3,6 +3,4 @@ __pycache__/
 *.pyo
 .venv/
 .pytest_cache/
-/guard-learning/duties/bin/
-/guard-learning/duties/obj/
 runs/
