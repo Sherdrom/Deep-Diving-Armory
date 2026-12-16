@@ -1,0 +1,359 @@
+"""Vectorized room-level simulator. One batch shares a layout, never a policy state."""
+import argparse
+import json
+from itertools import combinations
+from time import perf_counter
+
+import numpy as np
+
+from graph_network import domain
+from maps import ROOT, bfs
+
+DATA = ROOT/"data"
+DT = 1.5
+HORIZON = int(90/DT)
+
+
+def library(split):
+    return [Layout(row) for row in json.loads((DATA/"maps.json").read_bytes())[split]]
+
+
+class Layout:
+    def __init__(self, row):
+        self.name, self.ship = row["name"], row["ship"]
+        self.ids, self.links = row["ids"], row["links"]
+        self.n = n = len(self.ids)
+        self.xy = np.array([r.get("target", r["center"]) for r in row["rooms"]])
+        self.size = np.minimum(1, [[r["width"]/2000,r["height"]/500] for r in row["rooms"]])
+        self.adj = np.zeros((n,n))
+        self.degree = np.minimum(1, np.array(list(map(len,self.links)))/5)
+        self.hops = np.empty((n,n), int)
+        self.cost = np.zeros((n,n))
+        for e in row["edges"]:
+            a,b = e["a"],e["b"]
+            self.cost[a,b] = self.cost[b,a] = max(1, e["length"]*(1.3 if e["vertical"] else 1))
+        for i,near in enumerate(self.links):
+            self.adj[i,near] = 1/len(near)
+            d = bfs(self.links, i)
+            self.hops[i] = [d[j] for j in range(n)]
+            domain(self.ids, self.links, i)
+        self.legal = (self.hops > 0) & (self.hops <= 6)
+        self.inverse = self.legal/np.maximum(1,self.hops)
+        # Shortest hop routes. Resolve ties by total travel cost, then room order.
+        self.next = np.tile(np.arange(n)[:,None], (1,n))
+        travel = np.zeros((n,n))
+        for depth in range(1, self.hops.max()+1):
+            for i,j in zip(*np.where(self.hops == depth)):
+                travel[i,j], self.next[i,j] = min(
+                    (self.cost[i,k]+travel[k,j],k) for k in self.links[i] if self.hops[k,j]==depth-1)
+
+
+class Batch:
+    """All stochastic inputs are drawn for every game at each tick, even after termination."""
+    def __init__(self, layout, batch, seed, mode="hunt", agents=2):
+        if mode not in ("hunt","sector") or agents not in ((2,) if mode=="hunt" else (2,3)):
+            raise ValueError("mode/team size")
+        self.map, self.mode, self.b, self.a = layout, mode, batch, agents
+        self.cal = c = json.loads((DATA/"calibration.json").read_bytes())
+        self.rng = r = np.random.default_rng(seed)
+        n = layout.n
+        self.rows = np.arange(batch*agents)
+        self.episodes = np.arange(batch)
+        self.pairs = list(combinations(range(agents),2))
+        self.t = 0
+        self.live = np.ones(batch, bool)
+        self.win = np.zeros(batch, bool)
+        self.steps = np.zeros(batch, int)
+        self.metrics = dict.fromkeys(("sameRoom","sameGoal","separation","crossfire","outside","contact"),0.)
+        # Start at separated posts. Intruder starts beyond both posts where possible.
+        self.core = r.integers(n,size=batch)
+        d = layout.hops[self.core]
+        starts = np.argsort(r.random(d.shape) + np.where((d>0)&(d<=2),0,2),axis=1)[:,:agents]
+        starts[:,0] = self.core
+        self.at = self.home = starts.flatten()
+        self.radius = r.integers(2,5,size=batch*agents)
+        far = layout.hops[starts].min(1)
+        cut = np.minimum(far.max(1), max(2,min(6,n//7)))
+        self.prey = (r.random(far.shape) + (far>=cut[:,None])*2).argmax(1)
+        self.prior = self.prey.copy()
+        self.style = r.integers(4,size=batch)
+        self.wait = np.zeros(batch)
+        self.destination = self.prey.copy()
+        self.hits = np.zeros(batch, int)
+        self.breach = np.zeros(batch,int)
+        self.speed = c["positiveSpeed"]["median"] * r.uniform(.86,1.14,size=len(self.rows))
+        self.goal = np.full_like(self.at,-1)
+        self.segment = self.at.copy()
+        self.travel = np.zeros(len(self.rows))
+        self.issued = np.zeros_like(self.travel)
+        self.deadline = np.zeros_like(self.travel)
+        self.last_gap = np.zeros_like(self.travel)
+        self.blocked = np.zeros(len(self.rows),bool)
+        self.unknown = self.blocked.copy()
+        self.own, self.peer, self.claim = np.full((3,len(self.rows),n),-np.inf)
+        self.own[self.rows,self.at] = 0
+        self.maximum = c["maximum"]["median"]
+        self.vitality = r.uniform(c["vitality"]["p10"],self.maximum,len(self.rows))
+        self.oxygen = c["oxygen"]["median"]
+        self.history = [self.prey.copy()]
+        self._sense()
+
+    def _sense(self):
+        c, r, m = self.cal, self.rng, self.map
+        # Samples represent a delayed report. No future destination, style or opponent state is visible.
+        u = r.random((5,len(self.rows)))
+        age = np.minimum(c["age"]["max"], -np.log1p(-u[0])*c["age"]["mean"])
+        age = np.minimum(age,self.t*DT)
+        lag = np.rint(age/DT).astype(int)
+        report = np.array(self.history)[-1-lag,self.rows//self.a]
+        present = (u[1] < c["signal"]) & m.legal[self.at, report]
+        self.clue = np.where(present, report, -1)
+        self.age = np.where(present,age,0)
+        self.duration = np.where(present, -np.log1p(-u[2])*c["duration"]["mean"],0)
+        self.confirmed = present & (u[3] < c["confirmed"])
+        self.covered = present & (u[4] < c["covered"])
+
+    def observe(self):
+        m, now, rows = self.map, self.t*DT, self.rows
+        goal, at = self.goal, self.at
+        keep = goal>=0
+        legal = m.legal[at]
+        x = np.zeros((len(rows),m.n,14))
+        for col, table, scale in ((0,self.own,24),(2,self.peer,24),(4,self.claim,5)):
+            x[:,:,col] = np.minimum(1,(now-table)/scale)
+            x[:,:,col+1] = np.isfinite(table)
+        x[:,:,6] = m.inverse[at]
+        x[:,:,7] = m.degree
+        x[rows,at,8] = 1
+        x[rows,goal,9] = keep
+        x[rows,self.clue,10] = self.clue>=0
+        x[:,:,11:13] = m.size
+        alpha = self.travel / np.maximum(1,m.cost[at,self.segment])
+        xy = m.xy[at]+alpha[:,None]*(m.xy[self.segment]-m.xy[at])
+        dx = xy[:,None,:] - m.xy
+        self.gaps = np.hypot(dx[:,:,0],dx[:,:,1])
+        x[:,:,13] = np.minimum(1,self.gaps/1500)
+        s = np.zeros((len(rows),16))
+        s[:,0] = s[:,15] = keep
+        s[:,1] = keep*np.clip((self.deadline-now)/6,0,1)
+        s[:,2] = keep*np.clip((now-self.issued)/6,0,1)
+        s[:,3] = keep*x[rows,goal,13]
+        s[:,4] = keep
+        s[:,5] = keep*np.clip((self.last_gap-self.gaps[rows,goal])/375,-1,1)
+        s[:,6] = keep & ~self.unknown
+        s[:,7] = keep & self.blocked
+        # Arrival at the default waypoint completes the task, no final point lease.
+        s[:,9] = min(1,now,DT)
+        s[:,10] = self.clue>=0
+        s[:,11] = np.minimum(1,self.age/4)
+        s[:,12] = np.minimum(1,self.duration)
+        s[:,13],s[:,14] = self.confirmed, self.covered
+        fresh = (x[:,:,4]<1) & (legal | (x[:,:,8]==1))
+        extra = np.ones((len(rows),6))
+        extra[:,0] = np.clip(self.vitality/self.maximum,0,1)
+        extra[:,2] = np.clip(self.oxygen/100,0,1)
+        extra[:,4] = legal.sum(1)/64
+        extra[:,5] = fresh.any(1)
+        # A keep and a new action for the same room are mutually exclusive.
+        mask = legal & (x[:,:,9]==0)
+        return x,s,extra,mask
+
+    def view(self, obs, i):
+        x,s,e,mask = obs
+        m = self.map
+        legal = np.flatnonzero(m.legal[self.at[i]])
+        return dict(ids=m.ids, links=m.links, at=int(self.at[i]),
+                    goal=None if self.goal[i]<0 else int(self.goal[i]), x=x[i].tolist(),
+                    scene=s[i].tolist(), extra=e[i].tolist(), legal=[m.ids[j] for j in legal],
+                    mask=mask[i,legal].tolist(), vitality=float(self.vitality[i]),
+                    maximum=self.maximum, oxygen=self.oxygen)
+
+    def _opponent(self, start):
+        m,r,p = self.map, self.rng, self.prey
+        u = r.random((3,self.b))
+        noise = r.random((self.b,m.n))
+        threat = m.hops[start].min(1)
+        if self.mode=="sector":
+            score = noise - m.hops[self.core]*(u[0,:,None]<.82)
+            pause = (u[1]<.17) | (p==self.core)
+        else:
+            # Random walk, flee nearby noise, avoid doubling back, or wait in ambush.
+            flee = (self.style==1) & (threat[self.episodes,p]<=3)
+            score = noise + flee[:,None]*threat
+            score[self.episodes,self.prior] -= 2*(self.style==2)
+            pause = (self.style==3) & (u[1]<.45) & (self.wait>-2*DT)
+        move = (self.wait<=0) & ~pause
+        choice = np.where(m.adj[p]>0,score,-np.inf).argmax(1)
+        self.destination = np.where(move, choice, self.destination)
+        speed = self.cal["positiveSpeed"]["median"]*(.70+.36*u[2])
+        self.wait = np.where(move,m.cost[p,self.destination]/speed,self.wait)-DT
+        arrived = (self.wait<=0) & (self.destination!=p)
+        self.prior = np.where(arrived,p,self.prior)
+        return np.where(arrived,self.destination,p)
+
+    def _radio(self, action, start):
+        r, c, now = self.rng, self.cal, self.t*DT
+        # Outgoing positions and intentions are committed simultaneously, after ranking.
+        sent = r.random((self.b,self.a)) < 1-np.exp(-DT*c["peerHz"])
+        claimed = sent & (r.random(sent.shape)<min(1,c["claimHz"]/c["peerHz"]))
+        goals = action.reshape(self.b,self.a)
+        for src in range(self.a):
+            for dst in range(self.a):
+                if src == dst:
+                    continue
+                for valid,table,values in ((sent,self.peer,start),(claimed,self.claim,goals)):
+                    i = self.episodes[valid[:,src]]
+                    table[i*self.a+dst,values[i,src]] = now
+
+    def step(self, action):
+        m, r, rows, active = self.map, self.rng, self.rows, self.live.copy()
+        if not np.all(m.legal[self.at,action]) or np.any(action<0):
+            raise ValueError("illegal action")
+        old = self.at
+        start = old.reshape(self.b,self.a)
+        prey = self._opponent(start)
+        if self.mode=="hunt":
+            # Only penalize reservations visible when the actor ranked this action.
+            reserved = (self.t*DT-self.claim[rows,action] < 5).reshape(start.shape)
+            trailing = (self.t*DT-self.peer[rows,action] < 8) & (action!=self.clue)
+        self._radio(action,start)
+        now = self.t*DT
+        changed = action!=self.goal
+        self.issued = np.where(changed,now,self.issued)
+        self.last_gap = self.gaps[rows,action]
+        nxt = m.next[old,action]
+        u,v = r.random((2,len(rows)))
+        self.blocked = u < self.cal["activeBlocked"]
+        self.unknown = ~self.blocked & (u < self.cal["activeBlocked"]+self.cal["activeUnknown"])
+        # Continuing along the same edge preserves partial travel. Turning back costs distance.
+        budget = self.speed*DT*(.85+.30*v)
+        same = self.segment==nxt
+        progress = np.where(same,self.travel,-self.travel)+budget*(~self.blocked)
+        self.segment = np.where(progress<0,self.segment,nxt)
+        self.travel = np.abs(progress)
+        arrived = self.travel >= m.cost[old,self.segment]
+        self.at = np.where(arrived,self.segment,old)
+        self.travel[arrived] = 0
+        self.t += 1
+        end = self.t*DT
+        self.deadline = np.where(arrived,end+6,np.where(changed,now+6,self.deadline))
+        self.goal = np.where((self.deadline>end)&m.legal[self.at,action],action,-1)
+        if self.mode=="hunt":
+            # The other row of each hunter pair is its teammate.
+            first_visit = ~np.isfinite(self.own[rows,self.at]) & ~np.isfinite(self.own[rows ^ 1,self.at])
+        self.own[rows,self.at] = end
+        pos = self.at.reshape(self.b,self.a)
+        goals = action.reshape(self.b,self.a)
+        contact = (pos==prey[:,None]) | ((start==prey[:,None]) & (pos==self.prey[:,None]))
+        nearby = m.hops[pos,prey[:,None]]<=1
+        same_room = np.zeros(self.b)
+        same_goal = np.zeros(self.b)
+        separation = np.zeros(self.b)
+        cross = np.zeros(self.b,bool)
+        for i,j in self.pairs:
+            d = m.hops[pos[:,i],pos[:,j]]
+            same_room += (d==0)
+            same_goal += (goals[:,i]==goals[:,j])
+            separation += d
+            cross |= nearby[:,i] & nearby[:,j] & (d>0)
+        same_room /= len(self.pairs)
+        same_goal /= len(self.pairs)
+        separation /= len(self.pairs)
+        hit = contact.any(1)
+        spill = np.maximum(0,m.hops[self.home,self.at]-self.radius).reshape(self.b,self.a)
+        if self.mode=="hunt":
+            won = hit
+            lost = np.zeros_like(hit)
+            # A short coordinated intercept is useful. Pay for distinct approaches,
+            # never for increasing raw distance between the hunters.
+            crowd = ~(hit | cross)
+            together = start[:,0]==start[:,1]
+            team = (3.+1.5*(1-self.t/HORIZON))*hit - .045 + .10*cross
+            team -= crowd*(.10*same_goal + (.08+.08*together)*same_room)
+            reward = team[:,None] + .55*contact
+            # A stale reservation alone must not override a fresh pursuit.
+            conflict = reserved & (same_goal[:,None]>0)
+            reward -= (.15*conflict + .075*trailing.reshape(pos.shape))*crowd[:,None]
+            reward += .075*first_visit.reshape(pos.shape)*(same_room==0)[:,None]
+            approach = m.next[prey[:,None],pos]
+            flank = ((approach[:,0]!=approach[:,1]) & ~hit &
+                     (m.hops[pos,prey[:,None]]<=3).all(1))
+            reward += .07*flank[:,None]*(m.hops[pos,prey[:,None]] < m.hops[start,prey[:,None]])
+        else:
+            # Two contacts, or support from another doorway, repel the probe.
+            self.hits += hit.astype(int) + cross.astype(int)
+            self.breach += prey==self.core
+            won = self.hits>=2
+            lost = (self.breach>=2) & ~won
+            team = 3.*won - 2.*lost + .55*hit + .42*cross - .09*same_room - .04*same_goal
+            reward = team[:,None] + .22*contact - .12*spill
+        # Dense credit for investigating reported rooms and closing distance. The referee
+        # uses actual post-action distances only in rewards, never in the observation.
+        before = m.hops[start,self.prey[:,None]]
+        after = m.hops[pos,self.prey[:,None]]
+        if self.mode=="hunt":
+            # Credit the lead hunter for reducing the team's remaining distance.
+            lead = before==before.min(1,keepdims=True)
+            reward += .18*lead*(before-after)
+        reward += .14*(before-after)
+        reward += .18*((action==self.clue)&(self.clue>=0)).reshape(pos.shape)
+        for key,val in zip(self.metrics,(same_room,same_goal,separation,cross,(spill>0).mean(1),hit)):
+            self.metrics[key] += float(val[active].sum())
+        self.steps += active
+        self.win |= active & won
+        self.live &= ~(won | lost) & (self.t<HORIZON)
+        reward -= ((self.t==HORIZON) & ~won & ~lost)[:,None]
+        self.prey = prey
+        self.history = self.history[-3:]+[prey]
+        self._sense()
+        return (reward*active[:,None]).flatten()
+
+    def result(self):
+        return dict(games=self.b,wins=int(self.win.sum()),steps=int(self.steps.sum()),
+                    winSeconds=float(self.steps[self.win].sum()*DT),**self.metrics)
+
+
+def handwritten_follow(obs):
+    x,s,_,mask = obs
+    claim = (x[:,:,4]<1)
+    available = mask & ~claim
+    fresh = (x[:,:,10]==1) & (s[:,11:12]<1) & available
+    # Unvisited first, then nearest by hops. Keep unless a different confirmed report arrives.
+    rank = np.minimum(x[:,:,0],x[:,:,2])*10+x[:,:,6]
+    score = np.where(mask,rank+20*available+50*fresh,-np.inf)
+    keep = (s[:,0]>0) & ~(fresh.any(1) & (s[:,13]>0))
+    return np.where(keep,x[:,:,9].argmax(1),score.argmax(1))
+
+
+def summarize(results, elapsed):
+    totals = {k:sum(row[k] for row in results) for k in results[0]}
+    games, wins, steps = totals["games"], totals["wins"], totals["steps"]
+    metrics = {k:totals[k]/steps for k in list(totals)[4:]}
+    return dict(games=games,wins=wins,steps=steps,winRate=wins/games,
+                winTime=totals["winSeconds"]/wins if wins else None,
+                seconds=elapsed,episodesPerMinute=games*60/elapsed,stepsPerSecond=steps/elapsed,**metrics)
+
+
+def benchmark(mode, batch, rounds, seed):
+    layouts = library("train")
+    results = []
+    started = perf_counter()
+    for i in range(rounds):
+        env = Batch(layouts[i%len(layouts)],batch,seed+i,mode,3 if mode=="sector" else 2)
+        while env.live.any():
+            env.step(handwritten_follow(env.observe()))
+        results.append(env.result())
+    return summarize(results,perf_counter()-started)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--mode",choices=["hunt","sector"],default="hunt")
+    p.add_argument("--batch",type=int,default=96)
+    p.add_argument("--rounds",type=int,default=18)
+    p.add_argument("--seed",type=int,default=101)
+    args = p.parse_args()
+    summary = json.dumps(benchmark(**vars(args)),indent=2)
+    (ROOT/"runs").mkdir(exist_ok=True)
+    (ROOT/f"runs/{args.mode}_sim.json").write_text(summary+"\n")
+    print(summary)
