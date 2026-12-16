@@ -44,7 +44,20 @@ namespace ThermalVisablePatch
     [HarmonyPatch]
     public static class Patch
     {
-        [HarmonyPatch(typeof(Character), nameof(Character.Create), new Type[] { typeof(CharacterPrefab), typeof(Vector2), typeof(string), typeof(CharacterInfo), typeof(ushort), typeof(bool), typeof(bool), typeof(bool), typeof(RagdollParams), typeof(bool) })]
+        static MethodBase? ResolveTarget() =>
+            typeof(Character).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+                .Where(m => m.Name == nameof(Character.Create) &&
+                    m.GetParameters() is { Length: > 0 } ps && ps[0].ParameterType == typeof(CharacterPrefab))
+                .OrderByDescending(m => m.GetParameters().Length)
+                .FirstOrDefault();
+
+        [HarmonyPrepare]
+        static bool Prepare() => ResolveTarget() != null;
+
+        [HarmonyTargetMethod]
+        static MethodBase TargetMethod() => ResolveTarget()!;
+
+        [HarmonyTranspiler]
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var codes = new List<CodeInstruction>(instructions);
