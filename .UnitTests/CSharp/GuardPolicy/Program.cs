@@ -145,3 +145,23 @@ if (memory.Choose(0, rooms, routes, 3, 19, claimOnly) == firstRoom ||
     memory.Choose(3, rooms, routes, 3, 19, claimOnly) != -1)
     throw new Exception("Patrol reservations must expire and must respect disconnected rooms");
 Console.WriteLine("Patrol reachability, reservations and expiry passed.");
+
+NeuralTests.Run();
+
+double[] retry = [0, 30, 0, 0];
+double[] scores = [0, 9, 9, 20];
+bool[] legal = [false, false, true, false];
+if (PatrolRoute.Select(scores, legal, retry, 1, 1) != 2 ||
+    PatrolRoute.Select(scores, legal, retry, 1, 30) != 1 ||
+    PatrolRoute.Select(scores, legal, [0, 35, 32, 0], 1, 1) != 2 ||
+    PatrolRoute.Select(scores, legal, [0, 30, 32, 0], 1, 1) != 1 ||
+    PatrolRoute.Select(scores, [false, false, false, false], retry, -1, 1) != -1)
+    throw new Exception("Blocked route cooldown, oldest retry, keep ties or legality failed.");
+Span<double> visits = stackalloc double[6];
+memory.Visit(1, 6);
+memory.WriteVisits(1, 7, visits);
+if (visits[1] != 0) throw new Exception("A failed attempt must not count as an arrival.");
+memory.Arrive(1, 7);
+memory.WriteVisits(1, 7, visits);
+if (visits[0] != 0 || visits[1] != 1) throw new Exception("Missing physical visit.");
+Console.WriteLine("Neural rerouting, expiry, keep ties and physical visits passed.");

@@ -11,7 +11,7 @@ internal static class GuardSystem
     internal static bool ScannerEnabled(Item item) => equipment.TryGetValue(item,out var state) && state.Scanner;
     internal static bool HasOpenMask(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.OpenMask;
     private static readonly ConditionalWeakTable<StatusEffect, object> observedEffects = new();
-    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | duty ID | combat [auto|registered|private] | breach ID on|off | optics observer subject | raidstate IDs";
+    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | neural [on|off|status] | duty ID | combat [auto|registered|private] | breach ID on|off | optics observer subject | raidstate IDs";
     private static readonly DebugConsole.Command command = new("ddaai", Usage, Inspect, isCheat: true);
     private static DutyAction[]? missionTable;
     private static PatrolStyle missionPatrol;
@@ -25,7 +25,13 @@ internal static class GuardSystem
     private static GuardRecording? recording;
     private static GameSession? session;
     private static double nextPrune;
-    private static bool Authority => GameMain.NetworkMember is not { IsClient: true };
+    internal struct NeuralCounters
+    {
+        internal long Inferences, SafetySkips, SameFrameSafetyYield, BlockedReplans, ReachedRoom, ReachedPoint;
+    }
+    internal static NeuralCounters Neural;
+    internal static bool NeuralEnabled { get; private set; } = true;
+    internal static bool Authority => GameMain.NetworkMember is not { IsClient: true };
 
     internal static void Init() => DebugConsole.Commands.Add(command);
     internal static void Dispose()
@@ -46,8 +52,9 @@ internal static class GuardSystem
         stationMode = false;
         missionTimeBids = false;
         combatOverride = null;
-        foreach (var controller in guards.Values) controller.ReleaseCombat();
+        foreach (var controller in guards.Values) Release(controller);
         guards.Clear();
+        Neural = default;
         equipment.Clear();
         GuardSenses.Clear();
         session = null;
@@ -55,6 +62,12 @@ internal static class GuardSystem
         recordNext = false;
         recording = null;
     }
+    private static void Release(GuardController controller)
+    {
+        controller.Duty?.ResetNeural();
+        controller.ReleaseCombat();
+    }
+
     internal static void Update(float deltaTime)
     {
         if (!Authority) { return; }
@@ -77,7 +90,7 @@ internal static class GuardSystem
                 if (pair.Key.Removed || pair.Key.IsDead || !Eligible(pair.Key))
                 {
                     guards.Remove(pair.Key);
-                    pair.Value.ReleaseCombat();
+                    Release(pair.Value);
                 }
             }
             if (missionTable != null)
@@ -153,7 +166,7 @@ internal static class GuardSystem
     {
         if (!Eligible(c) || c.Removed || c.IsDead || c.AIController is not HumanAIController ai || GameMain.GameSession == null)
         {
-            if (guards.Remove(c,out var previous)) previous.ReleaseCombat();
+            if (guards.Remove(c,out var previous)) Release(previous);
             return null;
         }
         EnsureSession();
@@ -308,14 +321,25 @@ internal static class GuardSystem
         }
     }
 
-    // Let the normal idle objective request the game's run gait only during a survey transit.
+    // Observe attempts without changing their results, including failed native ladder interactions.
+    [HarmonyPatch(typeof(Item), nameof(Item.TryInteract))]
+    private static class PatrolInteraction
+    {
+        private static void Prefix(Item __instance, Character __0)
+        {
+            if (__0 != null && NeuralEnabled && Authority && guards.TryGetValue(__0, out var guard))
+                guard.Duty?.Route?.Brain?.Interacted(__instance.ID);
+        }
+    }
+
+    // Let the normal idle objective request the game's run gait during patrol transit.
     // HumanAIController still applies ForceWalk, CanRun, equipment and movement constraints.
     [HarmonyPatch(typeof(AIObjective), nameof(AIObjective.ForceRun), MethodType.Getter)]
     private static class PatrolGait
     {
         private static void Postfix(AIObjective __instance, ref bool __result)
         {
-            if (!__result && __instance is AIObjectiveIdle && guards.TryGetValue(__instance.character,out var guard) &&
+            if (!__result && __instance is AIObjectiveIdle && Authority && guards.TryGetValue(__instance.character,out var guard) &&
                 guard.Action == GuardAction.Patrol && guard.Duty?.Route?.RunInTransit == true) __result = true;
         }
     }
@@ -457,7 +481,7 @@ internal static class GuardSystem
                 if (!Eligible(pair.Key) || (missionTable == null && Tier(pair.Key) == 0))
                 {
                     guards.Remove(pair.Key);
-                    pair.Value.ReleaseCombat();
+                    Release(pair.Value);
                 }
             }
             DebugConsole.NewMessage(missionTable == null ? "DDADUTY disabled" : "DDADUTY enabled");
@@ -516,6 +540,23 @@ internal static class GuardSystem
     private static void Inspect(string[] args)
     {
         ushort id = 0;
+        if (args is ["neural"] or ["neural", "on" or "off" or "status"])
+        {
+            if (!Authority) { DebugConsole.NewMessage("DDANEURAL server only"); return; }
+            if (args.Length == 2 && args[1] != "status" && NeuralEnabled != (args[1] == "on"))
+            {
+                NeuralEnabled = args[1] == "on";
+                foreach (var guard in guards.Values) guard.Duty?.ResetNeural();
+            }
+            int active = 0;
+            foreach (var (actor, guard) in guards)
+                if (!actor.Removed && !actor.IsDead && guard.Duty?.Route?.Brain != null) active++;
+            string weights = GuardNeuralModel.Instance == null ? "fallback-v6" : "loaded";
+            DebugConsole.NewMessage($"DDANEURAL mode={(NeuralEnabled ? "on" : "off")} weights={weights} active={active}" +
+                $" inferences={Neural.Inferences} preUrgentSkipped={Neural.SafetySkips} sameFrameSafetyYield={Neural.SameFrameSafetyYield}" +
+                $" blockedReplans={Neural.BlockedReplans} reachedRoom={Neural.ReachedRoom} reachedPoint={Neural.ReachedPoint}");
+            return;
+        }
         if (args is ["breach", var breachId, "on" or "off"] && Authority && GameMain.GameSession != null &&
             ushort.TryParse(breachId,out ushort bid) && Entity.FindEntityByID(bid) is Character breacher &&
             Get(breacher) is { Policy.Tier: >= 8 } b)
@@ -640,6 +681,7 @@ internal static class GuardSystem
             if (args is [_, _, "off"]) { guard.Trial = null; DebugConsole.NewMessage("DDAEXP1 off"); return; }
             if (args.Length <= 4 && GuardTrial.Create(args[2], args.Length == 4 ? args[3] : null) is { } trial)
             {
+                guard.Duty?.ResetNeural();
                 guard.Trial = trial;
                 DebugConsole.NewMessage(trial.Describe());
                 return;

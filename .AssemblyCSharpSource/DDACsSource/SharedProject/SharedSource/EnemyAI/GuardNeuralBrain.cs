@@ -1,0 +1,315 @@
+namespace DDA.EnemyAI;
+
+// Owned exclusively by one learned patrol. The map is shared, the recurrent state never is.
+internal sealed class GuardNeuralBrain
+{
+    private readonly Character actor;
+    private readonly HunterPatrol.Map map;
+    private readonly GuardNeuralModel model;
+    private readonly GuardNeuralModel.Scratch state = new();
+    private readonly bool[] legal;
+    private readonly double[] retryAfter;
+    private readonly int[] queue, hops;
+    private readonly HashSet<ushort> attempted = new();
+    private int task = -1;
+    private double startedAt, enteredAt = -1, lastGap, lastTime = -1, interactionAt = -1;
+    private bool? pathOpen;
+
+    internal WayPoint? Point { get; private set; }
+    internal bool Issued { get; private set; }
+    internal bool Started { get; private set; }
+    internal bool Replan { get; private set; }
+    internal bool Final => enteredAt >= 0;
+    internal bool Blocked => pathOpen == false;
+    internal bool Reserve { get; private set; }
+    internal bool Run { get; private set; }
+
+    internal GuardNeuralBrain(Character actor, HunterPatrol.Map map, GuardNeuralModel model)
+    {
+        this.actor = actor;
+        this.map = map;
+        this.model = model;
+        state.Reserve(map.Rooms.Length);
+        legal = new bool[map.Rooms.Length];
+        retryAfter = new double[map.Rooms.Length];
+        queue = new int[map.Points.Value.Nodes.Length];
+        hops = new int[queue.Length];
+    }
+
+    internal void Cancel()
+    {
+        task = -1;
+        Point = null;
+        enteredAt = -1;
+        Started = Issued = Run = Reserve = false;
+        pathOpen = null;
+        attempted.Clear();
+    }
+
+    internal bool Observe(int here, int destination, double now, bool moved)
+    {
+        Started = false;
+        Replan |= moved;
+        if (task < 0) return false;
+        var target = map.Rooms[task];
+        if (task != destination || !Valid(Point ?? map.Goals[task], target) ||
+            Point != null && (!Interior(Point, target) || !HasLiveLink(Point)) || actor.IsIncapacitated)
+        {
+            Cancel();
+            return false;
+        }
+        if (here == task)
+        {
+            if (!Final)
+            {
+                if (Issued) GuardSystem.Neural.ReachedRoom++;
+                enteredAt = now;
+            }
+            if (Issued && Point != null)
+            {
+                if (Gap(Point) <= 70) GuardSystem.Neural.ReachedPoint++;
+                else if (now - enteredAt < 2) return true;
+            }
+        }
+        else if (!Final && map.Distance[here, task] is >= 1 and <= 6) return true;
+        Cancel();
+        return false;
+    }
+
+    private double Gap(WayPoint point)
+    {
+        var d = point.WorldPosition - actor.WorldPosition;
+        return Math.Sqrt((double)d.X * d.X + (double)d.Y * d.Y);
+    }
+
+    private bool Valid(WayPoint w, Hull h) => !h.Removed && h.Submarine == actor.Submarine &&
+        !w.Removed && !w.IsDisabled && w.SpawnType == SpawnType.Path && w.CurrentHull == h &&
+        float.IsFinite(w.WorldPosition.X) && float.IsFinite(w.WorldPosition.Y);
+
+    private bool HasLiveLink(WayPoint point)
+    {
+        foreach (var entity in point.linkedTo)
+            if (entity is WayPoint { CurrentHull: { } room } next && next != point && Valid(next, room))
+                return true;
+        return false;
+    }
+
+    private static bool Interior(WayPoint w, Hull h) => w.Ladders == null && w.ConnectedGap == null &&
+        Math.Abs((double)w.WorldPosition.X - h.WorldPosition.X) * 2 <= h.Rect.Width &&
+        Math.Abs((double)w.WorldPosition.Y - h.WorldPosition.Y) * 2 <= h.Rect.Height;
+
+    internal int Choose(int here, int destination, PatrolRoute visits, double now, double deadline,
+        int clue, GuardObservation observation)
+    {
+        Replan = false;
+        bool keep = task >= 0 && task == destination && now < deadline;
+        int count = 0;
+        double gap = 0;
+        bool freshClaim = false;
+        for (int i = 0; i < map.Rooms.Length; i++)
+        {
+            var room = map.Rooms[i];
+            int distance = map.Distance[here, i];
+            bool candidate = distance is >= 1 and <= 6 && map.Links[i].Length > 0;
+            if (candidate) count++;
+            legal[i] = candidate && !(keep && (Final || i == task)) && Valid(map.Goals[i], room);
+            var x = state.Node(i);
+            visits.WriteVisits(i, now, x);
+            if ((distance > 0 || i == here) && x[5] == 1 && x[4] < 1) freshClaim = true;
+            x[6] = distance > 0 ? 1d / distance : 0;
+            x[7] = Math.Min(1, map.Links[i].Length / 5d);
+            x[8] = i == here ? 1 : 0;
+            x[9] = keep && i == task ? 1 : 0;
+            x[10] = i == clue ? 1 : 0;
+            x[11] = Math.Clamp(room.Rect.Width / 2000d, 0, 1);
+            x[12] = Math.Clamp(room.Rect.Height / 500d, 0, 1);
+            double d = Gap(keep && i == task && Point != null ? Point : map.Goals[i]);
+            if (keep && i == task) gap = d;
+            x[13] = Math.Min(1, d / 1500);
+        }
+        var scene = state.Scene;
+        scene[0] = keep ? 1 : 0;
+        scene[1] = keep ? Math.Clamp((deadline - now) / 6, 0, 1) : 0;
+        scene[2] = keep ? Math.Clamp((now - startedAt) / 6, 0, 1) : 0;
+        scene[3] = keep ? state.Node(task)[13] : 0;
+        scene[4] = keep ? 1 : 0;
+        scene[5] = keep ? Math.Clamp((lastGap - gap) / 375, -1, 1) : 0;
+        scene[6] = keep && Issued && pathOpen.HasValue ? 1 : 0;
+        scene[7] = keep && Issued && Blocked ? 1 : 0;
+        scene[8] = keep && Final ? 1 : 0;
+        scene[9] = lastTime < 0 ? 0 : Math.Clamp(now - lastTime, 0, 1);
+        scene[10] = clue >= 0 ? 1 : 0;
+        scene[11] = clue >= 0 ? Math.Clamp(observation.CueAge / 4, 0, 1) : 0;
+        scene[12] = clue >= 0 ? Math.Clamp(observation.CueDuration, 0, 1) : 0;
+        scene[13] = clue >= 0 && (observation.Cue is CueKind.Report or CueKind.LastSeen ||
+            observation.CueDuration - observation.CueAge >= 0.15) ? 1 : 0;
+        scene[14] = clue >= 0 && observation.AnotherGuardResponding ? 1 : 0;
+        scene[15] = keep && Issued ? 1 : 0;
+
+        var extra = state.Extra;
+        bool health = actor.CharacterHealth != null;
+        double vitality = health ? actor.Vitality : double.NaN;
+        double max = health ? actor.MaxVitality : double.NaN;
+        double oxygen = health ? actor.Oxygen : double.NaN;
+        bool known = double.IsFinite(vitality) && double.IsFinite(max) && max > 0;
+        extra[0] = known ? Math.Clamp(vitality / max, 0, 1) : 0;
+        extra[1] = known ? 1 : 0;
+        extra[2] = double.IsFinite(oxygen) ? Math.Clamp(oxygen / 100, 0, 1) : 0;
+        extra[3] = double.IsFinite(oxygen) ? 1 : 0;
+        extra[4] = Math.Min(1, count / 64d);
+        extra[5] = freshClaim ? 1 : 0;
+
+        model.Forward(state, map.Links);
+        GuardSystem.Neural.Inferences++;
+        lastTime = now;
+        int chosen = PatrolRoute.Select(state.Scores, legal, retryAfter, keep ? task : -1, now);
+        if (chosen < 0) { Cancel(); return -1; }
+        if (!keep || chosen != task)
+        {
+            if (keep && retryAfter[task] > now && retryAfter[chosen] < retryAfter[task])
+                GuardSystem.Neural.BlockedReplans++;
+            Cancel();
+            task = chosen;
+            startedAt = now;
+            Started = true;
+            Point = ChoosePoint(map.Rooms[chosen]);
+            gap = Gap(Point ?? map.Goals[chosen]);
+        }
+        lastGap = gap;
+        var node = state.Node(task);
+        Reserve = model.Score(1, state, task, [node[0], node[2], node[3], node[4], node[5], node[6],
+            scene[13], scene[14]]) > 0;
+        Run = known && extra[3] == 1 && model.Score(2, state, task, [extra[0], 1, extra[2], 1,
+            node[13], node[6], scene[7], scene[13]]) > 0;
+        return task;
+    }
+
+    // Cache only authored topology. Live waypoints are checked on each walk.
+    internal sealed class PointMap
+    {
+        internal readonly WayPoint[] Nodes;
+        internal readonly int[][] Links;
+
+        internal PointMap(WayPoint[] nodes)
+        {
+            Nodes = nodes.OrderBy(w => w.Position.X).ThenBy(w => w.Position.Y).ThenBy(w => w.ID).ToArray();
+            var index = Nodes.Select((w, i) => (w, i)).ToDictionary(p => p.w, p => p.i);
+            Links = Nodes.Select(w => w.linkedTo.OfType<WayPoint>().Where(t => t != w && index.ContainsKey(t))
+                .Select(t => index[t]).Distinct().ToArray()).ToArray();
+        }
+    }
+
+    private WayPoint? ChoosePoint(Hull target)
+    {
+        if (target.Rect.Width <= 0 || target.Rect.Height <= 0 || actor.CurrentHull is not { } here) return null;
+        var topology = map.Points.Value;
+        var nodes = topology.Nodes;
+        int root = -1;
+        double nearest = double.PositiveInfinity;
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            if (!Valid(nodes[i], here)) continue;
+            double d = Gap(nodes[i]);
+            if (d < nearest || d == nearest && root >= 0 && nodes[i].ID < nodes[root].ID)
+            {
+                root = i;
+                nearest = d;
+            }
+        }
+        if (root < 0) return null;
+        Array.Fill(hops, -1);
+        queue[0] = root;
+        hops[root] = 0;
+        int end = 1;
+        for (int j = 0; j < end; j++)
+        {
+            int current = queue[j];
+            foreach (int next in topology.Links[current])
+            {
+                var w = nodes[next];
+                if (hops[next] >= 0 || w.CurrentHull is not { } h || !Valid(w, h)) continue;
+                hops[next] = hops[current] + 1;
+                queue[end++] = next;
+            }
+        }
+
+        int count = 0;
+        double best = double.NegativeInfinity;
+        WayPoint? selected = null, previous = null;
+        Span<double> local = stackalloc double[8];
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            var w = nodes[i];
+            if (hops[i] < 0 || !Valid(w, target) || !Interior(w, target) || previous?.Position == w.Position) continue;
+            int degree = 0;
+            foreach (int next in topology.Links[i]) if (hops[next] >= 0) degree++;
+            if (degree == 0) continue;
+            if (++count > 64) return null;
+            previous = w;
+            double u = 2 * ((double)w.WorldPosition.X - target.WorldPosition.X) / target.Rect.Width;
+            double v = 2 * ((double)w.WorldPosition.Y - target.WorldPosition.Y) / target.Rect.Height;
+            local[0] = u;
+            local[1] = v;
+            local[2] = Math.Abs(u);
+            local[3] = Math.Abs(v);
+            local[4] = Math.Min(1, Gap(w) / 1500);
+            local[5] = Math.Min(1, degree / 4d);
+            local[6] = Math.Min(1, hops[i] / 24d);
+            local[7] = 1 - Math.Max(Math.Abs(u), Math.Abs(v));
+            double score = model.Score(0, state, task, local);
+            if (score > best) { best = score; selected = w; }
+        }
+        return count > 1 ? selected : null;
+    }
+
+    internal void Interacted(ushort id)
+    {
+        interactionAt = Timing.TotalTime;
+        if (task < 0) return;
+        attempted.Add(id);
+    }
+
+    internal void AfterSeek(IndoorsSteeringManager steering, bool newPath)
+    {
+        if (task < 0) return;
+        Issued = true;
+        var path = steering.CurrentPath;
+        // The engine can still expose the previous task's failed search after a new seek.
+        if (newPath && path != null && !Final)
+        {
+            retryAfter[task] = path.Unreachable ? GameMain.GameSession.RoundDuration + 30 : 0;
+            pathOpen = !path.Unreachable;
+            if (path.Unreachable) Replan = true;
+        }
+        if (path == null || path.Finished && !path.Unreachable) pathOpen = null;
+
+        // Native interactions (including unsuccessful attempts) always have first refusal.
+        if (Final || interactionAt == Timing.TotalTime || state.Node(task)[9] != 1 ||
+            state.Scene[15] != 1 || state.Scene[6] != 1 || state.Scene[7] != 0 ||
+            actor.IsClimbing || !actor.CanClimb || actor.BothHandsDisabled || actor.SelectedItem != null ||
+            actor.SelectedSecondaryItem != null || actor.SelectedCharacter != null ||
+            actor.AnimController == null || actor.AnimController.InWater ||
+            path is not { Unreachable: false, Finished: false } || path.Nodes.Count < 2 ||
+            path.CurrentNode is not { } a || path.NextNode is not { } b ||
+            actor.CurrentHull is not { } here || b.CurrentHull is not { } next ||
+            !Valid(path.Nodes[^1], map.Rooms[task]) || !Valid(a, here) || !Valid(b, next) || !a.linkedTo.Contains(b) ||
+            a.ConnectedGap != null || b.ConnectedGap != null || a.Ladders is not { } ladder ||
+            b.Ladders != ladder || steering.GetCurrentLadder() != ladder || steering.GetNextLadder() != ladder ||
+            ladder.Item is not { Removed: false } item || item.Submarine != actor.Submarine ||
+            item.ParentInventory != null || item.Condition <= 0 || attempted.Contains(item.ID)) return;
+        double dx = Math.Abs((double)actor.WorldPosition.X - item.WorldPosition.X);
+        double dy = (double)b.WorldPosition.Y - a.WorldPosition.Y;
+        if (!double.IsFinite(dx) || dx > 50 || Math.Abs(dy) < 50 || Math.Abs(a.WorldPosition.X - b.WorldPosition.X) > 20 ||
+            Math.Abs(a.WorldPosition.Y - actor.WorldPosition.Y) > 100 ||
+            (b.WorldPosition.Y - actor.WorldPosition.Y) * Math.Sign(dy) <= 0 ||
+            !item.IsInteractable(actor) || !actor.CanInteractWith(item, checkLinked: false)) return;
+        var health = state.Extra;
+        if (health[1] == 1 && health[3] == 1 && model.Score(3, state, task,
+            [health[0], 1, health[2], 1, dx / 200, Math.Min(1, Math.Abs(dy) / 400), dy > 0 ? 1 : 0,
+             state.Scene[5]]) > 0)
+        {
+            attempted.Add(item.ID);
+            item.TryInteract(actor, forceSelectKey: true);
+        }
+    }
+}

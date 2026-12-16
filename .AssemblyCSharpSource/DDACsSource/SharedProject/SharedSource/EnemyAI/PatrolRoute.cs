@@ -6,6 +6,39 @@ internal sealed class PatrolRoute(int rooms)
     private readonly double[] own = Empty(rooms), peer = Empty(rooms), reserved = Empty(rooms);
     private static double[] Empty(int length) => Enumerable.Repeat(double.NegativeInfinity, length).ToArray();
     internal void Visit(int room, double now) => own[room] = now;
+    // A timed-out v6 destination is an attempt, never a physical visit in G1.
+    private readonly double[] arrivals = Empty(rooms);
+    internal void Arrive(int room, double now) => arrivals[room] = own[room] = now;
+
+    internal void WriteVisits(int room, double now, Span<double> node)
+    {
+        node[0] = Age(arrivals[room], now);
+        node[1] = double.IsFinite(arrivals[room]) ? 1 : 0;
+        node[2] = Age(peer[room], now);
+        node[3] = double.IsFinite(peer[room]) ? 1 : 0;
+        node[4] = Math.Clamp((now - reserved[room]) / 5, 0, 1);
+        node[5] = double.IsFinite(reserved[room]) ? 1 : 0;
+    }
+
+    // Keep wins ties. Prefer unblocked routes, or retry the oldest failure if all are blocked.
+    internal static int Select(ReadOnlySpan<double> scores, ReadOnlySpan<bool> legal,
+        ReadOnlySpan<double> retryAfter, int keep, double now)
+    {
+        int best = keep;
+        double earliest = keep < 0 ? double.PositiveInfinity : Math.Max(now, retryAfter[keep]);
+        for (int i = 0; i < legal.Length; i++)
+        {
+            if (!legal[i]) continue;
+            double retry = Math.Max(now, retryAfter[i]);
+            if (retry < earliest || retry == earliest && (best < 0 || scores[i] > scores[best]))
+            {
+                earliest = retry;
+                best = i;
+            }
+        }
+        return best;
+    }
+
     internal void Receive(int room, int destination, double now)
     {
         peer[room] = now;

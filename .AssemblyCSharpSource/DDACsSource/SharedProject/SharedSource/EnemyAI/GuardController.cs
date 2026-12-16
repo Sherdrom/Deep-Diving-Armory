@@ -243,6 +243,9 @@ internal sealed class GuardController
             atCue, away, anotherResponding, sameDoorway, Math.Min(60, now - clueSince));
         GuardAction next = Policy.Decide(observation);
         recording?.Add(observation, next);
+        bool Emergency() => environmentalEmergency || manager.CurrentObjective is AIObjectiveFindSafety safety &&
+            safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
+        bool preUrgent = Trial == null && Duty != null && Emergency();
         if (Trial != null)
         {
             next = Trial.Decide(observation, next, Policy.RecentLosses, Vector2.Distance(guard.WorldPosition, clue.World),
@@ -252,14 +255,21 @@ internal sealed class GuardController
         {
             double time = GameMain.GameSession.RoundDuration;
             Duty.Route?.Observe(guard.CurrentHull, time);
-            next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
+            if (preUrgent)
+            {
+                if (Duty.Route?.Brain != null) GuardSystem.Neural.SafetySkips++;
+            }
+            else next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
         }
         bool registerCombat = GuardSystem.RegisterCombat(this);
         if (registerCombat) UpdateRegisteredCombat(manager,next);
-        bool urgent = environmentalEmergency || manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
+        // Registration can discover a hazard or clear a previous one. Respect both observations.
+        bool urgent = preUrgent || Emergency();
+        if (urgent && Trial == null && Duty?.Route?.Brain is { Started: true })
+            GuardSystem.Neural.SameFrameSafetyYield++;
         if (Trial == null && Station?.Step(observation,next,clue,urgent) is { } order) next = order;
         if (Trial == null)
-            Duty?.Route?.Broadcast(next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&
+            Duty?.Route?.Broadcast(!urgent && next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&
                 Station?.Busy != true && Station?.Destination == null, GameMain.GameSession.RoundDuration);
         if (next != Action)
         {
@@ -330,8 +340,11 @@ internal sealed class GuardController
             Vector2 sim = Submarine.GetRelativeSimPositionFromWorldPosition(destination, guard.Submarine, targetSub);
             if (ai.SteeringManager is IndoorsSteeringManager indoors)
             {
+                var previousPath = indoors.CurrentPath;
                 indoors.SteeringSeek(sim, 1f, startNodeFilter: indoors.IsStartNodeOnCharactersSide,
                     checkVisiblity: false);
+                if (Action == GuardAction.Patrol && Trial == null)
+                    Duty?.Route?.Brain?.AfterSeek(indoors, !ReferenceEquals(previousPath, indoors.CurrentPath));
             }
             else { ai.SteeringManager.SteeringSeek(sim); }
             return false;

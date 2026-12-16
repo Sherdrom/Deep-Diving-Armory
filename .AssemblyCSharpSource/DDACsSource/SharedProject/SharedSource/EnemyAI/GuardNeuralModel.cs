@@ -1,0 +1,244 @@
+using System.Text.Json;
+
+namespace DDA.EnemyAI;
+
+// Immutable process-wide parameters. All recurrent and intermediate data belongs to the caller.
+internal sealed class GuardNeuralModel
+{
+    private static readonly Lazy<GuardNeuralModel?> cached = new(() =>
+    {
+        try
+        {
+            var assembly = typeof(GuardNeuralModel).Assembly;
+            using var graph = assembly.GetManifestResourceStream("DDA.GuardGraphWeights");
+            using var modules = assembly.GetManifestResourceStream("DDA.GuardModuleWeights");
+            return TryLoad(graph, modules);
+        }
+        catch (Exception) { return null; }
+    });
+    internal static GuardNeuralModel? Instance => cached.Value;
+
+    internal static GuardNeuralModel? TryLoad(System.IO.Stream? graph, System.IO.Stream? modules)
+    {
+        if (graph == null || modules == null) return null;
+        try
+        {
+            using var g1 = JsonDocument.Parse(graph);
+            using var g2 = JsonDocument.Parse(modules);
+            return new(g1.RootElement, g2.RootElement);
+        }
+        catch (Exception) { return null; }
+    }
+
+    private sealed class Layer
+    {
+        private readonly int inputs, outputs;
+        private readonly double[] weights;
+
+        internal Layer(JsonElement group, string name, int inputs, int outputs)
+        {
+            this.inputs = inputs;
+            this.outputs = outputs;
+            var matrix = group.GetProperty(name);
+            if (matrix.GetArrayLength() != outputs) throw new JsonException(name);
+            weights = new double[(inputs + 1) * outputs];
+            int offset = 0;
+            foreach (var row in matrix.EnumerateArray())
+            {
+                if (row.GetArrayLength() != inputs + 1) throw new JsonException(name);
+                foreach (var item in row.EnumerateArray())
+                {
+                    double v = item.GetDouble();
+                    if (!double.IsFinite(v) || Math.Abs(v) > 32) throw new JsonException(name);
+                    weights[offset++] = v;
+                }
+            }
+        }
+
+        internal void Run(ReadOnlySpan<double> x, Span<double> y, bool sigmoid = false)
+        {
+            for (int i = 0, offset = 0; i < outputs; i++, offset += inputs + 1)
+            {
+                double sum = weights[offset + inputs];
+                for (int j = 0; j < inputs; j++) sum += weights[offset + j] * x[j];
+                y[i] = sigmoid ? 1 / (1 + Math.Exp(-sum)) : Math.Tanh(sum);
+            }
+        }
+
+        internal double Linear(ReadOnlySpan<double> x)
+        {
+            double sum = weights[inputs];
+            for (int j = 0; j < inputs; j++) sum += weights[j] * x[j];
+            return sum;
+        }
+    }
+
+    private readonly Layer encoder1, encoder2, graphContext, neighbor1, neighbor2, update, reset, proposal,
+                           fusion, actor, score, critic, value;
+    private readonly (Layer Hidden, Layer Score)[] heads = new (Layer, Layer)[4];
+
+    private GuardNeuralModel(JsonElement graph, JsonElement modules)
+    {
+        static void Columns(JsonElement parent, string name, string expected)
+        {
+            var columns = parent.GetProperty(name);
+            var fields = expected.Split(' ');
+            if (columns.GetArrayLength() != fields.Length) throw new JsonException(name);
+            int index = 0;
+            foreach (var column in columns.EnumerateArray())
+                if (column.GetString() != fields[index++]) throw new JsonException(name);
+        }
+        if (graph.GetProperty("schema").GetString() != "patrol-graph/2" ||
+            graph.GetProperty("origin").GetString() != "synthetic-navigation/2" ||
+            modules.GetProperty("schema").GetString() != "patrol-modules/1" ||
+            modules.GetProperty("origin").GetString() != "synthetic-modules/1") throw new JsonException();
+        Columns(graph, "nodes", "ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree here goal clue width height distance");
+        Columns(graph, "scene", "ongoing timeLeft elapsed gap progressKnown progress pathKnown blocked final interval clueKnown clueAge duration confirmed covered issued");
+        Columns(graph, "extra", "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim");
+        var p = graph.GetProperty("layers");
+        encoder1 = new(p, "encoder1", 64, 128);
+        encoder2 = new(p, "encoder2", 128, 64);
+        graphContext = new(p, "graphContext", 64, 16);
+        neighbor1 = new(p, "neighbor1", 60, 32);
+        neighbor2 = new(p, "neighbor2", 64, 32);
+        update = new(p, "update", 128, 64);
+        reset = new(p, "reset", 128, 64);
+        proposal = new(p, "proposal", 128, 64);
+        fusion = new(p, "fusion", 160, 64);
+        actor = new(p, "actor", 112, 32);
+        score = new(p, "score", 32, 1);
+        critic = new(p, "critic", 64, 32);
+        value = new(p, "value", 32, 1);
+
+        void Head(int slot, string name, string columns)
+        {
+            var h = modules.GetProperty("heads").GetProperty(name);
+            Columns(h, "features", columns);
+            heads[slot] = (new(h, "hidden", 104, 16), new(h, "score", 16, 1));
+        }
+        Head(0, "space", "localX localY absX absY travel links hops clearance");
+        Head(1, "cooperation", "ownAge peerAge peerKnown claimAge claimKnown inverseHops confirmed covered");
+        Head(2, "state", "vitality vitalityKnown oxygen oxygenKnown distance inverseHops blocked confirmed");
+        Head(3, "interaction", "vitality vitalityKnown oxygen oxygenKnown dx absDy up progress");
+    }
+
+    internal sealed class Scratch
+    {
+        internal readonly double[] Scene = new double[16], Extra = new double[6],
+            Hidden = new double[64], Fused = new double[64];
+        internal double[] X = [], ContextNodes = [], First = [], G = [], Scores = [];
+        internal int[] Region = [];
+        internal double Value;
+        internal void Reserve(int count)
+        {
+            if (count <= Scores.Length) return;
+            X = new double[count * 14];
+            ContextNodes = new double[count * 30];
+            First = new double[count * 32];
+            G = new double[count * 32];
+            Scores = new double[count];
+            Region = new int[count];
+        }
+        internal Span<double> Node(int i) => X.AsSpan(i * 14, 14);
+    }
+
+    // Divide each term before addition, in the reference traversal order.
+    private static void Mean(double[] rows, ReadOnlySpan<int> ids, Span<double> output)
+    {
+        output.Clear();
+        foreach (int id in ids)
+        {
+            int offset = id * output.Length;
+            for (int j = 0; j < output.Length; j++) output[j] += rows[offset + j] / ids.Length;
+        }
+    }
+
+    private static void Pool(double[] rows, int width, int here, int goal, ReadOnlySpan<int> region, Span<double> output)
+    {
+        rows.AsSpan(here * width, width).CopyTo(output);
+        Mean(rows, region, output.Slice(width, width));
+        var last = output.Slice(2 * width, width);
+        if (goal < 0) last.Clear();
+        else rows.AsSpan(goal * width, width).CopyTo(last);
+    }
+
+    private static void Aggregate(Layer layer, double[] rows, int width, int[][] links, double[] result)
+    {
+        Span<double> input = stackalloc double[64];
+        for (int i = 0; i < links.Length; i++)
+        {
+            rows.AsSpan(i * width, width).CopyTo(input);
+            Mean(rows, links[i], input.Slice(width, width));
+            layer.Run(input, result.AsSpan(i * 32, 32));
+        }
+    }
+
+    internal void Forward(Scratch s, int[][] links)
+    {
+        int n = links.Length, here = 0, goal = -1, count = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var x = s.Node(i);
+            if (x[6] > 0 || x[8] > 0) s.Region[count++] = i;
+            if (x[8] == 1) here = i;
+            if (x[9] == 1) goal = i;
+        }
+        var region = s.Region.AsSpan(0, count);
+        Span<double> input = stackalloc double[160];
+        Span<double> intermediate = stackalloc double[128];
+        Span<double> enc = stackalloc double[64];
+        s.Scene.CopyTo(input);
+        Pool(s.X, 14, here, goal, region, input[16..]);
+        s.Extra.CopyTo(input[58..]);
+        encoder1.Run(input, intermediate);
+        encoder2.Run(intermediate, enc);
+        graphContext.Run(enc, intermediate);
+        for (int i = 0; i < n; i++)
+        {
+            var row = s.ContextNodes.AsSpan(i * 30, 30);
+            s.Node(i).CopyTo(row);
+            intermediate[..16].CopyTo(row[14..]);
+        }
+        Aggregate(neighbor1, s.ContextNodes, 30, links, s.First);
+        Aggregate(neighbor2, s.First, 32, links, s.G);
+
+        enc.CopyTo(input);
+        s.Hidden.CopyTo(input[64..]);
+        var z = intermediate[..64];
+        var r = intermediate[64..];
+        update.Run(input, z, sigmoid: true);
+        reset.Run(input, r, sigmoid: true);
+        for (int j = 0; j < 64; j++) input[64 + j] = r[j] * s.Hidden[j];
+        proposal.Run(input, r);
+        for (int j = 0; j < 64; j++) s.Hidden[j] += z[j] * (r[j] - s.Hidden[j]);
+
+        s.Hidden.CopyTo(input);
+        Pool(s.G, 32, here, goal, region, input[64..]);
+        fusion.Run(input, s.Fused);
+        s.Fused.CopyTo(input);
+        for (int i = 0; i < n; i++)
+        {
+            s.G.AsSpan(i * 32, 32).CopyTo(input[64..]);
+            var x = s.Node(i);
+            x.CopyTo(input[96..]);
+            input[110] = x[9];
+            input[111] = x[10] * (1 - x[9]);
+            actor.Run(input, intermediate);
+            s.Scores[i] = score.Linear(intermediate);
+        }
+        critic.Run(s.Fused, intermediate);
+        s.Value = value.Linear(intermediate);
+    }
+
+    internal double Score(int slot, Scratch s, int node, ReadOnlySpan<double> local)
+    {
+        Span<double> input = stackalloc double[104];
+        Span<double> hidden = stackalloc double[16];
+        s.Fused.CopyTo(input);
+        s.G.AsSpan(node * 32, 32).CopyTo(input[64..]);
+        local.CopyTo(input[96..]);
+        var head = heads[slot];
+        head.Hidden.Run(input, hidden);
+        return head.Score.Linear(hidden);
+    }
+}

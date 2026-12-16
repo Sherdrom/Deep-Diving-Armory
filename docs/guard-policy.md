@@ -82,3 +82,7 @@ dotnet run --project .UnitTests/CSharp/GuardPolicy/GuardPolicy.Tests.csproj -- 8
 只改变交战目标登记方式，冻结发布构建在 64 对新开局中从 39 胜增至 52 胜，原岗位占用分别为 97.9% 和 97.2%。此前单独比较战术时，同一实验构建的混编赢 56/64，手写主动巡逻赢 52/64，差距尚未达到战术晋级标准（两次独立对照已归档至 `archive/guard-learning-20261216`）。
 
 要在单轮沙盒中试用接防巡舱，分别给三名 NPC 输入 `ddaai duty ID outpost sweep2`、`ddaai duty ID ordinary sweep2` 和 `ddaai duty ID hunter sweep2`。普通队员到岗确认后，精英才出发。精英根据收到的巡逻通报选择附近的舱室，抵达后短暂停留，再返回原岗。整队可在双向通信或同舱互见时核对脚步。失联后仍按角色自己的听觉处理。用 `ddaai duty ID` 可查看发出几次巡逻令（rounds）、完成几次巡舱并回岗（roundsDone）、收过几次巡逻通报（routeReports）以及核对过几次脚步（matchedSteps）。正式任务使用 `station`（历史专服试验与启用条件已归档至 `archive/guard-learning-20261216`）。
+
+### 神经巡查
+
+服务端或单机默认开启 N8+ 学习型追猎者的 G1 + G2 巡查。用 `ddaai neural off` 立即清除角色神经状态并回退到 route-v6，`ddaai neural on` 重新开启。开关跨局保留，权重加载失败时自动回退。`ddaai neural status` 显示开关、权重、活跃角色数及本局累计推理、安全拦截、同帧安全让权、遇阻换路、到舱和到点次数。

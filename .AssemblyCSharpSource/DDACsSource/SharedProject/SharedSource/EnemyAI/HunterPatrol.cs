@@ -6,13 +6,14 @@ internal sealed class HunterPatrol
 {
     private readonly Character actor;
     private readonly Submarine? assignedBoat;
-    private readonly bool survey;
+    private readonly bool survey, learned;
     private readonly int initialContext;
     internal HunterPatrol(Character actor, PatrolStyle style)
     {
         this.actor = actor;
         assignedBoat = actor.CurrentHull?.Submarine;
         initialContext = Context(actor);
+        learned = style == PatrolStyle.Learned;
         survey = style == PatrolStyle.Survey || style == PatrolStyle.Learned && traversal.Value[initialContext] > 0;
     }
     internal static int Context(Character actor)
@@ -21,18 +22,20 @@ internal sealed class HunterPatrol
             GuardSystem.SameSquad(actor,c) && GuardSenses.CanSee(actor,c));
         return (actor.CurrentHull?.Rect.Width >= 700 ? 1 : 0) | (ally ? 2 : 0);
     }
-    private sealed class Map
+    internal sealed class Map
     {
         internal readonly Hull[] Rooms;
         internal readonly WayPoint[] Goals;
         internal readonly Dictionary<Hull, int> Index;
         internal readonly int[][] Links;
         internal readonly int[,] Distance;
+        internal readonly Lazy<GuardNeuralBrain.PointMap> Points;
 
         internal Map(Submarine sub)
         {
             var nodes = WayPoint.WayPointList.Where(w => !w.IsDisabled && w.SpawnType == SpawnType.Path &&
                 w.CurrentHull?.Submarine == sub).ToArray();
+            Points = new(() => new GuardNeuralBrain.PointMap(nodes));
             var byRoom = nodes.GroupBy(w => w.CurrentHull!).OrderBy(g => g.Key.ID).ToArray();
             Rooms = byRoom.Select(g => g.Key).ToArray();
             Goals = byRoom.Select(g => g
@@ -112,8 +115,29 @@ internal sealed class HunterPatrol
     private double surveyUntil;
     private int surveys;
     internal bool CanPlan => room >= 0;
-    internal bool RunInTransit => survey && CanPlan;
-    internal Vector2? Goal => destination >= 0 ? map!.Goals[destination].WorldPosition : null;
+    internal GuardNeuralBrain? Brain { get; private set; }
+    internal bool RunInTransit => CanPlan && (survey || Brain is { Run: true, Issued: true } &&
+        destination >= 0 && destination != room && GameMain.GameSession.RoundDuration < deadline);
+
+    internal void ResetNeural()
+    {
+        if (!learned) return;
+        Brain = null;
+        destination = lastDest = -1;
+        deadline = nextBroadcast = 0;
+    }
+
+    internal bool MayThrottle(Hull? goal, double now) => Brain is { Replan: false } &&
+        destination >= 0 && now < deadline && map!.Rooms[destination] == goal;
+
+    internal bool HearWhileMoving(Hull? goal, double duration) =>
+        Brain is { Issued: true } && duration is >= 0 and < 0.28 &&
+        MayThrottle(goal, GameMain.GameSession.RoundDuration) && !Brain.Blocked;
+
+    internal int ClueIndex(Hull? clue) => Brain != null && room >= 0 && clue is { Removed: false } &&
+        map!.Index.TryGetValue(clue, out int i) && map.Distance[room, i] is >= 1 and <= 6 &&
+        map.Links[i].Length > 0 ? i : -1;
+    internal Vector2? Goal => destination >= 0 ? (Brain?.Point ?? map!.Goals[destination]).WorldPosition : null;
     internal string Describe() => $" route={(survey ? 7 : 6)} context={initialContext} received={received} sent={broadcasts} surveys={surveys}";
 
     internal void Receive(Hull from, Hull? goal, double time)
@@ -125,7 +149,12 @@ internal sealed class HunterPatrol
 
     internal void Observe(Hull? hull, double now)
     {
-        if (hull?.Submarine is not { } boat || boat != assignedBoat) { room = destination = -1; return; }
+        if (hull?.Submarine is not { } boat || boat != assignedBoat)
+        {
+            Brain?.Cancel();
+            room = destination = -1;
+            return;
+        }
         if (boat != sub)
         {
             sub = boat;
@@ -133,25 +162,45 @@ internal sealed class HunterPatrol
             memory = new PatrolRoute(map.Rooms.Length);
             room = destination = lastRoom = lastDest = -1;
         }
-        if (!map!.Index.TryGetValue(hull,out int here)) { room = destination = -1; return; }
+        if (!map!.Index.TryGetValue(hull,out int here))
+        {
+            Brain?.Cancel();
+            room = destination = -1;
+            return;
+        }
+        if (learned && Brain == null && GuardSystem.NeuralEnabled && GuardSystem.Authority &&
+            GuardNeuralModel.Instance is { } model)
+            Brain = new(actor, map, model);
+        if (Brain != null && !Brain.Observe(here, destination, now, here != room)) destination = -1;
         if (here != room && destination >= 0) deadline = now + 6;
         room = here;
-        memory!.Visit(room,now);
+        memory!.Arrive(room,now);
     }
 
     internal void Broadcast(bool patrolling, double now)
     {
-        if (!patrolling) destination = -1;
+        if (!patrolling)
+        {
+            Brain?.Cancel();
+            destination = -1;
+        }
         if (room < 0 || now < nextBroadcast && room == lastRoom && destination == lastDest) return;
         nextBroadcast = now+1;
         lastRoom = room;
         lastDest = destination;
-        broadcasts += GuardSystem.ReportPatrol(actor,map!.Rooms[room],destination < 0 ? null : map.Rooms[destination],now);
+        broadcasts += GuardSystem.ReportPatrol(actor,map!.Rooms[room],
+            destination < 0 || destination != room && Brain is { Reserve: false } ? null : map.Rooms[destination],now);
     }
 
-    internal Hull? Choose(double now)
+    internal Hull? Choose(double now, int clue, GuardObservation observation)
     {
         if (room < 0) return null;
+        if (Brain != null)
+        {
+            destination = Brain.Choose(room, destination, memory!, now, deadline, clue, observation);
+            if (Brain.Started) deadline = now + 6;
+            return destination < 0 ? null : map!.Rooms[destination];
+        }
         if (destination >= 0 && (destination != room || survey && !AtWaypoint()) && now < deadline)
             return map!.Rooms[destination];
         if (destination >= 0 && now >= deadline) memory!.Visit(destination,now);

@@ -20,12 +20,29 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
     internal Vector2 Destination => Relay is { Inspecting: true } relay ? relay.Destination :
         Route?.Goal ?? destination?.WorldPosition ?? actor.WorldPosition;
 
+    internal void ResetNeural()
+    {
+        if (style != PatrolStyle.Learned || Route == null) return;
+        Route.ResetNeural();
+        nextCheck = 0;
+        destination = null;
+        current = GuardAction.Guard;
+    }
+
     internal GuardAction Decide(GuardObservation o, GuardAction rule, GuardPlace clue, int losses)
     {
         // New contact and native awareness/weapon timers always have priority.
+        if (Route?.Brain != null && actor.IsIncapacitated)
+        {
+            nextCheck = 0;
+            return rule;
+        }
         if (o.Contact != 0 || rule == GuardAction.Listen || actor.CurrentHull == null || home == null)
         {
             nextCheck = 0;
+            if (o.Contact == 0 && rule == GuardAction.Listen && current == GuardAction.Patrol &&
+                Relay?.Inspecting != true && Route?.HearWhileMoving(destination, o.CueDuration) == true)
+                return current;
             return rule;
         }
         if (Relay?.Decide(actor.CurrentHull, home) is { } assignment)
@@ -34,8 +51,11 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
             return assignment;
         }
         if (o.Time < nextCheck && oldCue == o.Cue && current != GuardAction.Guard &&
-            !(current == GuardAction.Patrol && destination == actor.CurrentHull)) return current;
-        nextCheck = o.Time + 0.25;
+            (current != GuardAction.Patrol || (Route?.Brain != null
+                ? Route.MayThrottle(destination, GameMain.GameSession.RoundDuration)
+                : destination != actor.CurrentHull))) return current;
+        // Offset quiet updates by actor. Contact, a changed cue, entry and failed searches bypass the timer.
+        nextCheck = o.Time + (Route?.Brain == null ? 0.25 : 0.20 + actor.ID % 7 / 60d);
         oldCue = o.Cue;
         var room = actor.CurrentHull;
         visited[room] = o.Time;
@@ -48,12 +68,13 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         decisions++;
         if (!hunter && room.Submarine != home.Submarine) return current = GuardAction.Return;
         if (selected == DutyAction.Anchor && !(hunter && !fresh)) return current = room == home ? GuardAction.Hold : GuardAction.Return;
-        if (selected == DutyAction.Follow && fresh && (hunter || clue.Sub == home.Submarine))
+        int graphClue = Route?.ClueIndex(clueHull) ?? -1;
+        if (graphClue < 0 && selected == DutyAction.Follow && fresh && (hunter || clue.Sub == home.Submarine))
             return current = o.AtCue ? GuardAction.Search : GuardAction.Investigate;
         if (Route is { CanPlan: true })
         {
-            if (Route.Survey(GameMain.GameSession.RoundDuration)) return current = GuardAction.Search;
-            destination = Route.Choose(GameMain.GameSession.RoundDuration);
+            if (Route.Brain?.Final != true && Route.Survey(GameMain.GameSession.RoundDuration)) return current = GuardAction.Search;
+            destination = Route.Choose(GameMain.GameSession.RoundDuration, graphClue, o);
             return current = destination == null ? GuardAction.Search : GuardAction.Patrol;
         }
         if (destination == null || destination == room || destination.Removed || destination.Submarine != room.Submarine || o.Time - destinationSince > 5)

@@ -12,5 +12,12 @@
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardNetwork.cs" Link="GuardNetwork.cs" />
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/PatrolRoute.cs" Link="PatrolRoute.cs" />
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardTrial.cs" Link="GuardTrial.cs" />
+    <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardNeuralModel.cs" Link="GuardNeuralModel.cs" />
+    <!-- Compile the frozen, allocating reference only in this test executable. -->
+    <Compile Include="../../../research/ai-trainer/csharp/GraphModel.cs" Link="Reference/GraphModel.cs" />
+    <Compile Include="../../../research/ai-trainer/csharp/ModuleModel.cs" Link="Reference/ModuleModel.cs" />
+    <Compile Include="../../../research/ai-trainer/csharp/Wire.cs" Link="Reference/Wire.cs" />
+    <EmbeddedResource Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/Weights/g1_model.json" LogicalName="DDA.GuardGraphWeights" />
+    <EmbeddedResource Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/Weights/g2_model.json" LogicalName="DDA.GuardModuleWeights" />
   </ItemGroup>
 </Project>
