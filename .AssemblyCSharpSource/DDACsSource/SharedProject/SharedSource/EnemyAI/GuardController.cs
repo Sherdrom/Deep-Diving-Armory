@@ -51,10 +51,13 @@ internal sealed class GuardController
     internal Hull? PatrolEntry { get; private set; }
     private double lostAt = double.NegativeInfinity, burstAt, nextTreatment, nextLoot, lootSince, nextStagger;
     private double spacingUntil, spacingRetry, entrySince, syncRetry, entryRetry, holdUntil, chargeUntil;
+    private double nextHazardSealAt, lastStandAlertAt = double.NegativeInfinity;
     private float spacingX;
     private Hull? spacingRoom, waitingAt, throwingAt, perch, pendingRoom;
     private Item? loot, entryGrenade, pendingThrow;
-    private bool hit, visualReport;
+    private bool hit, visualReport, bloodRushActive;
+    internal Hull? Perch => perch;
+    internal bool IsBloodRushing => bloodRushActive;
     internal bool FleeingGrenade => fleeingGrenade;
     internal bool EvadingSensory => evadingSensory;
     internal bool IsTakingCover => cover.Active && Visible != null && !fleeingGrenade && !environmentalEmergency;
@@ -169,6 +172,7 @@ internal sealed class GuardController
         {
             GuardSystem.GrenadeThrown(guard,throwingAt);
             GuardSystem.Counters(guard).FlashBreaches++;
+            GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.FlashBreach);
             holdUntil = now + 1;
             entryRetry = now + 6;
             entryGrenade = null;
@@ -215,12 +219,12 @@ internal sealed class GuardController
         }
         if (guard.CurrentHull is { } curHull)
         {
-            if (previousHull != null && curHull != previousHull && now <= coverActiveUntil &&
-                GuardCombatTactics.TryCloseDoorBehind(guard, previousHull, curHull))
+            if (previousHull != null && curHull != previousHull && (now <= coverActiveUntil || fleeingGrenade) &&
+                GuardCombatTactics.TryCloseDoorBehind(guard, previousHull, curHull, emergencyGrenade: fleeingGrenade))
             {
                 GuardSystem.Counters(guard).DoorCloses++;
-                coverActiveUntil = double.NegativeInfinity;
-                Record(now, "closedoor");
+                if (!fleeingGrenade) coverActiveUntil = double.NegativeInfinity;
+                Record(now, fleeingGrenade ? "closedoor_nade" : "closedoor");
             }
             previousHull = curHull;
         }
@@ -259,7 +263,9 @@ internal sealed class GuardController
             float best = float.MaxValue;
             Character? pendingContact = null;
             var scope = GuardOptics.HeldScope(guard, powered: true, previousAim);
-            float helmetRange = GuardSenses.PrepareOptics(guard, Cue != CueKind.None && now - clueTime < 5.5);
+            Hull? clueHullFocus = Cue != CueKind.None && now - clueTime < 5.5 && clue.Sub == guard.Submarine
+                ? Hull.FindHull(clue.World, guard.CurrentHull) : null;
+            float helmetRange = GuardSenses.PrepareOptics(guard, Cue != CueKind.None && now - clueTime < 5.5, clueHullFocus);
             thermalRange = Math.Max(helmetRange,scope.Range);
             scannerRange = GuardSenses.ScannerRange(guard);
             var scanned = GuardOptics.ReadScanner(guard,scannerRange);
@@ -291,8 +297,14 @@ internal sealed class GuardController
                                 GuardSystem.Counters(guard).OrdReports++;
                             }
                             GuardSystem.Counters(guard).BuddyDownAlerts++;
+                            GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.BuddyDown);
                             Record(now, $"buddydown {c.ID}");
                         }
+                    }
+                    else if (!c.IsDead && GuardSystem.IsHostile(guard, c) && !ai.IsFriendly(c) &&
+                             GuardSenses.CanSee(guard, c, includeIncapacitated: true))
+                    {
+                        GuardSystem.MarkBloodRush(guard, GuardPlace.At(c.Submarine, c.WorldPosition));
                     }
                     continue;
                 }
@@ -354,6 +366,9 @@ internal sealed class GuardController
             Cue = CueKind.LastSeen;
             Breach?.Heat.SeeHostile(clue,now);
             GuardSystem.MarkCombatHeat(Visible.CurrentHull, GameMain.GameSession.RoundDuration);
+            if (GuardCombatPolicy.ShouldBloodRush(Visible.IsIncapacitated,
+                Visible.Vitality / MathF.Max(1f, Visible.MaxVitality), Visible.Bleeding, scannedBleeding))
+                GuardSystem.MarkBloodRush(guard, clue);
             clueTime = now;
             if (Trial != null)
             {
@@ -415,10 +430,20 @@ internal sealed class GuardController
             }
             reportAt = now + 1.25;
         }
+        GuardSystem.QuerySquadTempo(guard, out int aliveSquad, out int peakSquad, out var nearestBuddy,
+            out bool rushOn, out var rushTarget);
+        float selfHpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
+        bloodRushActive = rushOn && GuardCombatPolicy.CanParticipateBloodRush(IsSniper, selfHpRatio,
+            (float)GuardCombatTactics.AmmoRatio(guard), fleeingGrenade, IsTakingCover);
+        if (bloodRushActive && Visible == null && Cue == CueKind.None && rushTarget.Sub == guard.Submarine)
+            Hear(CueKind.Report, rushTarget);
+
         bool obstacles = Breach != null && Trial == null && !urgent && !fleeingGrenade && !NeedsSafety();
         if (obstacles)
         {
-            Breach!.HelmetRange = GuardSenses.PrepareOptics(guard,Cue != CueKind.None && now - clueTime < 5.5);
+            Hull? focus = Cue != CueKind.None && now - clueTime < 5.5 && clue.Sub == guard.Submarine
+                ? Hull.FindHull(clue.World, guard.CurrentHull) : null;
+            Breach!.HelmetRange = GuardSenses.PrepareOptics(guard, Cue != CueKind.None && now - clueTime < 5.5, focus);
             Breach.Scope = GuardOptics.HeldScope(guard,powered:true,previousAim);
             if (Visible != null && Action is GuardAction.Aim or GuardAction.Engage && Breach!.Window(Visible,now,deltaTime))
                 return false;
@@ -446,6 +471,15 @@ internal sealed class GuardController
         }
         if (Visible == null && !guard.LockHands && !guard.BothHandsDisabled && guard.CurrentHull is { } here)
         {
+            if (now >= nextHazardSealAt)
+            {
+                nextHazardSealAt = now + 1.2;
+                if (GuardCombatTactics.TrySealHazardDoor(guard, here))
+                {
+                    GuardSystem.Counters(guard).HazardSeals++;
+                    GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.HazardSeal);
+                }
+            }
             if (now < holdUntil) { ai.SteeringManager.Reset(); return false; }
             if (TrySuppress(here,deltaTime)) return false;
             if (obstacles && Breach!.TryHeat(now,deltaTime)) return false;
@@ -467,7 +501,11 @@ internal sealed class GuardController
                 var room = HunterPatrol.Overwatch(guard,target);
                 if (room != target)
                 {
-                    if (perch != room) GuardSystem.Counters(guard).SniperOverwatch++;
+                    if (perch != room)
+                    {
+                        GuardSystem.Counters(guard).SniperOverwatch++;
+                        GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.SniperOverwatch);
+                    }
                     perch = room;
                     if (room == here) { HoldSight(clue.World); return false; }
                     Seek(room.WorldPosition);
@@ -475,6 +513,26 @@ internal sealed class GuardController
                 }
             }
             else if (now - clueTime >= 5.5) perch = null;
+            if (Trial == null && Cue == CueKind.None && Action == GuardAction.Patrol &&
+                GuardCombatPolicy.IsLastStand(aliveSquad, peakSquad, selfHpRatio))
+            {
+                if (now - lastStandAlertAt >= 20.0)
+                {
+                    lastStandAlertAt = now;
+                    GuardSystem.Counters(guard).LastStands++;
+                    GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.LastStand);
+                }
+                if (aliveSquad == 2 && nearestBuddy?.CurrentHull is { } buddyHull && buddyHull != here)
+                {
+                    Seek(buddyHull.WorldPosition);
+                    return false;
+                }
+                if (!GuardSystem.SparringMode)
+                {
+                    ai.SteeringManager.Reset();
+                    return false;
+                }
+            }
         }
         if (Action == GuardAction.Guard)
         {
@@ -802,7 +860,11 @@ internal sealed class GuardController
         bool wasCover = cover.Active;
         if (cover.Update(now, dry, hpRatio, guard.Bleeding >= GuardCombatPolicy.HeavyBleedThreshold, guard.CurrentHull != null))
         {
-            if (!wasCover) GuardSystem.Counters(guard).CoverDucks++;
+            if (!wasCover)
+            {
+                GuardSystem.Counters(guard).CoverDucks++;
+                if (dry) GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.CoverReload);
+            }
             coverActiveUntil = now + 0.8;
             coverPoint = ChooseAwayPoint(Visible.WorldPosition);
             coverSub = guard.Submarine;
@@ -880,6 +942,7 @@ internal sealed class GuardController
             if (!fleeingGrenade)
             {
                 GuardSystem.Counters(guard).GrenadeFlees++;
+                GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.GrenadeFlee);
                 Record(now, $"flee {grenade.Prefab.Identifier}");
             }
             fleeingGrenade = true;

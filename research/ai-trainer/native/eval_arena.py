@@ -17,7 +17,7 @@ ARENA_MAPS = ('deep_close_combat_4', 'deep_close_combat_3', 'deep_meet_on_the_ba
 LARGE_MAP_FRAMES = {'deep_meet_on_the_battleground': 10800}
 TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'doubleStack', 'doorCloses', 'hitTurns',
            'buddyDown', 'sensoryEvades', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeStaggers',
-           'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges')
+           'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts')
 
 
 def compile_arena_probe(tmp):
@@ -245,8 +245,8 @@ def main():
     for arm in arms:
         s = summary[arm]
         print(f"{arm:8s} | t0={s['team0Wins']}/{s['games']} t1={s['team1Wins']}/{s['games']} to={s['timeouts']} | avg={s['meanSeconds']:.1f}s | alive={s['meanAlive0']:.2f}:{s['meanAlive1']:.2f} | inf=({s['inf0']},{s['inf1']}) | cmd0={s['cmd0']} | safetyYield={s['safetyYield']}")
-        print('   team0:', ' '.join(f'{k}={s["tactics0"][k]}' for k in ('ordDelivered', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeFlees', 'grenadeStaggers', 'sidearmSwaps', 'coverDucks', 'selfHeals', 'buddyDown')))
-        print('   team1:', ' '.join(f'{k}={s["tactics1"][k]}' for k in ('ordDelivered', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeFlees', 'grenadeStaggers', 'sidearmSwaps', 'coverDucks', 'selfHeals', 'buddyDown')))
+        print('   team0:', ' '.join(f'{k}={s["tactics0"][k]}' for k in ('ordDelivered', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeFlees', 'doorCloses', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts', 'coverDucks', 'selfHeals')))
+        print('   team1:', ' '.join(f'{k}={s["tactics1"][k]}' for k in ('ordDelivered', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeFlees', 'doorCloses', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts', 'coverDucks', 'selfHeals')))
     if not args.no_traj:
         print(f"Trajectories saved: {len(trajs)} episodes -> {args.traj_out}")
 

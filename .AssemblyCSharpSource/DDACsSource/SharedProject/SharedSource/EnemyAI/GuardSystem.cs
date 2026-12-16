@@ -31,6 +31,7 @@ internal static class GuardSystem
         internal long OrdReports, OrdDelivered, CmdHold, CmdPush, CmdConverge, CmdOverwatch, GrenadeFlees, SidearmSwaps, CoverDucks;
         internal long SniperOverwatch, SuppressShots, AntiStacks, GrenadeStaggers, FlashBreaches, SyncBreaches, SelfHeals, Scavenges;
         internal long DoubleStackCrouches, DoorCloses, HitTurns, BuddyDownAlerts, SensoryEvades;
+        internal long HazardSeals, BloodRushes, LastStands, Callouts;
     }
     internal static NeuralCounters Neural;
     private static readonly NeuralCounters[] teamCounters = new NeuralCounters[2];
@@ -71,6 +72,8 @@ internal static class GuardSystem
             Scavenges = a.Scavenges + b.Scavenges, DoubleStackCrouches = a.DoubleStackCrouches + b.DoubleStackCrouches,
             DoorCloses = a.DoorCloses + b.DoorCloses, HitTurns = a.HitTurns + b.HitTurns,
             BuddyDownAlerts = a.BuddyDownAlerts + b.BuddyDownAlerts, SensoryEvades = a.SensoryEvades + b.SensoryEvades,
+            HazardSeals = a.HazardSeals + b.HazardSeals, BloodRushes = a.BloodRushes + b.BloodRushes,
+            LastStands = a.LastStands + b.LastStands, Callouts = a.Callouts + b.Callouts,
         };
     }
     private static readonly List<StationDuty> idleOrdinaryScratch = new();
@@ -79,6 +82,11 @@ internal static class GuardSystem
     private static readonly Dictionary<Door, double> doorOpenedAt = new();
     private static readonly Dictionary<(CharacterTeamType, Hull), double> grenades = new(64);
     private static readonly Dictionary<Hull, double> combatHeatAt = new(64);
+    private static readonly Dictionary<(CharacterTeamType, Submarine), int> squadPeakAlive = new();
+    private static readonly Dictionary<(CharacterTeamType, Submarine), (double Until, GuardPlace Target)> bloodRush = new();
+    private static readonly Dictionary<(CharacterTeamType, Submarine), double> squadCalloutAt = new();
+    private static readonly Dictionary<(CharacterTeamType, Submarine, GuardCombatTactics.CalloutKind), double> kindCalloutAt = new();
+    private static readonly Dictionary<ushort, double> selfCalloutAt = new();
     private static double nextGrenadeScan;
     internal static bool NeuralEnabled { get; private set; } = true;
     internal static bool Authority => GameMain.NetworkMember is not { IsClient: true };
@@ -118,6 +126,11 @@ internal static class GuardSystem
         doorOpenedAt.Clear();
         grenades.Clear();
         combatHeatAt.Clear();
+        squadPeakAlive.Clear();
+        bloodRush.Clear();
+        squadCalloutAt.Clear();
+        kindCalloutAt.Clear();
+        selfCalloutAt.Clear();
         nextGrenadeScan = 0;
         session = null;
         nextPrune = 0;
@@ -435,6 +448,84 @@ internal static class GuardSystem
     internal static bool IsSniper(Character c) => guards.TryGetValue(c, out var g) && g.IsSniper;
     internal static bool IsHeavy(Character c) => guards.TryGetValue(c, out var g) && g.IsHeavy;
 
+    internal static bool IsSniperWatchingRoom(Character guard, Hull room)
+    {
+        foreach (var (peer, g) in guards)
+        {
+            if (peer == guard || !g.IsSniper || peer.Removed || peer.IsDead || peer.IsIncapacitated ||
+                !SameSquad(guard, peer) || peer.Submarine != guard.Submarine) continue;
+            if (g.Station?.Overwatch == room || g.Visible?.CurrentHull == room ||
+                (g.Perch != null && g.Perch == guard.CurrentHull))
+                return true;
+        }
+        return false;
+    }
+
+    internal static void TryCallout(Character guard, GuardCombatTactics.CalloutKind kind)
+    {
+        if (!Authority || guard.Submarine is not { } sub || GameMain.GameSession == null) return;
+        double now = GameMain.GameSession.RoundDuration;
+        var sqKey = (guard.TeamID, sub);
+        var kindKey = (guard.TeamID, sub, kind);
+        double sqLast = squadCalloutAt.TryGetValue(sqKey, out double sl) ? sl : double.NegativeInfinity;
+        double selfLast = selfCalloutAt.TryGetValue(guard.ID, out double fl) ? fl : double.NegativeInfinity;
+        double kLast = kindCalloutAt.TryGetValue(kindKey, out double kl) ? kl : double.NegativeInfinity;
+        if (!GuardCombatPolicy.CalloutAllowed(now, sqLast, selfLast, kLast)) return;
+        squadCalloutAt[sqKey] = now;
+        selfCalloutAt[guard.ID] = now;
+        kindCalloutAt[kindKey] = now;
+        Counters(guard).Callouts++;
+        GuardCombatTactics.SpeakCallout(guard, kind);
+    }
+
+    internal static void MarkBloodRush(Character guard, GuardPlace target)
+    {
+        if (!Authority || guard.Submarine is not { } sub || GameMain.GameSession == null) return;
+        double now = GameMain.GameSession.RoundDuration;
+        var key = (guard.TeamID, sub);
+        bool fresh = !bloodRush.TryGetValue(key, out var prev) || now >= prev.Until - 2.0;
+        bloodRush[key] = (now + 6.5, target);
+        if (fresh)
+        {
+            Counters(guard).BloodRushes++;
+            TryCallout(guard, GuardCombatTactics.CalloutKind.BloodRush);
+        }
+    }
+
+    internal static bool IsBloodRushActive(Character guard) =>
+        guard.Submarine is { } sub && GameMain.GameSession != null &&
+        bloodRush.TryGetValue((guard.TeamID, sub), out var r) && GameMain.GameSession.RoundDuration < r.Until;
+
+    internal static void QuerySquadTempo(Character guard, out int aliveCount, out int peakCount,
+        out Character? nearestBuddy, out bool rushActive, out GuardPlace rushTarget)
+    {
+        aliveCount = 0;
+        peakCount = 0;
+        nearestBuddy = null;
+        rushActive = false;
+        rushTarget = default;
+        if (guard.Submarine is not { } sub || GameMain.GameSession == null) return;
+        float bestD2 = float.MaxValue;
+        foreach (var (peer, _) in guards)
+        {
+            if (peer.Removed || peer.IsDead || peer.IsIncapacitated || peer.Submarine != sub || !SameSquad(guard, peer)) continue;
+            aliveCount++;
+            if (peer != guard)
+            {
+                float d2 = Vector2.DistanceSquared(guard.WorldPosition, peer.WorldPosition);
+                if (d2 < bestD2) { bestD2 = d2; nearestBuddy = peer; }
+            }
+        }
+        var key = (guard.TeamID, sub);
+        peakCount = squadPeakAlive.TryGetValue(key, out int prevPeak) ? Math.Max(prevPeak, aliveCount) : aliveCount;
+        squadPeakAlive[key] = peakCount;
+        if (bloodRush.TryGetValue(key, out var r) && GameMain.GameSession.RoundDuration < r.Until)
+        {
+            rushActive = true;
+            rushTarget = r.Target;
+        }
+    }
+
     internal static bool GrenadeReady(Character actor, Hull room) =>
         !grenades.TryGetValue((actor.TeamID,room),out double last) ||
         GuardCombatPolicy.GrenadeReady(GameMain.GameSession.RoundDuration,last);
@@ -604,7 +695,7 @@ internal static class GuardSystem
             if (__result || !Authority || !guards.TryGetValue(__instance.character, out var guard)) return;
             if (__instance is AIObjectiveCombat && guard.IsTakingCover) { __result = true; return; }
             if (__instance is AIObjectiveIdle &&
-                (guard.FleeingGrenade || guard.EvadingSensory || (guard.Action == GuardAction.Patrol &&
+                (guard.FleeingGrenade || guard.EvadingSensory || guard.IsBloodRushing || (guard.Action == GuardAction.Patrol &&
                     (guard.Duty?.Route?.RunInTransit == true || guard.Station?.RunInTransit == true)))) __result = true;
         }
     }
@@ -849,7 +940,8 @@ internal static class GuardSystem
                 $" ordReports={c.OrdReports} ordDelivered={c.OrdDelivered} cmdHold={c.CmdHold} cmdPush={c.CmdPush} cmdConverge={c.CmdConverge} cmdOverwatch={c.CmdOverwatch} grenadeFlees={c.GrenadeFlees} sidearmSwaps={c.SidearmSwaps} coverDucks={c.CoverDucks}" +
                 $" doubleStack={c.DoubleStackCrouches} doorCloses={c.DoorCloses} hitTurns={c.HitTurns} buddyDown={c.BuddyDownAlerts} sensoryEvades={c.SensoryEvades}" +
                 $" sniperOverwatch={c.SniperOverwatch} suppressShots={c.SuppressShots} antiStacks={c.AntiStacks} grenadeStaggers={c.GrenadeStaggers}" +
-                $" flashBreaches={c.FlashBreaches} syncBreaches={c.SyncBreaches} selfHeals={c.SelfHeals} scavenges={c.Scavenges}");
+                $" flashBreaches={c.FlashBreaches} syncBreaches={c.SyncBreaches} selfHeals={c.SelfHeals} scavenges={c.Scavenges}" +
+                $" hazardSeals={c.HazardSeals} bloodRushes={c.BloodRushes} lastStands={c.LastStands} callouts={c.Callouts}");
             return;
         }
 #if SERVER

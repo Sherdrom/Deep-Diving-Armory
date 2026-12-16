@@ -100,6 +100,24 @@ internal static class GuardCombatPolicy
         if (MathF.Abs(dx) < 8f) return currentFacing >= 0 ? -1 : 1;
         return dx >= 0f ? 1 : -1;
     }
+
+    internal static bool ShouldUseNightVision(bool darkHere, bool investigate, bool darkFocus, double now, double holdUntil) =>
+        darkHere || (investigate && darkFocus) || now < holdUntil;
+
+    internal static bool ShouldSealHazardDoor(bool selfDry, float neighborWaterPct, int neighborFireCount, bool neighborPressure) =>
+        selfDry && (neighborWaterPct >= 45f || neighborFireCount > 0 || neighborPressure);
+
+    internal static bool ShouldBloodRush(bool targetDown, float targetHpRatio, float targetBleeding, bool scannedBleeding) =>
+        targetDown || targetHpRatio < 0.45f || targetBleeding >= 20f || scannedBleeding;
+
+    internal static bool CanParticipateBloodRush(bool isSniper, float selfHpRatio, float ammoRatio, bool fleeing, bool takingCover) =>
+        !isSniper && !fleeing && !takingCover && selfHpRatio >= 0.55f && ammoRatio >= 0.25f;
+
+    internal static bool IsLastStand(int aliveSquad, int peakSquad, float selfHpRatio) =>
+        (peakSquad >= 3 && aliveSquad <= 2) || (aliveSquad <= 1 && selfHpRatio < 0.65f);
+
+    internal static bool CalloutAllowed(double now, double squadLast, double selfLast, double kindLast) =>
+        now - squadLast >= 4.5 && now - selfLast >= 8.0 && now - kindLast >= 6.0;
 }
 
 internal struct GuardCombatCover

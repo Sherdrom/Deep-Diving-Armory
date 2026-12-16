@@ -404,7 +404,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             if (directive >= 0)
             {
                 Hull? clueHull = fresh && clue.Sub == home.Submarine ? Hull.FindHull(clue.World, here) : null;
-                ApplyDirective(directive, clueHull, neuralGoal, now);
+                int effective = directive == 0 && clueHull != null && GuardSystem.IsBloodRushActive(Actor) ? 2 : directive;
+                ApplyDirective(effective, clueHull, neuralGoal, now);
             }
             return null;
         }

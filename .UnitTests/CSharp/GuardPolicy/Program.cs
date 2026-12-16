@@ -223,7 +223,35 @@ if (GuardCombatPolicy.ComputeHitTurnDir(200, 50, 1) != -1 ||
     GuardCombatPolicy.ComputeHitTurnDir(200, 350, -1) != 1 ||
     GuardCombatPolicy.ComputeHitTurnDir(200, 202, 1) != -1)
     throw new Exception("Hit-turn direction checks failed.");
-Console.WriteLine("CQB combat tactics (grenade window, sidearm swap, reload/low-HP cover, double-stack, sensory, hit-turn) passed.");
+Require(GuardCombatPolicy.ShouldUseNightVision(true, false, false, 10, 0) &&
+    GuardCombatPolicy.ShouldUseNightVision(false, true, true, 10, 0) &&
+    !GuardCombatPolicy.ShouldUseNightVision(false, false, true, 10, 0) &&
+    GuardCombatPolicy.ShouldUseNightVision(false, false, false, 10, 12) &&
+    !GuardCombatPolicy.ShouldUseNightVision(false, false, false, 12, 12), "Night vision hysteresis & dark adjacent checks");
+Require(GuardCombatPolicy.ShouldSealHazardDoor(true, 50f, 0, false) &&
+    GuardCombatPolicy.ShouldSealHazardDoor(true, 0f, 1, false) &&
+    GuardCombatPolicy.ShouldSealHazardDoor(true, 0f, 0, true) &&
+    !GuardCombatPolicy.ShouldSealHazardDoor(false, 80f, 2, true) &&
+    !GuardCombatPolicy.ShouldSealHazardDoor(true, 30f, 0, false), "Hazard containment door seal checks");
+Require(GuardCombatPolicy.ShouldBloodRush(true, 1f, 0f, false) &&
+    GuardCombatPolicy.ShouldBloodRush(false, 0.44f, 0f, false) &&
+    GuardCombatPolicy.ShouldBloodRush(false, 0.8f, 20f, false) &&
+    GuardCombatPolicy.ShouldBloodRush(false, 0.9f, 0f, true) &&
+    !GuardCombatPolicy.ShouldBloodRush(false, 0.8f, 10f, false), "Blood-rush trigger checks");
+Require(GuardCombatPolicy.CanParticipateBloodRush(false, 0.7f, 0.5f, false, false) &&
+    !GuardCombatPolicy.CanParticipateBloodRush(true, 1f, 1f, false, false) &&
+    !GuardCombatPolicy.CanParticipateBloodRush(false, 0.5f, 1f, false, false) &&
+    !GuardCombatPolicy.CanParticipateBloodRush(false, 1f, 0.2f, false, false) &&
+    !GuardCombatPolicy.CanParticipateBloodRush(false, 1f, 1f, true, false), "Blood-rush participant eligibility checks");
+Require(GuardCombatPolicy.IsLastStand(2, 5, 1f) &&
+    GuardCombatPolicy.IsLastStand(1, 2, 0.6f) &&
+    !GuardCombatPolicy.IsLastStand(3, 5, 1f) &&
+    !GuardCombatPolicy.IsLastStand(2, 2, 1f), "Last-stand regroup/hold checks");
+Require(GuardCombatPolicy.CalloutAllowed(20, 15, 10, 12) &&
+    !GuardCombatPolicy.CalloutAllowed(20, 16, 10, 12) &&
+    !GuardCombatPolicy.CalloutAllowed(20, 15, 13, 12) &&
+    !GuardCombatPolicy.CalloutAllowed(20, 15, 10, 15), "Tactical callout anti-spam cooldown checks");
+Console.WriteLine("CQB combat tactics (optics/NVG, hazard doors, blood-rush, last-stand, callouts, grenade/cover/double-stack) passed.");
 
 static void Require(bool ok, string scenario)
 {

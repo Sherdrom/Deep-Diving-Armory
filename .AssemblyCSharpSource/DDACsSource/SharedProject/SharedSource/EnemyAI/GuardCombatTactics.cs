@@ -217,7 +217,52 @@ internal static class GuardCombatTactics
         return false;
     }
 
-    internal static bool TryCloseDoorBehind(Character guard, Hull fromHull, Hull toHull)
+    private static bool CanOperateDoor(Character guard, Door door)
+    {
+        if (!door.HasAccess(guard)) return false;
+        Vector2 gPos = guard.WorldPosition;
+        if ((door.HasIntegratedButtons || door.ToggleWhenClicked) &&
+            Vector2.DistanceSquared(gPos, door.Item.WorldPosition) <= 220f * 220f)
+            return true;
+        // Single-hop external wall button/switch directly wired to toggle/set_state (skip complex multi-gate circuits).
+        var conns = door.Item.Connections;
+        if (conns == null) return false;
+        for (int i = 0; i < conns.Count; i++)
+        {
+            var conn = conns[i];
+            if (conn.IsOutput || (!conn.Name.Equals("toggle", StringComparison.OrdinalIgnoreCase) &&
+                !conn.Name.Equals("set_state", StringComparison.OrdinalIgnoreCase))) continue;
+            var recips = conn.Recipients;
+            for (int j = 0; j < recips.Count; j++)
+            {
+                var srcItem = recips[j].Item;
+                if (srcItem == null || srcItem.Removed || srcItem.Submarine != guard.Submarine || srcItem.Condition <= 0) continue;
+                var ctrl = srcItem.GetComponent<Controller>();
+                if (ctrl == null || !ctrl.HasRequiredItems(guard, addMessage: false)) continue;
+                if (Vector2.DistanceSquared(gPos, srcItem.WorldPosition) <= 220f * 220f)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool DoorBlockedBySquad(Character guard, Door door, Hull closedSide)
+    {
+        Vector2 doorPos = door.Item.WorldPosition;
+        var list = Character.CharacterList;
+        for (int k = 0; k < list.Count; k++)
+        {
+            var ally = list[k];
+            if (ally == guard || ally.Removed || ally.IsDead || ally.IsIncapacitated ||
+                !ally.IsHuman || ally.Submarine != guard.Submarine || !GuardSystem.SameSquad(guard, ally)) continue;
+            float d2 = Vector2.DistanceSquared(ally.WorldPosition, doorPos);
+            if (d2 < 95f * 95f || (ally.CurrentHull == closedSide && d2 < 200f * 200f))
+                return true;
+        }
+        return false;
+    }
+
+    internal static bool TryCloseDoorBehind(Character guard, Hull fromHull, Hull toHull, bool emergencyGrenade = false)
     {
         var gaps = toHull.ConnectedGaps;
         for (int i = 0; i < gaps.Count; i++)
@@ -226,7 +271,6 @@ internal static class GuardCombatTactics
             if (gap.Removed || !gap.IsRoomToRoom) continue;
             if (gap.ConnectedDoor is not { } door || door.Item.Removed || door.IsBroken || door.IsStuck ||
                 door.IsJammed || door.BotsShouldKeepOpen || door.IsHorizontal || !door.IsOpen) continue;
-            if (!(door.HasIntegratedButtons || door.ToggleWhenClicked) || !door.HasAccess(guard)) continue;
             bool linksFrom = false;
             var linked = gap.linkedTo;
             for (int j = 0; j < linked.Count; j++)
@@ -234,27 +278,82 @@ internal static class GuardCombatTactics
                 if (linked[j] == fromHull) { linksFrom = true; break; }
             }
             if (!linksFrom) continue;
-            Vector2 doorPos = door.Item.WorldPosition;
-            if (Vector2.DistanceSquared(guard.WorldPosition, doorPos) > 220f * 220f) continue;
-            bool blockedByAlly = false;
-            var list = Character.CharacterList;
-            for (int k = 0; k < list.Count; k++)
-            {
-                var ally = list[k];
-                if (ally == guard || ally.Removed || ally.IsDead || ally.IsIncapacitated ||
-                    !ally.IsHuman || ally.Submarine != guard.Submarine || !GuardSystem.SameSquad(guard, ally)) continue;
-                float d2 = Vector2.DistanceSquared(ally.WorldPosition, doorPos);
-                if (d2 < 90f * 90f || (ally.CurrentHull == fromHull && d2 < 180f * 180f))
-                {
-                    blockedByAlly = true;
-                    break;
-                }
-            }
-            if (blockedByAlly) continue;
+            if (!emergencyGrenade && GuardSystem.IsSniperWatchingRoom(guard, fromHull)) continue;
+            if (!CanOperateDoor(guard, door)) continue;
+            if (DoorBlockedBySquad(guard, door, fromHull)) continue;
             door.TrySetState(open: false, isNetworkMessage: false, sendNetworkMessage: true);
             return true;
         }
         return false;
+    }
+
+    internal static bool TrySealHazardDoor(Character guard, Hull safeHull)
+    {
+        bool selfDry = safeHull.WaterPercentage < 20f && safeHull.FireCount == 0 && safeHull.LethalPressure <= 0f;
+        if (!selfDry) return false;
+        var gaps = safeHull.ConnectedGaps;
+        for (int i = 0; i < gaps.Count; i++)
+        {
+            var gap = gaps[i];
+            if (gap.Removed || !gap.IsRoomToRoom) continue;
+            if (gap.ConnectedDoor is not { } door || door.Item.Removed || door.IsBroken || door.IsStuck ||
+                door.IsJammed || door.BotsShouldKeepOpen || door.IsHorizontal || !door.IsOpen) continue;
+            Hull? hazardHull = null;
+            var linked = gap.linkedTo;
+            for (int j = 0; j < linked.Count; j++)
+            {
+                if (linked[j] is Hull other && other != safeHull && !other.Removed && other.Submarine == safeHull.Submarine)
+                {
+                    if (GuardCombatPolicy.ShouldSealHazardDoor(true, other.WaterPercentage, other.FireCount, other.LethalPressure > 0f))
+                    {
+                        hazardHull = other;
+                        break;
+                    }
+                }
+            }
+            if (hazardHull == null) continue;
+            if (GuardSystem.IsSniperWatchingRoom(guard, hazardHull)) continue;
+            if (!CanOperateDoor(guard, door)) continue;
+            if (DoorBlockedBySquad(guard, door, hazardHull)) continue;
+            door.TrySetState(open: false, isNetworkMessage: false, sendNetworkMessage: true);
+            return true;
+        }
+        return false;
+    }
+
+    internal enum CalloutKind { GrenadeFlee, CoverReload, SniperOverwatch, FlashBreach, BuddyDown, BloodRush, LastStand, HazardSeal }
+
+    private static readonly string[] CalloutsZh =
+    [
+        "手雷！散开！",
+        "换弹，掩护我！",
+        "高点已架枪！",
+        "闪光突入！",
+        "队友倒了，小心！",
+        "目标重伤，压上去！",
+        "稳住，守住死角！",
+        "隔壁危险，封门！"
+    ];
+
+    private static readonly string[] CalloutsEn =
+    [
+        "Grenade! Move!",
+        "Reloading, cover me!",
+        "Overwatch set!",
+        "Flash out, breaching!",
+        "Man down!",
+        "Target's hurt, push!",
+        "Hold the choke!",
+        "Sealing breach!"
+    ];
+
+    internal static void SpeakCallout(Character guard, CalloutKind kind)
+    {
+        if (GuardSystem.SparringMode) return;
+        if (guard.Removed || guard.IsDead || guard.IsIncapacitated || guard.LockHands) return;
+        bool zh = GameSettings.CurrentConfig.Language.ToString().Contains("Chinese", StringComparison.OrdinalIgnoreCase);
+        string line = (zh ? CalloutsZh : CalloutsEn)[(int)kind];
+        guard.Speak(line, ChatMessageType.Default, delay: 0f);
     }
     internal static Item? Hand(Character actor, int hand) =>
         actor.Inventory.GetItemInLimbSlot(hand == 0 ? InvSlotType.RightHand : InvSlotType.LeftHand);

@@ -17,9 +17,8 @@ internal static class GuardSenses
 
     // Approximate recognition distance from shared simulation state. Client lightmaps and
     // audio channels do not exist on a dedicated server.
-    private static float VisibleRange(Character target)
+    private static float VisibleRangeHull(Hull? hull)
     {
-        Hull? hull = target.CurrentHull;
         if (hull == null) { return 700f; }
         double time = GameMain.GameSession.RoundDuration;
         if (lightRanges.TryGetValue(hull, out var cached) && cached.Until > time) { return cached.Range; }
@@ -36,6 +35,26 @@ internal static class GuardSenses
         return range;
     }
 
+    private static float VisibleRange(Character target) => VisibleRangeHull(target.CurrentHull);
+
+    private static bool HasDarkAdjacentHull(Hull? hull)
+    {
+        if (hull == null) return false;
+        var gaps = hull.ConnectedGaps;
+        for (int i = 0; i < gaps.Count; i++)
+        {
+            var gap = gaps[i];
+            if (gap.Removed || !gap.IsRoomToRoom) continue;
+            var linked = gap.linkedTo;
+            for (int j = 0; j < linked.Count; j++)
+            {
+                if (linked[j] is Hull next && next != hull && !next.Removed && VisibleRangeHull(next) < 800f)
+                    return true;
+            }
+        }
+        return false;
+    }
+
     internal static bool CanSee(Character guard, Character target, bool includeIncapacitated = false)
     {
         if (target.Removed || !target.Enabled || (!includeIncapacitated && target.IsIncapacitated) || guard.IsIncapacitated) { return false; }
@@ -46,7 +65,7 @@ internal static class GuardSenses
         bool smoke = guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f ||
                      target.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f;
         Item? head = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head);
-        float range = smoke ? 140f : GuardSystem.HasNightVision(head) ? 2100f : VisibleRange(target);
+        float range = smoke ? 140f : HasActiveNightVision(head) ? 2100f : VisibleRange(target);
         if (!smoke && d2 > range * range) range = Math.Max(range,GuardOptics.FlashlightRangeAt(target));
         if (d2 > range * range) { return false; }
         if (!InView(guard,head,delta,d2)) { return false; }
@@ -230,25 +249,105 @@ internal static class GuardSenses
             return head.GetComponent<CustomInterface>()?.customInterfaceElementList is { Count: 1 } controls && controls[0].State ? helmet.ScannerRange : 0;
         return GuardSystem.ScannerEnabled(head) && head.OwnInventory?.GetItemAt(0)?.Prefab.Identifier == "deep_healthscan_helmet" ? helmet.ScannerRange : 0;
     }
-    internal static float PrepareOptics(Character guard, bool investigate)
+    private sealed class OpticsHold { internal double NvgUntil, LightUntil; }
+    private static readonly ConditionalWeakTable<Character, OpticsHold> opticsHold = new();
+
+    internal static bool HasActiveNightVision(Item? head)
     {
-        if (guard.CharacterHealth.GetAfflictionStrengthByIdentifier("blind_hard".ToIdentifier()) > 0.5f) return 0;
-        Item? head = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head);
-        if (head == null || head.Condition <= 0) return 0;
-        var helmet = optics.GetValue(head.Prefab, p => new HelmetOptics(p));
-        if ((!helmet.Night && !helmet.IntegratedScanner && helmet.ThermalRange <= 0) || head.GetComponent<CustomInterface>() is not { } controls ||
-            controls.customInterfaceElementList.Count != 1) return 0;
-        var toggle = controls.customInterfaceElementList[0];
-        bool use = helmet.Night ? VisibleRange(guard) < 800 : investigate;
-        if (toggle.State != use)
+        if (head == null || head.Removed || head.Condition <= 0) return false;
+        if (GuardSystem.HasNightVision(head)) return true;
+        if (optics.GetValue(head.Prefab, p => new HelmetOptics(p)).Night &&
+            head.GetComponent<CustomInterface>()?.customInterfaceElementList is { Count: 1 } controls)
+            return controls[0].State;
+        return false;
+    }
+
+    private static void SetFlashlight(Item item, bool on)
+    {
+        if (item.Removed || item.Condition <= 0) return;
+        foreach (var comp in item.Components)
         {
-            controls.TickBoxToggled(toggle, use);
+            if (comp is not LightComponent light || !GuardOptics.IsTacticalFlashlight(item, light)) continue;
+            if (light.IsOn == on) continue;
+            light.IsOn = on;
 #if SERVER
-            head.CreateServerEvent(controls);
+            item.CreateServerEvent(light);
 #endif
         }
-        if (!toggle.State) return 0;
-        return helmet.ThermalRange;
+    }
+
+    private static void PrepareFlashlights(Character guard, bool wantLight, bool brightNow, double now, OpticsHold hold)
+    {
+        if (wantLight) hold.LightUntil = now + 6.0;
+        bool desired = wantLight || (!brightNow && now < hold.LightUntil);
+        if (!wantLight && !brightNow && now >= hold.LightUntil) return;
+        var inv = guard.Inventory;
+        if (inv == null) return;
+        for (int s = 0; s < inv.Capacity; s++)
+        {
+            var item = inv.GetItemAt(s);
+            if (item == null || item.Removed || !guard.HasEquippedItem(item)) continue;
+            SetFlashlight(item, desired);
+            if (item.OwnInventory is { } own)
+            {
+                for (int k = 0; k < own.Capacity; k++)
+                {
+                    if (own.GetItemAt(k) is { Removed: false } sub) SetFlashlight(sub, desired);
+                }
+            }
+        }
+    }
+
+    internal static float PrepareOptics(Character guard, bool investigate, Hull? focusHull = null)
+    {
+        if (guard.CharacterHealth.GetAfflictionStrengthByIdentifier("blind_hard".ToIdentifier()) > 0.5f) return 0;
+        double now = GameMain.GameSession?.RoundDuration ?? 0;
+        var hold = opticsHold.GetOrCreateValue(guard);
+        float rangeHere = VisibleRange(guard);
+        bool darkHere = rangeHere < 800f;
+        bool inSmoke = guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f;
+        bool darkContext = darkHere || (investigate && ((focusHull != null && VisibleRangeHull(focusHull) < 800f) || HasDarkAdjacentHull(guard.CurrentHull)));
+        float thermal = 0f;
+        bool nvgOn = false;
+        Item? head = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head);
+        if (head != null && head.Condition > 0)
+        {
+            var helmet = optics.GetValue(head.Prefab, p => new HelmetOptics(p));
+            if ((helmet.Night || helmet.IntegratedScanner || helmet.ThermalRange > 0) &&
+                head.GetComponent<CustomInterface>() is { } controls &&
+                controls.customInterfaceElementList.Count == 1)
+            {
+                var toggle = controls.customInterfaceElementList[0];
+                bool use;
+                if (helmet.Night)
+                {
+                    if (darkContext) hold.NvgUntil = now + 6.0;
+                    use = darkContext || now < hold.NvgUntil;
+                }
+                else if (helmet.ThermalRange > 0)
+                {
+                    bool wantThermal = investigate || darkHere || inSmoke;
+                    if (wantThermal) hold.NvgUntil = now + 6.0;
+                    use = wantThermal || now < hold.NvgUntil;
+                }
+                else use = investigate;
+                if (toggle.State != use)
+                {
+                    controls.TickBoxToggled(toggle, use);
+#if SERVER
+                    head.CreateServerEvent(controls);
+#endif
+                }
+                if (toggle.State)
+                {
+                    if (helmet.Night) nvgOn = true;
+                    thermal = helmet.ThermalRange;
+                }
+            }
+            else if (GuardSystem.HasNightVision(head)) nvgOn = true;
+        }
+        PrepareFlashlights(guard, !nvgOn && thermal <= 0f && darkContext, rangeHere >= 1100f || nvgOn || thermal > 0f, now, hold);
+        return thermal;
     }
     internal static void Clear() { GuardOptics.Clear(); lightRanges.Clear(); steps.Clear(); heavySteps.Clear(); optics.Clear(); smokeClouds.Clear(); }
 }

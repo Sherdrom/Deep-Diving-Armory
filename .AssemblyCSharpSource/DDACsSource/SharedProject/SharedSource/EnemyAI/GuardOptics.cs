@@ -88,8 +88,17 @@ internal static class GuardOptics
         return selected;
     }
 
+    private static readonly Identifier FlashlightId = "flashlight".ToIdentifier();
+    private static readonly Identifier DeepFlashlightTag = "deep_flashlight".ToIdentifier();
+    private static readonly Identifier DeepFlashlightSmallTag = "deep_flashlight_small".ToIdentifier();
     private static readonly List<LightComponent> flashlights = new();
     private static double nextRefresh;
+
+    internal static bool IsTacticalFlashlight(Item item, LightComponent light) =>
+        light.Range >= 250f &&
+        (item.Prefab.Identifier == FlashlightId || item.HasTag(FlashlightId) ||
+         item.HasTag(DeepFlashlightTag) || item.HasTag(DeepFlashlightSmallTag));
+
     internal static float FlashlightRangeAt(Character target)
     {
         double time = GameMain.GameSession.RoundDuration;
@@ -98,27 +107,31 @@ internal static class GuardOptics
             nextRefresh = time + 0.25;
             flashlights.Clear();
             foreach (var component in Powered.PoweredList)
-                if (component is LightComponent light && light.Item.Prefab.Identifier == "flashlight" &&
-                    light.Item.ParentInventory?.Owner is Character) flashlights.Add(light);
+                if (component is LightComponent light && IsTacticalFlashlight(light.Item, light) &&
+                    light.Item.GetRootInventoryOwner() is Character)
+                    flashlights.Add(light);
         }
         float brightness = 0;
         foreach (var lamp in flashlights)
         {
             var item = lamp.Item;
             if (item.Removed || !lamp.IsOn || !lamp.IsActive || item.Condition <= 0 || lamp.lightBrightness <= 0 ||
-                item.Submarine != target.Submarine || item.ParentInventory?.Owner is not Character owner ||
-                !owner.HasEquippedItem(item) || item.body is not { Enabled: true } body || lamp.Range <= 0) continue;
+                item.Submarine != target.Submarine || item.GetRootInventoryOwner() is not Character owner ||
+                lamp.Range <= 0) continue;
+            Item? carrier = owner.HasEquippedItem(item) ? item
+                : (item.ParentInventory?.Owner is Item parent && owner.HasEquippedItem(parent) ? parent : null);
+            if (carrier?.body is not { Enabled: true } body) continue;
             var delta = target.WorldPosition - lamp.LightWorldPosition;
             float distance = delta.Length();
             if (distance >= lamp.Range) continue;
             var forward = new Vector2(MathF.Cos(body.Rotation), MathF.Sin(body.Rotation)) * body.Dir;
-            if (Vector2.Dot(forward,delta) < distance * 0.866f ||
-                Submarine.CheckVisibility(item.SimPosition,item.SimPosition + ConvertUnits.ToSimUnits(delta)) != null) continue;
+            if (Vector2.Dot(forward, delta) < distance * 0.866f ||
+                Submarine.CheckVisibility(carrier.SimPosition, carrier.SimPosition + ConvertUnits.ToSimUnits(delta)) != null) continue;
             var color = lamp.LightColor;
-            float strength = Math.Max(color.R,Math.Max(color.G,color.B)) * (color.A / 65025f);
-            brightness = Math.Max(brightness,lamp.lightBrightness * strength * (1f - distance / lamp.Range));
+            float strength = Math.Max(color.R, Math.Max(color.G, color.B)) * (color.A / 65025f);
+            brightness = Math.Max(brightness, lamp.lightBrightness * strength * (1f - distance / lamp.Range));
         }
-        return 320f + 1780f * Math.Clamp(brightness,0f,1f);
+        return 320f + 1780f * Math.Clamp(brightness, 0f, 1f);
     }
 
     internal static void Clear()
