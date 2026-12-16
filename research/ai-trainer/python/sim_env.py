@@ -25,6 +25,7 @@ class Layout:
         self.n = n = len(self.ids)
         self.xy = np.array([r.get("target", r["center"]) for r in row["rooms"]])
         self.size = np.minimum(1, [[r["width"]/2000,r["height"]/500] for r in row["rooms"]])
+        self.passages = np.array([(e["a"],e["b"]) for e in row["edges"]])
         self.adj = np.zeros((n,n))
         self.degree = np.minimum(1, np.array(list(map(len,self.links)))/5)
         self.hops = np.empty((n,n), int)
@@ -47,10 +48,30 @@ class Layout:
                 travel[i,j], self.next[i,j] = min(
                     (self.cost[i,k]+travel[k,j],k) for k in self.links[i] if self.hops[k,j]==depth-1)
 
+    def routes_without(self, passages):
+        """One removed undirected edge per layout copy. -1 means no route.
+        Only the movement referee may consult this table, after an attempted crossing.
+        """
+        n = self.n
+        adjacent = np.broadcast_to(self.adj>0,(len(passages),n,n)).copy()
+        idx = np.flatnonzero(passages[:,0]>=0)
+        a,b = passages[idx].T
+        adjacent[idx,a,b] = adjacent[idx,b,a] = False
+        # Floyd-Warshall. Prefer fewest hops, then travel cost, as on the intact graph.
+        weight = n*self.cost.max()+1
+        dist = np.where(adjacent,weight+self.cost,np.inf)
+        dist[:,np.arange(n),np.arange(n)] = 0
+        first = np.where(adjacent,np.arange(n),-1)
+        for k in range(n):
+            via = dist[:,:,k,None]+dist[:,None,k,:]
+            first = np.where(via<dist,first[:,:,k,None],first)
+            np.minimum(dist,via,out=dist)
+        return first
+
 
 class Batch:
     """All stochastic inputs are drawn for every game at each tick, even after termination."""
-    def __init__(self, layout, batch, seed, mode="hunt", agents=2):
+    def __init__(self, layout, batch, seed, mode="hunt", agents=2, lock_rate=.5):
         if mode not in ("hunt","sector") or agents not in ((2,) if mode=="hunt" else (2,3)):
             raise ValueError("mode/team size")
         self.map, self.mode, self.b, self.a = layout, mode, batch, agents
@@ -60,11 +81,24 @@ class Batch:
         self.rows = np.arange(batch*agents)
         self.episodes = np.arange(batch)
         self.pairs = list(combinations(range(agents),2))
+        # Separate RNG keeps paired openings and the transient noise stream unchanged.
+        if not 0<=lock_rate<=1:
+            raise ValueError("lock rate")
+        self.locked = np.full((batch,2),-1)
+        self.known = np.zeros(len(self.rows),bool)
+        self.retry = np.zeros((len(self.rows),n),int)
+        self.routes = None
+        if mode=="hunt" and lock_rate:
+            locks = np.random.default_rng([seed, 122])
+            selected = locks.random(batch)<lock_rate
+            self.locked[selected] = layout.passages[locks.integers(len(layout.passages),size=selected.sum())]
         self.t = 0
         self.live = np.ones(batch, bool)
         self.win = np.zeros(batch, bool)
         self.steps = np.zeros(batch, int)
         self.metrics = dict.fromkeys(("sameRoom","sameGoal","separation","crossfire","outside","contact"),0.)
+        if mode=="hunt":
+            self.metrics.update(lockBlocked=0.,detour=0.)
         # Start at separated posts. Intruder starts beyond both posts where possible.
         self.core = r.integers(n,size=batch)
         d = layout.hops[self.core]
@@ -156,6 +190,10 @@ class Batch:
         extra[:,5] = fresh.any(1)
         # A keep and a new action for the same room are mutually exclusive.
         mask = legal & (x[:,:,9]==0)
+        if self.mode=="hunt":
+            # Do not reassign a recently failed goal while a fresh choice exists.
+            allowed = mask & (self.retry<=self.t)
+            mask = np.where(allowed.any(1,keepdims=True),allowed,mask)
         return x,s,extra,mask
 
     def view(self, obs, i):
@@ -183,7 +221,12 @@ class Batch:
             score[self.episodes,self.prior] -= 2*(self.style==2)
             pause = (self.style==3) & (u[1]<.45) & (self.wait>-2*DT)
         move = (self.wait<=0) & ~pause
-        choice = np.where(m.adj[p]>0,score,-np.inf).argmax(1)
+        exits = m.adj[p]>0
+        a,b = self.locked.T
+        at_gate = (p==a)|(p==b)
+        exits[at_gate,np.where(p==a,b,a)[at_gate]] = False
+        move &= exits.any(1)
+        choice = np.where(exits,score,-np.inf).argmax(1)
         self.destination = np.where(move, choice, self.destination)
         speed = self.cal["positiveSpeed"]["median"]*(.70+.36*u[2])
         self.wait = np.where(move,m.cost[p,self.destination]/speed,self.wait)-DT
@@ -205,6 +248,24 @@ class Batch:
                     i = self.episodes[valid[:,src]]
                     table[i*self.a+dst,values[i,src]] = now
 
+    def _route(self, action):
+        m, old = self.map, self.at
+        first = m.next[old,action]
+        a,b = self.locked[self.rows//self.a].T
+        attempt = ((old==a)&(first==b)) | ((old==b)&(first==a))
+        # Discover a lock by trying it, independently for each hunter. On later
+        # ticks take a real alternate path if one exists, even for the same goal.
+        if not (attempt | self.known).any():
+            return first, attempt, self.known.copy()
+        if self.routes is None:
+            edges, self.route_index = np.unique(self.locked,axis=0,return_inverse=True)
+            self.routes = m.routes_without(edges)
+        alt = self.routes[self.route_index[self.rows//self.a],old,action]
+        failed = (attempt & ~self.known) | (self.known & (alt<0))
+        detour = self.known & (alt>=0) & (alt!=first)
+        self.known |= attempt
+        return np.where(detour,alt,first), failed, detour
+
     def step(self, action):
         m, r, rows, active = self.map, self.rng, self.rows, self.live.copy()
         if not np.all(m.legal[self.at,action]) or np.any(action<0):
@@ -221,9 +282,10 @@ class Batch:
         changed = action!=self.goal
         self.issued = np.where(changed,now,self.issued)
         self.last_gap = self.gaps[rows,action]
-        nxt = m.next[old,action]
+        nxt, locked, detour = self._route(action)
+        self.retry[rows[locked],action[locked]] = self.t+1+int(30/DT)
         u,v = r.random((2,len(rows)))
-        self.blocked = u < self.cal["activeBlocked"]
+        self.blocked = locked | (u < self.cal["activeBlocked"])
         self.unknown = ~self.blocked & (u < self.cal["activeBlocked"]+self.cal["activeUnknown"])
         # Continuing along the same edge preserves partial travel. Turning back costs distance.
         budget = self.speed*DT*(.85+.30*v)
@@ -239,6 +301,8 @@ class Batch:
         self.deadline = np.where(arrived,end+6,np.where(changed,now+6,self.deadline))
         self.goal = np.where((self.deadline>end)&m.legal[self.at,action],action,-1)
         if self.mode=="hunt":
+            self.metrics["lockBlocked"] += float(locked.reshape(start.shape)[active].sum()/self.a)
+            self.metrics["detour"] += float(detour.reshape(start.shape)[active].sum()/self.a)
             # The other row of each hunter pair is its teammate.
             first_visit = ~np.isfinite(self.own[rows,self.at]) & ~np.isfinite(self.own[rows ^ 1,self.at])
         self.own[rows,self.at] = end
@@ -297,6 +361,9 @@ class Batch:
             reward += .18*lead*(before-after)
         reward += .14*(before-after)
         reward += .18*((action==self.clue)&(self.clue>=0)).reshape(pos.shape)
+        if self.mode=="hunt":
+            # Keeping a dead end must cost more than the report-following bonus.
+            reward -= (.25*locked + .35*(locked & ~changed)).reshape(pos.shape)
         for key,val in zip(self.metrics,(same_room,same_goal,separation,cross,(spill>0).mean(1),hit)):
             self.metrics[key] += float(val[active].sum())
         self.steps += active

@@ -22,6 +22,7 @@ internal static partial class PatrolBridge
     {
         public int g1Decisions, newTasks, issuedTasks, moveCommands, preUrgentSkipped, sameFrameSafetyYield;
         public int reachedRoom, reachedPoint, unreachableSamples, pathSamples, resumed, finalCommands;
+        public int blockedDecisions, blockedKeeps, failedSearches, blockedReplans;
         public int bothGoals, sameGoal, bothRooms, sameRoom, contactFrames, moduleEvents;
     }
 
@@ -52,6 +53,7 @@ internal static partial class PatrolBridge
 
     private sealed partial class IntentRound
     {
+        private readonly bool replan = Host.GetData("native.noReplan") is not true;
         internal IntentRound()
         {
             mode="native";
@@ -115,10 +117,15 @@ internal static partial class PatrolBridge
         Wire.Require(arm=="N" && party.Length==3,"fixture");
         recipient=seats.Keys.First();
     }
+    static partial void SurveyOnce(Character c);
+    static partial void TraceActor(Character? actor);
+    static partial void ReadPaths(ref object? paths);
     private static void EndTrace()
     {
         counts.moduleEvents=LiveIntent.Events;
-        Host.SetData("native.metrics",JsonSerializer.Serialize(new {frame,counts,reasons,fallbacks},
+        object? paths=null;
+        ReadPaths(ref paths);
+        Host.SetData("native.metrics",JsonSerializer.Serialize(new {frame,counts,reasons,fallbacks,paths},
             new JsonSerializerOptions {IncludeFields=true}));
         recipient=null;
         points.Clear();
@@ -161,7 +168,13 @@ internal static partial class PatrolBridge
         LiveIntent.Opened(c,ex,legal);
     private static bool DispatchRecorded(Character c,ActionExecutor ex,int id,int goal,System.Action native)
     {
+        var steering=(c.AIController as HumanAIController)?.SteeringManager as IndoorsSteeringManager;
+        var previous=steering?.CurrentPath;
+        TraceActor(c);
         bool sent=ex.Dispatch(frame,id,goal,native);
+        TraceActor(null);
+        if (sent && GraphActing(c) && steering?.CurrentPath is {} path && !ReferenceEquals(path,previous))
+            LiveIntent.SearchResult(c,goal,path.Unreachable);
         LiveIntent.Dispatched(c,id,goal,sent);
         if (sent) { PatrolBridge.sent.Add(c); LiveIntent.PointSent(c,id,goal); }
         LiveIntent.GraphSeek(c,id,goal,false,sent);
@@ -184,6 +197,7 @@ internal static partial class PatrolBridge
     private static void Sample()
     {
         var a=recipient!;
+        SurveyOnce(a);
         var b=seats.Keys.Last();
         if (a.IsDead || b.IsDead || a.Removed || b.Removed) return;
         if (a.CurrentHull!=null && b.CurrentHull!=null)

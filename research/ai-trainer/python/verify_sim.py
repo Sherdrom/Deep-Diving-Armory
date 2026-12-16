@@ -11,7 +11,7 @@ from calibrate import ARCHIVE
 from eval_sim import PARENT, RUNS, logits, ref
 from maps import ROOT, bfs, extract
 from ppo_train import gae
-from sim_env import Batch, DT, handwritten_follow, library
+from sim_env import Batch, DT, Layout, handwritten_follow, library
 
 
 def archive_topology():
@@ -43,7 +43,44 @@ def archive_topology():
                 onlyXml=sorted(set(edges)-recorded))
 
 
+def check_locks():
+    # A triangle with one bridge to a corridor. An identical first observation
+    # must allow both edges, regardless of the referee's hidden choice of lock.
+    links = [[1,2],[0,2,3],[0,1],[1,4],[3,5],[4]]
+    m = Layout(dict(name="locks",ship="fixture",ids=list(range(1,7)),links=links,
+                    rooms=[dict(center=[100*i,0],width=100,height=100) for i in range(6)],
+                    edges=[dict(a=i,b=j,length=100,vertical=False)
+                           for i,row in enumerate(links) for j in row if i<j]))
+    env = Batch(m,2,107,lock_rate=0)
+    env.cal.update(activeBlocked=0,activeUnknown=0)
+    env.speed[:] = 1000
+    env.at[:] = env.segment[:] = [0,0,1,1]
+    env.prey[:] = env.destination[:] = 5
+    env.wait[:] = 1000
+    before = env.observe()
+    env.locked[:] = [[0,1],[1,3]]
+    for old,new in zip(before,env.observe()):
+        np.testing.assert_array_equal(old,new)
+    goals = np.array([1,2,3,0])
+    env.step(goals)
+    obs = env.observe()
+    np.testing.assert_array_equal(obs[1][:,7],[1,0,1,0])
+    np.testing.assert_array_equal(env.known,[True,False,True,False])
+    np.testing.assert_array_equal(env.at,[0,2,1,0])
+    # Retrying the first goal takes the alternate 0->2->1. Retrying
+    # the disconnected bridge never advances, even after the initial report.
+    env.step(np.array([1,0,3,2]))
+    obs = env.observe()
+    assert env.at[0]==2 and not env.blocked[0] and env.at[2]==1 and env.blocked[2]
+    env.step(np.array([1,2,0,1]))
+    assert env.at[0]==1 and env.at[2]==0
+    assert not env.observe()[3][2,3] and env.observe()[3][2,2]
+    np.testing.assert_array_equal(env.locked,[[0,1],[1,3]])
+    assert env.metrics["lockBlocked"]==1.5 and env.metrics["detour"]==.5
+
+
 def invariants():
+    check_locks()
     groups = [library(split) for split in ("train","validation","holdout")]
     ships = [set(m.ship for m in layouts) for layouts in groups]
     assert len(set.union(*ships))==sum(map(len,ships)) and len(ships[-1])>=4

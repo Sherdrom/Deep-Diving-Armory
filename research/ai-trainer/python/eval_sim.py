@@ -35,12 +35,12 @@ def decode(indices, x):
 
 
 @torch.no_grad()
-def play(layouts, net, mode, batch, seed, forget=False, teams=(2,)):
+def play(layouts, net, mode, batch, seed, forget=False, teams=(2,), lock_rate=.5):
     rows, outcomes = [], []
     start = perf_counter()
     for idx,m in enumerate(layouts):
         for a in teams:
-            env = Batch(m,batch,seed+100*idx+a,mode,a)
+            env = Batch(m,batch,seed+100*idx+a,mode,a,lock_rate)
             if net is not None:
                 param = next(net.parameters())
                 h = param.new_zeros((batch*a,64))
@@ -128,14 +128,20 @@ def check_model(path, mode):
     return dict(sha256=sha,views=len(outputs),maxAbsCSharp=error,maxAbsTorch=torch_error)
 
 
-def evaluate(path, mode, batch, seed):
+def evaluate(path, mode, batch, seed, lock_rate=.5, previous=None):
     layouts = library("holdout")
     champion = Policy.restore(path.read_bytes())
     parent = Policy.restore(PARENT.read_bytes())
-    result = dict(mode=mode,split="holdout",seed=seed,batch=batch,checks=check_model(path,mode))
+    result = dict(mode=mode,split="holdout",seed=seed,batch=batch,checks=check_model(path,mode),
+                  lockRate=lock_rate if mode=="hunt" else 0)
     teams = (2,3) if mode=="sector" else (2,)
-    for label,net in (("ppo",champion),("parent",parent),("handwritten",None),("zeroGRU",champion)):
-        report,wins = play(layouts,net,mode,batch,seed,label=="zeroGRU",teams)
+    models = [("ppo",champion),("parent",parent),("handwritten",None),("zeroGRU",champion)]
+    if previous:
+        raw = previous.read_bytes()
+        result["previousSha256"] = hashlib.sha256(raw).hexdigest()
+        models.append(("previous",Policy.restore(raw)))
+    for label,net in models:
+        report,wins = play(layouts,net,mode,batch,seed,label=="zeroGRU",teams,lock_rate)
         if label=="ppo":
             reference = wins
         else:
@@ -154,10 +160,12 @@ if __name__ == "__main__":
     parser.add_argument("--batch",type=int,default=96)
     parser.add_argument("--seed",type=int,default=72000)
     parser.add_argument("--out",type=Path)
+    parser.add_argument("--lock-rate",type=float,default=.5)
+    parser.add_argument("--previous",type=Path,help="additional frozen checkpoint on identical openings")
     args = parser.parse_args()
     torch.set_num_threads(2)
     path = args.model or RUNS/f"{args.mode}_best_g1.json"
     start = perf_counter()
-    report = evaluate(path,args.mode,args.batch,args.seed)
+    report = evaluate(path,args.mode,args.batch,args.seed,args.lock_rate,args.previous)
     report["totalSeconds"] = perf_counter()-start
     (args.out or RUNS/f"{args.mode}_eval.json").write_text(json.dumps(report,indent=2)+"\n")

@@ -1,4 +1,5 @@
 """Exercise known native emergencies separately from competitive matches."""
+import argparse
 import json
 from pathlib import Path
 import signal
@@ -10,7 +11,9 @@ from stage import ROOT, build, check, compile_probe, sha
 
 
 def main():
-    path = ROOT/'runs/native_eval.json'
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--report',choices=('native_eval.json','native_reroute.json'),default='native_eval.json')
+    path = ROOT/'runs'/parser.parse_args().report
     original = sha(path)
     report = json.loads(path.read_bytes())
     check(not report['before'] and report['clean'], 'need a completed post-fix report')

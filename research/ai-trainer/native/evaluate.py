@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import random
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -20,6 +21,9 @@ OPENINGS = {
     MAPS[0]: [(80,84),(84,16),(16,80),(79,84)],
     MAPS[1]: [(59,104),(161,60),(161,61),(60,161)],
     MAPS[2]: [(71,40),(97,128),(119,95),(120,42)],
+    'deep_frozen_armory': [(434,438)],
+    'deep_103_shipyard': [(73,93)],
+    'deep_farport_shipyard-fl': [(2407,1788)],
     'deep_close_combat_4': [(114,142),(158,114),(158,486),(114,158)],
 }
 
@@ -168,16 +172,29 @@ def main():
     parser.add_argument('--maps','--map',nargs='+',choices=OPENINGS,default=[MAPS[0], 'deep_close_combat_4', MAPS[2]])
     parser.add_argument('--seeds','--seed',nargs='+',type=int,default=SEEDS)
     parser.add_argument('--workers',type=int,choices=(1,2,3,4),default=3)
+    parser.add_argument('--per-process',type=int,default=12,help='recycle each server after this many games')
     parser.add_argument('--timeout',type=int,default=90)
     parser.add_argument('--before',action='store_true',help='build the pre-fix controller for a matched control')
+    parser.add_argument('--ppo-model',type=Path,help='alternate hunt checkpoint under runs/ for paired comparisons')
+    parser.add_argument('--no-replan',action='store_true',help='diagnostic control only, keep the original G1 selector')
+    parser.add_argument('--paths',action='store_true',help='trace native patrol A* searches and rejected edges')
     parser.add_argument('--out',type=Path)
     args = parser.parse_args()
-    check(args.timeout>0 and len(set(args.maps))==len(args.maps) and len(set(args.seeds))==len(args.seeds)
+    check(args.per_process>0 and args.timeout>0 and len(set(args.maps))==len(args.maps) and len(set(args.seeds))==len(args.seeds)
           and all(0<s<2**31 for s in args.seeds), 'invalid seeds, maps or timeout')
     arms = ARMS if args.arm=='all' else (args.arm,)
+    if args.ppo_model:
+        checkpoint = args.ppo_model.resolve()
+        check('ppo' in arms and args.out and (ROOT/'runs').resolve() in checkpoint.parents and
+              checkpoint.is_file() and checkpoint.name=='hunt_best_g1.json', 'expected runs/**/hunt_best_g1.json and --out')
+        MODELS['ppo'] = checkpoint
     jobs = [dict(fixture(name,seed),arm=arm,g2=args.g2=='on' and arm!='handwritten')
             for name in args.maps for seed in args.seeds for arm in arms]
-    target = args.out or ROOT/'runs'/('native_before.json' if args.before else 'native_eval.json')
+    if args.no_replan:
+        check(args.paths and args.out, 'use --paths and --out for the original selector control')
+        for job in jobs:
+            job['noReplan'] = True
+    target = args.out or ROOT/'runs'/('native_paths.json' if args.paths else 'native_before.json' if args.before else 'native_eval.json')
     check(target.resolve().parent==(ROOT/'runs').resolve() and target.name.startswith('native_') and
           target.suffix=='.json' and not target.is_symlink(), 'choose runs/native_*.json')
     initial = snapshot()
@@ -185,17 +202,25 @@ def main():
     with tempfile.TemporaryDirectory(dir='/tmp',prefix='dda-native-') as folder:
         tmp = Path(folder).resolve()
         version = compile_probe(tmp)
-        dll = build(tmp,args.before)
+        dll = build(tmp,args.before,paths=args.paths)
         image = sha(dll)
         n = min(len(jobs),args.workers)
-        plans = [(dll,jobs[i::n]) for i in range(n)]
-        rows,processes = run(tmp,plans,args.timeout)
+        rows, processes = [], []
+        size = n*args.per_process
+        for start_at in range(0,len(jobs),size):
+            batch = jobs[start_at:start_at+size]
+            plans = [(dll,batch[i::n]) for i in range(min(n,len(batch)))]
+            games, workers = run(tmp,plans,args.timeout)
+            rows.extend(games)
+            processes.extend(workers)
+            for i in range(len(plans)):
+                shutil.rmtree(tmp/f'w{i}')
         check(len(rows)==len(jobs),'incomplete batch')
         summary = report(rows,arms,args.maps)
     check(not tmp.exists() and initial==snapshot(), 'isolation/cleanup failure')
     elapsed = time.monotonic()-start
     result = dict(engine=version,dda=image,before=args.before,models={k:sha(p) for k,p in MODELS.items()},
-                  arm=args.arm,g2=args.g2,maps=args.maps,seeds=args.seeds,limitFrames=5400,hz=60,
+                  arm=args.arm,g2=args.g2,paths=args.paths,perProcess=args.per_process,maps=args.maps,seeds=args.seeds,limitFrames=5400,hz=60,
                   processes=processes,clean=True,wall=elapsed,wallPerGame=elapsed/len(rows),
                   gamesPerHour=3600*len(rows)/elapsed,meanWorkerSeconds=sum(r['wall'] for r in rows)/len(rows),
                   summary=summary, games=rows)

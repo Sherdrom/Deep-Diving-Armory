@@ -62,6 +62,10 @@ static class Probe
             DebugType.GetMethod("Log",new[]{typeof(string)}).CreateDelegate<Action<string>>(),
             (s,e)=>error.Invoke(null,new object[]{s,e,null,null,false,false}));
         ((NamedEvent<ColoredText>)DebugType.GetField("MessageHandler",Flags).GetValue(null)).Register("native-eval".ToIdentifier(), msg=>{
+            // Unscored Farport access survey only. Record missing non-navigation items.
+            if (loadingSurvey && msg.IsError && Regex.IsMatch(msg.Text,
+                "^Error loading item - item prefab \"\" \\(identifier \"(deep_762x51_M61|deep_12shell_arrow|deep_slug_AP|ammoreload_machine)\"\\) not found\\.$"))
+            { missingItem++; return; }
             if (loadingContract && msg.IsError && msg.Text=="Error loading item - item prefab \"\" (identifier \"ammoreload_machine\") not found." && missingItem++==0) return;
             if (msg.IsError) { lock(Errors) Errors.Add(msg.Text); Console.Error.WriteLine(msg.Text); }
             if (msg.Text.StartsWith("DDA",StringComparison.Ordinal) || msg.Text.StartsWith("id=",StringComparison.Ordinal)) Lines.Add(msg.Text);
@@ -125,7 +129,7 @@ static class Probe
     static Dictionary<string,string> Fields(string line) =>
         Regex.Matches(line,@"(\w+)=([^\s]+)").ToDictionary(m=>m.Groups[1].Value,m=>m.Groups[2].Value);
     static readonly FieldInfo RoundSeed=typeof(GameServer).GetField("roundStartSeed",Flags);
-    static bool loadingContract;
+    static bool loadingContract, loadingSurvey;
     static int missingItem;
     static void Load(string map,int seed)
     {
@@ -223,10 +227,14 @@ static class Probe
             Need(Hash(key+".json")==plan.GetProperty("models").GetProperty(key).GetString(),"wrong model");
             return File.ReadAllBytes(key+".json");
         }
+        Host.SetData("native.noReplan",job.TryGetProperty("noReplan",out var off) && off.GetBoolean());
         Host.SetData("native.g1",arm=="handwritten" ? null :
             Tuple.Create(Model(arm),plan.GetProperty("models").GetProperty(arm).GetString()));
         Host.SetData("native.g2",job.GetProperty("g2").GetBoolean() ? Model("g2") : null);
+        loadingSurvey=job.TryGetProperty("survey",out var probe) && probe.GetBoolean() &&
+            job.GetProperty("map").GetString()=="deep_farport_shipyard-fl";
         Load(job.GetProperty("map").GetString(),seed);
+        loadingSurvey=false;
         var a=Stage(job);
         var ids=a.Select(c=>(int)c.ID).ToArray();
         var positions=a.Select(c=>new[]{Math.Round(c.Position.X,1),Math.Round(c.Position.Y,1)}).ToArray();
@@ -236,11 +244,14 @@ static class Probe
         int? coLocated=null;
         string outcome="timeout";
         double ready=Clock.Elapsed.TotalSeconds, round=GameMain.GameSession.RoundDuration;
-        // Only the separate SafetyFixture build accepts a reduced, unscored window.
+        // Short diagnostic windows are unscored and require their dedicated instrumentation.
+        bool survey=job.TryGetProperty("survey",out var audit) && audit.GetBoolean();
+        if (survey) Need(bridge.GetNestedType("TraceSearch",Flags)!=null,"missing path diagnostics");
         bool stress=job.TryGetProperty("safetyCheck",out var flag) && flag.GetBoolean();
         Need(stress==(bridge.GetNestedType("SafetyFixture",Flags)!=null),"wrong fixture assembly");
         if (stress) outcome="safetyCheck";
-        while(frames<(stress ? 360 : 5400))
+        if (survey) outcome="survey";
+        while(frames<(stress ? 360 : survey ? 120 : 5400))
         {
             Pump(true);
             frames++;

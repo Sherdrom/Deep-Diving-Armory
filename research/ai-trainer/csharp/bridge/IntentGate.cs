@@ -120,6 +120,7 @@ internal static partial class PatrolBridge
         {
             internal Rank? Last;
             internal readonly Mind Mind=new();
+            internal readonly Dictionary<int,int> RetryAfter=new();
             internal Lease? Aim;
             internal Pause? Pending;
             internal int Seq, Target;
@@ -710,6 +711,19 @@ internal static partial class PatrolBridge
             return ordinal;
         }
 
+        // Steering may reuse the previous task's path until the next search. A
+        // cached failure must never veto a new task which has not been tried.
+        internal void SearchResult(Character c,int goal,bool blocked)
+        {
+            var retry=Owner(c).RetryAfter;
+            if (blocked)
+            {
+                retry[goal]=frame+30*60;
+                counts.failedSearches++;
+            }
+            else retry.Remove(goal);
+        }
+
         private static bool? OpenPath(Character c)
         {
             var path = ((c.AIController as HumanAIController)?.SteeringManager as IndoorsSteeringManager)?.CurrentPath;
@@ -842,6 +856,23 @@ internal static partial class PatrolBridge
             bool[] mask = domain.Select(i=>!(canKeep && (final || i==dest)) && !rooms[i].Removed &&
                 ReferenceEquals(rooms[i].Submarine,rooms[at].Submarine) &&
                 InMap(goals[i],rooms[at].Submarine!) && ReferenceEquals(goals[i].CurrentHull,rooms[i])).ToArray();
+            bool allowKeep=canKeep;
+            if (replan && this.memory==null && !final && p.RetryAfter.Count>0)
+            {
+                // Retain the original legal order, graph and blocked feature. Only
+                // filter the selector, with an oldest-first retry if all paths failed.
+                int Retry(int goal)=>Math.Max(0,p.RetryAfter.GetValueOrDefault(goal)-frame);
+                int earliest=canKeep ? Retry(t!.Goal) : int.MaxValue;
+                for (int i=0;i<mask.Length;i++)
+                    if (mask[i]) earliest=Math.Min(earliest,Retry(legal[i]));
+                for (int i=0;i<mask.Length;i++)
+                    if (mask[i] && Retry(legal[i])>earliest) mask[i]=false;
+                if (canKeep && Retry(t!.Goal)>earliest)
+                {
+                    allowKeep=false;
+                    counts.blockedReplans++;
+                }
+            }
             static double? Reading(float n) => float.IsFinite(n) ? n : null;
             double? vitality=null, maximum=null, oxygen=null;
             if (c.CharacterHealth!=null)
@@ -869,11 +900,16 @@ internal static partial class PatrolBridge
             bool hold;
             int index;
             var g3=this.memory==null
-                ? Greedy(canKeep ? result.Scores[dest] : null,mask,scores,out hold,out index)
+                ? Greedy(allowKeep ? result.Scores[dest] : null,mask,scores,out hold,out index)
                 : m.Behavior.Select(episode,Who(c),(int)c.ID,t?.Id,t?.Seq,
                 canKeep ? t!.Goal : null,canKeep ? result.Scores[dest] : null,
                 signal?.Goal,signal?.Confirmed==true,signal?.Covered==true,legal,mask,scores,
                 out hold,out index);
+            if (path==false)
+            {
+                counts.blockedDecisions++;
+                if (hold) counts.blockedKeeps++;
+            }
             Wire.Require(hold || index>=0 || legal.Length==0, "no valid graph target");
             int? goal = hold ? t!.Goal : index<0 ? null : legal[index];
             string choice = hold ? "keep" : index<0 ? "empty" :

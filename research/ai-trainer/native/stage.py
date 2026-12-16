@@ -44,7 +44,7 @@ def clone(files, dest):
     subprocess.run(['/bin/cp', '-cR', *files, dest], check=True)
 
 
-def build(tmp, before=False, safety=False):
+def build(tmp, before=False, safety=False, paths=False):
     work = tmp/('old' if before else 'build')
     work.mkdir()
     source = work/'.AssemblyCSharpSource/DDACsSource'
@@ -55,6 +55,8 @@ def build(tmp, before=False, safety=False):
     ai = source/'SharedProject/SharedSource/EnemyAI'
     for name in SOURCES:
         shutil.copyfile(ROOT/f'csharp/bridge/{name}.cs', ai/f'{name}.cs')
+    if paths:
+        shutil.copyfile(HERE/'PathDiagnostics.cs', ai/'PathDiagnostics.cs')
     if safety:
         shutil.copyfile(HERE/'SafetyFixture.cs', ai/'SafetyFixture.cs')
     if before:
