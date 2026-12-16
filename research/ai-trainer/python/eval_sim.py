@@ -128,11 +128,60 @@ def check_model(path, mode):
     return dict(sha256=sha,views=len(outputs),maxAbsCSharp=error,maxAbsTorch=torch_error)
 
 
+@torch.no_grad()
+def g2_alignment(champion, parent, layout, seed=72000, steps=40):
+    """Measure G1 latent drift and flip rates on the frozen G2 heads."""
+    g2 = json.loads((ROOT/"models/g2_model.json").read_bytes())["heads"]
+    def head_score(name, fused, g_node, local):
+        h = g2[name]
+        w1 = torch.tensor([r[:-1] for r in h["hidden"]], dtype=torch.float32)
+        b1 = torch.tensor([r[-1] for r in h["hidden"]], dtype=torch.float32)
+        w2 = torch.tensor([r[:-1] for r in h["score"]], dtype=torch.float32)
+        b2 = torch.tensor([r[-1] for r in h["score"]], dtype=torch.float32)
+        return (torch.tanh(torch.cat([fused, g_node, local], -1) @ w1.T + b1) @ w2.T + b2).squeeze(-1)
+    env = Batch(layout, 24, seed, "hunt", 2)
+    adj = torch.as_tensor(layout.adj, dtype=torch.float32)
+    from copy import deepcopy
+    p_net, q_net = deepcopy(parent).float(), deepcopy(champion).float()
+    hp, hq = torch.zeros(48, 64), torch.zeros(48, 64)
+    rng = torch.Generator().manual_seed(seed)
+    cos_f, cos_g = [], []
+    flips = {k: [] for k in ("space", "cooperation", "state", "interaction")}
+    for _ in range(steps):
+        obs = env.observe()
+        x, s, e, mask = tensors(obs, "cpu")
+        po = p_net(x, adj, s, e, hp); hp = po.hidden
+        qo = q_net(x, adj, s, e, hq); hq = qo.hidden
+        cos_f.append(torch.nn.functional.cosine_similarity(po.fused, qo.fused, dim=-1).mean().item())
+        cos_g.append(torch.nn.functional.cosine_similarity(po.g.reshape(-1, 32), qo.g.reshape(-1, 32), dim=-1).mean().item())
+        act = decode(logits(po.scores, x, mask).argmax(1), x)
+        idx = torch.arange(48)
+        node, pg, qg = x[idx, act], po.g[idx, act], qo.g[idx, act]
+        u = torch.rand(48, 8, generator=rng)*2 - 1
+        v = torch.rand(48, 8, generator=rng)*2 - 1
+        loc_sp = torch.stack([u, v, u.abs(), v.abs(), torch.rand(48, 8, generator=rng),
+                              torch.rand(48, 8, generator=rng), torch.rand(48, 8, generator=rng),
+                              1 - torch.maximum(u.abs(), v.abs())], -1)
+        flips["space"].append((head_score("space", po.fused[:,None,:].expand(-1,8,-1), pg[:,None,:].expand(-1,8,-1), loc_sp).argmax(-1) !=
+                               head_score("space", qo.fused[:,None,:].expand(-1,8,-1), qg[:,None,:].expand(-1,8,-1), loc_sp).argmax(-1)).float().mean().item())
+        coop = torch.stack([node[:,0], node[:,2], node[:,3], node[:,4], node[:,5], node[:,6], s[:,13], s[:,14]], -1)
+        state = torch.stack([e[:,0], torch.ones(48), e[:,2], torch.ones(48), node[:,13], node[:,6], s[:,7], s[:,13]], -1)
+        inter = torch.stack([e[:,0], torch.ones(48), e[:,2], torch.ones(48), torch.rand(48, generator=rng)*0.25,
+                             torch.rand(48, generator=rng), (torch.rand(48, generator=rng)>0.5).float(), s[:,5]], -1)
+        for name, loc in (("cooperation", coop), ("state", state), ("interaction", inter)):
+            flips[name].append(((head_score(name, po.fused, pg, loc) > 0) !=
+                                (head_score(name, qo.fused, qg, loc) > 0)).float().mean().item())
+        env.step(act.numpy())
+    return dict(fusedCos=float(np.mean(cos_f)), gCos=float(np.mean(cos_g)),
+                flips={k: float(np.mean(v)) for k, v in flips.items()})
+
+
 def evaluate(path, mode, batch, seed, lock_rate=.5, previous=None):
     layouts = library("holdout")
     champion = Policy.restore(path.read_bytes())
     parent = Policy.restore(PARENT.read_bytes())
     result = dict(mode=mode,split="holdout",seed=seed,batch=batch,checks=check_model(path,mode),
+                  g2Alignment=g2_alignment(champion,parent,layouts[0],seed),
                   lockRate=lock_rate if mode=="hunt" else 0)
     teams = (2,3) if mode=="sector" else (2,)
     models = [("ppo",champion),("parent",parent),("handwritten",None),("zeroGRU",champion)]
@@ -142,6 +191,8 @@ def evaluate(path, mode, batch, seed, lock_rate=.5, previous=None):
         models.append(("previous",Policy.restore(raw)))
     for label,net in models:
         report,wins = play(layouts,net,mode,batch,seed,label=="zeroGRU",teams,lock_rate)
+        report["switchesPerGame"] = report["switches"]*report["steps"]/max(1,report["games"])
+        report["newTasksPerGame"] = report["newTasks"]*report["steps"]/max(1,report["games"])
         if label=="ppo":
             reference = wins
         else:
@@ -149,6 +200,7 @@ def evaluate(path, mode, batch, seed, lock_rate=.5, previous=None):
             report["otherOnlyWins"] = int((~reference & wins).sum())
         result[label] = report
         print(label,{k:v for k,v in report.items() if k!="byMap"},flush=True)
+    print("g2Alignment",result["g2Alignment"])
     print(result["checks"])
     return result
 

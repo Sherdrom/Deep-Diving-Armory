@@ -51,7 +51,7 @@ def check_locks():
                     rooms=[dict(center=[100*i,0],width=100,height=100) for i in range(6)],
                     edges=[dict(a=i,b=j,length=100,vertical=False)
                            for i,row in enumerate(links) for j in row if i<j]))
-    env = Batch(m,2,107,lock_rate=0)
+    env = Batch(m,2,107,lock_rate=0,inertia=False)
     env.cal.update(activeBlocked=0,activeUnknown=0)
     env.speed[:] = 1000
     env.at[:] = env.segment[:] = [0,0,1,1]
@@ -77,6 +77,32 @@ def check_locks():
     assert not env.observe()[3][2,3] and env.observe()[3][2,2]
     np.testing.assert_array_equal(env.locked,[[0,1],[1,3]])
     assert env.metrics["lockBlocked"]==1.5 and env.metrics["detour"]==.5
+
+    # Verify physical switching stall, door pause, and in-room final lease under inertia=True.
+    env2 = Batch(m,1,108,lock_rate=0,inertia=True)
+    env2.cal.update(activeBlocked=0,activeUnknown=0)
+    env2.speed[:] = 400
+    env2.at[:] = env2.segment[:] = [0,0]
+    env2.prey[:] = env2.destination[:] = 5
+    env2.wait[:] = 1000
+    env2.observe()
+    env2.step(np.array([1,2]))
+    # First tick has start stall (0.25s), so neither hunter teleports across the room on tick 0.
+    assert np.all(env2.at == 0) and env2.metrics["newTasks"] == 1.0 and env2.metrics["switches"] == 0.0
+    # Mid-task turnaround switch imposes stall and increments switches.
+    env2.observe()
+    env2.step(np.array([2,2]))
+    assert env2.metrics["switches"] == 0.5 and env2.stall[0] >= 0.50
+    # Continuing until arrival enters final lease (scene[8]==1, all mask False).
+    saw_final = False
+    for _ in range(15):
+        obs2 = env2.observe()
+        if obs2[1][1,8] == 1:
+            assert not obs2[3][1].any() and env2.goal[1] == env2.at[1]
+            saw_final = True
+            break
+        env2.step(np.where(obs2[1][:,8]>0, env2.at, np.array([2,2])))
+    assert saw_final, "expected final in-room lease"
 
 
 def invariants():

@@ -28,26 +28,33 @@ def gae(rewards, values, alive, gamma, lam):
 
 
 @torch.no_grad()
-def rollout(net, env, gamma, lam):
+def rollout(net, base, env, gamma, lam, anchor):
     device = next(net.parameters()).device
     adj = torch.as_tensor(env.map.adj,dtype=torch.float32,device=device)
     h = torch.zeros((env.b*env.a,64),device=device)
+    h_ref = torch.zeros((env.b*env.a,64),device=device)
     history = []
     while env.live.any():
         alive = torch.as_tensor(env.live.repeat(env.a),device=device)
         x,s,e,mask = tensors(env.observe(),device)
         out = net(x,adj,s,e,h)
         h = out.hidden
+        if anchor > 0:
+            ref_out = base(x,adj,s,e,h_ref)
+            h_ref = ref_out.hidden
+            rf, rg = ref_out.fused, ref_out.g
+        else:
+            rf, rg = out.fused, out.g
         logp = logits(out.scores,x,mask).log_softmax(1)
         # Sample without consuming the simulator's random stream.
         pick = torch.multinomial(logp.exp(),1)
         chosen = logp.gather(1,pick).flatten()
         reward = env.step(decode(pick.flatten(),x).cpu().numpy())
         history.append((x,s,e,mask,pick,chosen,out.value,alive,
-                        torch.as_tensor(reward,device=device,dtype=torch.float32)))
-    x,s,e,mask,pick,old,value,valid,rewards = map(torch.stack,zip(*history))
+                        torch.as_tensor(reward,device=device,dtype=torch.float32),rf,rg))
+    x,s,e,mask,pick,old,value,valid,rewards,rf,rg = map(torch.stack,zip(*history))
     adv,target = gae(rewards,value,valid,gamma,lam)
-    return adj,env.steps.repeat(env.a),(x,s,e,mask,pick,old,adv,target)
+    return adj,env.steps.repeat(env.a),(x,s,e,mask,pick,old,adv,target,rf,rg)
 
 
 class Learner:
@@ -68,13 +75,18 @@ class Learner:
                 # Live rows form a shrinking prefix. No padded sample or reset enters the loss.
                 sizes = np.bincount(lengths[ids])[::-1].cumsum()[::-1][1:]
                 index = torch.as_tensor(ids,device=adj.device)
-                x,s,e,mask,pick,old,adv,target = [z.index_select(1,index) for z in data]
+                x,s,e,mask,pick,old,adv,target,rf,rg = [z.index_select(1,index) for z in data]
                 h = adj.new_zeros((len(ids),64))
-                policy, entropy, errors, clips = [], [], [], []
+                policy, entropy, errors, clips, anchors = [], [], [], [], []
                 for t,n in enumerate(sizes):
-                    out = self.net(x[t,:n],adj,s[t,:n],e[t,:n],h[:n])
+                    xt,st,et = x[t,:n],s[t,:n],e[t,:n]
+                    out = self.net(xt,adj,st,et,h[:n])
                     h = out.hidden
-                    lp = logits(out.scores,x[t,:n],mask[t,:n]).log_softmax(1)
+                    if self.args.anchor > 0:
+                        # Keep G1's fused/node latent space aligned with frozen G2 execution heads.
+                        anchors.append((out.fused - rf[t,:n]).square().mean() +
+                                       (out.g - rg[t,:n]).square().mean())
+                    lp = logits(out.scores,xt,mask[t,:n]).log_softmax(1)
                     ratio = (lp.gather(1,pick[t,:n]).flatten()-old[t,:n]).exp()
                     a = adv[t,:n]
                     bound = self.args.clip
@@ -87,7 +99,8 @@ class Learner:
                 objective = torch.cat(policy).mean()
                 ent = torch.cat(entropy).mean()
                 mse = torch.cat(errors).mean()
-                loss = -objective - self.args.entropy*ent + .5*mse
+                anc = torch.stack(anchors).mean() if anchors else objective.new_tensor(0.)
+                loss = -objective - self.args.entropy*ent + .5*mse + self.args.anchor*anc
                 self.opt.zero_grad(set_to_none=True)
                 loss.backward()
                 na = clip_grad_norm_(self.actor,self.args.actor_clip,error_if_nonfinite=True)
@@ -97,8 +110,8 @@ class Learner:
                     for p in self.net.parameters():
                         p.clamp_(-32,32)
                 stats.append(torch.stack((objective.detach(),ent.detach(),mse.detach(),
-                                          torch.cat(clips).mean(),na,nc)))
-        return dict(zip(("surrogate","entropy","mse","clipFraction","actorNorm","criticNorm"),
+                                          anc.detach(),torch.cat(clips).mean(),na,nc)))
+        return dict(zip(("surrogate","entropy","mse","anchor","clipFraction","actorNorm","criticNorm"),
                         torch.stack(stats).mean(0).cpu().tolist()))
 
 
@@ -115,10 +128,10 @@ def validation_key(mode, score):
     speed = -seconds if seconds is not None else -float("inf")
     if mode=="sector":
         return rate, speed
-    # Charge one win-rate point for ten points of duplicate goals. Cap the
-    # spacing credit so avoiding pursuit cannot keep increasing the score.
-    utility = (rate - .10*score["sameGoal"] - .08*score["sameRoom"]
-               + .004*min(score["separation"],3.) + .0015*speed)
+    # Favor real win rate, fast catches, low clumping, and low mid-task switch churn.
+    sw_per_game = score["switches"] * score["steps"] / max(1, score["games"])
+    utility = (rate - .10*score["sameGoal"] - .12*score["sameRoom"]
+               - .012*sw_per_game + .005*min(score["separation"],3.) + .002*speed)
     return utility, rate, speed
 
 
@@ -128,8 +141,12 @@ def train(args):
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     train_maps, validation = library("train"), library("validation")
-    base = Policy.restore(args.init.read_bytes()).float()
+    base = Policy.restore(args.init.read_bytes()).float().to(args.device)
+    for p in base.parameters():
+        p.requires_grad_(False)
     net = deepcopy(base).to(args.device)
+    for p in net.parameters():
+        p.requires_grad_(True)
     learner = Learner(net,args)
     teams = (2,) if args.mode=="hunt" else (2,3)
     path = RUNS/f"{args.mode}_best_g1.json"
@@ -144,7 +161,7 @@ def train(args):
             m = train_maps[order[(i-1)%len(train_maps)]]
             tick = perf_counter()
             env = Batch(m,args.batch,args.seed+i,args.mode,teams[(i-1)%len(teams)])
-            rollout_data = rollout(net,env,args.gamma,args.lam)
+            rollout_data = rollout(net,base,env,args.gamma,args.lam,args.anchor)
             measures = learner.update(rollout_data,rng)
             elapsed += perf_counter()-tick
             stats.append(env.result())
@@ -157,6 +174,7 @@ def train(args):
         entry = dict(round=i,winRate=rate,winTime=speed,games=score["games"])
         if args.mode=="hunt":
             entry.update({k:score[k] for k in ("sameGoal","sameRoom","separation","crossfire")})
+            entry["switchesPerGame"] = score["switches"]*score["steps"]/max(1,score["games"])
             entry["utility"] = key[0] if speed is not None else None
         curve.append(entry)
         if i and (best is None or key>best):
@@ -165,7 +183,8 @@ def train(args):
         print("validation",entry,"training seconds",round(elapsed,2),flush=True)
     wall = perf_counter()-started
     best_net = Policy.restore(path.read_bytes())
-    changes = {k:float((getattr(best_net,k).weight.detach()-getattr(base,k).weight.detach()).abs().max())
+    base_cpu = Policy.restore(args.init.read_bytes())
+    changes = {k:float((getattr(best_net,k).weight.detach()-getattr(base_cpu,k).weight.detach()).abs().max())
                for k in SIZES}
     if not all(changes.values()):
         raise RuntimeError("unchanged layer")
@@ -183,22 +202,23 @@ def options():
     p.add_argument("--mode",choices=["hunt","sector"],default="hunt")
     p.add_argument("--init",type=Path,default=PARENT)
     p.add_argument("--device",choices=["cpu","mps"],default="cpu")
-    p.add_argument("--threads",type=int,default=2)
-    p.add_argument("--rounds",type=int,default=54)
-    p.add_argument("--batch",type=int,default=64)
-    p.add_argument("--eval-batch",type=int,default=48)
+    p.add_argument("--threads",type=int,default=4)
+    p.add_argument("--rounds",type=int,default=45)
+    p.add_argument("--batch",type=int,default=48)
+    p.add_argument("--eval-batch",type=int,default=32)
     p.add_argument("--eval-every",type=int,default=9)
     p.add_argument("--seed",type=int,default=4201)
     p.add_argument("--epochs",type=int,default=3)
     p.add_argument("--minibatches",type=int,default=2)
-    p.add_argument("--actor-lr",type=float,default=.0008)
-    p.add_argument("--critic-lr",type=float,default=.003)
+    p.add_argument("--actor-lr",type=float,default=.0005)
+    p.add_argument("--critic-lr",type=float,default=.0025)
     p.add_argument("--actor-clip",type=float,default=.5)
     p.add_argument("--critic-clip",type=float,default=1.)
-    p.add_argument("--gamma",type=float,default=.98)
-    p.add_argument("--lam",type=float,default=.95)
+    p.add_argument("--gamma",type=float,default=.996)
+    p.add_argument("--lam",type=float,default=.97)
     p.add_argument("--clip",type=float,default=.2)
-    p.add_argument("--entropy",type=float,default=.008)
+    p.add_argument("--entropy",type=float,default=.005)
+    p.add_argument("--anchor",type=float,default=1.5)
     return p
 
 

@@ -53,6 +53,8 @@ def build(tmp, before=False, safety=False, paths=False):
     (work/'.Tools').mkdir()
     shutil.copyfile(MOD/'.Tools/Versions.props', work/'.Tools/Versions.props')
     ai = source/'SharedProject/SharedSource/EnemyAI'
+    for name in ('GuardNeuralBrain', 'GuardNeuralModel'):
+        (ai/f'{name}.cs').unlink(missing_ok=True)
     for name in SOURCES:
         shutil.copyfile(ROOT/f'csharp/bridge/{name}.cs', ai/f'{name}.cs')
     if paths:

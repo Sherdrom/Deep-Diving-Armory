@@ -15,7 +15,7 @@ internal static class NeuralTests
     {
         var graph = Resource("DDA.GuardGraphWeights");
         var modules = Resource("DDA.GuardModuleWeights");
-        var reference = new GraphModel(graph, ModuleModel.Parent);
+        var reference = new GraphModel(graph, "403ea7c1cbc45695755abd4d2c31dc788cff3e7ad310945bbd9b74f4484694ba");
         var heads = new ModuleModel(modules, ModuleModel.Pin);
         var model = GuardNeuralModel.Instance ?? throw new Exception("Embedded guard weights failed to load.");
         if (GuardNeuralModel.TryLoad(null, new MemoryStream(modules)) != null ||
