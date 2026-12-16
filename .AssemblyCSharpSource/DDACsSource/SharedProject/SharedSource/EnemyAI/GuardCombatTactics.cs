@@ -9,6 +9,7 @@ internal static class GuardCombatTactics
     private static readonly Identifier HandGrenadeTag = "handgrenade".ToIdentifier();
     private static readonly Identifier GrenadeTag = "grenade".ToIdentifier();
     private static readonly Identifier ShotgunTag = "deep_shotgun".ToIdentifier();
+    private static readonly Identifier DivingTag = "diving".ToIdentifier(), DeepDivingTag = "deepdiving".ToIdentifier();
     private static readonly Identifier Zoom6 = "zoom6x".ToIdentifier(), Zoom8 = "zoom8x".ToIdentifier();
     private static readonly Identifier SmokeId = "deep_m18".ToIdentifier();
     private static readonly Identifier SmokeWeaponId = "deep_m18_weapon".ToIdentifier();
@@ -269,6 +270,59 @@ internal static class GuardCombatTactics
                     (sight.HasTag(Zoom6) || sight.HasTag(Zoom8))) return GuardTacticalRole.Sniper;
         }
         return GuardCombatPolicy.Role(actor.HumanPrefab.Identifier.Value, false);
+    }
+
+    internal static double AmmoRatio(Character actor)
+    {
+        var inv = actor.Inventory;
+        if (inv == null) return 0;
+        double best = 0;
+        int spare = 0;
+        int cap = inv.Capacity;
+        for (int i = 0; i < cap; i++)
+        {
+            var item = inv.GetItemAt(i);
+            if (item == null || item.Removed || item.Condition <= 0) continue;
+            if (!IsGrenadeWeapon(item) && item.GetComponent<RangedWeapon>() != null)
+            {
+                int rounds = Ammunition(item, out int max);
+                if (max > 0) best = Math.Max(best, (double)rounds / max);
+            }
+            else if (item.GetComponent<VirtualizedMagazine>() is { LoadedCount: > 0 } ||
+                     item.GetComponent<Projectile>() != null)
+            {
+                spare++;
+            }
+        }
+        return Math.Clamp(best * 0.65 + Math.Min(1, spare / 3d) * 0.35, 0, 1);
+    }
+
+    internal static bool IsWaterSafe(Character actor)
+    {
+        if (actor.PressureProtection >= 1000f) return true;
+        var outer = actor.Inventory?.GetItemInLimbSlot(InvSlotType.OuterClothes);
+        return outer is { Removed: false, Condition: > 0 } &&
+            (outer.HasTag(DivingTag) || outer.HasTag(DeepDivingTag));
+    }
+
+    internal static void RoomHazard(Hull room, out double water, out double fire, out double breach)
+    {
+        if (room.Removed) { water = fire = breach = 0; return; }
+        water = Math.Clamp(room.WaterPercentage / 100d, 0, 1);
+        fire = room.FireCount > 0 ? Math.Clamp(0.45 + room.FireCount * 0.25, 0, 1) : 0;
+        double b = room.LethalPressure > 0 ? 1 : 0;
+        if (b < 1)
+        {
+            var gaps = room.ConnectedGaps;
+            for (int i = 0; i < gaps.Count; i++)
+            {
+                var gap = gaps[i];
+                if (gap.Removed) continue;
+                if (!gap.IsRoomToRoom && gap.Open > 0.1f) { b = 1; break; }
+                if (gap.ConnectedDoor is { Stuck: > 50f }) b = Math.Max(b, 0.55);
+            }
+        }
+        breach = b;
     }
 
     internal static Door? Entry(Hull from, Hull target)

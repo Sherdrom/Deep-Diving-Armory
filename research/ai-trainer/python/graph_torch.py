@@ -6,16 +6,17 @@ from typing import NamedTuple
 import torch
 from torch import nn
 
-SCHEMA = "patrol-graph/2"
-ORIGIN = "synthetic-navigation/2"
-NODES = "ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree here goal clue width height distance".split()
+SCHEMA = "patrol-graph/3"
+ORIGIN = "synthetic-navigation/3"
+NODES = ("ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree "
+         "here goal clue width height distance water fire breach combatHeat").split()
 SCENE = "ongoing timeLeft elapsed gap progressKnown progress pathKnown blocked final interval clueKnown clueAge duration confirmed covered issued".split()
-EXTRA = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim".split()
+EXTRA = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy waterSafe".split()
 H = 64
-SIZES = dict(encoder1=(64, 128), encoder2=(128, 64), graphContext=(64, 16),
-             neighbor1=(60, 32), neighbor2=(64, 32),
+SIZES = dict(encoder1=(80, 128), encoder2=(128, 64), graphContext=(64, 16),
+             neighbor1=(68, 32), neighbor2=(64, 32),
              update=(128, 64), reset=(128, 64), proposal=(128, 64),
-             fusion=(160, 64), actor=(112, 32), score=(32, 1),
+             fusion=(160, 64), actor=(116, 32), score=(32, 1),
              critic=(64, 32), value=(32, 1))
 
 
@@ -42,7 +43,7 @@ def pools(x, features):
     return (weights @ features).flatten(1)
 
 
-def extra_inputs(x, legal, vitality, oxygen):
+def extra_inputs(x, legal, vitality, oxygen, ammo=None, sniper=None, heavy=None, water_safe=None):
     """legal is the new-rank domain *before* keep/removal/same-boat masking.
     Pass normalized personal measurements (NaN = not observed).
     """
@@ -55,7 +56,13 @@ def extra_inputs(x, legal, vitality, oxygen):
     values = []
     for v in (vitality, oxygen):
         values.extend((v.nan_to_num().clamp(0, 1), ~v.isnan()))
-    return torch.stack((*values, count.to(x.dtype) / 64, fresh), 1).to(x.dtype)
+    z = torch.zeros_like(vitality, dtype=x.dtype)
+    o = torch.ones_like(vitality, dtype=x.dtype)
+    a = o if ammo is None else ammo.to(x.dtype).clamp(0, 1)
+    sn = z if sniper is None else sniper.to(x.dtype).clamp(0, 1)
+    hv = z if heavy is None else heavy.to(x.dtype).clamp(0, 1)
+    ws = z if water_safe is None else water_safe.to(x.dtype).clamp(0, 1)
+    return torch.stack((*values, count.to(x.dtype) / 64, fresh, a, sn, hv, ws), 1).to(x.dtype)
 
 
 def choose(scores, legal, mask, keep=None):
@@ -80,7 +87,7 @@ class Policy(nn.Module):
             setattr(self, key, nn.Linear(inputs, outputs, dtype=torch.float64))
 
     def forward(self, x, adj, scene, extra, hidden):
-        """x[B,N,14], row-normalized adj[B,N,N] (zero if isolated), scene/extra/h[B,16/6/64].
+        """x[B,N,18], row-normalized adj[B,N,N] (zero if isolated), scene/extra/h[B,16/10/64].
         One forward per predecision snapshot. The caller commits hidden on return.
         """
         e = torch.cat((scene, pools(x, x), extra), 1)
@@ -138,18 +145,60 @@ class Policy(nn.Module):
             raise ValueError("noncanonical graph model")
         return net
 
+    @classmethod
+    def load_or_expand(cls, raw):
+        """Load patrol-graph/3 directly, or zero-pad new feature columns from patrol-graph/2."""
+        obj = json.loads(raw)
+        if obj.get("schema") == SCHEMA:
+            return cls.restore(raw)
+        if obj.get("schema") != "patrol-graph/2":
+            raise ValueError(f"unsupported graph schema: {obj.get('schema')}")
+        with torch.random.fork_rng(devices=[]):
+            net = cls()
+        with torch.no_grad():
+            for key, (inputs, outputs) in SIZES.items():
+                m = torch.tensor(obj["layers"][key], dtype=torch.float64)
+                layer = getattr(net, key)
+                layer.bias.copy_(m[:, -1])
+                w_old = m[:, :-1]
+                if w_old.shape == (outputs, inputs):
+                    layer.weight.copy_(w_old)
+                elif key == "encoder1":
+                    layer.weight.zero_()
+                    layer.weight[:, 0:16].copy_(w_old[:, 0:16])
+                    layer.weight[:, 16:30].copy_(w_old[:, 16:30])
+                    layer.weight[:, 34:48].copy_(w_old[:, 30:44])
+                    layer.weight[:, 52:66].copy_(w_old[:, 44:58])
+                    layer.weight[:, 70:76].copy_(w_old[:, 58:64])
+                elif key == "neighbor1":
+                    layer.weight.zero_()
+                    layer.weight[:, 0:14].copy_(w_old[:, 0:14])
+                    layer.weight[:, 18:34].copy_(w_old[:, 14:30])
+                    layer.weight[:, 34:48].copy_(w_old[:, 30:44])
+                    layer.weight[:, 52:68].copy_(w_old[:, 44:60])
+                elif key == "actor":
+                    layer.weight.zero_()
+                    layer.weight[:, 0:64].copy_(w_old[:, 0:64])
+                    layer.weight[:, 64:96].copy_(w_old[:, 64:96])
+                    layer.weight[:, 96:110].copy_(w_old[:, 96:110])
+                    layer.weight[:, 114:116].copy_(w_old[:, 110:112])
+                else:
+                    raise ValueError(f"unexpected shape mismatch on {key}")
+        return net
 
-CMD_SCHEMA = "sector-command/1"
-CMD_FEATURES = "hasIdle idleFrac ordDistGoal ordDistHome clueKnown clueConfirmed eliteHomeHops ordReport".split()
-CMD_ACTIONS = ["hold_cover", "push_probe", "converge"]
+
+CMD_SCHEMA = "sector-command/2"
+CMD_FEATURES = ("hasIdle idleFrac ordDistGoal ordDistHome clueKnown clueConfirmed "
+                "eliteHomeHops ordReport hasSniper targetHazard squadLowAmmo combatHeat").split()
+CMD_ACTIONS = ["hold_cover", "push_probe", "converge", "overwatch_regroup"]
 
 
 class CommandHead(nn.Module):
-    """3-action tactical command head (104 -> 16 -> 3) sharing G1's fused/node latent space."""
+    """4-action role/hazard-aware tactical command head (108 -> 16 -> 4) sharing G1's latent space."""
     def __init__(self):
         super().__init__()
-        self.hidden = nn.Linear(104, 16, dtype=torch.float64)
-        self.logits = nn.Linear(16, 3, dtype=torch.float64)
+        self.hidden = nn.Linear(108, 16, dtype=torch.float64)
+        self.logits = nn.Linear(16, 4, dtype=torch.float64)
         with torch.no_grad():
             nn.init.xavier_uniform_(self.hidden.weight, gain=0.5)
             nn.init.zeros_(self.hidden.bias)
@@ -180,7 +229,7 @@ class CommandHead(nn.Module):
         with torch.random.fork_rng(devices=[]):
             net = cls()
         with torch.no_grad():
-            for key, (ins, outs) in (("hidden", (104, 16)), ("logits", (16, 3))):
+            for key, (ins, outs) in (("hidden", (108, 16)), ("logits", (16, 4))):
                 m = torch.tensor(obj["layers"][key], dtype=torch.float64)
                 if m.shape != (outs, ins + 1) or not (m.abs() <= 32).all():
                     raise ValueError(key)
@@ -189,4 +238,25 @@ class CommandHead(nn.Module):
                 layer.bias.copy_(m[:, -1])
         if net.export() != raw:
             raise ValueError("noncanonical command head")
+        return net
+
+    @classmethod
+    def load_or_expand(cls, raw):
+        obj = json.loads(raw)
+        if obj.get("schema") == CMD_SCHEMA:
+            return cls.restore(raw)
+        if obj.get("schema") != "sector-command/1":
+            raise ValueError(f"unsupported command schema: {obj.get('schema')}")
+        with torch.random.fork_rng(devices=[]):
+            net = cls()
+        with torch.no_grad():
+            mh = torch.tensor(obj["layers"]["hidden"], dtype=torch.float64)
+            ml = torch.tensor(obj["layers"]["logits"], dtype=torch.float64)
+            net.hidden.weight.zero_()
+            net.hidden.weight[:, :104].copy_(mh[:, :104])
+            net.hidden.bias.copy_(mh[:, 104])
+            net.logits.weight.zero_()
+            net.logits.weight[:3, :].copy_(ml[:, :16])
+            net.logits.bias.zero_()
+            net.logits.bias[:3].copy_(ml[:, 16])
         return net

@@ -37,7 +37,12 @@
 - N6+ 交火后失去直视的 1.2 秒内，余弹超过 30% 且同舱或邻门射线无阻时，可向最后目视坐标补射最多 0.6 秒。遇到友军或实墙就停止。无直视且生命低于 65% 或出血达到 15 时，每 6 秒按受伤部位和治疗适用度检查随身药品，通过原版治疗接口使用一次。小医疗包可用，`deep_ssd` 在当前 XML 中是电子零件。
 - N8+ 两路巡逻兵从不同入口接近同一确认敌情舱时，先到者在距门 180 以内最多等 1.5 秒，队友到位、目视接敌或受击即解除。距开放入口 220 以内且目标舱无友军时，优先使用闪光弹或杀伤雷，实际出手后收步 1 秒。紧急求生仍优先。
 
-`ddaai neural status` 的 `sniperOverwatch`、`suppressShots`、`antiStacks`、`grenadeStaggers`、`flashBreaches`、`syncBreaches`、`selfHeals` 和 `scavenges` 分别记录架点、压制弹丸、错位、错峰拦截、投掷清房、同步等待、自救和成功拾取。`ordReports` 统计普通兵上报尝试，`ordDelivered` 统计电台可送达指挥官的次数。
+`ddaai neural status` 的 `sniperOverwatch`、`suppressShots`、`antiStacks`、`grenadeStaggers`、`flashBreaches`、`syncBreaches`、`selfHeals`、`scavenges` 和 `cmdOverwatch` 分别记录架点、压制弹丸、错位、错峰拦截、投掷清房、同步等待、自救、成功拾取和狙击架点/收拢指令。`ordReports` 统计普通兵上报尝试，`ordDelivered` 统计电台可送达指挥官的次数。
+
+### P2-B 神经网络 v2（`patrol-graph/3` + `sector-command/2`）
+
+- 舱室节点特征由 14 维扩至 18 维，新增实时**进水比例、火情强度、失压/破损/焊死门阻断、8 秒衰减交火热区**；自身全局特征由 6 维扩至 10 维，新增**实弹与备弹裕度、狙击手标记、重装/爆破标记、潜水防压耐受**。`fused[64]` 与 `g[32]` 隐空间不变，继续兼容 G2 四执行头且全链路推理保持 `0.000 B/pass`。
+- 前哨扇区指挥头由 3 指令升至 4 指令（`hold_cover` / `push_probe` / `converge` / `overwatch_regroup`），输入扩展 `hasSniper`、`targetHazard`、`squadLowAmmo` 与 `combatHeat`：遇水火灾难、残弹或狙击手就绪时可下发 `overwatch_regroup`，指派狙击手占 1–2 跳宽敞干舱架点、步枪兵退守安全干舱门外卡位。
 
 裸眼、音效和装备的来源见[玩家感知研究](player-perception.md)。服务端没有玩家屏幕、逐像素照明和耳机混音。扇区、烟雾核心、误差网格和反应时间是可以调节的玩法参数。原版手电开启并实际照到目标时，守卫按电量产生的亮度、光束朝向、距离和墙体遮挡估计该处的辨认距离。测试使用手持手电。服务端使用模拟光锥，未读取客户端灯光贴图。
 

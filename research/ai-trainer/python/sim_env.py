@@ -25,6 +25,8 @@ class Layout:
         self.n = n = len(self.ids)
         self.xy = np.array([r.get("target", r["center"]) for r in row["rooms"]])
         self.size = np.minimum(1, [[r["width"]/2000,r["height"]/500] for r in row["rooms"]])
+        self.widths = np.array([r["width"] for r in row["rooms"]], float)
+        self.wide = self.widths >= 550.0
         self.passages = np.array([(e["a"],e["b"]) for e in row["edges"]])
         self.adj = np.zeros((n,n))
         self.degree = np.minimum(1, np.array(list(map(len,self.links)))/5)
@@ -99,11 +101,11 @@ class Batch:
         self.win = np.zeros(batch, bool)
         self.steps = np.zeros(batch, int)
         self.metrics = dict.fromkeys(("sameRoom","sameGoal","separation","crossfire","outside","contact",
-                                      "switches","newTasks"),0.)
+                                      "switches","newTasks","hazardExposure"),0.)
         if mode=="hunt":
             self.metrics.update(lockBlocked=0.,detour=0.)
         else:
-            self.metrics.update(cmdHold=0.,cmdPush=0.,cmdConverge=0.,ordReports=0.)
+            self.metrics.update(cmdHold=0.,cmdPush=0.,cmdConverge=0.,cmdOverwatch=0.,ordReports=0.,overwatchCross=0.)
         # Hunt squads usually spawn co-located in the same room (matching Probe/campaign);
         # sector elites anchor around the defended sector core with 2 ordinary garrison troopers.
         self.core = r.integers(n,size=batch)
@@ -166,6 +168,35 @@ class Batch:
         self.maximum = c["maximum"]["median"]
         self.vitality = r.uniform(c["vitality"]["p10"],self.maximum,len(self.rows))
         self.oxygen = c["oxygen"]["median"]
+        # Dynamic hazards (water, fire, breach/pressure, decaying combat heat) & personal role/ammo state.
+        self.water = np.zeros((batch, n))
+        self.fire = np.zeros((batch, n))
+        self.breach_haz = np.zeros((batch, n))
+        self.heat = np.zeros((batch, n))
+        haz_rng = np.random.default_rng([seed, 2026])
+        has_haz = haz_rng.random(batch) < 0.55
+        for b_idx in np.flatnonzero(has_haz):
+            k_rooms = int(haz_rng.integers(1, min(3, max(2, n // 4)) + 1))
+            picks = haz_rng.choice(n, size=min(k_rooms, n), replace=False)
+            for rm in picks:
+                if rm == self.core[b_idx] and haz_rng.random() < 0.7:
+                    continue
+                kind = int(haz_rng.integers(3))
+                val = float(haz_rng.uniform(0.55, 1.0))
+                if kind == 0:
+                    self.water[b_idx, rm] = val
+                elif kind == 1:
+                    self.fire[b_idx, rm] = val
+                else:
+                    self.breach_haz[b_idx, rm] = val
+        self.ammo = r.uniform(0.60, 1.0, len(self.rows))
+        self.is_sniper = (r.random(len(self.rows)) < (0.20 if mode == "sector" else 0.15)).astype(float)
+        self.is_heavy = np.where(self.is_sniper > 0, 0.0, (r.random(len(self.rows)) < 0.30).astype(float))
+        self.water_safe = (r.random(len(self.rows)) < (0.35 if mode == "sector" else 0.55)).astype(float)
+        if self.ord_n:
+            self.ord_is_sniper = np.array([k == 0 for k in range(self.ord_n)], bool)
+            self.ord_watch = np.full((batch, self.ord_n), -1, int)
+            self.ord_mode = np.zeros((batch, self.ord_n), int)
         self.clue = np.full(len(self.rows), -1, int)
         self.clue_at = np.full(len(self.rows), -np.inf)
         self.clue_since = np.full(len(self.rows), -np.inf)
@@ -228,9 +259,9 @@ class Batch:
             self.covered = alive_clue & (u[2] < self.cal["covered"])
 
     def cmd_features(self, action):
-        """8 local features for the sector tactical command head, matching C# GuardNeuralBrain."""
+        """12 local features for sector-command/2, matching C# GuardNeuralBrain."""
         m, now = self.map, self.t * DT
-        feat = np.zeros((len(self.rows), 8), dtype=np.float32)
+        feat = np.zeros((len(self.rows), 12), dtype=np.float32)
         if not self.ord_n:
             return feat
         ep = self.rows // self.a
@@ -251,15 +282,20 @@ class Batch:
         feat[:,5] = self.confirmed
         feat[:,6] = np.minimum(1.0, m.hops[self.at, self.home] / 4.0)
         feat[:,7] = ((now - self.ord_report_at) < 4.0).any(1)[ep]
+        feat[:,8] = (idle[:, 0] if self.ord_n else np.zeros(self.b, bool))[ep]
+        feat[:,9] = np.maximum(np.maximum(self.water[ep, target], self.fire[ep, target]), self.breach_haz[ep, target])
+        feat[:,10] = np.clip(1.0 - np.minimum(self.ammo, self.vitality / self.maximum), 0.0, 1.0)
+        feat[:,11] = self.heat[ep, target]
         return feat
 
     def observe(self):
         m, now, rows = self.map, self.t*DT, self.rows
+        ep = rows // self.a
         goal, at = self.goal, self.at
         final = self.final_left > 0
         keep = (goal>=0) | final
         legal = m.legal[at]
-        x = np.zeros((len(rows),m.n,14))
+        x = np.zeros((len(rows),m.n,18))
         for col, table, scale in ((0,self.own,24),(2,self.peer,24),(4,self.claim,5)):
             x[:,:,col] = np.minimum(1,(now-table)/scale)
             x[:,:,col+1] = np.isfinite(table)
@@ -274,6 +310,10 @@ class Batch:
         dx = xy[:,None,:] - m.xy
         self.gaps = np.hypot(dx[:,:,0],dx[:,:,1])
         x[:,:,13] = np.minimum(1,self.gaps/1500)
+        x[:,:,14] = self.water[ep]
+        x[:,:,15] = self.fire[ep]
+        x[:,:,16] = self.breach_haz[ep]
+        x[:,:,17] = self.heat[ep]
         s = np.zeros((len(rows),16))
         s[:,0] = s[:,15] = keep
         s[:,1] = keep*np.clip((self.deadline-now)/6,0,1)
@@ -290,11 +330,15 @@ class Batch:
         s[:,12] = np.minimum(1,self.duration)
         s[:,13],s[:,14] = self.confirmed, self.covered
         fresh = (x[:,:,4]<1) & (legal | (x[:,:,8]==1))
-        extra = np.ones((len(rows),6))
+        extra = np.ones((len(rows),10))
         extra[:,0] = np.clip(self.vitality/self.maximum,0,1)
         extra[:,2] = np.clip(self.oxygen/100,0,1)
         extra[:,4] = legal.sum(1)/64
         extra[:,5] = fresh.any(1)
+        extra[:,6] = np.clip(self.ammo,0,1)
+        extra[:,7] = self.is_sniper
+        extra[:,8] = self.is_heavy
+        extra[:,9] = self.water_safe
         # During final in-room lease, all new targets are masked (only keep is legal, matching GuardNeuralBrain).
         mask = legal & (x[:,:,9]==0) & ~final[:,None]
         if self.mode=="hunt":
@@ -318,7 +362,9 @@ class Batch:
                     goal=None if self.goal[i]<0 else int(self.goal[i]), x=x[i].tolist(),
                     scene=s[i].tolist(), extra=e[i].tolist(), legal=[m.ids[j] for j in legal],
                     mask=mask[i,legal].tolist(), vitality=float(self.vitality[i]),
-                    maximum=self.maximum, oxygen=self.oxygen)
+                    maximum=self.maximum, oxygen=self.oxygen,
+                    ammoRatio=float(self.ammo[i]), isSniper=float(self.is_sniper[i]),
+                    isHeavy=float(self.is_heavy[i]), waterSafe=float(self.water_safe[i]))
 
     def _opponent(self, start):
         m,r,p = self.map, self.rng, self.prey
@@ -403,17 +449,41 @@ class Batch:
         self.metrics["cmdHold"] += float(((directive == 0) & active).sum())
         self.metrics["cmdPush"] += float(((directive == 1) & active).sum())
         self.metrics["cmdConverge"] += float(((directive == 2) & active).sum())
+        self.metrics["cmdOverwatch"] += float(((directive == 3) & active).sum())
 
-        # Expire finished/timed-out ordinary orders.
-        done = (self.ord_goal >= 0) & ((self.ord_at == self.ord_goal) | (now >= self.ord_until))
+        # Expire finished/timed-out ordinary orders (sniper holds overwatch perch until timeout).
+        done = (self.ord_goal >= 0) & (
+            ((self.ord_at == self.ord_goal) & (self.ord_watch < 0)) | (now >= self.ord_until)
+        )
         self.ord_goal = np.where(done, -1, self.ord_goal)
+        self.ord_watch = np.where(done, -1, self.ord_watch)
 
-        # Target room for push/converge: elite's clue if known, else elite's chosen destination.
+        # Target room for push/converge/overwatch: elite's clue if known, else elite's chosen destination.
         clue_room = self.clue[lead]
         act_room = action[lead]
         target = np.where(clue_room >= 0, clue_room, act_room)
 
-        # Dispatch idle ordinary troopers (at most 1 for HoldCover/PushProbe, up to 2 for Converge).
+        def pick_overwatch(b_idx, tgt, cur):
+            d_t = m.hops[tgt]
+            haz = np.maximum(np.maximum(self.water[b_idx], self.fire[b_idx]), self.breach_haz[b_idx])
+            best, best_key = -1, None
+            for j in range(m.n):
+                if not (1 <= d_t[j] <= 2 and m.wide[j]):
+                    continue
+                key = (haz[j] > 0.25, m.hops[cur, j], d_t[j], -m.widths[j])
+                if best_key is None or key < best_key:
+                    best, best_key = j, key
+            return best
+
+        def pick_dry_choke(b_idx, tgt, cur):
+            d_t = m.hops[tgt]
+            haz = np.maximum(np.maximum(self.water[b_idx], self.fire[b_idx]), self.breach_haz[b_idx])
+            cands = [j for j in range(m.n) if 1 <= d_t[j] <= 2 and haz[j] < 0.25]
+            if not cands:
+                return int(self.core[b_idx])
+            return min(cands, key=lambda j: (d_t[j], m.hops[cur, j]))
+
+        # Dispatch idle ordinary troopers from 4 tactical directives.
         for b_idx in np.flatnonzero(active):
             d = int(directive[b_idx])
             idle_slots = np.flatnonzero(self.ord_goal[b_idx] < 0)
@@ -425,27 +495,56 @@ class Batch:
                 if away:
                     k = min(away, key=lambda j: m.hops[self.ord_at[b_idx, j], self.core[b_idx]])
                     self.ord_goal[b_idx, k] = self.core[b_idx]
+                    self.ord_watch[b_idx, k] = -1
+                    self.ord_mode[b_idx, k] = 0
                     self.ord_until[b_idx, k] = now + 10.0
             elif d == 1:
-                # PushProbe: send nearest idle trooper directly to clue, or to an alternate sector frontier room.
+                # PushProbe (stealth flank): prefer non-sniper assault to flank/probe alternate route.
                 if clue_room[b_idx] >= 0:
                     tgt = int(clue_room[b_idx])
                 else:
-                    # Pick an unvisited/oldest room 1-2 hops from core distinct from elite's own goal.
                     d_c = m.hops[self.core[b_idx]]
                     cands = [j for j in range(m.n) if 1 <= d_c[j] <= 2 and j != int(act_room[b_idx])]
                     tgt = min(cands, key=lambda j: self.peer[lead[b_idx], j]) if cands else int(act_room[b_idx])
-                k = min(idle_slots, key=lambda j: m.hops[self.ord_at[b_idx, j], tgt])
+                k = min(idle_slots, key=lambda j: (self.ord_is_sniper[j], m.hops[self.ord_at[b_idx, j], tgt]))
                 if self.ord_at[b_idx, k] != tgt:
                     self.ord_goal[b_idx, k] = tgt
+                    self.ord_watch[b_idx, k] = -1
+                    self.ord_mode[b_idx, k] = 1
                     self.ord_until[b_idx, k] = now + 10.0
-            else:
-                # Converge: send up to 2 idle troopers onto clue/target to force crossfire.
+            elif d == 2:
+                # Converge (breach): assault pushes target; sniper automatically takes 1-2 hop wide overwatch perch.
                 tgt = int(target[b_idx])
                 for k in idle_slots[:2]:
-                    if self.ord_at[b_idx, k] != tgt:
-                        self.ord_goal[b_idx, k] = tgt
+                    if self.ord_is_sniper[k]:
+                        perch = pick_overwatch(b_idx, tgt, int(self.ord_at[b_idx, k]))
+                        goal_k = perch if perch >= 0 else tgt
+                        self.ord_goal[b_idx, k] = goal_k
+                        self.ord_watch[b_idx, k] = tgt if perch >= 0 else -1
+                        self.ord_mode[b_idx, k] = 2
                         self.ord_until[b_idx, k] = now + 10.0
+                    elif self.ord_at[b_idx, k] != tgt:
+                        self.ord_goal[b_idx, k] = tgt
+                        self.ord_watch[b_idx, k] = -1
+                        self.ord_mode[b_idx, k] = 2
+                        self.ord_until[b_idx, k] = now + 10.0
+            else:
+                # OverwatchRegroup (directive 3): sniper locks wide dry perch, assault holds safe dry choke.
+                tgt = int(target[b_idx])
+                for k in idle_slots[:2]:
+                    if self.ord_is_sniper[k]:
+                        perch = pick_overwatch(b_idx, tgt, int(self.ord_at[b_idx, k]))
+                        goal_k = perch if perch >= 0 else pick_dry_choke(b_idx, tgt, int(self.ord_at[b_idx, k]))
+                        self.ord_goal[b_idx, k] = goal_k
+                        self.ord_watch[b_idx, k] = tgt
+                        self.ord_mode[b_idx, k] = 3
+                        self.ord_until[b_idx, k] = now + 10.0
+                    else:
+                        choke = pick_dry_choke(b_idx, tgt, int(self.ord_at[b_idx, k]))
+                        self.ord_goal[b_idx, k] = choke
+                        self.ord_watch[b_idx, k] = -1
+                        self.ord_mode[b_idx, k] = 3
+                        self.ord_until[b_idx, k] = now + 8.0
 
         # Physical movement of ordinary troopers + radio ReportPatrol uplink to all elites in episode.
         has_goal = self.ord_goal >= 0
@@ -524,7 +623,13 @@ class Batch:
         stalled = self.stall > 0
         self.stall = np.maximum(0.0, self.stall - DT)
         # Continuing along the same edge preserves partial travel. Turning back costs distance.
-        budget = self.speed*DT*(.75+.50*v) * (~self.blocked) * (~stalled) * (~in_final)
+        ep = rows // self.a
+        cur_water = self.water[ep, old]
+        cur_fire = self.fire[ep, old]
+        cur_breach = self.breach_haz[ep, old]
+        haz_slow = np.where((cur_fire > 0.25) | (cur_breach > 0.25), 0.70,
+                   np.where((cur_water > 0.25) & (self.water_safe < 0.5), 0.62, 1.0))
+        budget = self.speed*DT*(.75+.50*v) * haz_slow * (~self.blocked) * (~stalled) * (~in_final)
         same = self.segment==nxt
         progress = np.where(in_final, 0.0, np.where(same,self.travel,-self.travel)+budget)
         self.segment = np.where(in_final, old, np.where(progress<0,self.segment,nxt))
@@ -585,11 +690,30 @@ class Batch:
             same_goal /= self.ord_n
             separation /= self.ord_n
         hit = contact.any(1)
+        # Update combat heat (decays over 8s; spikes on live contact) & personal ammo/vitality under hazards.
+        self.heat = np.maximum(0.0, self.heat - DT / 8.0)
+        ep_all = rows // self.a
+        pos_water = self.water[ep_all, self.at]
+        pos_fire = self.fire[ep_all, self.at]
+        pos_breach = self.breach_haz[ep_all, self.at]
+        haz_harm = np.maximum(np.maximum(pos_fire, pos_breach), pos_water * (1.0 - self.water_safe))
+        self.vitality = np.clip(self.vitality - 3.5 * haz_harm * DT * 4.0, 0.1 * self.maximum, self.maximum)
+        in_contact = contact.flatten()
+        self.ammo = np.clip(np.where(in_contact, self.ammo - 0.030, self.ammo + 0.012), 0.05, 1.0)
+        water_flank = ((pos_water > 0.25) & (self.water_safe >= 0.5) & (m.hops[self.at, prey[ep_all]] <= 2)).reshape(pos.shape)
+        self.metrics["hazardExposure"] += float(haz_harm.reshape(pos.shape)[active].mean(1).sum())
+        ammo_eff = np.where(self.ammo < 0.25, 0.60, 1.0).reshape(pos.shape)
+        role_eff = np.where(self.is_heavy >= 0.5, 1.20, 1.0).reshape(pos.shape)
+        sniper_mask = (self.is_sniper >= 0.5).reshape(pos.shape)
+        d_prey = m.hops[pos, prey[:, None]]
+        sniper_perch = sniper_mask & (d_prey >= 1) & (d_prey <= 2) & m.wide[pos] & (haz_harm.reshape(pos.shape) < 0.25)
         spill = np.maximum(0,m.hops[self.home,self.at]-self.radius).reshape(self.b,self.a)
         if self.mode=="hunt":
             # Native games take ~3-5s after co-location to finish combat (faster with 2-hunter pinch/crossfire).
+            for b_i in np.flatnonzero(hit & active):
+                self.heat[b_i, prey[b_i]] = 1.0
             if self.inertia:
-                rate = contact.sum(1) * DT + 0.5 * cross * DT
+                rate = (contact * ammo_eff * role_eff).sum(1) * DT + 0.5 * cross * DT + 0.35 * sniper_perch.any(1) * hit * DT
                 self.engage = np.where(hit, self.engage + rate, np.maximum(0.0, self.engage - 0.25*DT))
                 won = self.engage >= 3.5
             else:
@@ -602,6 +726,8 @@ class Batch:
             team = (3.+1.5*(1-self.t/HORIZON))*won + scale*(-.045 + .10*cross)
             team -= scale*crowd*(.10*same_goal + (.08+.08*together)*same_room)
             reward = team[:,None] + scale*.55*contact + .55*contact*won[:,None]
+            reward -= scale*(.11*haz_harm.reshape(pos.shape) + .05*(self.ammo.reshape(pos.shape) < 0.25)*contact)
+            reward += scale*(.05*water_flank + .08*sniper_perch*hit[:,None])
             # A stale reservation alone must not override a fresh pursuit.
             conflict = reserved & (same_goal[:,None]>0)
             reward -= scale*(.15*conflict + .075*trailing.reshape(pos.shape))*crowd[:,None]
@@ -614,29 +740,43 @@ class Batch:
             churn = mid_switch & ~was_blocked & ~((action == self.clue) & self.confirmed)
             reward -= .035*churn.reshape(pos.shape)
         else:
-            # Wave 1 Outpost CQB: elite(s) + ordinary garrison repel intruder via crossfire & flanking.
+            # Wave 1 Outpost CQB: N6-N7 elite(s) + sniper/assault garrison repel intruder via crossfire, overwatch & hazard avoidance.
             ord_contact = (self.ord_at == prey[:,None]) if self.ord_n else np.zeros((self.b, 1), bool)
             ord_nearby = (m.hops[self.ord_at, prey[:,None]] <= 1) if self.ord_n else np.zeros((self.b, 1), bool)
             ord_hit = ord_contact.any(1)
-            # Elite-Ordinary crossfire: one engages/flanks from an adjacent doorway while the other holds/engages.
+            ord_haz = np.zeros((self.b, max(1, self.ord_n)))
+            ord_overwatch = np.zeros(self.b, bool)
             if self.ord_n:
+                for k in range(self.ord_n):
+                    ok = self.ord_at[:, k]
+                    ord_haz[:, k] = np.maximum(np.maximum(self.water[self.episodes, ok], self.fire[self.episodes, ok]), self.breach_haz[self.episodes, ok])
+                    if self.ord_is_sniper[k]:
+                        dk = m.hops[ok, prey]
+                        ord_overwatch |= (dk >= 1) & (dk <= 2) & m.wide[ok] & (ord_haz[:, k] < 0.25)
                 for i in range(self.a):
                     for k in range(self.ord_n):
                         d_eo = m.hops[pos[:,i], self.ord_at[:,k]]
                         cross |= (nearby[:,i] & ord_nearby[:,k] & (d_eo > 0) & (hit | ord_hit))
             any_hit = hit | ord_hit
-            rate = contact.sum(1)*DT + 0.65*ord_contact.sum(1)*DT + 0.75*cross*DT
+            for b_i in np.flatnonzero(any_hit & active):
+                self.heat[b_i, prey[b_i]] = 1.0
+            ow_fire = any_hit & (ord_overwatch | sniper_perch.any(1))
+            self.metrics["overwatchCross"] += float((ow_fire & active).sum())
+            rate = (contact * ammo_eff * role_eff).sum(1)*DT + 0.65*ord_contact.sum(1)*DT + 0.70*cross*DT + 0.55*ow_fire*DT
             self.engage = np.where(any_hit, self.engage + rate, np.maximum(0.0, self.engage - 0.25*DT))
             # Uncontested core breach counts up; defender presence in core contests it.
             core_defended = (pos == self.core[:,None]).any(1) | ((self.ord_at == self.core[:,None]).any(1) if self.ord_n else False)
             uncontested = (prey == self.core) & ~core_defended
             self.breach = np.where(uncontested, self.breach + 1, np.maximum(0, self.breach - 1))
-            won = self.engage >= 3.5
+            won = self.engage >= 4.0
             lost = (self.breach >= int(5.0 / DT)) & ~won
             crowd = ~(any_hit | cross)
+            ord_haz_pen = ord_haz.mean(1) if self.ord_n else 0.0
             team = ((3.+1.5*(1-self.t/HORIZON))*won - 2.0*lost
-                    + scale*(.25*any_hit + .40*cross - .06*uncontested - .09*crowd*same_room - .05*crowd*same_goal))
+                    + scale*(.25*any_hit + .40*cross + .22*ow_fire - .06*uncontested - .09*crowd*same_room - .05*crowd*same_goal - .09*ord_haz_pen))
             reward = team[:,None] + scale*.30*contact + .40*contact*won[:,None] - scale*.12*spill
+            reward -= scale*(.11*haz_harm.reshape(pos.shape) + .06*(self.ammo.reshape(pos.shape) < 0.25)*contact)
+            reward += scale*(.05*water_flank + .08*sniper_perch*any_hit[:,None])
             reward -= scale*.12*(reserved & crowd[:,None])
             churn = mid_switch & ~was_blocked & ~((action == self.clue) & self.confirmed)
             reward -= .035*churn.reshape(pos.shape)

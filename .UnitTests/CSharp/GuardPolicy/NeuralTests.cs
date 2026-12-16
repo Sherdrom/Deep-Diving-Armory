@@ -15,7 +15,7 @@ internal static class NeuralTests
     {
         var graph = Resource("DDA.GuardGraphWeights");
         var modules = Resource("DDA.GuardModuleWeights");
-        var reference = new GraphModel(graph, "403ea7c1cbc45695755abd4d2c31dc788cff3e7ad310945bbd9b74f4484694ba");
+        var reference = new GraphModel(graph, "8622f5120842f65cd2b3cd8f53245f5bf2afc51e113bb96f637fa6231c18da94");
         var heads = new ModuleModel(modules, ModuleModel.Pin);
         var model = GuardNeuralModel.Instance ?? throw new Exception("Embedded guard weights failed to load.");
         if (GuardNeuralModel.TryLoad(null, new MemoryStream(modules)) != null ||
@@ -102,10 +102,10 @@ internal static class NeuralTests
         Console.WriteLine($"G1 + 4 heads ({links.Length} nodes, {repeats} passes): {ms:F6} ms, {(double)allocated / repeats:F3} B/pass ({allocated} B total).");
         if (allocated >= 1024L * repeats || !double.IsFinite(checksum)) throw new Exception("Neural inference budget failed.");
 
-        // Sector model + 3-action tactical command head parity & zero-allocation verification.
+        // Sector model + 4-action tactical command head parity & zero-allocation verification.
         var sectorGraph = Resource("DDA.GuardSectorGraphWeights");
         var sectorCmd = Resource("DDA.GuardSectorCommandWeights");
-        var sectorRef = new GraphModel(sectorGraph, "5ba5fa933738230a1ee9ff59c908563674d7007d0d49e5c7342c9e11490ccf77");
+        var sectorRef = new GraphModel(sectorGraph, "8d6222cdb20408966259c1ecda2b717c8769417597178bcb2816975b406f286d");
         var sectorModel = GuardNeuralModel.SectorInstance ?? throw new Exception("Embedded sector weights failed to load.");
         if (!sectorModel.HasCommand || GuardNeuralModel.TryLoad(new MemoryStream(sectorGraph), new MemoryStream(modules), new MemoryStream(sectorCmd, 0, 20)) != null)
             throw new Exception("Invalid sector command weights must fail cleanly.");
@@ -116,18 +116,20 @@ internal static class NeuralTests
         double sectorErr = Math.Abs(s.Value - sectorExpected.Value);
         for (int i = 0; i < links.Length; i++) sectorErr = Math.Max(sectorErr, Math.Abs(s.Scores[i] - sectorExpected.Scores[i]));
         if (!(sectorErr < 1e-13)) throw new Exception($"Sector parity failed: {sectorErr:R}");
+        var cmdLocal = new double[12];
+        for (int j = 0; j < cmdLocal.Length; j++) cmdLocal[j] = (j % 3) * 0.4;
         int cmdCheck = 0;
-        for (int i = 0; i < 64; i++) { sectorModel.Forward(s, links); cmdCheck += sectorModel.Command(s, 0, local); }
+        for (int i = 0; i < 64; i++) { sectorModel.Forward(s, links); cmdCheck += sectorModel.Command(s, 0, cmdLocal); }
         long secBefore = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < repeats; i++)
         {
             sectorModel.Forward(s, links);
-            int d = sectorModel.Command(s, 0, local);
-            if (d is < 0 or > 2) throw new Exception($"Invalid sector command {d}");
+            int d = sectorModel.Command(s, 0, cmdLocal);
+            if (d is < 0 or > 3) throw new Exception($"Invalid sector command {d}");
             cmdCheck += d;
         }
         long secAlloc = GC.GetAllocatedBytesForCurrentThread() - secBefore;
-        Console.WriteLine($"Sector G1 + CommandHead ({links.Length} nodes, {repeats} passes): {(double)secAlloc / repeats:F3} B/pass ({secAlloc} B total), err={sectorErr:R}, sum={cmdCheck}.");
+        Console.WriteLine($"Sector G1 + CommandHead v2 ({links.Length} nodes, {repeats} passes): {(double)secAlloc / repeats:F3} B/pass ({secAlloc} B total), err={sectorErr:R}, sum={cmdCheck}.");
         if (secAlloc != 0) throw new Exception($"Sector inference allocated {secAlloc} B.");
     }
 }

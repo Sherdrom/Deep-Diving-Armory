@@ -152,6 +152,11 @@ internal sealed class GuardNeuralBrain
             double d = Gap(keep && i == task && Point != null ? Point : map.Goals[i]);
             if (keep && i == task) gap = d;
             x[13] = Math.Min(1, d / 1500);
+            GuardCombatTactics.RoomHazard(room, out double water, out double fire, out double breach);
+            x[14] = water;
+            x[15] = fire;
+            x[16] = breach;
+            x[17] = GuardSystem.CombatHeat(room, now);
         }
         var scene = state.Scene;
         scene[0] = keep ? 1 : 0;
@@ -183,6 +188,10 @@ internal sealed class GuardNeuralBrain
         extra[3] = double.IsFinite(oxygen) ? 1 : 0;
         extra[4] = Math.Min(1, count / 64d);
         extra[5] = freshClaim ? 1 : 0;
+        extra[6] = GuardCombatTactics.AmmoRatio(actor);
+        extra[7] = GuardSystem.IsSniper(actor) ? 1 : 0;
+        extra[8] = GuardSystem.IsHeavy(actor) ? 1 : 0;
+        extra[9] = GuardCombatTactics.IsWaterSafe(actor) ? 1 : 0;
 
         model.Forward(state, map.Links);
         GuardSystem.Neural.Inferences++;
@@ -219,7 +228,7 @@ internal sealed class GuardNeuralBrain
             node[13], node[6], scene[7], scene[13]]) > 0;
         if (sectorHome >= 0 && model.HasCommand && station != null)
         {
-            Span<double> cmdLocal = stackalloc double[8];
+            Span<double> cmdLocal = stackalloc double[12];
             int targetIdx = clue >= 0 ? clue : task;
             station.WriteCommandFeatures(map, sectorHome, here, targetIdx, clue >= 0, confirmedClue, now, cmdLocal);
             Directive = model.Command(state, task, cmdLocal);

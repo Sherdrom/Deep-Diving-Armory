@@ -28,7 +28,7 @@ internal static class GuardSystem
     internal struct NeuralCounters
     {
         internal long Inferences, SafetySkips, SameFrameSafetyYield, BlockedReplans, ReachedRoom, ReachedPoint;
-        internal long OrdReports, OrdDelivered, CmdHold, CmdPush, CmdConverge, GrenadeFlees, SidearmSwaps, CoverDucks;
+        internal long OrdReports, OrdDelivered, CmdHold, CmdPush, CmdConverge, CmdOverwatch, GrenadeFlees, SidearmSwaps, CoverDucks;
         internal long SniperOverwatch, SuppressShots, AntiStacks, GrenadeStaggers, FlashBreaches, SyncBreaches, SelfHeals, Scavenges;
         internal long DoubleStackCrouches, DoorCloses, HitTurns, BuddyDownAlerts, SensoryEvades;
     }
@@ -38,6 +38,7 @@ internal static class GuardSystem
     private static readonly HashSet<ushort> reportedDown = new();
     private static readonly Dictionary<Door, double> doorOpenedAt = new();
     private static readonly Dictionary<(CharacterTeamType, Hull), double> grenades = new(64);
+    private static readonly Dictionary<Hull, double> combatHeatAt = new(64);
     private static double nextGrenadeScan;
     internal static bool NeuralEnabled { get; private set; } = true;
     internal static bool Authority => GameMain.NetworkMember is not { IsClient: true };
@@ -70,6 +71,7 @@ internal static class GuardSystem
         reportedDown.Clear();
         doorOpenedAt.Clear();
         grenades.Clear();
+        combatHeatAt.Clear();
         nextGrenadeScan = 0;
         session = null;
         nextPrune = 0;
@@ -198,6 +200,8 @@ internal static class GuardSystem
 
     internal static void Emit(Character? source, Vector2 position, Hull? hull, CueKind kind, float range)
     {
+        if (kind == CueKind.Gunshot && hull != null && GameMain.GameSession != null)
+            MarkCombatHeat(hull, GameMain.GameSession.RoundDuration);
         foreach (var (listener, guard) in guards)
         {
             if (listener == source || listener.Removed || !listener.IsBot || listener.IsIncapacitated || listener.IsOnPlayerTeam) { continue; }
@@ -240,13 +244,26 @@ internal static class GuardSystem
             if (guard.Station?.CanConfirmStep(listener,heard) == true) return true;
         return false;
     }
+    internal static void MarkCombatHeat(Hull? room, double now)
+    {
+        if (room != null && !room.Removed) combatHeatAt[room] = now;
+    }
+
+    internal static double CombatHeat(Hull room, double now) =>
+        combatHeatAt.TryGetValue(room, out double at) ? Math.Clamp(1 - (now - at) / 8d, 0, 1) : 0;
+
     internal static void QueryOrdinarySquad(StationDuty caller, HunterPatrol.Map map, int sectorHome, int targetIdx,
-        double now, out int idleCount, out int bestGoalHops, out int bestHomeHops, out bool anyAlert)
+        double now, out int idleCount, out int bestGoalHops, out int bestHomeHops, out bool anyAlert,
+        out bool hasSniper, out double squadLowAmmo)
     {
         idleCount = 0;
         bestGoalHops = 99;
         bestHomeHops = 99;
         anyAlert = false;
+        hasSniper = false;
+        double minReadiness = Math.Min(GuardCombatTactics.AmmoRatio(caller.Actor),
+            caller.Actor.CharacterHealth != null && caller.Actor.MaxVitality > 0
+                ? Math.Clamp(caller.Actor.Vitality / caller.Actor.MaxVitality, 0, 1) : 1);
         foreach (var (c, guard) in guards)
         {
             if (guard.Station is not { Role: StationRole.Ordinary } peer || c == caller.Actor || c.Removed ||
@@ -254,12 +271,14 @@ internal static class GuardSystem
             if (now - peer.LastAlertAt < 4) anyAlert = true;
             if (!peer.IsIdleOrdinary || guard.Visible != null || guard.Trial != null) continue;
             idleCount++;
+            if (guard.IsSniper) hasSniper = true;
             if (!map.Index.TryGetValue(hull, out int roomIdx)) continue;
             int dg = roomIdx == targetIdx ? 0 : (map.Distance[roomIdx, targetIdx] > 0 ? map.Distance[roomIdx, targetIdx] : 99);
             int dh = roomIdx == sectorHome ? 0 : (map.Distance[roomIdx, sectorHome] > 0 ? map.Distance[roomIdx, sectorHome] : 99);
             if (dg < bestGoalHops) bestGoalHops = dg;
             if (dh < bestHomeHops) bestHomeHops = dh;
         }
+        squadLowAmmo = Math.Clamp(1 - minReadiness, 0, 1);
     }
 
     internal static List<StationDuty> CollectIdleOrdinaries(StationDuty caller)
@@ -368,6 +387,7 @@ internal static class GuardSystem
         guards.TryGetValue(c, out var g) && g.Visible != null && g.Action is GuardAction.Aim or GuardAction.Engage;
 
     internal static bool IsSniper(Character c) => guards.TryGetValue(c, out var g) && g.IsSniper;
+    internal static bool IsHeavy(Character c) => guards.TryGetValue(c, out var g) && g.IsHeavy;
 
     internal static bool GrenadeReady(Character actor, Hull room) =>
         !grenades.TryGetValue((actor.TeamID,room),out double last) ||
@@ -766,7 +786,7 @@ internal static class GuardSystem
                 $" active={active} sectorActive={sectorActive} inferences={Neural.Inferences}" +
                 $" preUrgentSkipped={Neural.SafetySkips} sameFrameSafetyYield={Neural.SameFrameSafetyYield}" +
                 $" blockedReplans={Neural.BlockedReplans} reachedRoom={Neural.ReachedRoom} reachedPoint={Neural.ReachedPoint}" +
-                $" ordReports={Neural.OrdReports} ordDelivered={Neural.OrdDelivered} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge} grenadeFlees={Neural.GrenadeFlees} sidearmSwaps={Neural.SidearmSwaps} coverDucks={Neural.CoverDucks}" +
+                $" ordReports={Neural.OrdReports} ordDelivered={Neural.OrdDelivered} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge} cmdOverwatch={Neural.CmdOverwatch} grenadeFlees={Neural.GrenadeFlees} sidearmSwaps={Neural.SidearmSwaps} coverDucks={Neural.CoverDucks}" +
                 $" doubleStack={Neural.DoubleStackCrouches} doorCloses={Neural.DoorCloses} hitTurns={Neural.HitTurns} buddyDown={Neural.BuddyDownAlerts} sensoryEvades={Neural.SensoryEvades}" +
                 $" sniperOverwatch={Neural.SniperOverwatch} suppressShots={Neural.SuppressShots} antiStacks={Neural.AntiStacks} grenadeStaggers={Neural.GrenadeStaggers}" +
                 $" flashBreaches={Neural.FlashBreaches} syncBreaches={Neural.SyncBreaches} selfHeals={Neural.SelfHeals} scavenges={Neural.Scavenges}");

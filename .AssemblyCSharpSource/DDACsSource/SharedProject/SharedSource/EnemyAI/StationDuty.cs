@@ -203,8 +203,11 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         bool clueKnown, bool clueConfirmed, double now, Span<double> local)
     {
         GuardSystem.QueryOrdinarySquad(this, map, sectorHome, targetIdx, now,
-            out int idleCount, out int bestGoalHops, out int bestHomeHops, out bool anyAlert);
+            out int idleCount, out int bestGoalHops, out int bestHomeHops, out bool anyAlert,
+            out bool hasSniper, out double squadLowAmmo);
         int eliteHomeHops = eliteHere == sectorHome ? 0 : (map.Distance[sectorHome, eliteHere] > 0 ? map.Distance[sectorHome, eliteHere] : 4);
+        Hull targetRoom = map.Rooms[targetIdx];
+        GuardCombatTactics.RoomHazard(targetRoom, out double water, out double fire, out double breach);
         local[0] = idleCount > 0 ? 1 : 0;
         local[1] = Math.Min(1, idleCount / 4d);
         local[2] = bestGoalHops == 0 ? 1 : (bestGoalHops < 99 ? 1d / bestGoalHops : 0);
@@ -213,11 +216,15 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         local[5] = clueConfirmed ? 1 : 0;
         local[6] = Math.Min(1, eliteHomeHops / 4d);
         local[7] = anyAlert ? 1 : 0;
+        local[8] = hasSniper ? 1 : 0;
+        local[9] = Math.Max(Math.Max(water, fire), breach);
+        local[10] = squadLowAmmo;
+        local[11] = GuardSystem.CombatHeat(targetRoom, now);
     }
 
     private void ApplyDirective(int directive, Hull? clueRoom, Hull? eliteGoal, double now)
     {
-        if (Role != StationRole.Outpost || directive is < 0 or > 2) return;
+        if (Role != StationRole.Outpost || directive is < 0 or > 3) return;
         var idle = GuardSystem.CollectIdleOrdinaries(this);
         if (idle.Count == 0) return;
         if (directive == 0)
@@ -240,7 +247,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             target = HunterPatrol.NextRoundRoom(home, eliteGoal ?? home, probeHistory) ?? eliteGoal;
         else target ??= eliteGoal;
         if (target == null || target.Removed || target.Submarine != home.Submarine) return;
-        int limit = directive == 2 ? 2 : 1;
+        int limit = directive >= 2 ? 2 : 1;
         int sent = 0;
         for (int pass = 0; pass < limit; pass++)
         {
@@ -248,9 +255,11 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             float closest = float.MaxValue;
             foreach (var peer in idle)
             {
-                if (!peer.IsIdleOrdinary || peer.Actor.CurrentHull is not { } room || room == target || room.Submarine != target.Submarine) continue;
+                if (!peer.IsIdleOrdinary || peer.Actor.CurrentHull is not { } room || room.Submarine != target.Submarine) continue;
+                if (directive != 3 && room == target) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, target.WorldPosition);
                 if (directive == 1 && GuardSystem.IsSniper(peer.Actor)) d += 1e10f;
+                if (directive == 3 && GuardSystem.IsSniper(peer.Actor)) d -= 1e10f;
                 if (d < closest) { closest = d; best = peer; }
             }
             if (best == null) break;
@@ -264,22 +273,27 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                 probeHistory[target] = now;
                 GuardSystem.Neural.CmdPush += sent;
             }
-            else GuardSystem.Neural.CmdConverge += sent;
+            else if (directive == 2) GuardSystem.Neural.CmdConverge += sent;
+            else GuardSystem.Neural.CmdOverwatch += sent;
         }
     }
 
     private void AssignTactical(StationDuty owner, Hull goal, int directive, double until)
     {
         Hull? watch = null;
-        if (directive == 2 && GuardSystem.IsSniper(Actor))
+        if (directive >= 2 && GuardSystem.IsSniper(Actor))
         {
             var perch = HunterPatrol.Overwatch(Actor, goal);
-            if (perch != goal)
+            if (perch != goal || directive == 3)
             {
                 watch = goal;
-                goal = perch;
+                goal = perch != goal ? perch : HunterPatrol.DryChoke(Actor, goal, home);
                 GuardSystem.Neural.SniperOverwatch++;
             }
+        }
+        else if (directive == 3)
+        {
+            goal = HunterPatrol.DryChoke(Actor, goal, home);
         }
         tactical = new(owner, goal, directive, until, watch);
         cachedRoom = null;

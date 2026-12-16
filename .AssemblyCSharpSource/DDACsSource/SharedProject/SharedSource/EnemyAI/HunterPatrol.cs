@@ -82,13 +82,40 @@ internal sealed class HunterPatrol
             int hops = map.Distance[here,i];
             if (hops >= distance || i != here && (hops <= 0 || legal != null && !legal[i]) ||
                 here != clue && map.Distance[here,clue] > 0 && hops >= map.Distance[here,clue] + map.Distance[i,clue] ||
-                retryAfter != null && retryAfter[i] > now || room.Removed || room.FireCount > 0 || room.LethalPressure > 0 ||
+                retryAfter != null && retryAfter[i] > now || room.Removed || room.FireCount > 0 ||
+                room.LethalPressure > 0 || room.WaterPercentage > 40f ||
                 map.Goals[i].IsDisabled || map.Goals[i].Removed ||
                 !GuardCombatPolicy.Overwatch(map.Distance[i,clue], room.Rect.Width)) continue;
             best = i;
             distance = hops;
         }
         return best;
+    }
+
+    internal static Hull DryChoke(Character actor, Hull target, Hull home)
+    {
+        if (actor.CurrentHull is not { } from || from.Submarine == null || target.Submarine != from.Submarine)
+            return home;
+        var map = maps.GetValue(from.Submarine, static s => new Map(s));
+        if (!map.Index.TryGetValue(from, out int here) || !map.Index.TryGetValue(target, out int clue))
+            return home;
+        int best = -1, bestClue = int.MaxValue, bestHere = int.MaxValue;
+        for (int i = 0; i < map.Rooms.Length; i++)
+        {
+            Hull room = map.Rooms[i];
+            int dc = map.Distance[i, clue];
+            if (dc is < 1 or > 2 || room.Removed || room.FireCount > 0 || room.LethalPressure > 0 ||
+                room.WaterPercentage > 35f || map.Goals[i].IsDisabled || map.Goals[i].Removed) continue;
+            int dh = i == here ? 0 : map.Distance[here, i];
+            if (dh == 0 && i != here) continue;
+            if (dc < bestClue || dc == bestClue && dh < bestHere)
+            {
+                best = i;
+                bestClue = dc;
+                bestHere = dh;
+            }
+        }
+        return best >= 0 ? map.Rooms[best] : home;
     }
 
     internal static bool LeadsTo(Hull from, Hull next, Hull goal)

@@ -187,7 +187,7 @@ def g2_alignment(champion, parent, layout, seed=72000, steps=40):
 def evaluate(path, mode, batch, seed, lock_rate=.5, previous=None):
     layouts = library("holdout")
     champion = Policy.restore(path.read_bytes())
-    parent = Policy.restore(PARENT.read_bytes())
+    parent = Policy.load_or_expand(PARENT.read_bytes())
     cmd_path = path.with_name(f"{mode}_best_cmd.json")
     cmd_head = CommandHead.restore(cmd_path.read_bytes()) if mode=="sector" and cmd_path.is_file() else None
     result = dict(mode=mode,split="holdout",seed=seed,batch=batch,checks=check_model(path,mode),
@@ -200,7 +200,7 @@ def evaluate(path, mode, batch, seed, lock_rate=.5, previous=None):
     if previous:
         raw = previous.read_bytes()
         result["previousSha256"] = hashlib.sha256(raw).hexdigest()
-        models.append(("previous",Policy.restore(raw),None))
+        models.append(("previous",Policy.load_or_expand(raw),None))
     for label,net,ch in models:
         report,wins = play(layouts,net,mode,batch,seed,label=="zeroGRU",teams,lock_rate,ch)
         report["switchesPerGame"] = report["switches"]*report["steps"]/max(1,report["games"])

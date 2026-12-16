@@ -106,24 +106,24 @@ internal sealed class GuardNeuralModel
             foreach (var column in columns.EnumerateArray())
                 if (column.GetString() != fields[index++]) throw new JsonException(name);
         }
-        if (graph.GetProperty("schema").GetString() != "patrol-graph/2" ||
-            graph.GetProperty("origin").GetString() != "synthetic-navigation/2" ||
+        if (graph.GetProperty("schema").GetString() != "patrol-graph/3" ||
+            graph.GetProperty("origin").GetString() != "synthetic-navigation/3" ||
             modules.GetProperty("schema").GetString() != "patrol-modules/1" ||
             modules.GetProperty("origin").GetString() != "synthetic-modules/1") throw new JsonException();
-        Columns(graph, "nodes", "ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree here goal clue width height distance");
+        Columns(graph, "nodes", "ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree here goal clue width height distance water fire breach combatHeat");
         Columns(graph, "scene", "ongoing timeLeft elapsed gap progressKnown progress pathKnown blocked final interval clueKnown clueAge duration confirmed covered issued");
-        Columns(graph, "extra", "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim");
+        Columns(graph, "extra", "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy waterSafe");
         var p = graph.GetProperty("layers");
-        encoder1 = new(p, "encoder1", 64, 128);
+        encoder1 = new(p, "encoder1", 80, 128);
         encoder2 = new(p, "encoder2", 128, 64);
         graphContext = new(p, "graphContext", 64, 16);
-        neighbor1 = new(p, "neighbor1", 60, 32);
+        neighbor1 = new(p, "neighbor1", 68, 32);
         neighbor2 = new(p, "neighbor2", 64, 32);
         update = new(p, "update", 128, 64);
         reset = new(p, "reset", 128, 64);
         proposal = new(p, "proposal", 128, 64);
         fusion = new(p, "fusion", 160, 64);
-        actor = new(p, "actor", 112, 32);
+        actor = new(p, "actor", 116, 32);
         score = new(p, "score", 32, 1);
         critic = new(p, "critic", 64, 32);
         value = new(p, "value", 32, 1);
@@ -141,17 +141,17 @@ internal sealed class GuardNeuralModel
 
         if (command is { } cmd)
         {
-            if (cmd.GetProperty("schema").GetString() != "sector-command/1") throw new JsonException("command schema");
-            Columns(cmd, "features", "hasIdle idleFrac ordDistGoal ordDistHome clueKnown clueConfirmed eliteHomeHops ordReport");
-            Columns(cmd, "actions", "hold_cover push_probe converge");
+            if (cmd.GetProperty("schema").GetString() != "sector-command/2") throw new JsonException("command schema");
+            Columns(cmd, "features", "hasIdle idleFrac ordDistGoal ordDistHome clueKnown clueConfirmed eliteHomeHops ordReport hasSniper targetHazard squadLowAmmo combatHeat");
+            Columns(cmd, "actions", "hold_cover push_probe converge overwatch_regroup");
             var cl = cmd.GetProperty("layers");
-            commandHead = (new(cl, "hidden", 104, 16), new(cl, "logits", 16, 3));
+            commandHead = (new(cl, "hidden", 108, 16), new(cl, "logits", 16, 4));
         }
     }
 
     internal sealed class Scratch
     {
-        internal readonly double[] Scene = new double[16], Extra = new double[6],
+        internal readonly double[] Scene = new double[16], Extra = new double[10],
             Hidden = new double[64], Fused = new double[64];
         internal double[] X = [], ContextNodes = [], First = [], G = [], Scores = [];
         internal int[] Region = [];
@@ -159,14 +159,14 @@ internal sealed class GuardNeuralModel
         internal void Reserve(int count)
         {
             if (count <= Scores.Length) return;
-            X = new double[count * 14];
-            ContextNodes = new double[count * 30];
+            X = new double[count * 18];
+            ContextNodes = new double[count * 34];
             First = new double[count * 32];
             G = new double[count * 32];
             Scores = new double[count];
             Region = new int[count];
         }
-        internal Span<double> Node(int i) => X.AsSpan(i * 14, 14);
+        internal Span<double> Node(int i) => X.AsSpan(i * 18, 18);
     }
 
     // Divide each term before addition, in the reference traversal order.
@@ -191,12 +191,13 @@ internal sealed class GuardNeuralModel
 
     private static void Aggregate(Layer layer, double[] rows, int width, int[][] links, double[] result)
     {
-        Span<double> input = stackalloc double[64];
+        Span<double> input = stackalloc double[68];
+        var slice = input[..(width * 2)];
         for (int i = 0; i < links.Length; i++)
         {
-            rows.AsSpan(i * width, width).CopyTo(input);
-            Mean(rows, links[i], input.Slice(width, width));
-            layer.Run(input, result.AsSpan(i * 32, 32));
+            rows.AsSpan(i * width, width).CopyTo(slice);
+            Mean(rows, links[i], slice.Slice(width, width));
+            layer.Run(slice, result.AsSpan(i * 32, 32));
         }
     }
 
@@ -215,28 +216,28 @@ internal sealed class GuardNeuralModel
         Span<double> intermediate = stackalloc double[128];
         Span<double> enc = stackalloc double[64];
         s.Scene.CopyTo(input);
-        Pool(s.X, 14, here, goal, region, input[16..]);
-        s.Extra.CopyTo(input[58..]);
-        encoder1.Run(input, intermediate);
+        Pool(s.X, 18, here, goal, region, input[16..]);
+        s.Extra.CopyTo(input[70..]);
+        encoder1.Run(input[..80], intermediate);
         encoder2.Run(intermediate, enc);
         graphContext.Run(enc, intermediate);
         for (int i = 0; i < n; i++)
         {
-            var row = s.ContextNodes.AsSpan(i * 30, 30);
+            var row = s.ContextNodes.AsSpan(i * 34, 34);
             s.Node(i).CopyTo(row);
-            intermediate[..16].CopyTo(row[14..]);
+            intermediate[..16].CopyTo(row[18..]);
         }
-        Aggregate(neighbor1, s.ContextNodes, 30, links, s.First);
+        Aggregate(neighbor1, s.ContextNodes, 34, links, s.First);
         Aggregate(neighbor2, s.First, 32, links, s.G);
 
         enc.CopyTo(input);
         s.Hidden.CopyTo(input[64..]);
         var z = intermediate[..64];
         var r = intermediate[64..];
-        update.Run(input, z, sigmoid: true);
-        reset.Run(input, r, sigmoid: true);
+        update.Run(input[..128], z, sigmoid: true);
+        reset.Run(input[..128], r, sigmoid: true);
         for (int j = 0; j < 64; j++) input[64 + j] = r[j] * s.Hidden[j];
-        proposal.Run(input, r);
+        proposal.Run(input[..128], r);
         for (int j = 0; j < 64; j++) s.Hidden[j] += z[j] * (r[j] - s.Hidden[j]);
 
         s.Hidden.CopyTo(input);
@@ -248,9 +249,9 @@ internal sealed class GuardNeuralModel
             s.G.AsSpan(i * 32, 32).CopyTo(input[64..]);
             var x = s.Node(i);
             x.CopyTo(input[96..]);
-            input[110] = x[9];
-            input[111] = x[10] * (1 - x[9]);
-            actor.Run(input, intermediate);
+            input[114] = x[9];
+            input[115] = x[10] * (1 - x[9]);
+            actor.Run(input[..116], intermediate);
             s.Scores[i] = score.Linear(intermediate);
         }
         critic.Run(s.Fused, intermediate);
@@ -272,17 +273,16 @@ internal sealed class GuardNeuralModel
     internal int Command(Scratch s, int node, ReadOnlySpan<double> local)
     {
         if (commandHead is not { } head) return -1;
-        Span<double> input = stackalloc double[104];
+        Span<double> input = stackalloc double[108];
         Span<double> hidden = stackalloc double[16];
-        Span<double> logits = stackalloc double[3];
+        Span<double> logits = stackalloc double[4];
         s.Fused.CopyTo(input);
         s.G.AsSpan(node * 32, 32).CopyTo(input[64..]);
         local.CopyTo(input[96..]);
         head.Hidden.Run(input, hidden);
         head.Logits.LinearVec(hidden, logits);
         int best = 0;
-        if (logits[1] > logits[best]) best = 1;
-        if (logits[2] > logits[best]) best = 2;
+        for (int i = 1; i < 4; i++) if (logits[i] > logits[best]) best = i;
         return best;
     }
 }

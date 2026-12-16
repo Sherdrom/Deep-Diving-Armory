@@ -43,6 +43,7 @@ internal sealed class GuardController
     private GuardCombatCover cover;
     private GuardTacticalRole role;
     internal bool IsSniper => Policy.Tier >= 6 && role == GuardTacticalRole.Sniper;
+    internal bool IsHeavy => Policy.Tier >= 6 && role is GuardTacticalRole.Heavy or GuardTacticalRole.Grenadier;
     internal Item? SpecialUse { get; private set; }
     internal Hull? PatrolEntry { get; private set; }
     private double lostAt = double.NegativeInfinity, burstAt, nextTreatment, nextLoot, lootSince, nextStagger;
@@ -349,6 +350,7 @@ internal sealed class GuardController
             clue = GuardPlace.At(Visible.Submarine, Visible.WorldPosition);
             Cue = CueKind.LastSeen;
             Breach?.Heat.SeeHostile(clue,now);
+            GuardSystem.MarkCombatHeat(Visible.CurrentHull, GameMain.GameSession.RoundDuration);
             clueTime = now;
             if (Trial != null)
             {

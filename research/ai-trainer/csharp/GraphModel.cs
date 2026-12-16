@@ -2,8 +2,8 @@
 internal sealed class GraphModel
 {
     internal const int Width = 64;
-    private const string Extra = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim";
-    private const string Nodes = "ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree here goal clue width height distance";
+    private const string Extra = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy waterSafe";
+    private const string Nodes = "ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree here goal clue width height distance water fire breach combatHeat";
     private const string Scene = "ongoing timeLeft elapsed gap progressKnown progress pathKnown blocked final interval clueKnown clueAge duration confirmed covered issued";
 
     private sealed class Layer
@@ -41,8 +41,8 @@ internal sealed class GraphModel
         using var doc = JsonDocument.Parse(bytes);
         var root = doc.RootElement;
         Wire.Fields(root,"schema","nodes","scene","origin","extra","layers");
-        Wire.Require(root.GetProperty("schema").GetString()=="patrol-graph/2" &&
-            root.GetProperty("origin").GetString()=="synthetic-navigation/2" &&
+        Wire.Require(root.GetProperty("schema").GetString()=="patrol-graph/3" &&
+            root.GetProperty("origin").GetString()=="synthetic-navigation/3" &&
             root.GetProperty("nodes").EnumerateArray().Select(x=>x.GetString()).SequenceEqual(Nodes.Split(' ')) &&
             root.GetProperty("scene").EnumerateArray().Select(x=>x.GetString()).SequenceEqual(Scene.Split(' ')) &&
             root.GetProperty("extra").EnumerateArray().Select(x=>x.GetString()).SequenceEqual(Extra.Split(' ')),
@@ -50,16 +50,16 @@ internal sealed class GraphModel
         var p = root.GetProperty("layers");
         Wire.Fields(p,"encoder1","encoder2","graphContext","neighbor1","neighbor2","update","reset",
                     "proposal","fusion","actor","score","critic","value");
-        encoder1 = new(p,"encoder1",64,128);
+        encoder1 = new(p,"encoder1",80,128);
         encoder2 = new(p,"encoder2",128,64);
         graphContext = new(p,"graphContext",64,16);
-        neighbor1 = new(p,"neighbor1",60,32);
+        neighbor1 = new(p,"neighbor1",68,32);
         neighbor2 = new(p,"neighbor2",64,32);
         update = new(p,"update",128,64);
         reset = new(p,"reset",128,64);
         proposal = new(p,"proposal",128,64);
         fusion = new(p,"fusion",160,64);
-        actor = new(p,"actor",112,32);
+        actor = new(p,"actor",116,32);
         score = new(p,"score",32,1);
         critic = new(p,"critic",64,32);
         value = new(p,"value",32,1);
@@ -95,9 +95,9 @@ internal sealed class GraphModel
         int n = x.Length;
         Wire.Require(n>0 && links.Length==n &&
             links.All(row=>row.All(id=>(uint)id<n) && row.Length==row.Distinct().Count()) &&
-            x.All(row=>row.Length==14 && row.All(v=>v is >=0 and <=1)) &&
+            x.All(row=>row.Length==18 && row.All(v=>v is >=0 and <=1)) &&
             x.All(row=>row[8] is 0 or 1 && row[9] is 0 or 1) &&
-            extra.Length==6 && extra.All(v=>v is >=0 and <=1) &&
+            extra.Length==10 && extra.All(v=>v is >=0 and <=1) &&
             scene.Length==16 && scene.All(v=>Math.Abs(v)<=1) &&
             previous.Length==Width && previous.All(v=>Math.Abs(v)<=1),"graph input");
         int[] region = Enumerable.Range(0,n).Where(i=>x[i][6]>0 || x[i][8]>0).ToArray();

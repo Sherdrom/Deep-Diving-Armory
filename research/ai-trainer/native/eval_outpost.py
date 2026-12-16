@@ -126,7 +126,7 @@ def run_batch(tmp, plans, timeout):
                                   row['outcome'], f"{row['seconds']:.1f}s",
                                   f"alive={row['defendersAlive']}/3",
                                   f"ordRep={nf.get('ordReports','0')}",
-                                  f"cmd=({nf.get('cmdHold','0')},{nf.get('cmdPush','0')},{nf.get('cmdConverge','0')})",
+                                  f"cmd=({nf.get('cmdHold','0')},{nf.get('cmdPush','0')},{nf.get('cmdConverge','0')},{nf.get('cmdOverwatch','0')})",
                                   flush=True)
                 if p.poll() is not None:
                     if p.returncode != 0 or w['n'] != len(w['jobs']):
@@ -160,7 +160,7 @@ def summarize(rows):
         inferences=nsum('inferences'), safetyYield=nsum('sameFrameSafetyYield'),
         blockedReplans=nsum('blockedReplans'), ordReports=nsum('ordReports'),
         **{key: sum(int(r['neural'][key]) for r in rows) for key in TACTICS},
-        cmdHold=nsum('cmdHold'), cmdPush=nsum('cmdPush'), cmdConverge=nsum('cmdConverge'),
+        cmdHold=nsum('cmdHold'), cmdPush=nsum('cmdPush'), cmdConverge=nsum('cmdConverge'), cmdOverwatch=nsum('cmdOverwatch'),
     )
 
 
@@ -200,7 +200,7 @@ def main():
         check(nf['sector'] == 'loaded+cmd', 'missing sector or command model')
     neural = summary['neural']['total']
     check(neural['inferences'] > 0, 'no N6-N7 inference')
-    check(neural['cmdHold'] + neural['cmdPush'] + neural['cmdConverge'] > 0, 'no squad orders')
+    check(neural['cmdHold'] + neural['cmdPush'] + neural['cmdConverge'] + neural['cmdOverwatch'] > 0, 'no squad orders')
     check(summary['rule']['total']['inferences'] == 0, 'rule inference leakage')
     result = dict(engine=version, dll=sha(dll), maps=args.maps, seeds=args.seeds, games=len(rows),
                   wall=elapsed, gamesPerHour=3600 * len(rows) / elapsed, summary=summary, rows=rows)
@@ -210,7 +210,7 @@ def main():
     for arm in ('neural', 'rule'):
         t = summary[arm]['total']
         repel = f"{t['meanRepelSeconds']:.1f}s" if t['wins'] else "n/a"
-        print(f"{arm:8s} | wins={t['wins']:2d}/{t['games']} ({t['winRate']*100:5.1f}%) | repel={repel} | surv={t['meanSurvivors']:.2f}/3 | eliteAway={t['eliteAwayRate']*100:4.1f}% | ordAway={t['ordAwayRate']*100:4.1f}% | sameR={t['sameRoomRate']*100:4.1f}% | ordRep={t['ordReports']} | cmd=({t['cmdHold']},{t['cmdPush']},{t['cmdConverge']}) | safetyYield={t['safetyYield']}")
+        print(f"{arm:8s} | wins={t['wins']:2d}/{t['games']} ({t['winRate']*100:5.1f}%) | repel={repel} | surv={t['meanSurvivors']:.2f}/3 | eliteAway={t['eliteAwayRate']*100:4.1f}% | ordAway={t['ordAwayRate']*100:4.1f}% | sameR={t['sameRoomRate']*100:4.1f}% | ordRep={t['ordReports']} | cmd=({t['cmdHold']},{t['cmdPush']},{t['cmdConverge']},{t['cmdOverwatch']}) | safetyYield={t['safetyYield']}")
         print('  ', ' '.join(f'{k}={t[k]}' for k in ('inferences', *TACTICS)))
     print('Known contract map missing prefab ammoreload_machine:', sum(r['missingItem'] for r in rows))
     for m in args.maps:
@@ -218,7 +218,7 @@ def main():
         for arm in ('neural', 'rule'):
             t = summary[arm][m]
             rsec = f"{t['meanRepelSeconds']:.1f}s" if t['meanRepelSeconds'] else "n/a"
-            print(f"    {arm:8s}: {t['wins']}/{t['games']} ({t['winRate']*100:5.1f}%) repel={rsec} surv={t['meanSurvivors']:.2f}/3 ordRep={t['ordReports']} cmd=({t['cmdHold']},{t['cmdPush']},{t['cmdConverge']})")
+            print(f"    {arm:8s}: {t['wins']}/{t['games']} ({t['winRate']*100:5.1f}%) repel={rsec} surv={t['meanSurvivors']:.2f}/3 ordRep={t['ordReports']} cmd=({t['cmdHold']},{t['cmdPush']},{t['cmdConverge']},{t['cmdOverwatch']})")
 
 
 if __name__ == '__main__':

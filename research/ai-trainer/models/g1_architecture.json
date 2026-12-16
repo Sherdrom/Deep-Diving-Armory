@@ -9,8 +9,8 @@
   },
   "slot": "dda.patrol.intent_graph/1",
   "eventSchema": "intent-graph/1",
-  "modelSchema": "patrol-graph/2",
-  "origin": "synthetic-navigation/2",
+  "modelSchema": "patrol-graph/3",
+  "origin": "synthetic-navigation/3",
   "nodes": [
     "ownAge",
     "ownKnown",
@@ -25,7 +25,11 @@
     "clue",
     "width",
     "height",
-    "distance"
+    "distance",
+    "water",
+    "fire",
+    "breach",
+    "combatHeat"
   ],
   "scene": [
     "ongoing",
@@ -51,7 +55,11 @@
     "oxygen",
     "oxygenKnown",
     "legalCount",
-    "anyFreshClaim"
+    "anyFreshClaim",
+    "ammoRatio",
+    "isSniper",
+    "isHeavy",
+    "waterSafe"
   ],
   "inputs": [
     "scene",
@@ -66,7 +74,7 @@
   "matrix": "rows_output_columns_input_then_bias",
   "layers": {
     "encoder1": [
-      64,
+      80,
       128,
       "tanh"
     ],
@@ -81,7 +89,7 @@
       "tanh"
     ],
     "neighbor1": [
-      60,
+      68,
       32,
       "tanh"
     ],
@@ -111,7 +119,7 @@
       "tanh"
     ],
     "actor": [
-      112,
+      116,
       32,
       "tanh"
     ],
@@ -177,5 +185,5 @@
     "liveOptimizer": false,
     "policy": "deterministic_argmax"
   },
-  "parameters": 62482
+  "parameters": 64914
 }

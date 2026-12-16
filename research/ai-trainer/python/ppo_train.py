@@ -59,7 +59,7 @@ def rollout(net, base, env, gamma, lam, anchor, cmd_head=None):
             cchosen = clp.gather(1, cpick).flatten()
             cmd_np = cpick.flatten().cpu().numpy()
         else:
-            cfeat = torch.zeros((len(act_idx), 8), device=device, dtype=torch.float32)
+            cfeat = torch.zeros((len(act_idx), 12), device=device, dtype=torch.float32)
             cpick = torch.zeros((len(act_idx), 1), device=device, dtype=torch.long)
             cchosen = torch.zeros(len(act_idx), device=device, dtype=torch.float32)
             cmd_np = None
@@ -161,11 +161,12 @@ def validation_key(mode, score):
     speed = -seconds if seconds is not None else -float("inf")
     sw_per_game = score["switches"] * score["steps"] / max(1, score["games"])
     if mode=="sector":
-        utility = (rate + .25*score["crossfire"] - .08*score["sameRoom"]
+        utility = (rate + .25*score["crossfire"] + .15*score.get("overwatchCross", 0.)
+                   - .08*score["sameRoom"] - .12*score.get("hazardExposure", 0.)
                    - .010*sw_per_game + .0015*speed)
         return utility, rate, speed
-    # Favor real win rate, fast catches, low clumping, and low mid-task switch churn.
-    utility = (rate - .10*score["sameGoal"] - .12*score["sameRoom"]
+    # Favor real win rate, fast catches, low clumping, hazard avoidance, and low mid-task switch churn.
+    utility = (rate - .10*score["sameGoal"] - .12*score["sameRoom"] - .10*score.get("hazardExposure", 0.)
                - .012*sw_per_game + .005*min(score["separation"],3.) + .002*speed)
     return utility, rate, speed
 
@@ -176,13 +177,17 @@ def train(args):
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     train_maps, validation = library("train"), library("validation")
-    base = Policy.restore(args.init.read_bytes()).float().to(args.device)
+    base = Policy.load_or_expand(args.init.read_bytes()).float().to(args.device)
     for p in base.parameters():
         p.requires_grad_(False)
     net = deepcopy(base).to(args.device)
     for p in net.parameters():
         p.requires_grad_(True)
-    cmd_head = CommandHead().float().to(args.device) if args.mode=="sector" else None
+    if args.mode == "sector":
+        cmd_head = (CommandHead.load_or_expand(args.init_cmd.read_bytes())
+                    if args.init_cmd and args.init_cmd.is_file() else CommandHead()).float().to(args.device)
+    else:
+        cmd_head = None
     learner = Learner(net,args,cmd_head)
     teams = (2,) if args.mode=="hunt" else (1,2)
     path = RUNS/f"{args.mode}_best_g1.json"
@@ -209,11 +214,12 @@ def train(args):
         rate, speed = score["winRate"],score["winTime"]
         key = validation_key(args.mode,score)
         entry = dict(round=i,winRate=rate,winTime=speed,games=score["games"])
-        entry.update({k:score[k] for k in ("sameGoal","sameRoom","separation","crossfire")})
+        entry.update({k:score[k] for k in ("sameGoal","sameRoom","separation","crossfire","hazardExposure")})
         entry["switchesPerGame"] = score["switches"]*score["steps"]/max(1,score["games"])
         if args.mode=="sector":
-            tot_cmd = max(1e-9, score["cmdHold"]+score["cmdPush"]+score["cmdConverge"])
-            entry["cmdDist"] = [round(score[k]/tot_cmd, 3) for k in ("cmdHold","cmdPush","cmdConverge")]
+            tot_cmd = max(1e-9, score["cmdHold"]+score["cmdPush"]+score["cmdConverge"]+score["cmdOverwatch"])
+            entry["cmdDist"] = [round(score[k]/tot_cmd, 3) for k in ("cmdHold","cmdPush","cmdConverge","cmdOverwatch")]
+            entry["owCross"] = round(score.get("overwatchCross", 0.), 4)
         entry["utility"] = key[0] if speed is not None else None
         curve.append(entry)
         if i and (best is None or key>best):
@@ -224,7 +230,7 @@ def train(args):
         print("validation",entry,"training seconds",round(elapsed,2),flush=True)
     wall = perf_counter()-started
     best_net = Policy.restore(path.read_bytes())
-    base_cpu = Policy.restore(args.init.read_bytes())
+    base_cpu = Policy.load_or_expand(args.init.read_bytes())
     changes = {k:float((getattr(best_net,k).weight.detach()-getattr(base_cpu,k).weight.detach()).abs().max())
                for k in SIZES}
     if not all(changes.values()):
@@ -242,6 +248,7 @@ def options():
     p = argparse.ArgumentParser()
     p.add_argument("--mode",choices=["hunt","sector"],default="hunt")
     p.add_argument("--init",type=Path,default=PARENT)
+    p.add_argument("--init-cmd",type=Path,default=None)
     p.add_argument("--device",choices=["cpu","mps"],default="cpu")
     p.add_argument("--threads",type=int,default=4)
     p.add_argument("--rounds",type=int,default=45)
