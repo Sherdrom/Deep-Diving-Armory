@@ -174,3 +174,53 @@ memory.Arrive(1, 7);
 memory.WriteVisits(1, 7, visits);
 if (visits[0] != 0 || visits[1] != 1) throw new Exception("Missing physical visit.");
 Console.WriteLine("Neural rerouting, expiry, keep ties and physical visits passed.");
+
+if (GuardCombatPolicy.AdjustGrenadePriority(800, 180, false, false, false, false, false) != 0 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, true, false, true, false) != 0 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, true, true, false) != 0 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, false, true, false) < 950 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, false, false, true) < 950 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 1100, false, false, false, true, false) >= 800 ||
+    GuardCombatPolicy.AdjustGrenadePriority(400, 200, true, true, false, false, false) != 400 ||
+    GuardCombatPolicy.AllowLethalGrenadeFire(199) || !GuardCombatPolicy.AllowLethalGrenadeFire(200))
+    throw new Exception("Grenade throw window / anti-self-blast checks failed.");
+if (GuardCombatPolicy.AdjustFirearmPriority(100, false, true) >= 20 ||
+    GuardCombatPolicy.AdjustFirearmPriority(100, false, false) != 100 ||
+    GuardCombatPolicy.AdjustFirearmPriority(100, true, true) != 100)
+    throw new Exception("Sidearm swap priority checks failed.");
+var cover = new GuardCombatCover();
+if (!cover.Update(1.0, true, 1f, false, true) || !cover.Active)
+    throw new Exception("Dry reload must enter tactical cover.");
+if (cover.Update(4.1, true, 1f, false, true) || cover.Active)
+    throw new Exception("Reload cover must cap continuous duration.");
+if (cover.Update(5.0, true, 1f, false, true))
+    throw new Exception("Reload cover must respect cooldown.");
+if (!cover.Update(10.0, false, 0.40f, false, true) || !cover.Active)
+    throw new Exception("Low HP must trigger short cover duck.");
+if (!cover.Update(11.5, false, 0.40f, false, true))
+    throw new Exception("Low HP cover must hold within 2s window.");
+if (cover.Update(12.1, false, 0.40f, false, true) || cover.Active)
+    throw new Exception("Low HP cover must end after 2s and enter cooldown.");
+if (cover.Update(15.0, false, 0.30f, true, true))
+    throw new Exception("Low HP cover must not retrigger during 9s cooldown.");
+if (!cover.Update(19.1, false, 0.80f, true, true))
+    throw new Exception("Heavy bleed must trigger cover once cooldown expires.");
+if (cover.Update(19.2, false, 0.80f, true, false) || cover.Active)
+    throw new Exception("Missing cover route must clear cover immediately.");
+
+if (!GuardCombatPolicy.ShouldCrouchForDoubleStack(200, 0, 500, 100, 10) ||
+    GuardCombatPolicy.ShouldCrouchForDoubleStack(100, 10, 500, 200, 0) ||
+    !GuardCombatPolicy.ShouldCrouchForDoubleStack(200, 0, -100, 320, 0) ||
+    GuardCombatPolicy.ShouldCrouchForDoubleStack(200, 0, 500, 100, 80) ||
+    GuardCombatPolicy.ShouldCrouchForDoubleStack(200, 0, 500, 180, 0))
+    throw new Exception("Double-stack front crouch geometry checks failed.");
+if (GuardCombatPolicy.ShouldEvadeSensoryHazard(true, false, 1200) != (true, true) ||
+    GuardCombatPolicy.ShouldEvadeSensoryHazard(false, true, 0) != (true, false) ||
+    GuardCombatPolicy.ShouldEvadeSensoryHazard(false, true, 1200) != (false, false) ||
+    GuardCombatPolicy.ShouldEvadeSensoryHazard(false, false, 0) != (false, false))
+    throw new Exception("Flash/smoke optic-aware sensory evasion checks failed.");
+if (GuardCombatPolicy.ComputeHitTurnDir(200, 50, 1) != -1 ||
+    GuardCombatPolicy.ComputeHitTurnDir(200, 350, -1) != 1 ||
+    GuardCombatPolicy.ComputeHitTurnDir(200, 202, 1) != -1)
+    throw new Exception("Hit-turn direction checks failed.");
+Console.WriteLine("CQB combat tactics (grenade window, sidearm swap, reload/low-HP cover, double-stack, sensory, hit-turn) passed.");

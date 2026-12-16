@@ -28,11 +28,14 @@ internal static class GuardSystem
     internal struct NeuralCounters
     {
         internal long Inferences, SafetySkips, SameFrameSafetyYield, BlockedReplans, ReachedRoom, ReachedPoint;
-        internal long OrdReports, CmdHold, CmdPush, CmdConverge, GrenadeFlees;
+        internal long OrdReports, CmdHold, CmdPush, CmdConverge, GrenadeFlees, SidearmSwaps, CoverDucks;
+        internal long DoubleStackCrouches, DoorCloses, HitTurns, BuddyDownAlerts, SensoryEvades;
     }
     internal static NeuralCounters Neural;
     private static readonly List<StationDuty> idleOrdinaryScratch = new();
     private static readonly List<Item> activeGrenades = new();
+    private static readonly HashSet<ushort> reportedDown = new();
+    private static readonly Dictionary<Door, double> doorOpenedAt = new();
     private static double nextGrenadeScan;
     internal static bool NeuralEnabled { get; private set; } = true;
     internal static bool Authority => GameMain.NetworkMember is not { IsClient: true };
@@ -62,6 +65,8 @@ internal static class GuardSystem
         equipment.Clear();
         GuardSenses.Clear();
         activeGrenades.Clear();
+        reportedDown.Clear();
+        doorOpenedAt.Clear();
         nextGrenadeScan = 0;
         session = null;
         nextPrune = 0;
@@ -356,12 +361,26 @@ internal static class GuardSystem
     {
         private static bool Prefix(HumanAIController __instance) => Get(__instance.Character) == null;
     }
+    internal static bool IsGuardEngaging(Character c) =>
+        guards.TryGetValue(c, out var g) && g.Visible != null && g.Action is GuardAction.Aim or GuardAction.Engage;
+
+    internal static bool TryMarkDownReported(ushort id) => reportedDown.Add(id);
+
+    private static bool ShouldBlockDoorClose(Character user, Door door)
+    {
+        if (!Authority || !guards.TryGetValue(user, out _)) return false;
+        double now = GameMain.GameSession?.RoundDuration ?? 0;
+        if (!door.IsOpen)
+        {
+            doorOpenedAt[door] = now;
+            return false;
+        }
+        if (doorOpenedAt.TryGetValue(door, out double opened) && now - opened < 2.2) return true;
+        return GuardCombatTactics.HasSquadNearDoor(user, door);
+    }
+
     internal static bool IsInstantWeapon(Item? item) => item != null &&
-        (item.GetComponent<Throwable>() != null ||
-         item.GetComponent<MeleeWeapon>() != null ||
-         item.HasTag(HandGrenadeTag) ||
-         item.HasTag(GrenadeTag) ||
-         item.Prefab.Subcategory == "deep_grenade");
+        (GuardCombatTactics.IsGrenadeWeapon(item) || item.GetComponent<MeleeWeapon>() != null);
 
     private static readonly Identifier EscapeTag = "deep_ai_escape".ToIdentifier();
     private static readonly Identifier HandGrenadeTag = "handgrenade".ToIdentifier();
@@ -417,6 +436,34 @@ internal static class GuardSystem
         }
     }
 
+    [HarmonyPatch(typeof(AIObjectiveCombat), "GetWeaponPriority")]
+    private static class WeaponPriority
+    {
+        private static void Postfix(AIObjectiveCombat __instance, ItemComponent weapon, ref float __result)
+        {
+            if (__result <= 0f || !Authority || !guards.TryGetValue(__instance.character, out _)) return;
+            __result = GuardCombatTactics.AdjustWeaponPriority(__instance.character, __instance.Enemy, weapon, __result);
+        }
+    }
+
+    [HarmonyPatch(typeof(AIObjectiveCombat), "Move")]
+    private static class CombatCoverMove
+    {
+        private static bool Prefix(AIObjectiveCombat __instance)
+        {
+            if (!Authority || !guards.TryGetValue(__instance.character, out var guard) || !guard.IsTakingCover) return true;
+            guard.SteerCover();
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Door), "ToggleState")]
+    private static class DoorThrashGuard
+    {
+        private static bool Prefix(Door __instance, Character user) =>
+            user == null || !ShouldBlockDoorClose(user, __instance);
+    }
+
     // Observe attempts without changing their results, including failed native ladder interactions.
     [HarmonyPatch(typeof(Item), nameof(Item.TryInteract))]
     private static class PatrolInteraction
@@ -435,8 +482,10 @@ internal static class GuardSystem
     {
         private static void Postfix(AIObjective __instance, ref bool __result)
         {
-            if (!__result && __instance is AIObjectiveIdle && Authority && guards.TryGetValue(__instance.character,out var guard) &&
-                (guard.FleeingGrenade || (guard.Action == GuardAction.Patrol &&
+            if (__result || !Authority || !guards.TryGetValue(__instance.character, out var guard)) return;
+            if (__instance is AIObjectiveCombat && guard.IsTakingCover) { __result = true; return; }
+            if (__instance is AIObjectiveIdle &&
+                (guard.FleeingGrenade || guard.EvadingSensory || (guard.Action == GuardAction.Patrol &&
                     (guard.Duty?.Route?.RunInTransit == true || guard.Station?.RunInTransit == true)))) __result = true;
         }
     }
@@ -663,7 +712,8 @@ internal static class GuardSystem
                 $" active={active} sectorActive={sectorActive} inferences={Neural.Inferences}" +
                 $" preUrgentSkipped={Neural.SafetySkips} sameFrameSafetyYield={Neural.SameFrameSafetyYield}" +
                 $" blockedReplans={Neural.BlockedReplans} reachedRoom={Neural.ReachedRoom} reachedPoint={Neural.ReachedPoint}" +
-                $" ordReports={Neural.OrdReports} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge} grenadeFlees={Neural.GrenadeFlees}");
+                $" ordReports={Neural.OrdReports} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge} grenadeFlees={Neural.GrenadeFlees} sidearmSwaps={Neural.SidearmSwaps} coverDucks={Neural.CoverDucks}" +
+                $" doubleStack={Neural.DoubleStackCrouches} doorCloses={Neural.DoorCloses} hitTurns={Neural.HitTurns} buddyDown={Neural.BuddyDownAlerts} sensoryEvades={Neural.SensoryEvades}");
             return;
         }
         if (args is ["breach", var breachId, "on" or "off"] && Authority && GameMain.GameSession != null &&

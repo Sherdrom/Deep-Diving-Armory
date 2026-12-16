@@ -105,6 +105,24 @@ internal static class GuardSenses
         return false;
     }
 
+    internal static bool TryGetNearestSmoke(Character guard, out Vector2 smokePos)
+    {
+        smokePos = default;
+        float bestD2 = float.MaxValue;
+        foreach (var (item, radius) in smokeClouds)
+        {
+            if (item.Removed || item.ParentInventory != null || item.Submarine != guard.Submarine) continue;
+            float d2 = Vector2.DistanceSquared(guard.WorldPosition, item.WorldPosition);
+            float limit = radius + 120f;
+            if (d2 < limit * limit && d2 < bestD2)
+            {
+                bestD2 = d2;
+                smokePos = item.WorldPosition;
+            }
+        }
+        return bestD2 < float.MaxValue;
+    }
+
     internal static void SampleSteps()
     {
         double now = GameMain.GameSession.RoundDuration;

@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardPolicy.cs" Link="GuardPolicy.cs" />
+    <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardCombatPolicy.cs" Link="GuardCombatPolicy.cs" />
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSample.cs" Link="GuardSample.cs" />
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardDuty.cs" Link="GuardDuty.cs" />
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardNetwork.cs" Link="GuardNetwork.cs" />
