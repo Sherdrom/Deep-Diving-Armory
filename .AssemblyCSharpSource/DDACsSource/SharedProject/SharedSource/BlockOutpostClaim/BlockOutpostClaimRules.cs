@@ -4,9 +4,9 @@ namespace BlockOutpostClaim;
 
 /// <summary>
 /// Location types where the Home &amp; Harbor outpost claim dialogs must stay impossible, declared
-/// with the <c>allowclaim</c> attribute on location type elements:
+/// with the <c>deep_allowclaim</c> attribute on location type elements:
 /// <code>
-/// &lt;deep_mobile_city_typhoon identifier="deep_mobile_city_typhoon" ... allowclaim="false"&gt;
+/// &lt;deep_mobile_city_typhoon identifier="deep_mobile_city_typhoon" ... deep_allowclaim="false"&gt;
 /// </code>
 /// Location types without the attribute keep vanilla behaviour, so the attribute is the single source
 /// of truth for this feature.
@@ -14,7 +14,7 @@ namespace BlockOutpostClaim;
 internal static class BlockOutpostClaimRules
 {
     private const string LogPrefix = "[BlockOutpostClaim] ";
-    private const string AllowClaimAttribute = "allowclaim";
+    private const string AllowClaimAttribute = "deep_allowclaim";
 
     // Swap the whole set instead of mutating it: readers always see a complete rule set.
     private static HashSet<uint> _claimBlockedTypes = [];

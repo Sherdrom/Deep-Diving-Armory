@@ -104,7 +104,7 @@ return {
     ["deep_heyuanmu_suit"] = {
     },
 
-    -- 主体：背负武器（已迁移至各武器 XML 的 <EquipEffects><Effect source="worn">，由 C# AdjustEquipmentStat 处理）
+    -- 主体：背负武器（已迁移至各武器 XML 的 <DeepEquipEffects><DeepEffect deep_source="worn">，由 C# AdjustEquipmentStat 处理）
 
     -- 主体：头盔
     ["6b47"] = {

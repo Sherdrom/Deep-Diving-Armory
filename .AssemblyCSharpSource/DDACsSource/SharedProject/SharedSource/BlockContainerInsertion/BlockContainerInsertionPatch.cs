@@ -3,7 +3,7 @@ using Barotrauma.Items.Components;
 namespace BlockContainerInsertion;
 
 /// <summary>
-/// Blocks inserting an item into the containers listed by its <c>blockedcontainers</c> attribute
+/// Blocks inserting an item into the containers listed by its <c>deep_blockedcontainers</c> attribute
 /// (see <see cref="BlockContainerInsertionRules"/>).
 /// Ported from Lua/Scripts/PeachTechnology/BlockContainerInsertion.lua.
 ///
@@ -42,7 +42,7 @@ internal static class BlockContainerInsertionPatch
 
         if (anySlot is null && oneSlot is null) { return; }
         DebugConsole.NewMessage(LogPrefix +
-            "items follow the blockedcontainers attribute of their XML definition; listed containers reject them.");
+            "items follow the deep_blockedcontainers attribute of their XML definition; listed containers reject them.");
     }
 
     private static bool BlockInsertion(ItemContainer __instance, Item? item, ref bool __result)

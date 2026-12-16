@@ -5,7 +5,7 @@ using FarseerPhysics.Dynamics.Contacts;
 namespace NoCollisionHoldable;
 
 /// <summary>
-/// Items whose Holdable component sets <c>nocollisionholdable="true"</c> stop colliding with
+/// Items whose Holdable component sets <c>deep_nocollisionholdable="true"</c> stop colliding with
 /// characters: the pusher body that <c>blocksplayers</c> creates still stops projectiles, but it no
 /// longer shoves people aside.
 ///
@@ -26,13 +26,13 @@ internal static class NoCollisionHoldablePatch
             [typeof(Fixture), typeof(Fixture), typeof(Contact)]);
         if (target is null)
         {
-            DebugConsole.ThrowError(LogPrefix + "Holdable.OnPusherCollision not found; nocollisionholdable is disabled.");
+            DebugConsole.ThrowError(LogPrefix + "Holdable.OnPusherCollision not found; deep_nocollisionholdable is disabled.");
             return;
         }
 
         harmony.Patch(target, prefix: new HarmonyMethod(typeof(NoCollisionHoldablePatch), nameof(IgnoreCharacters)));
         NoCollisionHoldableRules.Warm();
-        DebugConsole.NewMessage(LogPrefix + "items with nocollisionholdable no longer push characters.");
+        DebugConsole.NewMessage(LogPrefix + "items with deep_nocollisionholdable no longer push characters.");
     }
 
     /// <summary>False skips vanilla and reports "no collision"; true lets vanilla decide.</summary>

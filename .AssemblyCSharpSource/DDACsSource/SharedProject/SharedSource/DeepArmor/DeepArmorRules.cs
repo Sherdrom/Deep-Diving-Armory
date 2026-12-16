@@ -136,7 +136,7 @@ internal static class DeepArmorRules
 
         if (contentFinal && missingCorrections.Count > 0)
         {
-            DebugConsole.AddWarning(LogPrefix + "unknown correctionaffliction reference(s): " + string.Join(", ", missingCorrections));
+            DebugConsole.AddWarning(LogPrefix + "unknown deep_correctionaffliction reference(s): " + string.Join(", ", missingCorrections));
         }
 
         string sig = $"{ByPrefabUintId.Count}:{carrierCount}:{plateCount}:{helmetCount}:{missingCorrections.Count}";
@@ -173,7 +173,7 @@ internal static class DeepArmorRules
 
     private static DeepArmorRule ParseRule(ItemPrefab prefab, ContentXElement contentEl, XElement xel, string defaultSoundPath)
     {
-        string rawType = (GetAttribute(xel, "type") ?? "metal").Trim().ToLowerInvariant();
+        string rawType = (GetAttribute(xel, "deep_type") ?? "metal").Trim().ToLowerInvariant();
         DeepArmorMaterial material = rawType switch
         {
             "composite" => DeepArmorMaterial.Composite,
@@ -181,36 +181,36 @@ internal static class DeepArmorRules
             _ => DeepArmorMaterial.Metal,
         };
 
-        int level = ParseInt(GetAttribute(xel, "level"), 0);
-        float ricochetChance = Math.Clamp(ParseFloat(GetAttribute(xel, "ricochetchance"), 0f), 0f, 1f);
-        int forcePenOverride = ParseInt(GetAttribute(xel, "forcepenoverride"), 2);
+        int level = ParseInt(GetAttribute(xel, "deep_level"), 0);
+        float ricochetChance = Math.Clamp(ParseFloat(GetAttribute(xel, "deep_ricochetchance"), 0f), 0f, 1f);
+        int forcePenOverride = ParseInt(GetAttribute(xel, "deep_forcepenoverride"), 2);
         if (forcePenOverride <= 0) { forcePenOverride = 2; }
 
-        float afterEffect = MathF.Max(0f, ParseFloat(GetAttribute(xel, "aftereffectmultiplier"), 1f));
-        float penResistance = MathF.Max(0f, ParseFloat(GetAttribute(xel, "penresistance"), 0f));
-        bool ignoreDamage = ParseBool(GetAttribute(xel, "ignoredamage"), false);
-        float maxHits = MathF.Max(0f, ParseFloat(GetAttribute(xel, "maxhits"), 0f));
-        float maxCondition = MathF.Max(0f, ParseFloat(GetAttribute(xel, "maxcondition"), 0f));
+        float afterEffect = MathF.Max(0f, ParseFloat(GetAttribute(xel, "deep_aftereffectmultiplier"), 1f));
+        float penResistance = MathF.Max(0f, ParseFloat(GetAttribute(xel, "deep_penresistance"), 0f));
+        bool ignoreDamage = ParseBool(GetAttribute(xel, "deep_ignoredamage"), false);
+        float maxHits = MathF.Max(0f, ParseFloat(GetAttribute(xel, "deep_maxhits"), 0f));
+        float maxCondition = MathF.Max(0f, ParseFloat(GetAttribute(xel, "deep_maxcondition"), 0f));
 
         float linearStep = (!ignoreDamage && maxHits > 0f && maxCondition > 0f) ? (maxCondition / maxHits) : 0f;
         float ceramicFactor = (!ignoreDamage && maxHits > 0f && maxCondition > 0f) ? (maxCondition * maxCondition / maxHits) : 0f;
 
-        bool enableCorrection = ParseBool(GetAttribute(xel, "enablecorrection"), false);
-        string? rawCorrId = GetAttribute(xel, "correctionaffliction");
+        bool enableCorrection = ParseBool(GetAttribute(xel, "deep_enablecorrection"), false);
+        string? rawCorrId = GetAttribute(xel, "deep_correctionaffliction");
         Identifier corrId = !string.IsNullOrWhiteSpace(rawCorrId) ? new Identifier(rawCorrId.Trim()) : Identifier.Empty;
-        float corrMult = MathF.Max(0f, ParseFloat(GetAttribute(xel, "correctionmultiplier"), 0f));
+        float corrMult = MathF.Max(0f, ParseFloat(GetAttribute(xel, "deep_correctionmultiplier"), 0f));
 
-        bool isPlateCarrier = ParseBool(GetAttribute(xel, "isplatecarrier"), false);
-        bool isHelmet = ParseBool(GetAttribute(xel, "ishelmet"), false);
-        bool clampPen = ParseBool(GetAttribute(xel, "clamppen"), false);
+        bool isPlateCarrier = ParseBool(GetAttribute(xel, "deep_isplatecarrier"), false);
+        bool isHelmet = ParseBool(GetAttribute(xel, "deep_ishelmet"), false);
+        bool clampPen = ParseBool(GetAttribute(xel, "deep_clamppen"), false);
 
-        ulong protectionMask = ParseLimbMask(GetAttribute(xel, "protectionarea"), prefab.Identifier);
-        ParseTargets(GetAttribute(xel, "targetidentifiers") ?? GetAttribute(xel, "targetidentifier"),
+        ulong protectionMask = ParseLimbMask(GetAttribute(xel, "deep_protectionarea"), prefab.Identifier);
+        ParseTargets(GetAttribute(xel, "deep_targetidentifiers") ?? GetAttribute(xel, "deep_targetidentifier"),
             out bool targetsAny, out Identifier singleTarget, out Identifier[]? multiTargets);
 
-        bool playSound = ParseBool(GetAttribute(xel, "playsound"), true);
-        float soundRange = MathF.Max(0f, ParseFloat(GetAttribute(xel, "soundrange"), 3200f));
-        string soundPath = ResolveSoundPath(GetAttribute(xel, "ricochetsound"), contentEl.ContentPackage, defaultSoundPath);
+        bool playSound = ParseBool(GetAttribute(xel, "deep_playsound"), true);
+        float soundRange = MathF.Max(0f, ParseFloat(GetAttribute(xel, "deep_soundrange"), 3200f));
+        string soundPath = ResolveSoundPath(GetAttribute(xel, "deep_ricochetsound"), contentEl.ContentPackage, defaultSoundPath);
 
         return new DeepArmorRule
         {
@@ -257,7 +257,7 @@ internal static class DeepArmorRules
             }
             else
             {
-                DebugConsole.AddWarning(LogPrefix + $"item '{itemId}' has unknown LimbType '{parts[i]}' in protectionarea.");
+            DebugConsole.AddWarning(LogPrefix + $"item '{itemId}' has unknown LimbType '{parts[i]}' in deep_protectionarea.");
             }
         }
         return mask;

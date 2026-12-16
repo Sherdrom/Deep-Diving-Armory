@@ -2,9 +2,9 @@
 <npcsets>
   <npcset identifier="deep_grizzlies">
     <npc identifier="deep_grizzlies_team_juggernaut" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
-    	<ResistanceLimit>
-    		<targetaffliction target="gunshotwound" limitmax="0.8" />
-    	</ResistanceLimit>
+    	<DeepResistanceLimit>
+    		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+    	</DeepResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -19,12 +19,12 @@
           <!--<Item identifier="chip_ergonomics" amount="1" />-->
         </Item>
         <Item identifier="tanzan_m22" equip="true">
-          <Item identifier="deep_545x39_virtual_30_6l23" amount="8" loadoutammo="545x39round_phy" />
-          <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_545x39_virtual_30_6l23" amount="8" deep_loadoutammo="545x39round_phy" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="2" deep_loadoutammo="9x19round_phy" />
           <Item identifier="deep_medical_kit_small" amount="1" />
         </Item>
         <Item identifier="deep_AK12" equip="false">
-          <Item identifier="deep_545x39_virtual_30_6l23" amount="1" loadoutammo="545x39round_phy" />
+          <Item identifier="deep_545x39_virtual_30_6l23" amount="1" deep_loadoutammo="545x39round_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <!--<Item identifier="cqr_grips" amount="1" />-->
@@ -34,7 +34,7 @@
           <!--<Item identifier="chip_rapid_receiver" amount="1" />-->
         </Item>
         <Item identifier="deep_glock18c" equip="false">
-          <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="1" deep_loadoutammo="9x19round_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <!--<Item identifier="deep_flash_hider" amount="1" />-->
@@ -52,9 +52,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_political_commissar" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
-    	<ResistanceLimit>
-    		<targetaffliction target="gunshotwound" limitmax="0.8" />
-    	</ResistanceLimit>
+    	<DeepResistanceLimit>
+    		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+    	</DeepResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -69,21 +69,21 @@
           <Item identifier="deep_plate_metal_8" amount="1" />
           <Item identifier="deep_plate_metal_arm_8" amount="1" />
           <!--<Item identifier="chip_ergonomics" amount="1" />-->
-          <Item identifier="deep_50sw_virtual_5_m500" amount="4" loadoutammo="50swround_lead" />
-          <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_50sw_virtual_5_m500" amount="4" deep_loadoutammo="50swround_lead" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="2" deep_loadoutammo="9x19round_phy" />
           <Item identifier="deep_medical_kit_small" amount="1" />
         </Item>
         <Item identifier="deep_bb102" equip="true">
         </Item>
         <Item identifier="deep_m500Magnum" equip="false">
-          <Item identifier="deep_50sw_virtual_5_m500" amount="1" loadoutammo="50swround_lead" />
+          <Item identifier="deep_50sw_virtual_5_m500" amount="1" deep_loadoutammo="50swround_lead" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <Item identifier="chip_bodyshot" amount="1" />
           <!--<Item identifier="chip_oc_gun" amount="1" />-->
         </Item>
         <Item identifier="deep_glock18c" equip="false">
-          <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="1" deep_loadoutammo="9x19round_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <!--<Item identifier="deep_flash_hider" amount="1" />-->
@@ -103,9 +103,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_machinegun_fort" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
-    	<ResistanceLimit>
-    		<targetaffliction target="gunshotwound" limitmax="0.8" />
-    	</ResistanceLimit>
+    	<DeepResistanceLimit>
+    		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+    	</DeepResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -113,8 +113,8 @@
           <!--<Item identifier="chip_machinegunner" amount="1" />-->
         </Item>
         <Item identifier="grizzlies_suit" equip="true">
-          <Item identifier="deep_762x54r_virtual_100_pkm" amount="3" loadoutammo="762x54rround_lead" />
-          <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_762x54r_virtual_100_pkm" amount="3" deep_loadoutammo="762x54rround_lead" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="2" deep_loadoutammo="9x19round_phy" />
           <Item identifier="deep_medical_kit_small" amount="1" />
         </Item>
         <Item identifier="deep_6b43" equip="true">
@@ -124,13 +124,13 @@
           <!--<Item identifier="chip_ergonomics" amount="1" />-->
         </Item>
         <Item identifier="deep_pkp" equip="true">
-          <Item identifier="deep_762x54r_virtual_100_pkm" amount="1" loadoutammo="762x54rround_lead" />
+          <Item identifier="deep_762x54r_virtual_100_pkm" amount="1" deep_loadoutammo="762x54rround_lead" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <Item identifier="chip_bodyshot" amount="1" />
         </Item>
         <Item identifier="deep_glock18c" equip="false">
-          <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="1" deep_loadoutammo="9x19round_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <!--<Item identifier="deep_flash_hider" amount="1" />-->
@@ -146,9 +146,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_heavy_gunner" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
-    	<ResistanceLimit>
-    		<targetaffliction target="gunshotwound" limitmax="0.8" />
-    	</ResistanceLimit>
+    	<DeepResistanceLimit>
+    		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+    	</DeepResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -161,19 +161,19 @@
           <Item identifier="deep_plate_ceramic_8" amount="1" />
           <Item identifier="deep_plate_metal_arm_8" amount="1" />
           <!--<Item identifier="chip_ergonomics" amount="1" />-->
-          <Item identifier="deep_127x99_virtual_10_m82a1" amount="2" loadoutammo="127x99round_phy" />
-          <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_127x99_virtual_10_m82a1" amount="2" deep_loadoutammo="127x99round_phy" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="2" deep_loadoutammo="9x19round_phy" />
           <Item identifier="deep_medical_kit_small" amount="1" />
         </Item>
         <Item identifier="deep_m82a1" equip="true">
-          <Item identifier="deep_127x99_virtual_10_m82a1" amount="1" loadoutammo="127x99round_phy" />
+          <Item identifier="deep_127x99_virtual_10_m82a1" amount="1" deep_loadoutammo="127x99round_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="8x_sight" amount="1" />
           <Item identifier="chip_bodyshot" amount="1" />
           <!--<Item identifier="chip_oc_gun" amount="1" />-->
         </Item>
         <Item identifier="deep_glock18c" equip="false">
-          <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="1" deep_loadoutammo="9x19round_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <!--<Item identifier="deep_flash_hider" amount="1" />-->
@@ -191,9 +191,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_heavy_gl" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
-    	<ResistanceLimit>
-    		<targetaffliction target="gunshotwound" limitmax="0.8" />
-    	</ResistanceLimit>
+    	<DeepResistanceLimit>
+    		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+    	</DeepResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -208,13 +208,13 @@
           <!--<Item identifier="chip_ergonomics" amount="1" />-->
         </Item>
         <Item identifier="deep_alpha" equip="true">
-          <Item identifier="deep_545x39_virtual_30_6l23" amount="8" loadoutammo="545x39round_phy" />
-          <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_545x39_virtual_30_6l23" amount="8" deep_loadoutammo="545x39round_phy" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="2" deep_loadoutammo="9x19round_phy" />
           <Item identifier="deep_medical_kit_small" amount="1" />
           <Item identifier="deep_40mmgrenade_he" amount="4" />
         </Item>
         <Item identifier="deep_AK205" equip="false">
-          <Item identifier="deep_545x39_virtual_30_6l23" amount="1" loadoutammo="545x39round_phy" />
+          <Item identifier="deep_545x39_virtual_30_6l23" amount="1" deep_loadoutammo="545x39round_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <!--<Item identifier="cqr_grips" amount="1" />-->
@@ -224,7 +224,7 @@
           <!--<Item identifier="chip_rapid_receiver" amount="1" />-->
         </Item>
         <Item identifier="deep_glock18c" equip="false">
-          <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="1" deep_loadoutammo="9x19round_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <!--<Item identifier="deep_flash_hider" amount="1" />-->
@@ -251,9 +251,9 @@
     </npc>
 
     <npc identifier="deep_grizzlies_leader" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
-    	<ResistanceLimit>
-    		<targetaffliction target="gunshotwound" limitmax="0.8" />
-    	</ResistanceLimit>
+    	<DeepResistanceLimit>
+    		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+    	</DeepResistanceLimit>
       <ItemSet commonness="0.5">
         <Item identifier="idcard" equip="true">
         </Item>
@@ -268,13 +268,13 @@
           <!--<Item identifier="chip_ergonomics" amount="1" />-->
         </Item>
         <Item identifier="deep_separatists" equip="true">
-          <Item identifier="deep_545x39_virtual_30_6l23" amount="4" loadoutammo="545x39round_7n39" />
-          <Item identifier="deep_9x19_virtual_33_glock" amount="2" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_545x39_virtual_30_6l23" amount="4" deep_loadoutammo="545x39round_7n39" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="2" deep_loadoutammo="9x19round_phy" />
           <Item identifier="deep_medical_kit_small" amount="1" />
           <Item identifier="deep_ssd" amount="8" />
         </Item>
         <Item identifier="deep_AK12" equip="false">
-          <Item identifier="deep_545x39_virtual_30_6l23" amount="1" loadoutammo="545x39round_7n39" />
+          <Item identifier="deep_545x39_virtual_30_6l23" amount="1" deep_loadoutammo="545x39round_7n39" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <!--<Item identifier="cqr_grips" amount="1" />-->
@@ -284,7 +284,7 @@
           <Item identifier="chip_improved_barrel" amount="1" />
         </Item>
         <Item identifier="deep_glock18c" equip="false">
-          <Item identifier="deep_9x19_virtual_33_glock" amount="1" loadoutammo="9x19round_phy" />
+          <Item identifier="deep_9x19_virtual_33_glock" amount="1" deep_loadoutammo="9x19round_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <!--<Item identifier="deep_flash_hider" amount="1" />-->

@@ -9,22 +9,22 @@ namespace AdjustEquipmentStat;
 ///
 /// Item XML schema (one element per item, any number of independent effects):
 /// <code>
-/// &lt;EquipEffects&gt;
-///   &lt;Effect source="weapon" statgroup="deep_plate_debuff" statskey="plate_metal_3"
-///           blockstatgroups="deep_Semi" condition="hastalent=deep_talent_all, crouched" interval="0.9"
-///           blockedbydeepenemy="true"&gt;
-///     &lt;Stat stattype="MovementSpeed" value="-0.15" /&gt;
-///     &lt;Flag name="MoveNormallyWhileDragging" /&gt;
-///     &lt;TalentMarker name="chip_headshot_detect" /&gt;
-///     &lt;Resistance id="burn" multiplier="0.5" source="chip_x" /&gt;
-///     &lt;Affliction id="chip_bodyshot_detect" strength="20" /&gt;
-///   &lt;/Effect&gt;
-/// &lt;/EquipEffects&gt;
+/// &lt;DeepEquipEffects&gt;
+///   &lt;DeepEffect deep_source="weapon" deep_statgroup="deep_plate_debuff" deep_statskey="plate_metal_3"
+///           deep_blockstatgroups="deep_Semi" deep_condition="hastalent=deep_talent_all, crouched" deep_interval="0.9"
+///           deep_blockedbydeepenemy="true"&gt;
+///     &lt;DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" /&gt;
+///     &lt;DeepFlag deep_name="MoveNormallyWhileDragging" /&gt;
+///     &lt;DeepTalentMarker deep_name="chip_headshot_detect" /&gt;
+///     &lt;DeepResistance deep_id="burn" deep_multiplier="0.5" deep_source="chip_x" /&gt;
+///     &lt;DeepAffliction deep_id="chip_bodyshot_detect" deep_strength="20" /&gt;
+///   &lt;/DeepEffect&gt;
+/// &lt;/DeepEquipEffects&gt;
 /// </code>
 /// Without the element the item behaves exactly like vanilla. A malformed effect is reported once
 /// and skipped, it never changes stats silently.
 /// <para>
-/// <c>source</c> scopes where the item must be equipped for the effect to apply:
+/// <c>deep_source</c> scopes where the item must be equipped for the effect to apply:
 /// <list type="bullet">
 ///   <item><description>omitted: the item itself is worn or held in any equipment slot;</description></item>
 ///   <item><description><c>held</c>: the item itself is held in LeftHand or RightHand;</description></item>
@@ -116,7 +116,7 @@ internal readonly struct AfflictionDelta
     }
 }
 
-/// <summary>One parsed &lt;Effect&gt;. Immutable once built, so the cache can be swapped atomically.</summary>
+/// <summary>One parsed &lt;DeepEffect&gt;. Immutable once built, so the cache can be swapped atomically.</summary>
 internal sealed class EffectRule
 {
     internal readonly EffectSource Source;
@@ -171,23 +171,23 @@ internal sealed class EffectRule
 }
 
 /// <summary>
-/// Parses the <c>&lt;EquipEffects&gt;</c> element of every item prefab. Replaces the category tables
+/// Parses the <c>&lt;DeepEquipEffects&gt;</c> element of every item prefab. Replaces the category tables
 /// of the Lua loader (mainItems / subItems / weaponAccessories / heldWeapons), so an item can no
 /// longer be registered twice by mistake and the rules travel with the item itself.
 /// </summary>
 internal static class AdjustEquipmentStatRules
 {
     private const string LogPrefix = "[AdjustEquipmentStat] ";
-    private const string EffectsElement = "equipeffects";
-    private const string EffectElement = "effect";
+    private const string EffectsElement = "DeepEquipEffects";
+    private const string EffectElement = "DeepEffect";
 
-    private const string StatGroupAttribute = "statgroup";
-    private const string StatsKeyAttribute = "statskey";
-    private const string SourceAttribute = "source";
-    private const string BlockedGroupsAttribute = "blockstatgroups";
-    private const string ConditionAttribute = "condition";
-    private const string IntervalAttribute = "interval";
-    private const string BlockedByDeepEnemyAttribute = "blockedbydeepenemy";
+    private const string StatGroupAttribute = "deep_statgroup";
+    private const string StatsKeyAttribute = "deep_statskey";
+    private const string SourceAttribute = "deep_source";
+    private const string BlockedGroupsAttribute = "deep_blockstatgroups";
+    private const string ConditionAttribute = "deep_condition";
+    private const string IntervalAttribute = "deep_interval";
+    private const string BlockedByDeepEnemyAttribute = "deep_blockedbydeepenemy";
 
     private const float DefaultInterval = 0.5f;
 
@@ -254,7 +254,7 @@ internal static class AdjustEquipmentStatRules
             labels.Add($"{prefab.Identifier}x{ruleArray.Length}");
         }
 
-        // Optional external DLC chip fallback: if installed without <EquipEffects> XML, still honor it.
+        // Optional external DLC chip fallback: if installed without <DeepEquipEffects> XML, still honor it.
         if (ItemPrefab.Prefabs.TryGet(AdjustEquipmentStatLegacy.TenStarGeneralId, out ItemPrefab? dlcPrefab) &&
             dlcPrefab is not null && dlcPrefab.UintIdentifier != 0 &&
             !rules.ContainsKey(dlcPrefab.UintIdentifier))
@@ -323,27 +323,27 @@ internal static class AdjustEquipmentStatRules
         foreach (XElement child in element.Elements())
         {
             string name = child.Name.LocalName;
-            if (name.Equals("stat", StringComparison.OrdinalIgnoreCase))
+            if (name.Equals("DeepStat", StringComparison.OrdinalIgnoreCase))
             {
                 if (!TryParseStat(child, out StatDelta stat, out reason)) { return false; }
                 stats.Add(stat);
             }
-            else if (name.Equals("flag", StringComparison.OrdinalIgnoreCase))
+            else if (name.Equals("DeepFlag", StringComparison.OrdinalIgnoreCase))
             {
                 if (!TryParseFlag(child, out AbilityFlags flag, out reason)) { return false; }
                 flags.Add(flag);
             }
-            else if (name.Equals("talentmarker", StringComparison.OrdinalIgnoreCase))
+            else if (name.Equals("DeepTalentMarker", StringComparison.OrdinalIgnoreCase))
             {
-                if (!TryParseIdentifier(child, "name", out Identifier marker, out reason)) { return false; }
+                if (!TryParseIdentifier(child, "deep_name", out Identifier marker, out reason)) { return false; }
                 markers.Add(marker);
             }
-            else if (name.Equals("resistance", StringComparison.OrdinalIgnoreCase))
+            else if (name.Equals("DeepResistance", StringComparison.OrdinalIgnoreCase))
             {
                 if (!TryParseResistance(child, out ResistanceDelta resistance, out reason)) { return false; }
                 resistances.Add(resistance);
             }
-            else if (name.Equals("affliction", StringComparison.OrdinalIgnoreCase))
+            else if (name.Equals("DeepAffliction", StringComparison.OrdinalIgnoreCase))
             {
                 if (!TryParseAffliction(child, contentFinal, out AfflictionDelta affliction, out reason, out deferred)) { return false; }
                 afflictions.Add(affliction);
@@ -405,18 +405,18 @@ internal static class AdjustEquipmentStatRules
         stat = default;
         reason = string.Empty;
 
-        string? raw = ReadString(element, "stattype");
+        string? raw = ReadString(element, "deep_stattype");
         if (raw is null)
         {
-            reason = "<Stat> is missing \"stattype\"";
+            reason = "<DeepStat> is missing \"deep_stattype\"";
             return false;
         }
         if (!Enum.TryParse(raw, true, out StatTypes statType) || !Enum.IsDefined(statType))
         {
-            reason = $"\"stattype\" is \"{raw}\", not a StatTypes member";
+            reason = $"\"deep_stattype\" is \"{raw}\", not a StatTypes member";
             return false;
         }
-        if (!TryReadFloat(element, "value", out float value, out reason)) { return false; }
+        if (!TryReadFloat(element, "deep_value", out float value, out reason)) { return false; }
 
         stat = new StatDelta(statType, value);
         return true;
@@ -427,15 +427,15 @@ internal static class AdjustEquipmentStatRules
         flag = default;
         reason = string.Empty;
 
-        string? raw = ReadString(element, "name");
+        string? raw = ReadString(element, "deep_name");
         if (raw is null)
         {
-            reason = "<Flag> is missing \"name\"";
+            reason = "<DeepFlag> is missing \"deep_name\"";
             return false;
         }
         if (!Enum.TryParse(raw, true, out flag) || !Enum.IsDefined(flag))
         {
-            reason = $"\"name\" is \"{raw}\", not an AbilityFlags member";
+            reason = $"\"deep_name\" is \"{raw}\", not an AbilityFlags member";
             return false;
         }
         return true;
@@ -446,15 +446,15 @@ internal static class AdjustEquipmentStatRules
         resistance = default;
         reason = string.Empty;
 
-        if (!TryParseIdentifier(element, "id", out Identifier id, out reason)) { return false; }
-        if (!TryReadFloat(element, "multiplier", out float multiplier, out reason)) { return false; }
+        if (!TryParseIdentifier(element, "deep_id", out Identifier id, out reason)) { return false; }
+        if (!TryReadFloat(element, "deep_multiplier", out float multiplier, out reason)) { return false; }
         if (multiplier < 0f)
         {
-            reason = $"\"multiplier\" must not be negative, got {Format(multiplier)}";
+            reason = $"\"deep_multiplier\" must not be negative, got {Format(multiplier)}";
             return false;
         }
 
-        string source = ReadString(element, "source") ?? id.Value;
+        string source = ReadString(element, "deep_source") ?? id.Value;
         resistance = new ResistanceDelta(new TalentResistanceIdentifier(id, new Identifier(source)), multiplier);
         return true;
     }
@@ -465,7 +465,7 @@ internal static class AdjustEquipmentStatRules
         reason = string.Empty;
         deferred = false;
 
-        if (!TryParseIdentifier(element, "id", out Identifier id, out reason)) { return false; }
+        if (!TryParseIdentifier(element, "deep_id", out Identifier id, out reason)) { return false; }
         if (!AfflictionPrefab.Prefabs.ContainsKey(id))
         {
             if (!contentFinal)
@@ -478,13 +478,13 @@ internal static class AdjustEquipmentStatRules
         }
 
         float strength = 1f;
-        XAttribute? attribute = element.GetAttribute("strength");
+        XAttribute? attribute = element.GetAttribute("deep_strength");
         if (attribute is not null)
         {
             if (!float.TryParse(attribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out strength) ||
                 !float.IsFinite(strength) || !(strength > 0f))
             {
-                reason = $"\"strength\" is \"{attribute.Value}\", expected a positive finite number";
+                reason = $"\"deep_strength\" is \"{attribute.Value}\", expected a positive finite number";
                 return false;
             }
         }

@@ -2,7 +2,7 @@ namespace AvoidMissionConflicts;
 
 /// <summary>
 /// Cancels every selected mission of a conflict group as soon as two or more of its missions get selected.
-/// Groups come from the <c>conflictteam</c> attribute on mission XML elements (see
+/// Groups come from the <c>deep_conflictteam</c> attribute on mission XML elements (see
 /// <see cref="AvoidMissionConflictsRules"/>); missions without it keep vanilla behaviour.
 /// Ported from Lua/Scripts/PeachTechnology/AvoidMissionConflicts.lua (its hardcoded group table is gone).
 ///
@@ -42,7 +42,7 @@ internal static class AvoidMissionConflictsPatch
         }
 
         if (mapSelect is null && locationSelect is null) { return; }
-        DebugConsole.NewMessage(LogPrefix + "conflict groups are driven by mission XML conflictteam attributes.");
+        DebugConsole.NewMessage(LogPrefix + "conflict groups are driven by mission XML deep_conflictteam attributes.");
     }
 
     private static bool IsAuthoritative

@@ -39,7 +39,7 @@ end
 --爱丽丝科技
 
 --苯科技
---dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/zoom.lua")--瞄具视野(已转为C#插件SightZoom,由物品XML的zoom*属性驱动)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/zoom.lua")--瞄具视野(已转为C#插件SightZoom,由物品XML的deep_zoom*属性驱动)
 dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/reloadPatch.lua")--换弹自动填充
 dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/VirtualMagazineReload.lua")--混装弹匣整匣换弹
 dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/TacticalHelmetInterface.lua")--战术头盔开关状态重应用
@@ -69,8 +69,8 @@ else
 end
 
 --GL特殊换弹
---dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadGrenadeLauncher/M32.lua")--(已转为C#插件GrenadeReload,由物品XML的<GrenadeReload>驱动)
---霰弹枪特殊换弹（已全量转为C#插件ShotgunReload,由物品XML的<ShotgunReload>驱动）
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadGrenadeLauncher/M32.lua")--(已转为C#插件GrenadeReload,由物品XML的<DeepGrenadeReload>驱动)
+--霰弹枪特殊换弹（已全量转为C#插件ShotgunReload,由物品XML的<DeepShotgunReload>驱动）
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M4_super90.lua")
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M590.lua")
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadShotGun/M870.lua")
@@ -111,17 +111,17 @@ end
 
 --桃子科技
 -- ==================== 双端（客户端与服务端各自加载生效） ====================
---dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua")--装备属性调整(已转为C#插件,含XML<EquipEffects>/无阵营原生抵消/前置检测/115条旧伤病兼容与联机同步)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua")--装备属性调整(已转为C#插件,含XML<DeepEquipEffects>/无阵营原生抵消/前置检测/115条旧伤病兼容与联机同步)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/Hs3000ExoskeletonLock.lua")--HS3000需外骨骼持握(已转为C#插件)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoCollisionHoldable.lua")--盾牌不推人(已转为C#插件)
---dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoInjuryShaking.lua")--止痛药，受伤手臂不会乱晃(已转为C#插件,规则改为affliction XML的noarmshaking/nolegdeceleration)
---dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotOnly.lua")--致命爆头only(已转为C#插件,规则改由affliction XML的onlyaffectcharacter/onlyaffectlimbs配置)
---dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DamageFallOffAll.lua")--伤害衰减(已转为C#插件,改由子弹XML的DamageFallOffAll决定)
---dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua")--友谊芯片强制伤害为0(已转为C#插件,规则改为物品XML的friendlydamagemultiplier,仅缩放枪击)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoInjuryShaking.lua")--止痛药，受伤手臂不会乱晃(已转为C#插件,规则改为affliction XML的deep_noarmshaking/deep_nolegdeceleration)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotOnly.lua")--致命爆头only(已转为C#插件,规则改由affliction XML的deep_onlyaffectcharacter/deep_onlyaffectlimbs配置)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DamageFallOffAll.lua")--伤害衰减(已转为C#插件,改由子弹XML的DeepDamageFallOffAll决定)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua")--友谊芯片强制伤害为0(已转为C#插件,规则改为物品XML的deep_friendlydamagemultiplier,仅缩放枪击)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ResistanceLimit.lua")--抗性限制(已转为C#插件)
---dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/SpawnBlindBox.lua")--随机生成(已转为C#插件,奖池改为NPC itemset内的<BlindBox>/<Prize>)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/SpawnBlindBox.lua")--随机生成(已转为C#插件,奖池改为NPC itemset内的<DeepBlindBox>/<DeepPrize>)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/CarriedItemSyncThrottle.lua")--穿戴时移动实体优化(已转为C#插件)
---dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/BlockContainerInsertion.lua")--强制禁止放入物品栏(已转为C#插件,规则改为物品XML的blockedcontainers)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/BlockContainerInsertion.lua")--强制禁止放入物品栏(已转为C#插件,规则改为物品XML的deep_blockedcontainers)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadsetTeamAutoSwitch.lua")--耳机阵营切换(已转为C#插件)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ChipBodyshotPenetration.lua")--碎甲芯片额外穿甲(已转为C#插件)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadShotMultiplier.lua")--爆头倍率(已转为C#插件)
@@ -131,8 +131,8 @@ end
 if SERVER or not Game.IsMultiplayer then
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua")--敌人脑子修改(含手雷逃离/后脑勺视野/随机换武器,已转为C#插件,由Job/Affliction/Item XML属性驱动)
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/GiveTalents.lua")--给予天赋(已转为C#插件)
-    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua")--压弹机和插板修理台(已转为C#插件,由XML conditiontransfer/<ConditionTransfer>驱动)
-    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DeepClaymoreAutoArm.lua")--敌我识别阔剑(已转为C#插件,由物品XML autoarmmode驱动)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua")--压弹机和插板修理台(已转为C#插件,由XML deep_conditiontransfer/<DeepConditionTransfer>驱动)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DeepClaymoreAutoArm.lua")--敌我识别阔剑(已转为C#插件,由物品XML deep_autoarmmode驱动)
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/LimbDamageMultiplier.lua")--武器对指定肢体的枪伤倍率(已转为C#插件)
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AmmoFill/NpcMagazineLoadout.lua")--NPC虚拟弹匣按身份填充弹药(已转为C#插件)
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/AvoidMissionConflicts.lua")--任务冲突自动取消(已转为C#插件)
@@ -146,8 +146,8 @@ end
 if CLIENT or not Game.IsMultiplayer then
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/KillNotification.lua")--击杀通知(已转为C#插件,美化战术击杀播报+武器图标/爆头/连杀/联机权威同步)
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DdaRefreshUI.lua")--额外插槽UI刷新(已整合进C#插件DeepSlotExpandedPlugin.UpdateClient,零Lua每帧开销)
-    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadsetFootstepAmplifier.lua")--耳机声音放大(已转为C#插件,由物品XML footstepvolumemult/footsteprangemult/selffootstepvolumemult/footstepdoorpenetration驱动)
-    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/SpinningBarrels.lua")--手持加特林旋转枪管(已转为C#原生IDrawableComponent组件,由物品XML <SpinningBarrels>驱动)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HeadsetFootstepAmplifier.lua")--耳机声音放大(已转为C#插件,由物品XML deep_footstepvolumemult/deep_footsteprangemult/deep_selffootstepvolumemult/deep_footstepdoorpenetration驱动)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/SpinningBarrels.lua")--手持加特林旋转枪管(已转为C#原生IDrawableComponent组件,由物品XML <DeepSpinningBarrels>驱动)
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/DeepHitmarker.lua")--命中反馈(已重写为C#插件DeepHitmarker:精准准星锚定+SDF抗锯齿战术图标+VCE直连+联机权威击杀与护甲格挡同步)
 end
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/WearableContainerPatch.lua")--穿着态容器物品绘制(客户端)（未完成）

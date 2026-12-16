@@ -17,7 +17,7 @@ namespace SpinningBarrels;
 ///     overrides ItemComponent.Use() to detect trigger hold without patching Item.Use;
 ///     shares one lazy-loaded Sprite per ItemPrefab across all instances with zero per-frame allocations.
 /// </summary>
-internal sealed class SpinningBarrels : ItemComponent
+internal sealed class DeepSpinningBarrels : ItemComponent
 #if CLIENT
     , IDrawableComponent
 #endif
@@ -57,7 +57,7 @@ internal sealed class SpinningBarrels : ItemComponent
         : Vector2.Zero;
 #endif
 
-    public SpinningBarrels(Item item, ContentXElement element) : base(item, element)
+    public DeepSpinningBarrels(Item item, ContentXElement element) : base(item, element)
     {
         IsActive = false;
         AutoActivateOnUse = true;
@@ -245,7 +245,7 @@ internal sealed class SpinningBarrels : ItemComponent
             if (found.Count > 0)
             {
                 DebugConsole.NewMessage(
-                    LogPrefix + $"{found.Count} item prefab(s) declare <SpinningBarrels>: " +
+                    LogPrefix + $"{found.Count} item prefab(s) declare <DeepSpinningBarrels>: " +
                     string.Join(", ", found));
             }
         }
@@ -266,7 +266,7 @@ internal sealed class SpinningBarrels : ItemComponent
     {
         foreach (ContentXElement child in itemElement.Elements())
         {
-            if (string.Equals(child.Name.LocalName, nameof(SpinningBarrels), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(child.Name.LocalName, nameof(DeepSpinningBarrels), StringComparison.OrdinalIgnoreCase))
             {
                 return child;
             }
@@ -286,20 +286,20 @@ internal sealed class SpinningBarrels : ItemComponent
 
         if (string.IsNullOrWhiteSpace(GetAttribute(xel, "texture")))
         {
-            DebugConsole.AddWarning(LogPrefix + $"item '{prefab.Identifier}' <SpinningBarrels> is missing 'texture'.");
+            DebugConsole.AddWarning(LogPrefix + $"item '{prefab.Identifier}' <DeepSpinningBarrels> is missing 'texture'.");
             return null;
         }
 
         var sprite = new Sprite(element, lazyLoad: true);
-        int barrelCount = Math.Clamp(ParseInt(GetAttribute(xel, "barrelcount"), 6), 1, 32);
-        bool muzzleAtTop = ParseBool(GetAttribute(xel, "muzzleattop"), false);
-        Vector2 pivot = ParseVector2(GetAttribute(xel, "pivot"), Vector2.Zero);
-        float spinDistance = ParseFloat(GetAttribute(xel, "spindistance"), 45f, minValue: 0f);
-        float depthDelta = ParseFloat(GetAttribute(xel, "depthdelta"), 0f, minValue: -0.5f);
-        float maxSpinSpeed = ParseFloat(GetAttribute(xel, "maxspinspeed"), 1800f, minValue: 0f);
-        float spinUpAccel = ParseFloat(GetAttribute(xel, "spinupaccel"), 2700f, minValue: 1f);
-        float spinDownAccel = ParseFloat(GetAttribute(xel, "spindownaccel"), 900f, minValue: 1f);
-        float triggerTimeout = ParseFloat(GetAttribute(xel, "triggertimeout"), 0.1f, minValue: 0.01f);
+        int barrelCount = Math.Clamp(ParseInt(GetAttribute(xel, "deep_barrelcount"), 6), 1, 32);
+        bool muzzleAtTop = ParseBool(GetAttribute(xel, "deep_muzzleattop"), false);
+        Vector2 pivot = ParseVector2(GetAttribute(xel, "deep_pivot"), Vector2.Zero);
+        float spinDistance = ParseFloat(GetAttribute(xel, "deep_spindistance"), 45f, minValue: 0f);
+        float depthDelta = ParseFloat(GetAttribute(xel, "deep_depthdelta"), 0f, minValue: -0.5f);
+        float maxSpinSpeed = ParseFloat(GetAttribute(xel, "deep_maxspinspeed"), 1800f, minValue: 0f);
+        float spinUpAccel = ParseFloat(GetAttribute(xel, "deep_spinupaccel"), 2700f, minValue: 1f);
+        float spinDownAccel = ParseFloat(GetAttribute(xel, "deep_spindownaccel"), 900f, minValue: 1f);
+        float triggerTimeout = ParseFloat(GetAttribute(xel, "deep_triggertimeout"), 0.1f, minValue: 0.01f);
 
         float spriteSpan = MathF.Max(sprite.SourceRect.Width, sprite.SourceRect.Height);
         float drawExtent = (MathF.Abs(pivot.X) + MathF.Abs(pivot.Y) + spinDistance + spriteSpan) * 2f;

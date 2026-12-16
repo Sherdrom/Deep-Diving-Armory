@@ -250,12 +250,12 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="60" />
-    <EquipEffects>
-      <Effect source="held" statskey="deep_upgrade_sniper" condition="hosttag=deep_upgrade_tool_steel_tit_confirm" interval="0.25">
-        <Stat stattype="RangedAttackMultiplier" value="0.3" />
-        <Stat stattype="RangedAttackSpeed" value="0.1" />
-        <Stat stattype="RangedSpreadReduction" value="0.5" />
-      </Effect>
-    </EquipEffects>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="held" deep_statskey="deep_upgrade_sniper" deep_condition="hosttag=deep_upgrade_tool_steel_tit_confirm" deep_interval="0.25">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.3" />
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.1" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.5" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 </Items>

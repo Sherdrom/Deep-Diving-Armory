@@ -108,17 +108,17 @@
         <Containable tags="deep_chip" hide="true" itempos="26,-1.5" setactive="true" containedspritedepth="0.45" depth="0.55" />
       </SubContainer>
     </ItemContainer>
-    <GrenadeReload style="revolver"
-                   opentime="1.15" inserttime="0.78" closetime="0.38"
-                   opensourcerect="10,132,299,98"
-                   opensound="%ModDir%/Sound/Weapons/M32/gunOther/OpenChamber.ogg"
-                   insertsound="%ModDir%/Sound/Weapons/M32/gunOther/Insert.ogg"
-                   closesound="%ModDir%/Sound/Weapons/M32/gunOther/CloseChamber.ogg"
-                   ejectsound="%ModDir%/Sound/Weapons/M32/gunOther/grenadeShell.ogg"
-                   ejectdelay="0.38"
-                   ejectparticle="deep_casingfirearm_40mm"
-                   ejectsmoke="true"
-                   volume="1.5" />
+    <DeepGrenadeReload deep_style="revolver"
+                   deep_opentime="1.15" deep_inserttime="0.78" deep_closetime="0.38"
+                   deep_opensourcerect="10,132,299,98"
+                   deep_opensound="%ModDir%/Sound/Weapons/M32/gunOther/OpenChamber.ogg"
+                   deep_insertsound="%ModDir%/Sound/Weapons/M32/gunOther/Insert.ogg"
+                   deep_closesound="%ModDir%/Sound/Weapons/M32/gunOther/CloseChamber.ogg"
+                   deep_ejectsound="%ModDir%/Sound/Weapons/M32/gunOther/grenadeShell.ogg"
+                   deep_ejectdelay="0.38"
+                   deep_ejectparticle="deep_casingfirearm_40mm"
+                   deep_ejectsmoke="true"
+                   deep_volume="1.5" />
     <aitarget sightrange="2000" soundrange="4000" fadeouttime="5" />
     <Quality>
       <QualityStat stattype="FirepowerMultiplier" value="0.15" />

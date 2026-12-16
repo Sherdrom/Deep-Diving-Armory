@@ -51,7 +51,7 @@ internal static class ConditionTransferPatch
         harmony.Patch(contained, postfix: new HarmonyMethod(typeof(ConditionTransferPatch), nameof(OnItemContained)));
         harmony.Patch(itemRemove, postfix: new HarmonyMethod(typeof(ConditionTransferPatch), nameof(OnItemRemoved)));
 
-        DebugConsole.NewMessage(LogPrefix + "container condition transfer is driven by XML conditiontransfer / <ConditionTransfer>.");
+        DebugConsole.NewMessage(LogPrefix + "container condition transfer is driven by XML deep_conditiontransfer / <DeepConditionTransfer>.");
     }
 
     internal static void OnRoundStarted()

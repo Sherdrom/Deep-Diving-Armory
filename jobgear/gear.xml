@@ -135,7 +135,7 @@
       </SubContainer>
     </ItemContainer>
     <aitarget maxsightrange="1500" />
-    <DeepArmor type="composite" level="4" aftereffectmultiplier="0.9" ignoredamage="true" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" />
+    <DeepArmor deep_type="composite" deep_level="4" deep_aftereffectmultiplier="0.9" deep_ignoredamage="true" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" />
   </Item>
   <Item name="" identifier="deep_hpc" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Upgrade gameversion="0.9.3.0" scale="0.35" />
@@ -233,7 +233,7 @@
         <Containable items="chip_emergency_defibrillation" hide="true" />
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="0" aftereffectmultiplier="1" ignoredamage="true" correctionmultiplier="0.1" isplatecarrier="true" protectionarea="Torso,Waist" />
+    <DeepArmor deep_type="composite" deep_level="0" deep_aftereffectmultiplier="1" deep_ignoredamage="true" deep_correctionmultiplier="0.1" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist" />
   </Item>
   <Item name="" identifier="thor" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Upgrade gameversion="0.9.3.0" scale="0.35" />
@@ -357,7 +357,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="2" aftereffectmultiplier="0.9" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.1" isplatecarrier="true" protectionarea="Torso,Waist" />
+    <DeepArmor deep_type="composite" deep_level="2" deep_aftereffectmultiplier="0.9" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.1" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist" />
   </Item>
   <Item name="" identifier="deep_6b13" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Upgrade gameversion="0.9.3.0" scale="0.35" />
@@ -484,7 +484,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.1" isplatecarrier="true" protectionarea="Torso,Waist" />
+    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.8" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.1" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist" />
   </Item>
   <Item name="" identifier="deep_6b23" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="650" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -616,7 +616,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.1" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
+    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.8" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.1" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="deep_Guardian" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="650" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -748,7 +748,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.9" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.1" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
+    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.9" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.1" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="gen4_heavy" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="600" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -943,7 +943,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
+    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.8" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="gen4_protection" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="900" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1198,7 +1198,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
+    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.8" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
   </Item>
   <Item name="" identifier="gen4_high_mobility" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="550" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1385,7 +1385,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftThigh,RightThigh" />
+    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.8" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftThigh,RightThigh" />
   </Item>
   <Item name="" identifier="deep_zhuk_6a" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="1200" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1581,7 +1581,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="4" aftereffectmultiplier="0.6" ignoredamage="true" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
+    <DeepArmor deep_type="composite" deep_level="4" deep_aftereffectmultiplier="0.6" deep_ignoredamage="true" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="deep_defender" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="1000" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1777,7 +1777,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.7" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
+    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.7" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
   </Item>
   <Item name="" identifier="deep_6b43" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="1500" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -2031,7 +2031,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="4" aftereffectmultiplier="0.7" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
+    <DeepArmor deep_type="composite" deep_level="4" deep_aftereffectmultiplier="0.7" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
   </Item>
   <Item name="" identifier="deep_fort_t5" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="2000" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -2286,7 +2286,7 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="4" aftereffectmultiplier="0.7" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
+    <DeepArmor deep_type="composite" deep_level="4" deep_aftereffectmultiplier="0.7" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
   </Item>
   <Item name="" identifier="deep_thor_protection" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="1800" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -2540,6 +2540,6 @@
         </Containable>
       </SubContainer>
     </ItemContainer>
-    <DeepArmor type="composite" level="4" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
+    <DeepArmor deep_type="composite" deep_level="4" deep_aftereffectmultiplier="0.8" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
   </Item>
 </Items>

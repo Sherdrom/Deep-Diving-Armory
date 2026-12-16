@@ -3,9 +3,9 @@ using System.Xml.Linq;
 namespace BattlefieldWreckCleaner;
 
 /// <summary>
-/// Wreck-cleaning missions declared with the <c>cleanwreck</c> attribute on mission elements:
+/// Wreck-cleaning missions declared with the <c>deep_cleanwreck</c> attribute on mission elements:
 /// <code>
-/// &lt;SalvageMission identifier="deep_meet_on_the_battleground_separatists" ... cleanwreck="true"&gt;
+/// &lt;SalvageMission identifier="deep_meet_on_the_battleground_separatists" ... deep_cleanwreck="true"&gt;
 /// </code>
 /// Wrecks of a mission marked this way spawn no corpses, no play-dead husks and no wreck AI. Missions
 /// without the attribute keep vanilla behaviour, so the attribute is the single source of truth.
@@ -13,7 +13,7 @@ namespace BattlefieldWreckCleaner;
 internal static class BattlefieldWreckCleanerRules
 {
     private const string LogPrefix = "[BattlefieldWreckCleaner] ";
-    private const string CleanWreckAttribute = "cleanwreck";
+    private const string CleanWreckAttribute = "deep_cleanwreck";
 
     // Swap the whole set instead of mutating it: readers always see a complete rule set.
     private static HashSet<uint> _markedMissions = [];

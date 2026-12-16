@@ -5,13 +5,13 @@ using Barotrauma.Items.Components;
 namespace NpcMagazineLoadout;
 
 /// <summary>
-/// Fills VCE virtual magazines from the <c>loadoutammo</c> attribute on the item elements of NPC itemsets
+/// Fills VCE virtual magazines from the <c>deep_loadoutammo</c> attribute on the item elements of NPC itemsets
 /// (HumanPrefab.InitializeItem) and job loadouts (Job.InitializeJobItem). The magazine is filled when the
 /// item is constructed, before it is placed in an inventory or combined into a weapon.
 ///
 /// Magazines constructed outside those item sets never see a spawn context: StatusEffect spawns go through
 /// EntitySpawner, which constructs the item directly. They must carry the attribute themselves: every magazine
-/// element inside a &lt;BlindBox&gt; prize declares its own <c>loadoutammo</c>. For hand-written spawns that miss
+    /// element inside a &lt;DeepBlindBox&gt; prize declares its own <c>deep_loadoutammo</c>. For hand-written spawns that miss
 /// it the patch still learns the ammo hints of every non-player character from the same attribute and fills
 /// empty magazines after they reach the character: the owning character is resolved from the item itself one
 /// second after construction, and the inventory is swept at 0.5 s / 2 s / 5 s after the first hint is learned.
@@ -22,7 +22,7 @@ namespace NpcMagazineLoadout;
 internal static class NpcMagazineLoadoutPatch
 {
     private const string LogPrefix = "[NpcMagazineLoadout] ";
-    private const string LoadoutAmmoAttribute = "loadoutammo";
+    private const string LoadoutAmmoAttribute = "deep_loadoutammo";
     private const float OwnerFillDelay = 1f;
     private const int MaxSweepDepth = 4;
 
@@ -67,7 +67,7 @@ internal static class NpcMagazineLoadoutPatch
         }
         else
         {
-            DebugConsole.ThrowError(LogPrefix + "Item constructor not found; loadoutammo fill is disabled.");
+            DebugConsole.ThrowError(LogPrefix + "Item constructor not found; deep_loadoutammo fill is disabled.");
             return;
         }
 
@@ -105,7 +105,7 @@ internal static class NpcMagazineLoadoutPatch
             DebugConsole.ThrowError(LogPrefix + "JobPrefab.JobItem constructor not found; crew magazine fill is disabled.");
         }
 
-        DebugConsole.NewMessage(LogPrefix + "NPC and crew magazines are filled from the loadoutammo item XML attribute on spawn.");
+        DebugConsole.NewMessage(LogPrefix + "NPC and crew magazines are filled from the deep_loadoutammo item XML attribute on spawn.");
     }
 
     /// <summary>Dedicated server always simulates the authority; a single-player client does too.</summary>
@@ -137,7 +137,7 @@ internal static class NpcMagazineLoadoutPatch
         string ammo = attribute.Value.Trim();
         if (ammo.Length == 0)
         {
-            ReportOnce("empty|" + identifier.Value, "item \"" + identifier.Value + "\" has an empty loadoutammo attribute; ignored.");
+            ReportOnce("empty|" + identifier.Value, "item \"" + identifier.Value + "\" has an empty deep_loadoutammo attribute; ignored.");
             return null;
         }
 
@@ -324,7 +324,7 @@ internal static class NpcMagazineLoadoutPatch
         if (!TryGetMagazine(item, out ItemContainer container, out SerializableProperty property))
         {
             ReportOnce(item.Prefab.Identifier.Value + "|" + ammoValue,
-                "loadoutammo is set on item \"" + item.Prefab.Identifier.Value + "\", which has no virtual magazine; ignored.");
+                "deep_loadoutammo is set on item \"" + item.Prefab.Identifier.Value + "\", which has no virtual magazine; ignored.");
             return;
         }
 
@@ -338,7 +338,7 @@ internal static class NpcMagazineLoadoutPatch
         if (builder.Length == 0)
         {
             ReportOnce(item.Prefab.Identifier.Value + "|" + ammoValue,
-                "the loadoutammo value \"" + ammoValue + "\" on item \"" + item.Prefab.Identifier.Value + "\" contains no ammo identifier.");
+                "the deep_loadoutammo value \"" + ammoValue + "\" on item \"" + item.Prefab.Identifier.Value + "\" contains no ammo identifier.");
             return;
         }
 

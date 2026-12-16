@@ -141,7 +141,7 @@ namespace DeepSlotExpanded
             if (!hasTags && !hasIds) { return false; }
             if (!IsValidBit(def.Bit))
             {
-                Log("[框架] 拒绝非法 bit=" + def.Bit + " (id=" + def.Id + ")，必须为 16384~2^30 的 2 的幂");
+                Warn("[框架] 拒绝非法 bit=" + def.Bit + " (id=" + def.Id + ")，必须为 16384~2^30 的 2 的幂");
                 return false;
             }
 
@@ -153,7 +153,7 @@ namespace DeepSlotExpanded
                 {
                     if (Slots[i].Bit == def.Bit)
                     {
-                        Log("[框架] 拒绝重复 bit=" + def.Bit + " (id=" + def.Id + ")，已存在：" + Slots[i].Id);
+                        Warn("[框架] 拒绝重复 bit=" + def.Bit + " (id=" + def.Id + ")，已存在：" + Slots[i].Id);
                         return false;
                     }
                 }
@@ -343,6 +343,18 @@ namespace DeepSlotExpanded
             try { Console.WriteLine("[DeepSlotExpanded] " + msg); } catch { }
         }
 
+        /// <summary>Warnings bypass the ModuleMonitor startup filter and stay visible in the console.</summary>
+        public static void Warn(string msg)
+        {
+            try
+            {
+                DebugConsole.AddWarning("[DeepSlotExpanded] " + msg);
+                return;
+            }
+            catch { }
+            try { Console.WriteLine("[DeepSlotExpanded] WARNING: " + msg); } catch { }
+        }
+
         public static void LogDebug(string msg)
         {
             CheckDebugFile();
@@ -396,14 +408,14 @@ namespace DeepSlotExpanded
                         {
                             if (!int.TryParse((string?)el.Attribute("bit"), out int bit))
                             {
-                                SlotRegistry.Log("[发现] " + path + " 中 bit 属性非法，跳过一条");
+                                SlotRegistry.Warn("[发现] " + path + " 中 bit 属性非法，跳过一条");
                                 continue;
                             }
                             string[] tags = SplitCsv((string?)el.Attribute("tags"));
                             string[] identifiers = SplitCsv((string?)el.Attribute("identifiers"));
                             if (tags.Length == 0 && identifiers.Length == 0)
                             {
-                                SlotRegistry.Log("[发现] " + path + " 中 bit=" + bit + " 既无 tags 也无 identifiers，跳过");
+                                SlotRegistry.Warn("[发现] " + path + " 中 bit=" + bit + " 既无 tags 也无 identifiers，跳过");
                                 continue;
                             }
                             string? fromStr = (string?)el.Attribute("from");
@@ -440,7 +452,7 @@ namespace DeepSlotExpanded
                     }
                     catch (Exception e)
                     {
-                        SlotRegistry.Log("[发现] 解析失败 " + path + ": " + e.Message);
+                        SlotRegistry.Warn("[发现] 解析失败 " + path + ": " + e.Message);
                         continue;
                     }
                     if (loaded > 0)
@@ -453,7 +465,7 @@ namespace DeepSlotExpanded
             }
             catch (Exception e)
             {
-                SlotRegistry.Log("[发现] 扫描启用包失败: " + e);
+                SlotRegistry.Warn("[发现] 扫描启用包失败: " + e);
             }
         }
 

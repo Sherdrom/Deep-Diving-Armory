@@ -2,7 +2,7 @@ namespace BlockOutpostClaim;
 
 /// <summary>
 /// Blocks the Home &amp; Harbor outpost claim dialogs at location types marked with
-/// <c>allowclaim="false"</c> in the location type XML. Ported from
+/// <c>deep_allowclaim="false"</c> in the location type XML. Ported from
 /// Lua/Scripts/PeachTechnology/BlockOutpostClaim.lua.
 ///
 /// Every DLC path that offers "claim this outpost" (mission objective, too many killed NPCs, low
@@ -35,7 +35,7 @@ internal static class BlockOutpostClaimPatch
         }
 
         harmony.Patch(target, prefix: new HarmonyMethod(typeof(BlockOutpostClaimPatch), nameof(BlockClaimEvent)));
-        DebugConsole.NewMessage(LogPrefix + "outpost claiming is driven by the allowclaim location type XML attribute.");
+        DebugConsole.NewMessage(LogPrefix + "outpost claiming is driven by the deep_allowclaim location type XML attribute.");
     }
 
     /// <summary>False skips the event: it is not queued, so no dialog and no network broadcast.</summary>

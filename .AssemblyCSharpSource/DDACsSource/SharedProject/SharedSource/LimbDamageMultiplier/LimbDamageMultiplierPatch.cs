@@ -47,7 +47,7 @@ internal static class LimbDamageMultiplierPatch
         harmony.Patch(addAffliction, prefix: new HarmonyMethod(typeof(LimbDamageMultiplierPatch), nameof(ScaleAffliction)));
 
         DebugConsole.NewMessage(LogPrefix +
-            "limb damage multipliers are driven by the LimbDamageMultiplier item XML element.");
+            "limb damage multipliers are driven by the DeepLimbDamageMultiplier item XML element.");
     }
 
     /// <summary>Called from Plugin.ClearRound; pending records never outlive a round anyway.</summary>

@@ -34,7 +34,7 @@
       </StatusEffect>
     </Projectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
-    <DamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="303round_tit" category="Weapon" maxstacksize="1" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="deep_303_round,riflemanbonus,deep_round,smallitem,deep_headshot_gunshotwound_2.5" impactsoundtag="impact_metal_light" hideinmenus="true" scale="0.5">
     <Sprite texture="%ModDir%/weapon/ammo/NewAmmoSprite/AmmoIcon2.png" sourcerect="178,1079,116,149" depth="0.55" origin="0.5,0.5" />
@@ -70,7 +70,7 @@
       </StatusEffect>
     </Projectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
-    <DamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="303round_phy" category="Weapon" maxstacksize="1" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="deep_303_round,riflemanbonus,deep_round,smallitem,deep_headshot_gunshotwound_2.5" impactsoundtag="impact_metal_light" hideinmenus="true" scale="0.5">
     <Sprite texture="%ModDir%/weapon/ammo/NewAmmoSprite/AmmoIcon2.png" sourcerect="331,1079,116,149" depth="0.55" origin="0.5,0.5" />
@@ -106,7 +106,7 @@
       </StatusEffect>
     </Projectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
-    <DamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="303round_FU" category="Weapon" maxstacksize="1" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="deep_303_round,riflemanbonus,deep_round,smallitem,deep_headshot_gunshotwound_2.5" impactsoundtag="impact_metal_light" hideinmenus="true" scale="0.5">
     <Sprite texture="%ModDir%/weapon/ammo/NewAmmoSprite/AmmoIcon2.png" sourcerect="485,1079,118,148" depth="0.55" origin="0.5,0.5" />
@@ -142,7 +142,7 @@
       </StatusEffect>
     </Projectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
-    <DamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="303round_AP" category="Weapon" maxstacksize="1" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="deep_303_round,riflemanbonus,deep_round,smallitem,deep_headshot_gunshotwound_2.5,deep_high_penetration" impactsoundtag="impact_metal_light" hideinmenus="true" scale="0.5">
     <Sprite texture="%ModDir%/weapon/ammo/NewAmmoSprite/AmmoIcon2.png" sourcerect="638,1079,119,148" depth="0.55" origin="0.5,0.5" />
@@ -178,7 +178,7 @@
       </StatusEffect>
     </Projectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
-    <DamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="303round_depleted_uranium" category="Weapon" maxstacksize="1" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="deep_303_round,riflemanbonus,deep_round,smallitem,deep_headshot_gunshotwound_2.5" impactsoundtag="impact_metal_light" hideinmenus="true" scale="0.5">
     <Sprite texture="%ModDir%/weapon/ammo/NewAmmoSprite/AmmoIcon2.png" sourcerect="793,1079,116,149" depth="0.55" origin="0.5,0.5" />
@@ -223,6 +223,6 @@
       </StatusEffect>
     </Projectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
-    <DamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
   </Item>
 </Items>

@@ -5,7 +5,7 @@ namespace AfflictionRestriction;
 /// added to a character: <c>CharacterHealth.AddLimbAffliction(LimbHealth, Limb, Affliction, bool, bool)</c>.
 ///
 /// That overload serves both limb-specific and whole-body applications (limb is null for the
-/// latter), so <c>onlyaffectcharacter</c> and <c>onlyaffectlimbs</c> work for any affliction. The
+/// latter), so <c>deep_onlyaffectcharacter</c> and <c>deep_onlyaffectlimbs</c> work for any affliction. The
 /// older 4-parameter overload is a fallback for game versions that lack the 5-parameter one.
 ///
 /// Hot path: one dictionary lookup keyed by <c>AfflictionPrefab.UintIdentifier</c>; no strings, no
@@ -33,7 +33,7 @@ internal static class AfflictionRestrictionPatch
         if (target is null)
         {
             DebugConsole.ThrowError(LogPrefix +
-                "CharacterHealth.AddLimbAffliction not found - onlyaffectcharacter/onlyaffectlimbs are disabled.");
+                "CharacterHealth.AddLimbAffliction not found - deep_onlyaffectcharacter/deep_onlyaffectlimbs are disabled.");
             return;
         }
 

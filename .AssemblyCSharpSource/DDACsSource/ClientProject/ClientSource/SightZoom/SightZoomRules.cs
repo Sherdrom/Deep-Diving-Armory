@@ -28,11 +28,11 @@ internal static class SightZoomRules
 {
     private const string LogPrefix = "[SightZoom] ";
 
-    private const string AttrOffset = "zoomoffset";
-    private const string AttrMultiplier = "zoommultiplier";
-    private const string AttrMinMultiplier = "zoomminmultiplier";
-    private const string AttrMaxMultiplier = "zoommaxmultiplier";
-    private const string AttrStep = "zoomstep";
+    private const string AttrOffset = "deep_zoomoffset";
+    private const string AttrMultiplier = "deep_zoommultiplier";
+    private const string AttrMinMultiplier = "deep_zoomminmultiplier";
+    private const string AttrMaxMultiplier = "deep_zoommaxmultiplier";
+    private const string AttrStep = "deep_zoomstep";
 
     internal const float DefaultOffset = 900f;
     internal const float DefaultStep = 0.07f;

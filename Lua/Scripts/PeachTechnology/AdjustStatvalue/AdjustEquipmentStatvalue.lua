@@ -1,5 +1,5 @@
 -- 已完整移植到 C# 插件（SharedProject/SharedSource/AdjustEquipmentStat/）：
---   - 装备效果由各物品 XML 的 <EquipEffects>/<Effect> 驱动（支持 DeepSlotExpanded 自定义槽）；
+--   - 装备效果由各物品 XML 的 <DeepEquipEffects>/<DeepEffect> 驱动（支持 DeepSlotExpanded 自定义槽）；
 --   - TeamID == None 角色跳过自定义属性并抵消已穿戴/手持 DDA 装备的原生 Wearable/Holdable 属性；
 --   - 115 条旧存档 Affliction 标识由 C# 插件自动派生并负责联机同步；
 --   - 客户端缺失 VCE / GunsmithFramework 检测与可选 DLC 兜底已全部内建。

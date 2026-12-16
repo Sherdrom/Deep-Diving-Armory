@@ -1,7 +1,7 @@
 -- 整合脚本：伤害衰减 + 深潜枪水中检测 + 对巨兽衰减
 
 -- Moved to C#: SharedProject/SharedSource/DamageFallOff (DamageFallOffPatch + DamageFallOffRules).
--- Which round falls off is now declared by the ammo item with a <DamageFallOffAll> element;
+-- Which round falls off is now declared by the ammo item with a <DeepDamageFallOffAll> element;
 -- the deep_condition_100 gun tag and the deepgun_inwater_detect_chip marker are no longer read.
 -- Kept as a fallback reference; do not execute twice.
 do return end

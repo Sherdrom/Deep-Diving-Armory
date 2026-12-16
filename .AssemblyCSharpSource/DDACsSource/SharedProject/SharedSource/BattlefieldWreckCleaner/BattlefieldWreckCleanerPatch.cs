@@ -1,7 +1,7 @@
 namespace BattlefieldWreckCleaner;
 
 /// <summary>
-/// Wrecks of missions marked with the <c>cleanwreck</c> mission XML attribute spawn no corpses and no
+/// Wrecks of missions marked with the <c>deep_cleanwreck</c> mission XML attribute spawn no corpses and no
 /// wreck AI. Ported from Lua/Scripts/PeachTechnology/BattlefieldWreckCleaner.lua.
 ///
 /// Level.SpawnCorpses only walks the level's wrecks, and the battlefield level's wrecks are exactly the
@@ -40,7 +40,7 @@ internal static class BattlefieldWreckCleanerPatch
         }
 
         if (patched == 0) { return; }
-        DebugConsole.NewMessage(LogPrefix + "battlefield wreck cleaning is driven by the cleanwreck mission XML attribute.");
+        DebugConsole.NewMessage(LogPrefix + "battlefield wreck cleaning is driven by the deep_cleanwreck mission XML attribute.");
     }
 
     /// <summary>False skips WreckAI.Create and returns null, so vanilla disables the wreck AI itself.</summary>

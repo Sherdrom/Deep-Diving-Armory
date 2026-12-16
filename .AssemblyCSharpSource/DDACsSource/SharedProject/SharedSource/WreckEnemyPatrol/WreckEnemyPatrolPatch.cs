@@ -2,7 +2,7 @@ namespace WreckEnemyPatrol;
 
 /// <summary>
 /// Restores patrol and intruder detection for hostile NPCs inside wrecks of missions marked
-/// <c>allowenemypatrol="true"</c> (see <see cref="WreckEnemyPatrolRules"/>).
+/// <c>deep_allowenemypatrol="true"</c> (see <see cref="WreckEnemyPatrolRules"/>).
 /// Ported from Lua/Scripts/PeachTechnology/WreckEnemyPatrol.lua.
 ///
 /// Vanilla HumanAIController.Update skips ReportProblems when the submarine is a wreck, and
@@ -13,7 +13,7 @@ namespace WreckEnemyPatrol;
 ///      picking includes the wreck hulls with vanilla weights. The flag is reset in a finalizer so an
 ///      exception inside FindTargetHulls cannot leave it stuck.
 /// Scope: human characters with TeamID None that are not on the player team, inside a wreck whose mission
-/// is marked allowenemypatrol. Player crew, escorted NPCs and unmarked wrecks are untouched.
+/// is marked deep_allowenemypatrol. Player crew, escorted NPCs and unmarked wrecks are untouched.
 /// Authority only (dedicated server, or the single-player client).
 /// </summary>
 internal static class WreckEnemyPatrolPatch

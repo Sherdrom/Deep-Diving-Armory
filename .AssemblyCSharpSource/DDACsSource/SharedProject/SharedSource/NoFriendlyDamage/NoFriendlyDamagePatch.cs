@@ -3,7 +3,7 @@ using Barotrauma.Items.Components;
 namespace NoFriendlyDamage;
 
 /// <summary>
-/// Scales gunshot damage against teammates by the <c>friendlydamagemultiplier</c> attribute of the
+/// Scales gunshot damage against teammates by the <c>deep_friendlydamagemultiplier</c> attribute of the
 /// item installed in the firing weapon (see <see cref="NoFriendlyDamageRules"/>).
 /// Ported from Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua.
 ///
@@ -63,7 +63,7 @@ internal static class NoFriendlyDamagePatch
             finalizer: new HarmonyMethod(typeof(NoFriendlyDamagePatch), nameof(RestoreToken)));
         harmony.Patch(applyDamage, prefix: new HarmonyMethod(typeof(NoFriendlyDamagePatch), nameof(ScaleAfflictions)));
         DebugConsole.NewMessage(LogPrefix +
-            "gunshots follow the friendlydamagemultiplier attribute of items installed in the firing weapon.");
+            "gunshots follow the deep_friendlydamagemultiplier attribute of items installed in the firing weapon.");
     }
 
     /// <summary>Drops a token left over from an interrupted shot (also called on round end).</summary>

@@ -1,5 +1,5 @@
 -- Moved to C#: ClientProject/ClientSource/SightZoom/ (SightZoomPatch + SightZoomRules).
--- Driven by item XML attributes zoomoffset/zoommultiplier/zoomminmultiplier/zoommaxmultiplier/zoomstep.
+-- Driven by item XML attributes deep_zoomoffset/deep_zoommultiplier/deep_zoomminmultiplier/deep_zoommaxmultiplier/deep_zoomstep.
 -- Kept as a fallback reference; do not execute twice.
 do return end
 

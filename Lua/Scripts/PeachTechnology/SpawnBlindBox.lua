@@ -5,7 +5,7 @@
 -- Supports multiple hooks, each with an independent item pool.
 
 -- Moved to C#: SharedProject/SharedSource/SpawnBlindBox (BlindBoxPatch).
--- The pools now live in the NPC itemsets as <BlindBox>/<Prize> elements; kept as a fallback reference, do not execute twice.
+-- The pools now live in the NPC itemsets as <DeepBlindBox>/<DeepPrize> elements; kept as a fallback reference, do not execute twice.
 -- The hookName values below point at NPC equipment items removed in e9a8ede6; historical reference only.
 do return end
 

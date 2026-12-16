@@ -1,5 +1,5 @@
 -- Moved to C#: SharedProject/SharedSource/NoInjuryShaking/ (NoInjuryShakingPatch).
--- The buff list is now the noarmshaking/nolegdeceleration attributes on the affliction XML elements.
+-- The buff list is now the deep_noarmshaking/deep_nolegdeceleration attributes on the affliction XML elements.
 -- Kept as a fallback reference; do not execute twice.
 do return end
 

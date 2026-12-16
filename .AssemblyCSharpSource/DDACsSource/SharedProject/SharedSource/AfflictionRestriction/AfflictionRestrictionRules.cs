@@ -5,7 +5,7 @@ namespace AfflictionRestriction;
 /// across content reloads.
 ///
 /// The per-affliction rules live on the affliction elements themselves
-/// (<c>onlyaffectcharacter</c> / <c>onlyaffectlimbs</c>), so new afflictions can opt in without
+/// (<c>deep_onlyaffectcharacter</c> / <c>deep_onlyaffectlimbs</c>), so new afflictions can opt in without
 /// touching C#. The raw element is private on <see cref="AfflictionPrefab"/>; it is read here on
 /// the cold path only and cached as <see cref="AfflictionPrefab.UintIdentifier"/> keys, which keeps
 /// the combat hot path to one dictionary lookup.
@@ -69,7 +69,7 @@ internal static class AfflictionRestrictionRules
 
         DebugConsole.NewMessage(rules.Count > 0
             ? $"{LogPrefix}{rules.Count} XML rule(s): {LogSummary.Shorten(signature)}"
-            : $"{LogPrefix}no affliction defines onlyaffectcharacter/onlyaffectlimbs; restriction inactive.");
+            : $"{LogPrefix}no affliction defines deep_onlyaffectcharacter/deep_onlyaffectlimbs; restriction inactive.");
     }
 
     private static void BuildLegacyFallback(Dictionary<uint, AfflictionRestrictionRule> rules)
@@ -78,7 +78,7 @@ internal static class AfflictionRestrictionRules
         {
             _legacyFallbackReported = true;
             DebugConsole.ThrowError(LogPrefix +
-                "AfflictionPrefab.configElement not found, so onlyaffectcharacter/onlyaffectlimbs cannot be read. " +
+                "AfflictionPrefab.configElement not found, so deep_onlyaffectcharacter/deep_onlyaffectlimbs cannot be read. " +
                 "Falling back to the two hardcoded fatal-headshot rules (human heads only).");
         }
 

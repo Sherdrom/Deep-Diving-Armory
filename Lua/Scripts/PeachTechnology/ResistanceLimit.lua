@@ -1,5 +1,5 @@
 -- 已由 C# 插件接管：SharedProject/SharedSource/ResistanceLimit/（ResistanceLimitPatch + ResistanceLimitRules）。
--- 配置已改为 XML：在 NPC set 的 <npc> 里写 <ResistanceLimit><targetaffliction target="gunshotwound" limitmax="0.8" /></ResistanceLimit>。
+-- 配置已改为 XML：在 NPC set 的 <npc> 里写 <DeepResistanceLimit><DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" /></DeepResistanceLimit>。
 -- 下面硬编码的 ENEMY_JOB_IDS / RESISTANCE_OVERRIDES 仅作回退参考。
 -- 保留此文件用于回退参考，禁止重复执行。
 do return end

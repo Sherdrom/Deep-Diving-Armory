@@ -1,3 +1,5 @@
+using ModuleHealth;
+
 namespace DeepDivingArmory;
 
 internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet }
@@ -16,65 +18,67 @@ public sealed class Plugin : IBarotraumaPlugin
         patches = PluginServiceProvider.GetService<IHarmonyProvider>();
         var hooks = PluginServiceProvider.GetService<ISimpleHookService>();
         var components = PluginServiceProvider.GetService<IItemComponentRegistrar>();
-        components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.ManualMagazineLoading),
-            typeof(global::LimbDamageMultiplier.LimbDamageMultiplier), typeof(global::DamageFallOff.DamageFallOffAll),
-            typeof(global::AdjustEquipmentStat.EquipEffects), typeof(global::ConditionTransfer.ConditionTransfer),
-            typeof(global::SpinningBarrels.SpinningBarrels), typeof(global::DeepArmor.DeepArmor),
-            typeof(global::GrenadeReload.GrenadeReload), typeof(global::ShotgunReload.ShotgunReload));
+        components.RegisterItemComponents(typeof(DDA.AmmoLoading.DeepAmmoLoader), typeof(DDA.AmmoLoading.DeepManualMagazineLoading),
+            typeof(global::LimbDamageMultiplier.DeepLimbDamageMultiplier), typeof(global::DamageFallOff.DeepDamageFallOffAll),
+            typeof(global::AdjustEquipmentStat.DeepEquipEffects), typeof(global::ConditionTransfer.DeepConditionTransfer),
+            typeof(global::SpinningBarrels.DeepSpinningBarrels), typeof(global::DeepArmor.DeepArmor),
+            typeof(global::GrenadeReload.DeepGrenadeReload), typeof(global::ShotgunReload.DeepShotgunReload));
         Network.RegisterNetworkHeaders<NetworkHeader>();
+        ModuleMonitor.Init(hooks);
         // DLCMobileBase 已停用（暂时用不到）：源码目录在 SharedProject.projitems 中排除编译，恢复时两处一起改。
         // DLCMobileBase.DLCMobileBasePlugin.Init(PluginServiceProvider.GetService<IStatusEffectService>(), hooks);
         hooks.RegisterHook<PluginRoundEndedDelegate>(RoundEnded);
         hooks.RegisterHook<PluginRoundStartedDelegate>(RoundStarted);
-        ProjectilePatches.Install(patches.GetHarmony());
-        NoProjectileConsume.Install(patches.GetHarmony());
-        DDA.AmmoLoading.Plugin.Init(patches.GetHarmony(), Package);
-        DeepSlotExpanded.DeepSlotExpandedPlugin.Init(patches.GetHarmony());
-        AfflictionRestriction.AfflictionRestrictionPatch.Install(patches.GetHarmony());
+        Harmony harmony = patches.GetHarmony();
+        ProjectilePatches.Install(harmony);
+        NoProjectileConsume.Install(harmony);
+        DDA.AmmoLoading.Plugin.Init(harmony, Package);
+        ModuleMonitor.Install("DeepSlotExpanded", "[DeepSlotExpanded] ", () => DeepSlotExpanded.DeepSlotExpandedPlugin.Init(harmony));
+        ModuleMonitor.Install("AfflictionRestriction", "[AfflictionRestriction] ", () => AfflictionRestriction.AfflictionRestrictionPatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology (the Lua side is disabled with "do return end").
-        NoCollisionHoldable.NoCollisionHoldablePatch.Install(patches.GetHarmony());
-        Hs3000ExoskeletonLock.Hs3000ExoskeletonLockPatch.Install(patches.GetHarmony());
-        ResistanceLimit.ResistanceLimitPatch.Install(patches.GetHarmony());
-        HeadsetTeamAutoSwitch.HeadsetTeamAutoSwitchPatch.Install(patches.GetHarmony());
-        ChipBodyshotPenetration.ChipBodyshotPenetrationPatch.Install(patches.GetHarmony());
-        HeadShotMultiplier.HeadShotMultiplierPatch.Install(patches.GetHarmony());
-        LimbDamageMultiplier.LimbDamageMultiplierPatch.Install(patches.GetHarmony());
-        GiveTalents.GiveTalentsPatch.Install(patches.GetHarmony());
-        GateBeaconStation.GateBeaconStationPatch.Install(patches.GetHarmony());
-        NpcMagazineLoadout.NpcMagazineLoadoutPatch.Install(patches.GetHarmony());
-        NoInjuryShaking.NoInjuryShakingPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("NoCollisionHoldable", "[NoCollisionHoldable] ", () => NoCollisionHoldable.NoCollisionHoldablePatch.Install(harmony));
+        ModuleMonitor.Install("Hs3000ExoskeletonLock", "[Hs3000ExoskeletonLock] ", () => Hs3000ExoskeletonLock.Hs3000ExoskeletonLockPatch.Install(harmony));
+        ModuleMonitor.Install("ResistanceLimit", "[ResistanceLimit] ", () => ResistanceLimit.ResistanceLimitPatch.Install(harmony));
+        ModuleMonitor.Install("HeadsetTeamAutoSwitch", "[HeadsetTeamAutoSwitch] ", () => HeadsetTeamAutoSwitch.HeadsetTeamAutoSwitchPatch.Install(harmony));
+        ModuleMonitor.Install("ChipBodyshotPenetration", "[ChipBodyshotPenetration] ", () => ChipBodyshotPenetration.ChipBodyshotPenetrationPatch.Install(harmony));
+        ModuleMonitor.Install("HeadShotMultiplier", "[HeadShotMultiplier] ", () => HeadShotMultiplier.HeadShotMultiplierPatch.Install(harmony));
+        ModuleMonitor.Install("LimbDamageMultiplier", "[LimbDamageMultiplier] ", () => LimbDamageMultiplier.LimbDamageMultiplierPatch.Install(harmony));
+        ModuleMonitor.Install("GiveTalents", "[GiveTalents] ", () => GiveTalents.GiveTalentsPatch.Install(harmony));
+        ModuleMonitor.Install("GateBeaconStation", "[GateBeaconStation] ", () => GateBeaconStation.GateBeaconStationPatch.Install(harmony));
+        ModuleMonitor.Install("NpcMagazineLoadout", "[NpcMagazineLoadout] ", () => NpcMagazineLoadout.NpcMagazineLoadoutPatch.Install(harmony));
+        ModuleMonitor.Install("NoInjuryShaking", "[NoInjuryShaking] ", () => NoInjuryShaking.NoInjuryShakingPatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/DamageFallOffAll.lua (the Lua side is disabled).
-        DamageFallOff.DamageFallOffPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("DamageFallOff", "[DamageFallOff] ", () => DamageFallOff.DamageFallOffPatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua (the Lua side is disabled).
-        NoFriendlyDamage.NoFriendlyDamagePatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("NoFriendlyDamage", "[NoFriendlyDamage] ", () => NoFriendlyDamage.NoFriendlyDamagePatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/CarriedItemSyncThrottle.lua (the Lua side is disabled).
-        CarriedItemSyncThrottle.CarriedItemSyncThrottlePatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("CarriedItemSyncThrottle", "[CarriedItemSyncThrottle] ", () => CarriedItemSyncThrottle.CarriedItemSyncThrottlePatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/BlockContainerInsertion.lua (the Lua side is disabled).
-        BlockContainerInsertion.BlockContainerInsertionPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("BlockContainerInsertion", "[BlockContainerInsertion] ", () => BlockContainerInsertion.BlockContainerInsertionPatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/SpawnBlindBox.lua (the Lua side is disabled).
-        SpawnBlindBox.BlindBoxPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("SpawnBlindBox", "[SpawnBlindBox] ", () => SpawnBlindBox.BlindBoxPatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua (the Lua side is disabled).
-        AdjustEquipmentStat.AdjustEquipmentStatPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("AdjustEquipmentStat", "[AdjustEquipmentStat] ", () => AdjustEquipmentStat.AdjustEquipmentStatPatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/DeepClaymoreAutoArm.lua (the Lua side is disabled).
-        ClaymoreAutoArm.ClaymoreAutoArmPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("ClaymoreAutoArm", "[ClaymoreAutoArm] ", () => ClaymoreAutoArm.ClaymoreAutoArmPatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua (the Lua side is disabled).
-        ConditionTransfer.ConditionTransferPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("ConditionTransfer", "[ConditionTransfer] ", () => ConditionTransfer.ConditionTransferPatch.Install(harmony));
         // Ported from Lua/Scripts/BenzeneTechnology/ReloadGrenadeLauncher/M32.lua (the Lua side is disabled).
-        GrenadeReload.GrenadeReloadPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("GrenadeReload", "[GrenadeReload] ", () => GrenadeReload.GrenadeReloadPatch.Install(harmony));
         // Ported from Lua/Scripts/BenzeneTechnology/ReloadShotGun/* (the Lua side is disabled).
-        ShotgunReload.ShotgunReloadPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("ShotgunReload", "[ShotgunReload] ", () => ShotgunReload.ShotgunReloadPatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua (the Lua side is disabled).
-        EnemyBattleBehavior.EnemyBattleBehaviorPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("EnemyBattleBehavior", "[EnemyBattleBehavior] ", () => EnemyBattleBehavior.EnemyBattleBehaviorPatch.Install(harmony));
         // Ported and redesigned from Lua/Scripts/PeachTechnology/KillNotification.lua (the Lua side is disabled).
-        KillNotification.KillNotificationSync.Install(patches.GetHarmony());
+        ModuleMonitor.Install("KillNotification", "[KillNotification] ", () => KillNotification.KillNotificationSync.Install(harmony));
         // Ported and rewritten from Lua/Scripts/PeachTechnology/DeepHitmarker.lua (the Lua side is disabled).
-        DeepHitmarker.HitmarkerSync.Install(patches.GetHarmony());
+        ModuleMonitor.Install("DeepHitmarker", "[DeepHitmarker] ", () => DeepHitmarker.HitmarkerSync.Install(harmony));
         // Ported and optimized from Lua/Scripts/AliceTechnology/armorMain.lua (the Lua side is disabled).
-        DeepArmor.DeepArmorPatch.Install(patches.GetHarmony());
-        AvoidMissionConflicts.AvoidMissionConflictsPatch.Install(patches.GetHarmony());
-        WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(patches.GetHarmony());
-        BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(patches.GetHarmony());
-        BlockOutpostClaim.BlockOutpostClaimPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("DeepArmor", "[DeepArmor] ", () => DeepArmor.DeepArmorPatch.Install(harmony));
+        ModuleMonitor.Install("AvoidMissionConflicts", "[AvoidMissionConflicts] ", () => AvoidMissionConflicts.AvoidMissionConflictsPatch.Install(harmony));
+        ModuleMonitor.Install("WreckEnemyPatrol", "[WreckEnemyPatrol] ", () => WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(harmony));
+        ModuleMonitor.Install("BattlefieldWreckCleaner", "[BattlefieldWreckCleaner] ", () => BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(harmony));
+        ModuleMonitor.Install("BlockOutpostClaim", "[BlockOutpostClaim] ", () => BlockOutpostClaim.BlockOutpostClaimPatch.Install(harmony));
         // WreckEnemyPatrol polls a 1 s report tick, like the Lua think hook it replaces.
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(WreckEnemyPatrol.WreckEnemyPatrolPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(ClaymoreAutoArm.ClaymoreAutoArmPatch.Update);
@@ -95,9 +99,11 @@ public sealed class Plugin : IBarotraumaPlugin
         global::KillNotification.KillNotificationSync.RegisterNetwork();
         global::DeepHitmarker.HitmarkerSync.RegisterNetwork();
         global::DeepArmor.DeepArmorPatch.RegisterNetwork();
-        global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("HeadsetFootstepAmplifier", "[HeadsetFootstepAmplifier] ", () => global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.Install(harmony));
         // Ported from Lua/Scripts/BenzeneTechnology/zoom.lua (the Lua side is disabled).
-        global::SightZoom.SightZoomPatch.Install(patches.GetHarmony());
+        ModuleMonitor.Install("SightZoom", "[SightZoom] ", () => global::SightZoom.SightZoomPatch.Install(harmony));
+        // Client-only visual module: the item component is registered above; Warm() logs on the first round.
+        ModuleMonitor.Track("SpinningBarrels", "[SpinningBarrels] ");
         WeaponSyncFix.WeaponUseFeedback.Register();
 #else
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(EntitySpawnerBudget.Plugin.OnUpdate);
@@ -110,46 +116,48 @@ public sealed class Plugin : IBarotraumaPlugin
 
     public void OnContentLoaded()
     {
+        using var statusLogs = ModuleMonitor.BeginStatusLogScope();
+        ModuleMonitor.NotifyContentLoaded();
 #if CLIENT
         DeepVisionPatch.DeepVisionPatch.LoadTextures();
         PatchOptionalMods();
 #endif
         patches.PatchAll();
-        // 内容（重新）加载完成后重建 onlyaffectcharacter/onlyaffectlimbs 规则缓存。
+        // 内容（重新）加载完成后重建 deep_onlyaffectcharacter/deep_onlyaffectlimbs 规则缓存。
         AfflictionRestriction.AfflictionRestrictionRules.Warm();
         GiveTalents.GiveTalentsPatch.Warm();
-        // Rebuild the nocollisionholdable item cache (also covers content hot reloads).
+        // Rebuild the deep_nocollisionholdable item cache (also covers content hot reloads).
         NoCollisionHoldable.NoCollisionHoldableRules.Warm();
         ResistanceLimit.ResistanceLimitRules.Warm();
-        // Rebuild mission conflict groups from the conflictteam attribute on mission XML elements.
+        // Rebuild mission conflict groups from the deep_conflictteam attribute on mission XML elements.
         AvoidMissionConflicts.AvoidMissionConflictsRules.Warm();
-        // Rebuild the cleanwreck mission set (which battlefield wrecks are cleaned).
+        // Rebuild the deep_cleanwreck mission set (which battlefield wrecks are cleaned).
         BattlefieldWreckCleaner.BattlefieldWreckCleanerRules.Warm();
-        // Rebuild the allowenemypatrol wreck tag set (whose wreck hostiles patrol again).
+        // Rebuild the deep_allowenemypatrol wreck tag set (whose wreck hostiles patrol again).
         WreckEnemyPatrol.WreckEnemyPatrolRules.Warm();
-        // Rebuild the fixroundspawn mission set (whose beacon/wreck forcing waits for selection).
+        // Rebuild the deep_fixroundspawn mission set (whose beacon/wreck forcing waits for selection).
         GateBeaconStation.GateBeaconStationRules.Warm();
-        // Rebuild the allowclaim location type set (where outpost claiming stays impossible).
+        // Rebuild the deep_allowclaim location type set (where outpost claiming stays impossible).
         BlockOutpostClaim.BlockOutpostClaimRules.Warm();
-        // Rebuild the adjustpenetration item table (installed chips adjust gun penetration).
+        // Rebuild the deep_adjustpenetration item table (installed chips adjust gun penetration).
         ChipBodyshotPenetration.ChipBodyshotPenetrationRules.Warm();
         // Rebuild the LimbDamageMultiplier rule table (per-limb, per-affliction gun damage scaling).
         LimbDamageMultiplier.LimbDamageMultiplierRules.Warm();
-        // Rebuild the injury immunity table (noarmshaking/nolegdeceleration afflictions).
+        // Rebuild the injury immunity table (deep_noarmshaking/deep_nolegdeceleration afflictions).
         NoInjuryShaking.NoInjuryShakingRules.Warm();
-        // Rebuild the ammo falloff table (DamageFallOffAll elements on ammo items).
+        // Rebuild the ammo falloff table (DeepDamageFallOffAll elements on ammo items).
         DamageFallOff.DamageFallOffRules.Warm();
-        // Rebuild the friendlydamagemultiplier table (items installed in a gun).
+        // Rebuild the deep_friendlydamagemultiplier table (items installed in a gun).
         NoFriendlyDamage.NoFriendlyDamageRules.Warm();
         // Resolve the container whitelist of the carried item sync throttle.
         CarriedItemSyncThrottle.CarriedItemSyncThrottleRules.Warm();
-        // Rebuild the blockedcontainers table (items that must not enter certain containers).
+        // Rebuild the deep_blockedcontainers table (items that must not enter certain containers).
         BlockContainerInsertion.BlockContainerInsertionRules.Warm();
         // Parse the BlindBox pools of every NPC itemset.
         SpawnBlindBox.BlindBoxRules.Warm();
         // Pre-parse prefab headshot multiplier tags so the combat hot path does not allocate Item.Tags.
         HeadShotMultiplier.HeadShotMultiplierRule.Warm();
-        // Rebuild the EquipEffects table (equipment stats declared on item XML elements).
+        // Rebuild the DeepEquipEffects table (equipment stats declared on item XML elements).
         AdjustEquipmentStat.AdjustEquipmentStatRules.Warm();
         ClaymoreAutoArm.ClaymoreAutoArmRules.Warm();
         ConditionTransfer.ConditionTransferRules.Warm();
@@ -161,9 +169,9 @@ public sealed class Plugin : IBarotraumaPlugin
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
-        global::SpinningBarrels.SpinningBarrels.Warm();
-        global::GrenadeReload.GrenadeReload.PreloadSounds();
-        global::ShotgunReload.ShotgunReload.PreloadSounds();
+        global::SpinningBarrels.DeepSpinningBarrels.Warm();
+        global::GrenadeReload.DeepGrenadeReload.PreloadSounds();
+        global::ShotgunReload.DeepShotgunReload.PreloadSounds();
 #endif
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.OnContentLoaded();
@@ -182,6 +190,8 @@ public sealed class Plugin : IBarotraumaPlugin
 
     private void RoundStarted(GameSession session)
     {
+        using var statusLogs = ModuleMonitor.BeginStatusLogScope();
+        ModuleMonitor.NotifyContentLoaded();
 #if CLIENT
         PatchOptionalMods();
 #endif
@@ -215,9 +225,9 @@ public sealed class Plugin : IBarotraumaPlugin
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
-        global::SpinningBarrels.SpinningBarrels.Warm();
-        global::GrenadeReload.GrenadeReload.PreloadSounds();
-        global::ShotgunReload.ShotgunReload.PreloadSounds();
+        global::SpinningBarrels.DeepSpinningBarrels.Warm();
+        global::GrenadeReload.DeepGrenadeReload.PreloadSounds();
+        global::ShotgunReload.DeepShotgunReload.PreloadSounds();
 #endif
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.OnRoundStarted();
         HeadShotMultiplier.HeadShotMultiplierRule.Warm();
@@ -256,7 +266,7 @@ public sealed class Plugin : IBarotraumaPlugin
         MoreInformationDisplay.Patch_TooltipShiftRefresh.ClearRound();
         DeepVisionPatch.DeepVisionPatch.ClearRound();
         DDA.AmmoLoading.DeepAmmoLoader.ClosePresetPrompts();
-        DDA.AmmoLoading.ManualMagazineLoading.ResetClient();
+        DDA.AmmoLoading.DeepManualMagazineLoading.ResetClient();
         ThermalVisablePatch.ThermalVisablePatch.ClearRound();
         global::MissionEnemyRadar.EnemyRadar.Clear();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.ClearRound();
@@ -295,10 +305,11 @@ public sealed class Plugin : IBarotraumaPlugin
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Clear();
         global::SightZoom.SightZoomPatch.Clear();
         global::SightZoom.SightZoomRules.Clear();
-        global::SpinningBarrels.SpinningBarrels.DisposeGraphics();
+        global::SpinningBarrels.DeepSpinningBarrels.DisposeGraphics();
         global::DeepArmor.DeepArmorPatch.DisposeGraphics();
-        global::GrenadeReload.GrenadeReload.DisposeGraphics();
-        global::ShotgunReload.ShotgunReload.DisposeGraphics();
+        global::GrenadeReload.DeepGrenadeReload.DisposeGraphics();
+        global::ShotgunReload.DeepShotgunReload.DisposeGraphics();
 #endif
+        ModuleMonitor.Dispose();
     }
 }

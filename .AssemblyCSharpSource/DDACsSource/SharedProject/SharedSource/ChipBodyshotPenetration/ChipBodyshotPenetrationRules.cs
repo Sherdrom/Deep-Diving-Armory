@@ -4,9 +4,9 @@ using System.Xml.Linq;
 namespace ChipBodyshotPenetration;
 
 /// <summary>
-/// Penetration adjustments declared with the <c>adjustpenetration</c> attribute on item elements:
+/// Penetration adjustments declared with the <c>deep_adjustpenetration</c> attribute on item elements:
 /// <code>
-/// &lt;Item identifier="chip_bodyshot" ... adjustpenetration="0.1"&gt;
+/// &lt;Item identifier="chip_bodyshot" ... deep_adjustpenetration="0.1"&gt;
 /// </code>
 /// While such an item sits in a gun's own inventory, attacks from that gun get the value added to
 /// their penetration. Negative values are allowed (they subtract); several qualifying items do not
@@ -17,7 +17,7 @@ namespace ChipBodyshotPenetration;
 internal static class ChipBodyshotPenetrationRules
 {
     private const string LogPrefix = "[ChipBodyshotPenetration] ";
-    private const string AdjustPenetrationAttribute = "adjustpenetration";
+    private const string AdjustPenetrationAttribute = "deep_adjustpenetration";
 
     /// <summary>Only weapons with this tag use installed chips (unchanged module invariant).</summary>
     internal static readonly Identifier GunsmithTag = new("gunsmith");

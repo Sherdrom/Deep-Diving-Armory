@@ -6,7 +6,7 @@ namespace GrenadeReload;
 /// <summary>
 /// 零反射、零热路径分配的 Harmony 钩子：
 ///   1. <see cref="ItemContainer.OnItemContained"/> / <see cref="ItemContainer.OnItemRemoved"/>：
-///      直接驱动 <see cref="GrenadeReload"/> 装填状态机（直接读取 publicized <c>initializingLoadedItems</c>，零反射）；
+///      直接驱动 <see cref="DeepGrenadeReload"/> 装填状态机（直接读取 publicized <c>initializingLoadedItems</c>，零反射）；
 ///   2. <see cref="RangedWeapon.Use"/> / <see cref="SwitchableRangedWeapon.Use"/>：
 ///      装填期拦截开火（替代 <c>Condition=0</c> Hack）并在支持打断时触发提前关仓；击发成功时累计真实空壳数；
 ///   3. （仅客户端）<see cref="Item.SetActiveSprite"/>：开仓期间保护 <c>activeSprite</c> 不被原版或贴图补丁覆盖回合仓。
@@ -63,7 +63,7 @@ internal static class GrenadeReloadPatch
 #endif
 
         DebugConsole.NewMessage(
-            $"{LogPrefix}native state-machine reload active ({patchedWeapons} weapon Use hook(s), driven by <GrenadeReload>).");
+            $"{LogPrefix}native state-machine reload active ({patchedWeapons} weapon Use hook(s), driven by <DeepGrenadeReload>).");
     }
 
     private static void OnItemContainedPrefix(
@@ -81,7 +81,7 @@ internal static class GrenadeReloadPatch
     private static void OnItemContainedPostfix(ItemContainer __instance, Item? containedItem, bool __state)
     {
         if (!__state) { return; }
-        if (__instance?.item?.GetComponent<GrenadeReload>() is { } comp)
+        if (__instance?.item?.GetComponent<DeepGrenadeReload>() is { } comp)
         {
             comp.HandleItemInserted(containedItem);
         }
@@ -92,7 +92,7 @@ internal static class GrenadeReloadPatch
         if (containedItem is null || !GrenadeReloadRules.HasRules) { return; }
         Item? owner = __instance?.item;
         if (owner is null || !GrenadeReloadRules.HasRule(owner.Prefab.UintIdentifier)) { return; }
-        if (owner.GetComponent<GrenadeReload>() is { } comp)
+        if (owner.GetComponent<DeepGrenadeReload>() is { } comp)
         {
             comp.HandleItemRemoved(containedItem);
         }
@@ -103,7 +103,7 @@ internal static class GrenadeReloadPatch
         if (!GrenadeReloadRules.HasRules) { return true; }
         Item? owner = __instance?.Item;
         if (owner is null || !GrenadeReloadRules.HasRule(owner.Prefab.UintIdentifier)) { return true; }
-        if (owner.GetComponent<GrenadeReload>() is { IsReloading: true } comp && comp.TryBlockOrInterruptFire())
+        if (owner.GetComponent<DeepGrenadeReload>() is { IsReloading: true } comp && comp.TryBlockOrInterruptFire())
         {
             __result = false;
             return false;
@@ -116,7 +116,7 @@ internal static class GrenadeReloadPatch
         if (!__result || !GrenadeReloadRules.HasRules) { return; }
         Item? owner = __instance?.Item;
         if (owner is null || !GrenadeReloadRules.HasRule(owner.Prefab.UintIdentifier)) { return; }
-        if (owner.GetComponent<GrenadeReload>() is { } comp)
+        if (owner.GetComponent<DeepGrenadeReload>() is { } comp)
         {
             comp.NotifyWeaponFired();
         }
@@ -127,12 +127,12 @@ internal static class GrenadeReloadPatch
     {
         if (!GrenadeReloadRules.HasRules || __instance is null || __instance.Container is not null) { return; }
         if (!GrenadeReloadRules.HasRule(__instance.Prefab.UintIdentifier)) { return; }
-        if (__instance.GetComponent<GrenadeReload>() is { } comp)
+        if (__instance.GetComponent<DeepGrenadeReload>() is { } comp)
         {
             comp.EnsureOpenSpriteActive();
         }
     }
 #endif
 
-    internal static void ClearRound() => GrenadeReload.ClearRound();
+    internal static void ClearRound() => DeepGrenadeReload.ClearRound();
 }

@@ -13,8 +13,8 @@ internal static class ManualMagazineLoadingTests
         var stackMate = new Item(503, prefab) { ParentInventory = user.Inventory, Condition = 30 };
         var target = new Item(504, prefab) { ParentInventory = user.Inventory };
         var magazine = new VirtualizedMagazine(target);
-        var element = new ContentXElement(new XElement("ManualMagazineLoading"));
-        var loading = new ManualMagazineLoading(target, element);
+        var element = new ContentXElement(new XElement("DeepManualMagazineLoading"));
+        var loading = new DeepManualMagazineLoading(target, element);
         target.Components.AddRange([magazine, loading]);
         var storage = new VirtualizedAmmoStorage(source, new(XElement.Parse("<Storage ProjectileIdentifier='a' />")));
         source.Components.Add(storage);
@@ -274,13 +274,13 @@ internal static class ManualMagazineLoadingTests
         inventory.SlotTypes[1] = InvSlotType.RightHand;
         var prefab = new ItemPrefab("manual_mag", 851) { MaxStackSize = 5 };
         var packPrefab = new ItemPrefab("manual_pack", 852, "deep_ammopackage");
-        var element = new ContentXElement(new XElement("ManualMagazineLoading"));
+        var element = new ContentXElement(new XElement("DeepManualMagazineLoading"));
         ushort nextId = 853;
         VirtualizedMagazine Magazine(int index, params string[] rounds)
         {
             var item = new Item(nextId++, prefab) { MaxCondition = 2 };
             var mag = new VirtualizedMagazine(item) { MaxSize = 2 };
-            var component = new ManualMagazineLoading(item, element);
+            var component = new DeepManualMagazineLoading(item, element);
             item.Components.AddRange([mag, component]);
             component.OnItemLoaded();
             mag.LoadedAmmoIdentifiersArray = rounds.Select(r => r.ToIdentifier()).ToArray();
@@ -297,7 +297,7 @@ internal static class ManualMagazineLoadingTests
         }
 
         var target = Magazine(6, "a", "b");
-        var loading = target.Item.GetComponent<ManualMagazineLoading>()!;
+        var loading = target.Item.GetComponent<DeepManualMagazineLoading>()!;
         int Position() => inventory.FindIndices(target.Item).Single(i => inventory.SlotTypes[i] == InvSlotType.Any);
         uint token = 0;
         void Start(int origin, params Item[] sources)
@@ -414,7 +414,7 @@ internal static class ManualMagazineLoadingTests
         check(!loading.IsActive && Position() == 8 && target.LoadedCount == 2, "the correct slot can start a fresh session");
 
         target = emptyPeers[0];
-        loading = target.Item.GetComponent<ManualMagazineLoading>()!;
+        loading = target.Item.GetComponent<DeepManualMagazineLoading>()!;
         Start(3, packB);
         Tick();
         var lastA = Pack(15, "a");
@@ -424,7 +424,7 @@ internal static class ManualMagazineLoadingTests
             inventory.GetItemsAt(6).Count() == 2, "equal counts and ammo types with reversed feed order cannot merge");
 
         target = emptyPeers[3];
-        loading = target.Item.GetComponent<ManualMagazineLoading>()!;
+        loading = target.Item.GetComponent<DeepManualMagazineLoading>()!;
         var partialPeer = Magazine(12, "b");
         var oneB = Pack(14, "b");
         Start(3, oneB);
@@ -444,7 +444,7 @@ internal static class ManualMagazineLoadingTests
         container.Inventory.Owner = bag;
         check(inventory.TryPutItem(bag, 16, false, false, user), "place carried bag");
         target = emptyPeers[1];
-        loading = target.Item.GetComponent<ManualMagazineLoading>()!;
+        loading = target.Item.GetComponent<DeepManualMagazineLoading>()!;
         check(container.Inventory.TryPutItem(target.Item, 0, false, false, user) &&
             container.Inventory.TryPutItem(emptyPeers[2].Item, 0, false, false, user), "place two empty magazines in a one-slot bag");
         var fromBag = new Message();
@@ -464,7 +464,7 @@ internal static class ManualMagazineLoadingTests
         var heldPeer = Magazine(2);
         inventory.ForceToSlot(heldPeer.Item, 0);
         target = Magazine(3, "a");
-        loading = target.Item.GetComponent<ManualMagazineLoading>()!;
+        loading = target.Item.GetComponent<DeepManualMagazineLoading>()!;
         inventory.ForceToSlot(target.Item, 1);
         Pack(4, "a").Condition = 0;
         Start(3, target.Item);

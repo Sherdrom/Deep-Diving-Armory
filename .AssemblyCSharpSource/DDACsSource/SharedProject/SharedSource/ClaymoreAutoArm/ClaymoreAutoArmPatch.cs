@@ -2,7 +2,7 @@ namespace ClaymoreAutoArm;
 
 /// <summary>
 /// Authority-side proximity auto-arm/detonation for claymores and similar placed mines declared via
-/// <c>autoarmmode</c> in item XML.
+/// <c>deep_autoarmmode</c> in item XML.
 ///
 /// Key optimizations over the retired Lua script:
 ///   - tracks mine instances incrementally via Item constructor / Item.Remove (plus a one-shot scan
@@ -86,7 +86,7 @@ internal static class ClaymoreAutoArmPatch
         harmony.Patch(itemCtor, postfix: new HarmonyMethod(typeof(ClaymoreAutoArmPatch), nameof(OnItemCreated)));
         harmony.Patch(itemRemove, postfix: new HarmonyMethod(typeof(ClaymoreAutoArmPatch), nameof(OnItemRemoved)));
 
-        DebugConsole.NewMessage(LogPrefix + "proximity auto-arm is driven by item XML autoarmmode attributes.");
+        DebugConsole.NewMessage(LogPrefix + "proximity auto-arm is driven by item XML deep_autoarmmode attributes.");
     }
 
     internal static void OnRoundStarted()

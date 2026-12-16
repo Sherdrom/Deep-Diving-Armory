@@ -3,10 +3,10 @@ using System.Xml.Linq;
 namespace WreckEnemyPatrol;
 
 /// <summary>
-/// Salvage missions declaring the <c>allowenemypatrol</c> attribute restore patrol and intruder
+/// Salvage missions declaring the <c>deep_allowenemypatrol</c> attribute restore patrol and intruder
 /// detection for hostile NPCs inside their wreck:
 /// <code>
-/// &lt;SalvageMission identifier="deep_meet_on_the_battleground_separatists" ... allowenemypatrol="true"&gt;
+/// &lt;SalvageMission identifier="deep_meet_on_the_battleground_separatists" ... deep_allowenemypatrol="true"&gt;
 /// </code>
 /// A wreck is matched by its <c>ExtraSubmarineInfo.MissionTags</c> against the marked missions'
 /// <c>wreckTags</c>, so when one location offers several salvage missions only the marked wrecks are
@@ -16,7 +16,7 @@ namespace WreckEnemyPatrol;
 internal static class WreckEnemyPatrolRules
 {
     private const string LogPrefix = "[WreckEnemyPatrol] ";
-    private const string AllowEnemyPatrolAttribute = "allowenemypatrol";
+    private const string AllowEnemyPatrolAttribute = "deep_allowenemypatrol";
     private const string WreckTagsAttribute = "wreckTags";
 
     // Swap the whole set instead of mutating it: readers always see a complete rule set.

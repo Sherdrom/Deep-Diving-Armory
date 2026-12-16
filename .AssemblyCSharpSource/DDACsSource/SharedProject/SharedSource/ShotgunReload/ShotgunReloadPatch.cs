@@ -6,7 +6,7 @@ namespace ShotgunReload;
 /// <summary>
 /// 零反射、零热路径分配的 Harmony 钩子：
 ///   1. <see cref="ItemContainer.OnItemContained"/> / <see cref="ItemContainer.OnItemRemoved"/>：
-///      直接驱动 <see cref="ShotgunReload"/> 装填状态机（跳过地图加载与已触发过的物品）；
+///      直接驱动 <see cref="DeepShotgunReload"/> 装填状态机（跳过地图加载与已触发过的物品）；
 ///   2. <see cref="RangedWeapon.Use"/> / <see cref="SwitchableRangedWeapon.Use"/>：
 ///      装填期拦截开火（替代 <c>Condition=0</c> 与 <c>ServerSync.lua</c>）并在塞弹期支持左键战术打断；
 ///      击发成功时自动驱动射后抽拉/拨杆/枪机循环；
@@ -64,7 +64,7 @@ internal static class ShotgunReloadPatch
 #endif
 
         DebugConsole.NewMessage(
-            $"{LogPrefix}native state-machine reload active ({patchedWeapons} weapon Use hook(s), driven by <ShotgunReload>).");
+            $"{LogPrefix}native state-machine reload active ({patchedWeapons} weapon Use hook(s), driven by <DeepShotgunReload>).");
     }
 
     private static void OnItemContainedPrefix(
@@ -82,7 +82,7 @@ internal static class ShotgunReloadPatch
     private static void OnItemContainedPostfix(ItemContainer __instance, Item? containedItem, bool __state)
     {
         if (!__state) { return; }
-        if (__instance?.item?.GetComponent<ShotgunReload>() is { } comp)
+        if (__instance?.item?.GetComponent<DeepShotgunReload>() is { } comp)
         {
             comp.HandleItemInserted(containedItem);
         }
@@ -93,7 +93,7 @@ internal static class ShotgunReloadPatch
         if (containedItem is null || !ShotgunReloadRules.HasRules) { return; }
         Item? owner = __instance?.item;
         if (owner is null || !ShotgunReloadRules.HasRule(owner.Prefab.UintIdentifier)) { return; }
-        if (owner.GetComponent<ShotgunReload>() is { } comp)
+        if (owner.GetComponent<DeepShotgunReload>() is { } comp)
         {
             comp.HandleItemRemoved(containedItem);
         }
@@ -104,7 +104,7 @@ internal static class ShotgunReloadPatch
         if (!ShotgunReloadRules.HasRules) { return true; }
         Item? owner = __instance?.Item;
         if (owner is null || !ShotgunReloadRules.HasRule(owner.Prefab.UintIdentifier)) { return true; }
-        if (owner.GetComponent<ShotgunReload>() is { IsReloading: true } comp && comp.TryBlockOrInterruptFire())
+        if (owner.GetComponent<DeepShotgunReload>() is { IsReloading: true } comp && comp.TryBlockOrInterruptFire())
         {
             __result = false;
             return false;
@@ -117,7 +117,7 @@ internal static class ShotgunReloadPatch
         if (!__result || !ShotgunReloadRules.HasRules) { return; }
         Item? owner = __instance?.Item;
         if (owner is null || !ShotgunReloadRules.HasRule(owner.Prefab.UintIdentifier)) { return; }
-        if (owner.GetComponent<ShotgunReload>() is { } comp)
+        if (owner.GetComponent<DeepShotgunReload>() is { } comp)
         {
             comp.NotifyWeaponFired();
         }
@@ -128,12 +128,12 @@ internal static class ShotgunReloadPatch
     {
         if (!ShotgunReloadRules.HasRules || __instance is null || __instance.Container is not null) { return; }
         if (!ShotgunReloadRules.HasRule(__instance.Prefab.UintIdentifier)) { return; }
-        if (__instance.GetComponent<ShotgunReload>() is { } comp)
+        if (__instance.GetComponent<DeepShotgunReload>() is { } comp)
         {
             comp.EnsureOpenSpriteActive();
         }
     }
 #endif
 
-    internal static void ClearRound() => ShotgunReload.ClearRound();
+    internal static void ClearRound() => DeepShotgunReload.ClearRound();
 }

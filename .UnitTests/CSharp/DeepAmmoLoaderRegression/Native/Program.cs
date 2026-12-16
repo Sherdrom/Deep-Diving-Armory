@@ -49,7 +49,7 @@ static void Run()
     inventory.ForceToSlot(item, 1);
     inventory.ForceToSlot(peer, 1);
     inventory.ForceToSlot(item, 0);
-    var loading = Blank<ManualMagazineLoading>();
+    var loading = Blank<DeepManualMagazineLoading>();
     typeof(ItemComponent).GetField("item", fields)!.SetValue(loading, item);
     var type = loading.GetType();
     void Set(string name, object value) => type.GetField(name, fields)!.SetValue(loading, value);

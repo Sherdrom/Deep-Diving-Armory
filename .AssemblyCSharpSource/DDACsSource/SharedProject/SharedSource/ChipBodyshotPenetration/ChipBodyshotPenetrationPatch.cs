@@ -1,7 +1,7 @@
 namespace ChipBodyshotPenetration;
 
 /// <summary>
-/// Applies the <c>adjustpenetration</c> item attribute to attacks fired from a gunsmith gun that
+/// Applies the <c>deep_adjustpenetration</c> item attribute to attacks fired from a gunsmith gun that
 /// carries such an item in its own inventory (the bodyshot chip is one of them).
 /// Converted from the hardcoded chip_bodyshot +0.1 rule (Lua/Scripts/PeachTechnology/
 /// ChipBodyshotPenetration.lua).
@@ -27,7 +27,7 @@ internal static class ChipBodyshotPenetrationPatch
         }
 
         harmony.Patch(target, prefix: new HarmonyMethod(typeof(ChipBodyshotPenetrationPatch), nameof(AdjustPenetration)));
-        DebugConsole.NewMessage(LogPrefix + "penetration is adjusted by the adjustpenetration item XML attribute on " +
+        DebugConsole.NewMessage(LogPrefix + "penetration is adjusted by the deep_adjustpenetration item XML attribute on " +
             $"{ChipBodyshotPenetrationRules.GunsmithTag} weapons.");
         // Do NOT Warm() here: this package's XML loads after PluginInfo.xml; warm in OnContentLoaded/RoundStarted.
     }

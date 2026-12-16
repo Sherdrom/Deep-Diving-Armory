@@ -14,12 +14,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="793,37,191,123" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
-    <EquipEffects>
-      <Effect source="wearable" statgroup="deep_plate_debuff">
-        <Stat stattype="WeaponsSkillBonus" value="-10" />
-      </Effect>
-    </EquipEffects>
-    <DeepArmor type="metal" level="4" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="4" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_groin" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_5" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -35,12 +35,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="795,546,191,123" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
-    <EquipEffects>
-      <Effect source="wearable" statgroup="deep_plate_debuff">
-        <Stat stattype="WeaponsSkillBonus" value="-15" />
-      </Effect>
-    </EquipEffects>
-    <DeepArmor type="metal" level="5" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="5" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_groin" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_6" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -57,12 +57,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="793,208,191,123" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
-    <EquipEffects>
-      <Effect source="wearable" statgroup="deep_plate_debuff">
-        <Stat stattype="WeaponsSkillBonus" value="-20" />
-      </Effect>
-    </EquipEffects>
-    <DeepArmor type="metal" level="6" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="6" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_groin" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_7" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -80,12 +80,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="794,701,191,123" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
-    <EquipEffects>
-      <Effect source="wearable" statgroup="deep_plate_debuff">
-        <Stat stattype="WeaponsSkillBonus" value="-25" />
-      </Effect>
-    </EquipEffects>
-    <DeepArmor type="metal" level="7" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-25" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="7" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_groin" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_8" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -104,12 +104,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="793,378,191,123" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
-    <EquipEffects>
-      <Effect source="wearable" statgroup="deep_plate_debuff">
-        <Stat stattype="WeaponsSkillBonus" value="-30" />
-      </Effect>
-    </EquipEffects>
-    <DeepArmor type="metal" level="8" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-30" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="8" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_groin" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_groin_9" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin,deep_travel_light" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -127,11 +127,11 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="793,378,191,123" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
-    <EquipEffects>
-      <Effect source="wearable" statgroup="deep_plate_debuff">
-        <Stat stattype="WeaponsSkillBonus" value="-35" />
-      </Effect>
-    </EquipEffects>
-    <DeepArmor type="metal" level="9" aftereffectmultiplier="1.0" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury_groin" correctionmultiplier="0.15" />
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-35" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="9" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_groin" deep_correctionmultiplier="0.15" />
   </Item>
 </Items>

@@ -15,7 +15,7 @@ internal static class AdjustEquipmentStatLegacy
     /// <summary>
     /// Fallback rule for the optional external DLC chip whose prefab is not shipped inside DDA or
     /// SupporterPack. Only registered when that DLC is loaded and its XML does not already declare
-    /// <c>&lt;EquipEffects&gt;</c>.
+    /// <c>&lt;DeepEquipEffects&gt;</c>.
     /// </summary>
     internal static readonly EffectRule TenStarGeneralRule = new(
         source: EffectSource.Wearable,
@@ -135,7 +135,7 @@ internal static class AdjustEquipmentStatLegacy
     /// <summary>Builds the legacy Affliction identifier -> EffectRule[] lookup from parsed item rules.</summary>
     internal static Dictionary<Identifier, EffectRule[]> Build(Dictionary<string, EffectRule[]> byItemId)
     {
-        // Index single-effect profiles by statskey and talentmarker (first match wins, matching Lua).
+        // Index single-effect profiles by deep_statskey and talentmarker (first match wins, matching Lua).
         var profiles = new Dictionary<string, EffectRule>(StringComparer.OrdinalIgnoreCase);
         foreach (EffectRule[] itemRules in byItemId.Values)
         {

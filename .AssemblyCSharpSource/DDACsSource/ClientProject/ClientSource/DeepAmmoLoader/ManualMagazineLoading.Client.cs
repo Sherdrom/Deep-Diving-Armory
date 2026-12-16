@@ -7,12 +7,12 @@ using Microsoft.Xna.Framework.Input;
 namespace DDA.AmmoLoading;
 
 [HarmonyPatch]
-public sealed partial class ManualMagazineLoading
+public sealed partial class DeepManualMagazineLoading
 {
     private static KeyOrMouse StopKey => DeepDivingArmory.PluginSettings.GetKey("StopManualLoading", Keys.Escape);
     private static uint nextSession;
-    private static ManualMagazineLoading? local;
-    private static ManualMagazineLoading? justFinished;
+    private static DeepManualMagazineLoading? local;
+    private static DeepManualMagazineLoading? justFinished;
     private static SoundPrefab? lastPressSound;
     private static double hideAt;
     private GUIButton? unloadButton;
@@ -95,7 +95,7 @@ public sealed partial class ManualMagazineLoading
             !PlayerInput.PrimaryMouseButtonReleased() || Inventory.DraggingItems.FirstOrDefault() is not { } source ||
             !source.HasTag(packageTag) || Inventory.SelectedSlot is not { Item: { } target } slot ||
             !slot.Slot.MouseOn() || !source.IsOwnedBy(user) || !target.IsOwnedBy(user) ||
-            target.GetComponent<ManualMagazineLoading>() is not { } loading) { return false; }
+            target.GetComponent<DeepManualMagazineLoading>() is not { } loading) { return false; }
 
         bool accepted = loading.StartLocal(user, Inventory.DraggingItems);
         Inventory.DraggingItems.Clear();

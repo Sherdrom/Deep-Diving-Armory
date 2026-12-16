@@ -5,7 +5,7 @@ namespace AfflictionRestriction;
 
 /// <summary>
 /// One restriction parsed from an affliction element:
-/// <c>onlyaffectcharacter="Human,..."</c> and/or <c>onlyaffectlimbs="Head,..."</c>.
+/// <c>deep_onlyaffectcharacter="Human,..."</c> and/or <c>deep_onlyaffectlimbs="Head,..."</c>.
 ///
 /// A null list means the attribute was absent (no restriction on that axis). An empty list means
 /// the attribute was present but unusable, which fails closed: the affliction is never applied.
@@ -13,8 +13,8 @@ namespace AfflictionRestriction;
 /// </summary>
 internal readonly struct AfflictionRestrictionRule
 {
-    private const string CharactersAttribute = "onlyaffectcharacter";
-    private const string LimbsAttribute = "onlyaffectlimbs";
+    private const string CharactersAttribute = "deep_onlyaffectcharacter";
+    private const string LimbsAttribute = "deep_onlyaffectlimbs";
 
     internal readonly Identifier Affliction;
 

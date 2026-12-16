@@ -1,7 +1,7 @@
 namespace NoInjuryShaking;
 
 /// <summary>
-/// Makes aim sway and movement penalties follow the <c>noarmshaking</c> / <c>nolegdeceleration</c>
+/// Makes aim sway and movement penalties follow the <c>deep_noarmshaking</c> / <c>deep_nolegdeceleration</c>
 /// affliction attributes (see <see cref="NoInjuryShakingRules"/>).
 /// Ported from Lua/Scripts/PeachTechnology/NoInjuryShaking.lua.
 ///
@@ -54,7 +54,7 @@ internal static class NoInjuryShakingPatch
         }
 
         if (aimWobble is null && movementPenalty is null) { return; }
-        DebugConsole.NewMessage(LogPrefix + "injury penalties follow the noarmshaking/nolegdeceleration affliction attributes.");
+        DebugConsole.NewMessage(LogPrefix + "injury penalties follow the deep_noarmshaking/deep_nolegdeceleration affliction attributes.");
     }
 
     internal static void Clear() => States.Clear();

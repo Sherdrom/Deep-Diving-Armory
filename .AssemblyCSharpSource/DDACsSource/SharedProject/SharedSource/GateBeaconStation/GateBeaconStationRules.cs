@@ -3,9 +3,9 @@ using System.Xml.Linq;
 namespace GateBeaconStation;
 
 /// <summary>
-/// Missions whose beacon/wreck force-write is gated declared with the <c>fixroundspawn</c> attribute:
+/// Missions whose beacon/wreck force-write is gated declared with the <c>deep_fixroundspawn</c> attribute:
 /// <code>
-/// &lt;SalvageMission identifier="deep_meet_on_the_battleground_separatists" ... fixroundspawn="true"&gt;
+/// &lt;SalvageMission identifier="deep_meet_on_the_battleground_separatists" ... deep_fixroundspawn="true"&gt;
 /// </code>
 /// A marked mission only forces its beacon station or wreck onto the connection level data while it is
 /// selected; unselected missions leave vanilla level data alone. Missions without the attribute keep
@@ -14,7 +14,7 @@ namespace GateBeaconStation;
 internal static class GateBeaconStationRules
 {
     private const string LogPrefix = "[GateBeaconStation] ";
-    private const string FixRoundSpawnAttribute = "fixroundspawn";
+    private const string FixRoundSpawnAttribute = "deep_fixroundspawn";
 
     // Swap the whole set instead of mutating it: readers always see a complete rule set.
     private static HashSet<uint> _markedMissions = [];

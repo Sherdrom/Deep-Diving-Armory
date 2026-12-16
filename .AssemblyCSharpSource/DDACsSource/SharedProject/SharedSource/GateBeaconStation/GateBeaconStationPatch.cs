@@ -1,7 +1,7 @@
 namespace GateBeaconStation;
 
 /// <summary>
-/// Gates the beacon/wreck force-write of missions marked with the fixroundspawn XML attribute.
+/// Gates the beacon/wreck force-write of missions marked with the deep_fixroundspawn XML attribute.
 /// Ported from Lua/Scripts/PeachTechnology/GateBeaconStation.lua.
 ///
 /// Vanilla <c>Mission.AdjustLevelData</c> runs as soon as a mission is unlocked and writes
@@ -53,7 +53,7 @@ internal static class GateBeaconStationPatch
 
         if (patched == 0) { return; }
         DebugConsole.NewMessage(LogPrefix +
-            "beacon and wreck forcing is driven by the fixroundspawn mission XML attribute.");
+            "beacon and wreck forcing is driven by the deep_fixroundspawn mission XML attribute.");
     }
 
     private static int PatchAfter(Harmony harmony, Type type, string name, Type[] parameters, string patch)

@@ -183,19 +183,19 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="100" />
-    <EquipEffects>
-      <Effect source="held" statskey="deep_sniper_aim_heavy_damage_reduce_1" condition="hastalent=deep_talent_all, vitalityratio&lt;=0.8" blockedbydeepenemy="true">
-        <Stat stattype="AttackMultiplier" value="-0.1" />
-        <Stat stattype="RangedSpreadReduction" value="-0.3" />
-      </Effect>
-      <Effect source="held" statskey="deep_sniper_aim_heavy_damage_reduce_2" condition="hastalent=deep_talent_all, vitalityratio&lt;=0.5" blockedbydeepenemy="true">
-        <Stat stattype="AttackMultiplier" value="-0.1" />
-        <Stat stattype="RangedSpreadReduction" value="-0.3" />
-      </Effect>
-      <Effect source="held" statskey="deep_sniper_aim_heavy_damage_reduce_3" condition="hastalent=deep_talent_all, vitalityratio&lt;=0.2" blockedbydeepenemy="true">
-        <Stat stattype="AttackMultiplier" value="-0.1" />
-        <Stat stattype="RangedSpreadReduction" value="-0.3" />
-      </Effect>
-    </EquipEffects>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="held" deep_statskey="deep_sniper_aim_heavy_damage_reduce_1" deep_condition="hastalent=deep_talent_all, vitalityratio&lt;=0.8" deep_blockedbydeepenemy="true">
+        <DeepStat deep_stattype="AttackMultiplier" deep_value="-0.1" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="-0.3" />
+      </DeepEffect>
+      <DeepEffect deep_source="held" deep_statskey="deep_sniper_aim_heavy_damage_reduce_2" deep_condition="hastalent=deep_talent_all, vitalityratio&lt;=0.5" deep_blockedbydeepenemy="true">
+        <DeepStat deep_stattype="AttackMultiplier" deep_value="-0.1" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="-0.3" />
+      </DeepEffect>
+      <DeepEffect deep_source="held" deep_statskey="deep_sniper_aim_heavy_damage_reduce_3" deep_condition="hastalent=deep_talent_all, vitalityratio&lt;=0.2" deep_blockedbydeepenemy="true">
+        <DeepStat deep_stattype="AttackMultiplier" deep_value="-0.1" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="-0.3" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 </Items>

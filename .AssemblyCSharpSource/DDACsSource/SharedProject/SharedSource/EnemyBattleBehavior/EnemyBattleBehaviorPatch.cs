@@ -11,7 +11,7 @@ namespace EnemyBattleBehavior;
 /// Key architectural improvements over the retired Lua script:
 ///   - eliminates all periodic full-map CharacterList think loops:
 ///       * ForceOffensive is applied on demand via Character.get_ForceOffensiveCombatBehavior;
-///       * order afflictions (aiorder) are triggered reactively via AddLimbAffliction and only
+///       * order afflictions (deep_aiorder) are triggered reactively via AddLimbAffliction and only
 ///         track the tiny active set until those afflictions decay;
 ///   - merges overlapping hooks (SpotEnemies throttle + vision context with exception-safe
 ///     finalizer; UseWeapon distance limit + flee fire suppression; HumanAIController.Update
@@ -250,7 +250,7 @@ internal static class EnemyBattleBehaviorPatch
             harmony.Patch(addLimbAffliction, postfix: new HarmonyMethod(typeof(EnemyBattleBehaviorPatch), nameof(OnAfflictionApplied)));
             installed++;
         }
-        else { DebugConsole.ThrowError(LogPrefix + "CharacterHealth.AddLimbAffliction not found; aiorder afflictions are disabled."); }
+        else { DebugConsole.ThrowError(LogPrefix + "CharacterHealth.AddLimbAffliction not found; deep_aiorder afflictions are disabled."); }
 
         DebugConsole.NewMessage($"{LogPrefix}installed {installed} hook(s) (job combat rules, grenade flee, body FOV, random weapon switch, order afflictions).");
     }
@@ -349,7 +349,7 @@ internal static class EnemyBattleBehaviorPatch
         Character? character = __instance?.Character;
         if (character is null || character.Removed || character.IsDead || character.IsIncapacitated) { return; }
 
-        // 2a. Prevent crouching for jobs with nocrouch="true" (plus legacy affliction fallback).
+        // 2a. Prevent crouching for jobs with deep_nocrouch="true" (plus legacy affliction fallback).
         AnimController? anim = character.AnimController;
         if (anim is HumanoidAnimController { Crouching: true } humanAnim)
         {
@@ -682,7 +682,7 @@ internal static class EnemyBattleBehaviorPatch
     }
 
     // ------------------------------------------------------------
-    // 7. Attack: Aim Limb Override (default Torso, or XML aimlimb affliction)
+    // 7. Attack: Aim Limb Override (default Torso, or XML deep_aimlimb affliction)
     // ------------------------------------------------------------
     private static void OnCombatAttackPostfix(AIObjectiveCombat __instance)
     {

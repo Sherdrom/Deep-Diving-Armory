@@ -43,13 +43,13 @@ internal sealed class ShotgunReloadRule
 }
 
 /// <summary>
-/// 解析物品 XML 中的自闭合 <c>&lt;ShotgunReload ... /&gt;</c> 声明，按 <see cref="ItemPrefab.UintIdentifier"/> 建 O(1) 表。
+/// 解析物品 XML 中的自闭合 <c>&lt;DeepShotgunReload ... /&gt;</c> 声明，按 <see cref="ItemPrefab.UintIdentifier"/> 建 O(1) 表。
 /// 统一接管管状弹仓霰弹枪的空仓挂机上膛（Hang）、逐发/弹药带双发塞弹（Inserting）、战术打断与射后抽拉/拨杆/枪机循环（Cycling）。
 /// </summary>
 internal static class ShotgunReloadRules
 {
     private const string LogPrefix = "[ShotgunReload] ";
-    private const string ElementName = "ShotgunReload";
+    private const string ElementName = "DeepShotgunReload";
 
     private const float DefaultHangTime = 1.25f;
     private const float DefaultInsertTime = 0.45f;
@@ -156,7 +156,7 @@ internal static class ShotgunReloadRules
         string name = prefab.Identifier.Value;
 
         ShotgunReloadStyle style = ShotgunReloadStyle.Pump;
-        string? styleRaw = GetAttribute(xel, "style");
+        string? styleRaw = GetAttribute(xel, "deep_style");
         if (!string.IsNullOrWhiteSpace(styleRaw))
         {
             switch (styleRaw.Trim().ToLowerInvariant())
@@ -184,7 +184,7 @@ internal static class ShotgunReloadRules
 
         bool isSemi = style == ShotgunReloadStyle.SemiAuto;
 
-        string? fastTagRaw = GetAttribute(xel, "fastreloadtag");
+        string? fastTagRaw = GetAttribute(xel, "deep_fastreloadtag");
         Identifier fastReloadTag = fastTagRaw is null
             ? new Identifier(DefaultFastReloadTag)
             : (string.IsNullOrWhiteSpace(fastTagRaw) ? Identifier.Empty : new Identifier(fastTagRaw.Trim()));
@@ -194,28 +194,28 @@ internal static class ShotgunReloadRules
             PrefabUintId = prefab.UintIdentifier,
             PrefabId = prefab.Identifier,
             Style = style,
-            HangTime = ParseNonNegativeFloat(xel, "hangtime", DefaultHangTime, name, errors),
-            InsertTime = ParseNonNegativeFloat(xel, "inserttime", DefaultInsertTime, name, errors),
-            CloseTime = ParseNonNegativeFloat(xel, "closetime", DefaultCloseTime, name, errors),
-            CycleDelay = ParseNonNegativeFloat(xel, "cycledelay", isSemi ? SemiAutoCycleDelay : PumpCycleDelay, name, errors),
-            CycleTime = ParseNonNegativeFloat(xel, "cycletime", isSemi ? SemiAutoCycleTime : PumpCycleTime, name, errors),
-            Interruptible = ParseBool(xel, "interruptible", defaultValue: true, name, errors),
+            HangTime = ParseNonNegativeFloat(xel, "deep_hangtime", DefaultHangTime, name, errors),
+            InsertTime = ParseNonNegativeFloat(xel, "deep_inserttime", DefaultInsertTime, name, errors),
+            CloseTime = ParseNonNegativeFloat(xel, "deep_closetime", DefaultCloseTime, name, errors),
+            CycleDelay = ParseNonNegativeFloat(xel, "deep_cycledelay", isSemi ? SemiAutoCycleDelay : PumpCycleDelay, name, errors),
+            CycleTime = ParseNonNegativeFloat(xel, "deep_cycletime", isSemi ? SemiAutoCycleTime : PumpCycleTime, name, errors),
+            Interruptible = ParseBool(xel, "deep_interruptible", defaultValue: true, name, errors),
             FastReloadTag = fastReloadTag,
-            FastReloadBatch = ParsePositiveInt(xel, "fastreloadbatch", DefaultFastReloadBatch, name, errors),
-            OpenSourceRect = ParseOptionalRect(xel, "opensourcerect", name, errors),
-            HangSound = ResolveSoundPath(xel, "hangsound", package, name, errors),
-            InsertSound = ResolveSoundPath(xel, "insertsound", package, name, errors),
-            Volume = ParseNonNegativeFloat(xel, "volume", DefaultVolume, name, errors),
-            Range = ParseNonNegativeFloat(xel, "range", DefaultRange, name, errors),
-            FrequencyMultiplier = ParsePositiveFloat(xel, "frequencymultiplier", DefaultFrequencyMultiplier, name, errors),
+            FastReloadBatch = ParsePositiveInt(xel, "deep_fastreloadbatch", DefaultFastReloadBatch, name, errors),
+            OpenSourceRect = ParseOptionalRect(xel, "deep_opensourcerect", name, errors),
+            HangSound = ResolveSoundPath(xel, "deep_hangsound", package, name, errors),
+            InsertSound = ResolveSoundPath(xel, "deep_insertsound", package, name, errors),
+            Volume = ParseNonNegativeFloat(xel, "deep_volume", DefaultVolume, name, errors),
+            Range = ParseNonNegativeFloat(xel, "deep_range", DefaultRange, name, errors),
+            FrequencyMultiplier = ParsePositiveFloat(xel, "deep_frequencymultiplier", DefaultFrequencyMultiplier, name, errors),
         };
 
-        string? ammoRaw = GetAttribute(xel, "ammo");
+        string? ammoRaw = GetAttribute(xel, "deep_ammo");
         if (ammoRaw is not null)
         {
             if (string.IsNullOrWhiteSpace(ammoRaw))
             {
-                errors.Add($"item \"{name}\" <{ElementName}> ammo attribute must not be empty; rule ignored.");
+                errors.Add($"item \"{name}\" <{ElementName}> deep_ammo attribute must not be empty; rule ignored.");
             }
             else
             {

@@ -3,7 +3,7 @@ using System.Xml.Linq;
 namespace NoCollisionHoldable;
 
 /// <summary>
-/// Items whose Holdable component declares <c>nocollisionholdable="true"</c>.
+/// Items whose Holdable component declares <c>deep_nocollisionholdable="true"</c>.
 ///
 /// The attribute only matters together with <c>blocksplayers="true"</c>: that is what makes the
 /// game create the pusher physics body, and the pusher body is the only thing this module changes.
@@ -15,7 +15,7 @@ namespace NoCollisionHoldable;
 internal static class NoCollisionHoldableRules
 {
     private const string LogPrefix = "[NoCollisionHoldable] ";
-    private const string Attribute = "nocollisionholdable";
+    private const string Attribute = "deep_nocollisionholdable";
     private const string BlocksPlayersAttribute = "blocksplayers";
 
     // Swap the whole set instead of mutating it: readers always see a complete rule set.

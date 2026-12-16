@@ -3,7 +3,7 @@ using VCE_VirtualizedMagazine;
 namespace DamageFallOff;
 
 /// <summary>
-/// Applies the <c>DamageFallOffAll</c> element of the fired round (see <see cref="DamageFallOffRules"/>).
+/// Applies the <c>DeepDamageFallOffAll</c> element of the fired round (see <see cref="DamageFallOffRules"/>).
 /// Ported from Lua/Scripts/PeachTechnology/DamageFallOffAll.lua.
 ///
 /// The Lua decided the profile from talent markers written onto the shooter and from the
@@ -80,7 +80,7 @@ internal static class DamageFallOffPatch
             prefix: new HarmonyMethod(typeof(DamageFallOffPatch), nameof(RecordShot)),
             finalizer: new HarmonyMethod(typeof(DamageFallOffPatch), nameof(RestoreToken)));
         harmony.Patch(applyDamage, prefix: new HarmonyMethod(typeof(DamageFallOffPatch), nameof(ScaleAfflictions)));
-        DebugConsole.NewMessage(LogPrefix + "ranged damage follows the DamageFallOffAll element of the fired round.");
+        DebugConsole.NewMessage(LogPrefix + "ranged damage follows the DeepDamageFallOffAll element of the fired round.");
     }
 
     /// <summary>Drops a token left over from an interrupted shot (also called on round end).</summary>
@@ -158,7 +158,7 @@ internal static class DamageFallOffPatch
 
     /// <summary>
     /// Whether the weapon that fired this shot carries the underwater chip. Only in-water shots whose
-    /// round declares <c>inwatermultiplier</c> reach this check, so the launched-item lookup and the
+    /// round declares <c>deep_inwatermultiplier</c> reach this check, so the launched-item lookup and the
     /// container walk stay off the common path. The launcher comes from the same helper the chip
     /// modules use, so a virtualized round resolves to the weapon that owns the magazine.
     /// </summary>

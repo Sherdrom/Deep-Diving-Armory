@@ -60,7 +60,7 @@ static (WeakReference Context, object[] GameObjects) Run(string[] args)
     var (vce, _) = Load(args[1]);
     var (adapter, data) = Load(dda);
     var registeredComponents = ((IEnumerable)Field(data.GetType(), "ItemComponents").GetValue(data)!).Cast<Type>();
-    Assert(registeredComponents.Select(t => t.Name).ToHashSet().SetEquals(["DeepAmmoLoader", "ManualMagazineLoading"]),
+    Assert(registeredComponents.Select(t => t.Name).ToHashSet().SetEquals(["DeepAmmoLoader", "DeepManualMagazineLoading"]),
         "Both XML components must be registered by Init.");
     Type GameType(string name) => game.GetType("Barotrauma." + name) ?? core.GetType("Barotrauma." + name, true)!;
     Type itemType = GameType("Item"), prefabType = GameType("ItemPrefab"), identifierType = GameType("Identifier");
@@ -175,7 +175,7 @@ static (WeakReference Context, object[] GameObjects) Run(string[] args)
             Assert(colorSetting.GetType().GetProperty("Value")!.GetValue(colorSetting)!.ToString() == "Green",
                 "Reset must restore Green NVGColorMode.");
 
-            var manualType = adapter.GetType("DDA.AmmoLoading.ManualMagazineLoading", true)!;
+            var manualType = adapter.GetType("DDA.AmmoLoading.DeepManualMagazineLoading", true)!;
             var binding = manualType.GetProperty("StopKey", hiddenStatic)!;
             var setting = registeredSettings["StopManualLoading"]!;
             Assert(binding.GetValue(null)!.ToString() == "Escape", "Expected default Escape binding.");
@@ -341,7 +341,7 @@ static void ValidateXml(string dda, Dictionary<string, string> expected)
     var component = machine.Descendants("DeepAmmoLoader").Single();
     var magazines = XDocument.Load(Path.Combine(dda, "weapon/ammo/NewMag/NewMag.xml")).Root!.Elements("Item").ToArray();
     Assert(magazines.Length > 0 && magazines.All(m => m.Element("VirtualizedMagazine") != null &&
-        m.Elements("ManualMagazineLoading").Count() == 1 && m.Elements().Last().Name == "ManualMagazineLoading"),
+        m.Elements("DeepManualMagazineLoading").Count() == 1 && m.Elements().Last().Name == "DeepManualMagazineLoading"),
         "All virtual magazines must append manual loading without shifting saved component indices.");
     var pressClips = XDocument.Load(Path.Combine(dda, "music/music.xml")).Root!.Elements("dda_manual_press")
         .Select(e => ((string)e.Attribute("file")!).Replace("%ModDir%/", "")).ToArray();

@@ -15,7 +15,7 @@ namespace HeadsetFootstepAmplifier;
 ///     door penetration sets ignoreMuffling=true upfront, completely eliminating both the
 ///     SoundPlayer.ShouldMuffleSound Harmony patch and vanilla Hull.GetApproximateDistance BFS;
 ///   - Early producer filtering in Ragdoll.PlayImpactSound (skips monsters and self when
-///     selffootstepvolumemult == 1) plus strict Prefix + Finalizer context scoping.
+///     deep_selffootstepvolumemult == 1) plus strict Prefix + Finalizer context scoping.
 /// </summary>
 internal static class HeadsetFootstepAmplifierPatch
 {

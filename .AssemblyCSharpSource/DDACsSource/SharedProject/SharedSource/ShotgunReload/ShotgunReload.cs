@@ -11,12 +11,12 @@ namespace ShotgunReload;
 ///   - 零协程、零每帧堆分配、零反射、零额外网络包：闲置时 <c>IsActive = false</c> 零 CPU 开销，
 ///     双端由原版 <c>Update(deltaTime)</c> 确定性同步推进，彻底淘汰 <c>Condition=0</c> 与 <c>ServerSync.lua</c>；
 ///   - 自动识别空仓挂机上膛（<c>Hanging</c>：空仓塞入首发时开膛抛入药室再拍合枪机）与战术补弹（<c>Inserting</c>）；
-///   - 支持侧面弹药带快装（<c>fastreloadtag="shotgun_ammo_bag"</c>，每次塞弹推进 <c>fastreloadbatch=2</c> 发）；
-///   - 支持塞弹中途按左键战术打断（<c>interruptible="true"</c>），立即取消剩余队列并快速归位开火；
+///   - 支持侧面弹药带快装（<c>deep_fastreloadtag="shotgun_ammo_bag"</c>，每次塞弹推进 <c>deep_fastreloadbatch=2</c> 发）；
+///   - 支持塞弹中途按左键战术打断（<c>deep_interruptible="true"</c>），立即取消剩余队列并快速归位开火；
 ///   - 内置射后抽拉/拨杆/枪机循环（<c>Cycling</c>）与独立缓存开膛贴图（直接驱动 <c>item.activeSprite</c> 并重算 <c>size</c>/<c>RelativeOrigin</c>），
 ///     替代所有 XML 延迟姿态 <c>StatusEffect</c> 与 <c>*PumbInSprite/*PumbOutSprite</c> LuaHook。
 /// </summary>
-internal sealed class ShotgunReload : ItemComponent
+internal sealed class DeepShotgunReload : ItemComponent
 {
     private enum ReloadPhase : byte
     {
@@ -27,7 +27,7 @@ internal sealed class ShotgunReload : ItemComponent
         Closing = 4,
     }
 
-    private static readonly HashSet<ShotgunReload> ActiveInstances = new();
+    private static readonly HashSet<DeepShotgunReload> ActiveInstances = new();
 
     private ShotgunReloadRule? _rule;
     private ItemContainer? _container;
@@ -64,7 +64,7 @@ internal sealed class ShotgunReload : ItemComponent
     internal bool IsReloading =>
         _phase == ReloadPhase.Hanging || _phase == ReloadPhase.Inserting || _phase == ReloadPhase.Closing;
 
-    public ShotgunReload(Item item, ContentXElement element) : base(item, element)
+    public DeepShotgunReload(Item item, ContentXElement element) : base(item, element)
     {
         IsActive = false;
         AutoActivateOnUse = false;
@@ -520,7 +520,7 @@ internal sealed class ShotgunReload : ItemComponent
     internal static void ClearRound()
     {
         if (ActiveInstances.Count == 0) { return; }
-        ShotgunReload[] snapshot = ActiveInstances.ToArray();
+        DeepShotgunReload[] snapshot = ActiveInstances.ToArray();
         ActiveInstances.Clear();
         for (int i = 0; i < snapshot.Length; i++)
         {

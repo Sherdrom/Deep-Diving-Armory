@@ -3,9 +3,9 @@ using System.Xml.Linq;
 namespace AvoidMissionConflicts;
 
 /// <summary>
-/// Mission conflict groups declared with the <c>conflictteam</c> attribute on mission elements:
+/// Mission conflict groups declared with the <c>deep_conflictteam</c> attribute on mission elements:
 /// <code>
-/// &lt;BeaconMission identifier="deep_beacon_fight_pirate_normal" ... conflictteam="deep_beacon_fight"&gt;
+/// &lt;BeaconMission identifier="deep_beacon_fight_pirate_normal" ... deep_conflictteam="deep_beacon_fight"&gt;
 /// </code>
 /// At most one mission of a group may be selected at a location. Missions without the attribute keep
 /// vanilla behaviour, so the attribute is the single source of truth for this feature.
@@ -13,7 +13,7 @@ namespace AvoidMissionConflicts;
 internal static class AvoidMissionConflictsRules
 {
     private const string LogPrefix = "[AvoidMissionConflicts] ";
-    private const string ConflictTeamAttribute = "conflictteam";
+    private const string ConflictTeamAttribute = "deep_conflictteam";
 
     // Swap the whole dictionary instead of mutating it: readers always see a complete rule set.
     private static Dictionary<uint, string[]> _groupsByMission = [];

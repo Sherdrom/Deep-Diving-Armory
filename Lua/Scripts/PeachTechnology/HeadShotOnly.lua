@@ -1,4 +1,4 @@
--- 已由 C# 插件接管：SharedProject/SharedSource/AfflictionRestriction/（onlyaffectcharacter / onlyaffectlimbs）。
+-- 已由 C# 插件接管：SharedProject/SharedSource/AfflictionRestriction/（deep_onlyaffectcharacter / deep_onlyaffectlimbs）。
 -- 保留此文件用于回退参考，禁止重复执行。
 do return end
 

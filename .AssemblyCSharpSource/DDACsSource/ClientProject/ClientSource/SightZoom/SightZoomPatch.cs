@@ -82,7 +82,7 @@ internal static class SightZoomPatch
             DebugConsole.AddWarning(LogPrefix + "inventory change hooks unavailable; sight zoom resolves rules every frame.");
         }
 
-        DebugConsole.NewMessage(LogPrefix + "sight zoom is driven by zoomoffset/zoommultiplier/zoomminmultiplier/zoommaxmultiplier/zoomstep item XML attributes.");
+        DebugConsole.NewMessage(LogPrefix + "sight zoom is driven by deep_zoomoffset/deep_zoommultiplier/deep_zoomminmultiplier/deep_zoommaxmultiplier/deep_zoomstep item XML attributes.");
     }
 
     internal static void ClearRound()

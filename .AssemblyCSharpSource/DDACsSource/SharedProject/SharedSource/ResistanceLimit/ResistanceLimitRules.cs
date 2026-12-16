@@ -7,14 +7,14 @@ namespace ResistanceLimit;
 /// Resistance caps attached to one NPC prefab in the NPC set XML:
 /// <code>
 /// &lt;npc identifier="deep_co_soldier" ...&gt;
-///   &lt;ResistanceLimit&gt;
-///     &lt;targetaffliction target="gunshotwound,bleeding" limitmax="0.8" /&gt;
-///   &lt;/ResistanceLimit&gt;
+///   &lt;DeepResistanceLimit&gt;
+///     &lt;DeepTargetAffliction deep_target="gunshotwound,bleeding" deep_limitmax="0.8" /&gt;
+///   &lt;/DeepResistanceLimit&gt;
 /// &lt;/npc&gt;
 /// </code>
 ///
 /// While a character whose <see cref="Character.HumanPrefab"/> carries such a block is attacking, the
-/// target's <see cref="CharacterHealth.GetResistance"/> is clamped to <c>limitmax</c> for the listed
+/// target's <see cref="CharacterHealth.GetResistance"/> is clamped to <c>deep_limitmax</c> for the listed
 /// afflictions (matched by affliction identifier or affliction type). NPCs without the block keep
 /// vanilla resistance behaviour, so the block is the single source of truth for this feature.
 /// </summary>
@@ -29,10 +29,10 @@ internal sealed class ResistanceLimits
 internal static class ResistanceLimitRules
 {
     private const string LogPrefix = "[ResistanceLimit] ";
-    private const string ElementName = "resistancelimit";
-    private const string EntryElementName = "targetaffliction";
-    private const string TargetAttribute = "target";
-    private const string LimitAttribute = "limitmax";
+    private const string ElementName = "DeepResistanceLimit";
+    private const string EntryElementName = "DeepTargetAffliction";
+    private const string TargetAttribute = "deep_target";
+    private const string LimitAttribute = "deep_limitmax";
 
     // Swap the whole dictionary instead of mutating it: readers always see a complete rule set.
     private static Dictionary<string, ResistanceLimits> _limits = new(StringComparer.OrdinalIgnoreCase);
@@ -75,7 +75,7 @@ internal static class ResistanceLimitRules
                     {
                         _configElementMissingReported = true;
                         DebugConsole.ThrowError(LogPrefix +
-                            "HumanPrefab.Element is null, so <ResistanceLimit> cannot be read.");
+                            "HumanPrefab.Element is null, so <DeepResistanceLimit> cannot be read.");
                     }
                     continue;
                 }

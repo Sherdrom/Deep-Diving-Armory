@@ -36,8 +36,8 @@ internal readonly struct ItemTransferRoles
 }
 
 /// <summary>
-/// Parses <c>conditiontransfer="true"</c> container attributes and <c>&lt;ConditionTransfer&gt;</c>
-/// / <c>&lt;Transfer&gt;</c> recipe elements from item XML definitions, precompiling every target
+/// Parses <c>deep_conditiontransfer="true"</c> container attributes and <c>&lt;DeepConditionTransfer&gt;</c>
+/// / <c>&lt;DeepTransfer&gt;</c> recipe elements from item XML definitions, precompiling every target
 /// and source reference (by identifier or tag) into O(1) <see cref="ItemPrefab.UintIdentifier"/>
 /// lookups. Replaces Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua.
 /// </summary>
@@ -71,13 +71,13 @@ internal static class ConditionTransferRules
         var errors = new List<string>();
         float minInterval = float.PositiveInfinity;
 
-        // Pass 1: discover enabled containers and parse every <ConditionTransfer>/<Transfer>.
+        // Pass 1: discover enabled containers and parse every <DeepConditionTransfer>/<DeepTransfer>.
         foreach (ItemPrefab prefab in ItemPrefab.Prefabs)
         {
             XElement? element = prefab.ConfigElement?.Element;
             if (element is null) { continue; }
 
-            string? enabledRaw = GetAttribute(element, "conditiontransfer");
+            string? enabledRaw = GetAttribute(element, "deep_conditiontransfer");
             if (enabledRaw is not null)
             {
                 if (TryParseBool(enabledRaw, out bool enabled))
@@ -90,11 +90,11 @@ internal static class ConditionTransferRules
                 }
                 else
                 {
-                    errors.Add($"item \"{prefab.Identifier}\" has invalid conditiontransfer \"{enabledRaw}\" (expected true/false); ignored.");
+                    errors.Add($"item \"{prefab.Identifier}\" has invalid deep_conditiontransfer \"{enabledRaw}\" (expected true/false); ignored.");
                 }
             }
 
-            string? intervalRaw = GetAttribute(element, "conditiontransferinterval");
+            string? intervalRaw = GetAttribute(element, "deep_conditiontransferinterval");
             if (intervalRaw is not null)
             {
                 if (float.TryParse(intervalRaw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedInterval) &&
@@ -104,15 +104,15 @@ internal static class ConditionTransferRules
                 }
                 else
                 {
-                    errors.Add($"item \"{prefab.Identifier}\" has invalid conditiontransferinterval \"{intervalRaw}\" (expected positive number); ignored.");
+                    errors.Add($"item \"{prefab.Identifier}\" has invalid deep_conditiontransferinterval \"{intervalRaw}\" (expected positive number); ignored.");
                 }
             }
 
             foreach (XElement block in element.Elements())
             {
-                if (!string.Equals(block.Name.LocalName, "ConditionTransfer", StringComparison.OrdinalIgnoreCase)) { continue; }
+                if (!string.Equals(block.Name.LocalName, "DeepConditionTransfer", StringComparison.OrdinalIgnoreCase)) { continue; }
 
-                string? blockIntervalRaw = GetAttribute(block, "interval");
+                string? blockIntervalRaw = GetAttribute(block, "deep_interval");
                 if (blockIntervalRaw is not null)
                 {
                     if (float.TryParse(blockIntervalRaw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float bi) &&
@@ -122,17 +122,17 @@ internal static class ConditionTransferRules
                     }
                     else
                     {
-                        errors.Add($"item \"{prefab.Identifier}\" <ConditionTransfer> has invalid interval \"{blockIntervalRaw}\"; ignored.");
+                        errors.Add($"item \"{prefab.Identifier}\" <DeepConditionTransfer> has invalid deep_interval \"{blockIntervalRaw}\"; ignored.");
                     }
                 }
 
                 bool blockContainerOnly = false;
-                string? containerOnlyRaw = GetAttribute(block, "containeronly");
+                string? containerOnlyRaw = GetAttribute(block, "deep_containeronly");
                 if (containerOnlyRaw is not null)
                 {
                     if (!TryParseBool(containerOnlyRaw, out blockContainerOnly))
                     {
-                        errors.Add($"item \"{prefab.Identifier}\" <ConditionTransfer> has invalid containeronly \"{containerOnlyRaw}\"; ignored.");
+                        errors.Add($"item \"{prefab.Identifier}\" <DeepConditionTransfer> has invalid deep_containeronly \"{containerOnlyRaw}\"; ignored.");
                         continue;
                     }
                     if (blockContainerOnly)
@@ -146,27 +146,27 @@ internal static class ConditionTransferRules
 
                 foreach (XElement child in block.Elements())
                 {
-                    if (!string.Equals(child.Name.LocalName, "Transfer", StringComparison.OrdinalIgnoreCase))
+                    if (!string.Equals(child.Name.LocalName, "DeepTransfer", StringComparison.OrdinalIgnoreCase))
                     {
-                        errors.Add($"item \"{prefab.Identifier}\" <ConditionTransfer> has unknown child <{child.Name.LocalName}>; ignored.");
+                        errors.Add($"item \"{prefab.Identifier}\" <DeepConditionTransfer> has unknown child <{child.Name.LocalName}>; ignored.");
                         continue;
                     }
 
-                    string? targetRaw = GetAttribute(child, "target")?.Trim();
+                    string? targetRaw = GetAttribute(child, "deep_target")?.Trim();
                     if (string.IsNullOrEmpty(targetRaw))
                     {
-                        errors.Add($"item \"{prefab.Identifier}\" <Transfer> is missing required target attribute; ignored.");
+                        errors.Add($"item \"{prefab.Identifier}\" <DeepTransfer> is missing required deep_target attribute; ignored.");
                         continue;
                     }
 
                     // If source is omitted, the declaring item itself is the source (ideal for repair kits).
-                    string? sourceRaw = GetAttribute(child, "source")?.Trim();
+                    string? sourceRaw = GetAttribute(child, "deep_source")?.Trim();
                     Identifier sourceRef = string.IsNullOrEmpty(sourceRaw) ? prefab.Identifier : new Identifier(sourceRaw);
                     Identifier targetRef = new(targetRaw);
 
-                    if (!TryParseRequiredPositiveFloat(child, "gain", prefab.Identifier, errors, out float gain) ||
-                        !TryParseNonNegativeFloat(child, "drain", 0f, prefab.Identifier, errors, out float drain) ||
-                        !TryParsePositiveFloat(child, "full", DefaultFullCondition, prefab.Identifier, errors, out float full))
+                    if (!TryParseRequiredPositiveFloat(child, "deep_gain", prefab.Identifier, errors, out float gain) ||
+                        !TryParseNonNegativeFloat(child, "deep_drain", 0f, prefab.Identifier, errors, out float drain) ||
+                        !TryParsePositiveFloat(child, "deep_full", DefaultFullCondition, prefab.Identifier, errors, out float full))
                     {
                         continue;
                     }
@@ -293,7 +293,7 @@ internal static class ConditionTransferRules
             value = parsed;
             return true;
         }
-        errors.Add($"item \"{prefabId}\" <Transfer> has invalid or missing {attrName} \"{raw ?? ""}\" (expected positive number); ignored.");
+        errors.Add($"item \"{prefabId}\" <DeepTransfer> has invalid or missing {attrName} \"{raw ?? ""}\" (expected positive number); ignored.");
         value = 0f;
         return false;
     }
@@ -313,7 +313,7 @@ internal static class ConditionTransferRules
             value = parsed;
             return true;
         }
-        errors.Add($"item \"{prefabId}\" <Transfer> has invalid {attrName} \"{raw}\" (expected positive number); ignored.");
+        errors.Add($"item \"{prefabId}\" <DeepTransfer> has invalid {attrName} \"{raw}\" (expected positive number); ignored.");
         value = defaultValue;
         return false;
     }
@@ -333,7 +333,7 @@ internal static class ConditionTransferRules
             value = parsed;
             return true;
         }
-        errors.Add($"item \"{prefabId}\" <Transfer> has invalid {attrName} \"{raw}\" (expected non-negative number); ignored.");
+        errors.Add($"item \"{prefabId}\" <DeepTransfer> has invalid {attrName} \"{raw}\" (expected non-negative number); ignored.");
         value = defaultValue;
         return false;
     }

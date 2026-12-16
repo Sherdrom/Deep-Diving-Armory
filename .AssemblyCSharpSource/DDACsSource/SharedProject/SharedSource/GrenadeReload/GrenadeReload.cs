@@ -16,9 +16,9 @@ namespace GrenadeReload;
 ///   - 采用高速爆发曲线（EaseOutQuart / EaseOutBack / 机械撞击脉冲）驱动 <c>revolver</c> 与 <c>breakaction</c> 程序化动作，
 ///     节奏干脆有力、装完 100% 精准归位；
 ///   - 追踪真实已发射空壳计数（<c>_spentShells</c>），开仓时仅按实射数量抛壳/冒烟/播壳落音；
-///   - 支持多发转轮中途按左键战术打断（<c>interruptible="true"</c>），立即取消剩余队列并关仓反击。
+///   - 支持多发转轮中途按左键战术打断（<c>deep_interruptible="true"</c>），立即取消剩余队列并关仓反击。
 /// </summary>
-internal sealed class GrenadeReload : ItemComponent
+internal sealed class DeepGrenadeReload : ItemComponent
 {
     private enum ReloadPhase : byte
     {
@@ -28,7 +28,7 @@ internal sealed class GrenadeReload : ItemComponent
         Closing = 3,
     }
 
-    private static readonly HashSet<GrenadeReload> ActiveInstances = new();
+    private static readonly HashSet<DeepGrenadeReload> ActiveInstances = new();
 
     private GrenadeReloadRule? _rule;
     private ItemContainer? _container;
@@ -65,7 +65,7 @@ internal sealed class GrenadeReload : ItemComponent
 
     internal bool IsReloading => _phase != ReloadPhase.Idle;
 
-    public GrenadeReload(Item item, ContentXElement element) : base(item, element)
+    public DeepGrenadeReload(Item item, ContentXElement element) : base(item, element)
     {
         IsActive = false;
         AutoActivateOnUse = false;
@@ -413,7 +413,7 @@ internal sealed class GrenadeReload : ItemComponent
     internal static void ClearRound()
     {
         if (ActiveInstances.Count == 0) { return; }
-        GrenadeReload[] snapshot = ActiveInstances.ToArray();
+        DeepGrenadeReload[] snapshot = ActiveInstances.ToArray();
         ActiveInstances.Clear();
         for (int i = 0; i < snapshot.Length; i++)
         {
@@ -610,7 +610,7 @@ internal sealed class GrenadeReload : ItemComponent
         if (style == GrenadeReloadStyle.Revolver)
         {
             // 拍1（0.00..0.18）：急速抬枪甩开转轮（带过冲）
-            // 拍2（0.28..0.48）：手腕有力一抖甩出空弹壳（与 ejectdelay 同步）
+            // 拍2（0.28..0.48）：手腕有力一抖甩出空弹壳（与 deep_ejectdelay 同步）
             // 拍3（0.62..0.80）：利落压回胸前装弹托举位并稳住
             float snapOpen = EaseOutBack(Seg(t, 0.00f, 0.18f), 1.8f);
             float dumpJerk = ImpactPulse(t, 0.28f, 0.22f);

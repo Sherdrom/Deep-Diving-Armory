@@ -1,7 +1,7 @@
 namespace ResistanceLimit;
 
 /// <summary>
-/// NPCs that define <c>&lt;ResistanceLimit&gt;</c> in the NPC set XML ignore part of their target's
+/// NPCs that define <c>&lt;DeepResistanceLimit&gt;</c> in the NPC set XML ignore part of their target's
 /// resistance (ported from Lua/Scripts/PeachTechnology/ResistanceLimit.lua; the threat list is now
 /// configured per NPC instead of hardcoded).
 ///
@@ -32,7 +32,7 @@ internal static class ResistanceLimitPatch
         InstallAttackTracker(harmony);
         InstallResistanceCap(harmony);
         ResistanceLimitRules.Warm();
-        DebugConsole.NewMessage(LogPrefix + "resistance limits are driven by <ResistanceLimit> in NPC XML.");
+        DebugConsole.NewMessage(LogPrefix + "resistance limits are driven by <DeepResistanceLimit> in NPC XML.");
     }
 
     /// <summary>Called from Plugin.ClearRound so stale ids cannot leak into the next round.</summary>

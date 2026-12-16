@@ -1,5 +1,5 @@
 -- Moved to C#: SharedProject/SharedSource/GrenadeReload/ (GrenadeReload + GrenadeReloadRules + Patch).
--- Driven by the item XML <GrenadeReload> element.
+-- Driven by the item XML <DeepGrenadeReload> element.
 -- Kept as a fallback reference; do not execute twice.
 do return end
 

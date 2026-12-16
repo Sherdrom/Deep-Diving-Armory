@@ -2,9 +2,9 @@
 <npcsets>
     <npcset identifier="deep_pirate_elite">
         <npc identifier="deep_pirate_soldier_elite" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
-        	<ResistanceLimit>
-        		<targetaffliction target="gunshotwound" limitmax="0.8" />
-        	</ResistanceLimit>
+        	<DeepResistanceLimit>
+        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        	</DeepResistanceLimit>
             <!--4穿武器-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -18,16 +18,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_AK47">
-                    <Item identifier="deep_762x39_virtual_30_ak103" loadoutammo="762x39round_lead" />
+                    <Item identifier="deep_762x39_virtual_30_ak103" deep_loadoutammo="762x39round_lead" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x39_virtual_30_ak103" amount="3" loadoutammo="762x39round_lead" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_762x39_virtual_30_ak103" amount="3" deep_loadoutammo="762x39round_lead" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -59,16 +59,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_AK81">
-                    <Item identifier="deep_762x39_virtual_30_ak103" loadoutammo="762x39round_lead" />
+                    <Item identifier="deep_762x39_virtual_30_ak103" deep_loadoutammo="762x39round_lead" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x39_virtual_30_ak103" amount="3" loadoutammo="762x39round_lead" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_762x39_virtual_30_ak103" amount="3" deep_loadoutammo="762x39round_lead" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -100,16 +100,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_AK74">
-                    <Item identifier="deep_545x39_virtual_30_6l23" loadoutammo="545x39round" />
+                    <Item identifier="deep_545x39_virtual_30_6l23" deep_loadoutammo="545x39round" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_545x39_virtual_30_6l23" amount="3" loadoutammo="545x39round" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_545x39_virtual_30_6l23" amount="3" deep_loadoutammo="545x39round" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -141,16 +141,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_m1_garand">
-                    <Item identifier="deep_762x63_virtual_8_m1" loadoutammo="762x63round_lead" />
+                    <Item identifier="deep_762x63_virtual_8_m1" deep_loadoutammo="762x63round_lead" />
                 </Item>
                 <Item identifier="deep_usp">
-                    <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
+                    <Item identifier="deep_9x19_virtual_15_usp" deep_loadoutammo="9x19round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x63_virtual_8_m1" amount="3" loadoutammo="762x63round_lead" />
-                <Item identifier="deep_9x19_virtual_15_usp" amount="2" loadoutammo="9x19round_lead" />
+                <Item identifier="deep_762x63_virtual_8_m1" amount="3" deep_loadoutammo="762x63round_lead" />
+                <Item identifier="deep_9x19_virtual_15_usp" amount="2" deep_loadoutammo="9x19round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -182,16 +182,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_M1903">
-                    <Item identifier="deep_762x63_virtual_5_m1903" loadoutammo="762x63round_lead" />
+                    <Item identifier="deep_762x63_virtual_5_m1903" deep_loadoutammo="762x63round_lead" />
                 </Item>
                 <Item identifier="deep_usp">
-                    <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
+                    <Item identifier="deep_9x19_virtual_15_usp" deep_loadoutammo="9x19round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x63_virtual_5_m1903" amount="3" loadoutammo="762x63round_lead" />
-                <Item identifier="deep_9x19_virtual_15_usp" amount="2" loadoutammo="9x19round_lead" />
+                <Item identifier="deep_762x63_virtual_5_m1903" amount="3" deep_loadoutammo="762x63round_lead" />
+                <Item identifier="deep_9x19_virtual_15_usp" amount="2" deep_loadoutammo="9x19round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -214,9 +214,9 @@
         </npc>
 
         <npc identifier="deep_pirate_scout_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="5" findweaponsrange="2000">
-        	<ResistanceLimit>
-        		<targetaffliction target="gunshotwound" limitmax="0.8" />
-        	</ResistanceLimit>
+        	<DeepResistanceLimit>
+        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        	</DeepResistanceLimit>
             <!--1穿武器-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -233,13 +233,13 @@
                     <Item identifier="deep_12shell_lead" amount="2" />
                 </Item>
                 <Item identifier="deep_usp">
-                    <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
+                    <Item identifier="deep_9x19_virtual_15_usp" deep_loadoutammo="9x19round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
                 <Item identifier="deep_12shell_lead" amount="8" />
-                <Item identifier="deep_9x19_virtual_15_usp" amount="2" loadoutammo="9x19round_lead" />
+                <Item identifier="deep_9x19_virtual_15_usp" amount="2" deep_loadoutammo="9x19round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -274,13 +274,13 @@
                     <Item identifier="deep_12shell_lead" amount="7" />
                 </Item>
                 <Item identifier="deep_usp">
-                    <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
+                    <Item identifier="deep_9x19_virtual_15_usp" deep_loadoutammo="9x19round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
                 <Item identifier="deep_12shell_lead" amount="8" />
-                <Item identifier="deep_9x19_virtual_15_usp" amount="2" loadoutammo="9x19round_lead" />
+                <Item identifier="deep_9x19_virtual_15_usp" amount="2" deep_loadoutammo="9x19round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -312,12 +312,12 @@
 
                 <!--武器-->
                 <Item identifier="deep_mac10">
-                    <Item identifier="deep_45acp_virtual_30_mac" amount="1" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_30_mac" amount="1" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_45acp_virtual_30_mac" amount="3" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_45acp_virtual_30_mac" amount="3" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -349,16 +349,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_thompson">
-                    <Item identifier="deep_45acp_virtual_30_tom30" amount="1" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_30_tom30" amount="1" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <Item identifier="deep_usp">
-                    <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
+                    <Item identifier="deep_9x19_virtual_15_usp" deep_loadoutammo="9x19round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_45acp_virtual_30_tom30" amount="2" loadoutammo="45acpround_lead" />
-                <Item identifier="deep_9x19_virtual_15_usp" amount="2" loadoutammo="9x19round_lead" />
+                <Item identifier="deep_45acp_virtual_30_tom30" amount="2" deep_loadoutammo="45acpround_lead" />
+                <Item identifier="deep_9x19_virtual_15_usp" amount="2" deep_loadoutammo="9x19round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -381,9 +381,9 @@
         </npc>
 
         <npc identifier="deep_pirate_heavy_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="5" findweaponsrange="1000">
-        	<ResistanceLimit>
-        		<targetaffliction target="gunshotwound" limitmax="0.8" />
-        	</ResistanceLimit>
+        	<DeepResistanceLimit>
+        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        	</DeepResistanceLimit>
             <!--3穿武器-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -398,16 +398,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_AK81">
-                    <Item identifier="deep_762x39_virtual_30_ak103" amount="1" loadoutammo="762x39round_lead" />
+                    <Item identifier="deep_762x39_virtual_30_ak103" amount="1" deep_loadoutammo="762x39round_lead" />
                 </Item>
                 <Item identifier="deep_usp">
-                    <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
+                    <Item identifier="deep_9x19_virtual_15_usp" deep_loadoutammo="9x19round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x39_virtual_30_ak103" amount="3" loadoutammo="762x39round_lead" />
-                <Item identifier="deep_9x19_virtual_15_usp" amount="2" loadoutammo="9x19round_lead" />
+                <Item identifier="deep_762x39_virtual_30_ak103" amount="3" deep_loadoutammo="762x39round_lead" />
+                <Item identifier="deep_9x19_virtual_15_usp" amount="2" deep_loadoutammo="9x19round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -440,16 +440,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_AK74">
-                    <Item identifier="deep_545x39_virtual_30_6l23" amount="1" loadoutammo="545x39round" />
+                    <Item identifier="deep_545x39_virtual_30_6l23" amount="1" deep_loadoutammo="545x39round" />
                 </Item>
                 <Item identifier="deep_usp">
-                    <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
+                    <Item identifier="deep_9x19_virtual_15_usp" deep_loadoutammo="9x19round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_545x39_virtual_30_6l23" amount="3" loadoutammo="545x39round" />
-                <Item identifier="deep_9x19_virtual_15_usp" amount="2" loadoutammo="9x19round_lead" />
+                <Item identifier="deep_545x39_virtual_30_6l23" amount="3" deep_loadoutammo="545x39round" />
+                <Item identifier="deep_9x19_virtual_15_usp" amount="2" deep_loadoutammo="9x19round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -482,16 +482,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_sks">
-                    <Item identifier="deep_762x39_virtual_10_sks" amount="1" loadoutammo="762x39round_lead" />
+                    <Item identifier="deep_762x39_virtual_10_sks" amount="1" deep_loadoutammo="762x39round_lead" />
                 </Item>
                 <Item identifier="deep_usp">
-                    <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
+                    <Item identifier="deep_9x19_virtual_15_usp" deep_loadoutammo="9x19round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x39_virtual_10_sks" amount="4" loadoutammo="762x39round_lead" />
-                <Item identifier="deep_9x19_virtual_15_usp" amount="2" loadoutammo="9x19round_lead" />
+                <Item identifier="deep_762x39_virtual_10_sks" amount="4" deep_loadoutammo="762x39round_lead" />
+                <Item identifier="deep_9x19_virtual_15_usp" amount="2" deep_loadoutammo="9x19round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -524,16 +524,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_gew43">
-                    <Item identifier="deep_792x57_virtual_10_gew43" amount="1" loadoutammo="792x57round_lead" />
+                    <Item identifier="deep_792x57_virtual_10_gew43" amount="1" deep_loadoutammo="792x57round_lead" />
                 </Item>
                 <Item identifier="deep_usp">
-                    <Item identifier="deep_9x19_virtual_15_usp" loadoutammo="9x19round_lead" />
+                    <Item identifier="deep_9x19_virtual_15_usp" deep_loadoutammo="9x19round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_792x57_virtual_10_gew43" amount="4" loadoutammo="792x57round_lead" />
-                <Item identifier="deep_9x19_virtual_15_usp" amount="2" loadoutammo="9x19round_lead" />
+                <Item identifier="deep_792x57_virtual_10_gew43" amount="4" deep_loadoutammo="792x57round_lead" />
+                <Item identifier="deep_9x19_virtual_15_usp" amount="2" deep_loadoutammo="9x19round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -556,9 +556,9 @@
         </npc>
 
         <npc identifier="deep_pirate_leader_normal_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="5" findweaponsrange="2000">
-        	<ResistanceLimit>
-        		<targetaffliction target="gunshotwound" limitmax="0.8" />
-        	</ResistanceLimit>
+        	<DeepResistanceLimit>
+        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        	</DeepResistanceLimit>
             <!--4,5穿武器，4陶瓷甲-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -574,16 +574,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_m4">
-                    <Item identifier="deep_556x45_virtual_30_stanag" loadoutammo="556x45round" />
+                    <Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_556x45_virtual_30_stanag" amount="3" loadoutammo="556x45round" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_556x45_virtual_30_stanag" amount="3" deep_loadoutammo="556x45round" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -618,16 +618,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_sg556">
-                    <Item identifier="deep_556x45_virtual_30_stanag" loadoutammo="556x45round" />
+                    <Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_556x45_virtual_30_stanag" amount="3" loadoutammo="556x45round" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_556x45_virtual_30_stanag" amount="3" deep_loadoutammo="556x45round" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -662,16 +662,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_Lee">
-                    <Item identifier="deep_303_virtual_10_lee" loadoutammo="303round_lead" />
+                    <Item identifier="deep_303_virtual_10_lee" deep_loadoutammo="303round_lead" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_303_virtual_10_lee" amount="3" loadoutammo="303round_lead" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_303_virtual_10_lee" amount="3" deep_loadoutammo="303round_lead" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -707,16 +707,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_M14">
-                    <Item identifier="deep_762x51_virtual_20_m14" loadoutammo="762x51round_lead" />
+                    <Item identifier="deep_762x51_virtual_20_m14" deep_loadoutammo="762x51round_lead" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x51_virtual_20_m14" amount="3" loadoutammo="762x51round_lead" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_762x51_virtual_20_m14" amount="3" deep_loadoutammo="762x51round_lead" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -751,16 +751,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_rpk">
-                    <Item identifier="deep_762x39_virtual_75_molot" loadoutammo="762x39round_lead" />
+                    <Item identifier="deep_762x39_virtual_75_molot" deep_loadoutammo="762x39round_lead" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x39_virtual_75_molot" amount="1" loadoutammo="762x39round_lead" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_762x39_virtual_75_molot" amount="1" deep_loadoutammo="762x39round_lead" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -783,9 +783,9 @@
         </npc>
 
         <npc identifier="deep_pirate_leader_hard_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
-        	<ResistanceLimit>
-        		<targetaffliction target="gunshotwound" limitmax="0.8" />
-        	</ResistanceLimit>
+        	<DeepResistanceLimit>
+        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        	</DeepResistanceLimit>
             <!--5,6穿武器，5板-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -802,16 +802,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_AK47_gold">
-                    <Item identifier="deep_762x39_virtual_30_ak103" loadoutammo="762x39round_lead" />
+                    <Item identifier="deep_762x39_virtual_30_ak103" deep_loadoutammo="762x39round_lead" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x39_virtual_30_ak103" amount="4" loadoutammo="762x39round_lead" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_762x39_virtual_30_ak103" amount="4" deep_loadoutammo="762x39round_lead" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -846,16 +846,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_dp28" equip="true">
-                    <Item identifier="deep_762x54r_virtual_47_dp" loadoutammo="762x54rround_lead" />
+                    <Item identifier="deep_762x54r_virtual_47_dp" deep_loadoutammo="762x54rround_lead" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x54r_virtual_47_dp" amount="1" loadoutammo="762x54rround_lead" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_762x54r_virtual_47_dp" amount="1" deep_loadoutammo="762x54rround_lead" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -891,16 +891,16 @@
 
                 <!--武器-->
                 <Item identifier="deep_g3a3">
-                    <Item identifier="deep_762x51_virtual_20_kac" loadoutammo="762x51round_lead" />
+                    <Item identifier="deep_762x51_virtual_20_kac" deep_loadoutammo="762x51round_lead" />
                 </Item>
                 <Item identifier="deep_M1911">
-                    <Item identifier="deep_45acp_virtual_7_m1911" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_762x51_virtual_20_kac" amount="4" loadoutammo="762x51round_lead" />
-                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_762x51_virtual_20_kac" amount="4" deep_loadoutammo="762x51round_lead" />
+                <Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -926,9 +926,9 @@
 
 
         <npc identifier="deep_pirate_hunter_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
-        	<ResistanceLimit>
-        		<targetaffliction target="gunshotwound" limitmax="0.8" />
-        	</ResistanceLimit>
+        	<DeepResistanceLimit>
+        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        	</DeepResistanceLimit>
             <!--5,6穿武器，5板-->
             <ItemSet commonness="100">
                 <!--装备1-->
@@ -945,12 +945,12 @@
 
                 <!--武器-->
                 <Item identifier="deep_9a91">
-                    <Item identifier="deep_9x39_virtual_20_9a91" loadoutammo="9x39round_lead" />
+                    <Item identifier="deep_9x39_virtual_20_9a91" deep_loadoutammo="9x39round_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_9x39_virtual_20_9a91" amount="4" loadoutammo="9x39round_lead" />
+                <Item identifier="deep_9x39_virtual_20_9a91" amount="4" deep_loadoutammo="9x39round_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->
@@ -985,12 +985,12 @@
 
                 <!--武器-->
                 <Item identifier="deep_mac10" equip="true">
-                    <Item identifier="deep_45acp_virtual_30_mac" loadoutammo="45acpround_lead" />
+                    <Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_lead" />
                 </Item>
                 <!--武器-->
 
                 <!--弹药-->
-                <Item identifier="deep_45acp_virtual_30_mac" amount="6" loadoutammo="45acpround_lead" />
+                <Item identifier="deep_45acp_virtual_30_mac" amount="6" deep_loadoutammo="45acpround_lead" />
                 <!--弹药-->
 
                 <!--医疗品-->

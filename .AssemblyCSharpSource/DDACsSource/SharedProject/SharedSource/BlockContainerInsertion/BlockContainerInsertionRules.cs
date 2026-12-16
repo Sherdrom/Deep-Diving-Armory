@@ -5,7 +5,7 @@ namespace BlockContainerInsertion;
 /// <summary>
 /// Containers an item must never enter, declared on the item itself:
 /// <code>
-/// &lt;Item identifier="deep_hk416" ... blockedcontainers="iostorageterminalfixed, iostorage_terminal_fixed"&gt;
+/// &lt;Item identifier="deep_hk416" ... deep_blockedcontainers="iostorageterminalfixed, iostorage_terminal_fixed"&gt;
 /// </code>
 /// Ported from Lua/Scripts/PeachTechnology/BlockContainerInsertion.lua, which kept the same rule in Lua
 /// tables (tag <c>deep_gunsmith_weapon</c> plus two container identifier aliases). The attribute moves the
@@ -14,7 +14,7 @@ namespace BlockContainerInsertion;
 internal static class BlockContainerInsertionRules
 {
     private const string LogPrefix = "[BlockContainerInsertion] ";
-    private const string BlockedContainersAttribute = "blockedcontainers";
+    private const string BlockedContainersAttribute = "deep_blockedcontainers";
 
     private static Dictionary<uint, Identifier[]> _rules = new();
     private static string _lastSignature = string.Empty;

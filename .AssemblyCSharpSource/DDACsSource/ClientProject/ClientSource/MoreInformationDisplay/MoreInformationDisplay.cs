@@ -233,7 +233,7 @@ namespace MoreInformationDisplay
         }
 
         // 弹匣判定：物品本体带容器类组件（原版弹匣为 ItemContainer，本模组虚拟弹匣为 VirtualizedMagazine），
-        // "*Magazine" 结尾匹配自定义弹匣组件；ManualMagazineLoading 以 Loading 结尾不会误判
+        // "*Magazine" 结尾匹配自定义弹匣组件；DeepManualMagazineLoading 以 Loading 结尾不会误判
         private static bool IsMagazinePrefab(ItemPrefab prefab)
         {
             var cfg = prefab.ConfigElement;
@@ -534,7 +534,7 @@ namespace MoreInformationDisplay
                 var ranged = item.GetComponent<RangedWeapon>();
                 if (ranged != null)
                 {
-                    // 芯片穿甲调整：与伤害结算同源（枪自身物品栏内带 adjustpenetration 的物品，
+                    // 芯片穿甲调整：与伤害结算同源（枪自身物品栏内带 deep_adjustpenetration 的物品，
                     // 伤害侧由 ChipBodyshotPenetrationPatch 注入并夹到 0..1），显示侧同样夹紧。
                     float chipBonus = GetChipPenetrationBonus(item);
                     float basePenetration = Math.Clamp(ranged.Penetration, 0f, 1f);
@@ -728,7 +728,7 @@ namespace MoreInformationDisplay
         }
 
         // 芯片穿甲调整：判定与实际伤害一致——只对 gunsmith 枪械生效、物品位于枪自身物品栏内时生效；
-        // 数值来自物品 XML 的 adjustpenetration 属性（ChipBodyshotPenetrationRules），多件取最大值，
+        // 数值来自物品 XML 的 deep_adjustpenetration 属性（ChipBodyshotPenetrationRules），多件取最大值，
         // 拔出立即失效。伤害侧逐击注入不落盘，显示侧逐次悬停现查，双端无需额外同步。
         private static float GetChipPenetrationBonus(Item gun)
         {

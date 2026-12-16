@@ -1114,7 +1114,7 @@ add({
     },
 })
 
--- 距离衰减已改由子弹物品的 <DamageFallOffAll> 元素声明（DamageFallOff C# 模块），
+-- 距离衰减已改由子弹物品的 <DeepDamageFallOffAll> 元素声明（DamageFallOff C# 模块），
 -- 这里不再给弹匣/弹药写入 deep_damage_fall_off_* 标记。
 
 -- 9x39 30发弹匣：轻型扩容惩罚（同一物品只能注册一次）

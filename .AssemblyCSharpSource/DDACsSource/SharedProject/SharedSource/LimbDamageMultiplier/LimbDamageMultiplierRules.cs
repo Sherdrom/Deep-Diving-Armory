@@ -6,13 +6,13 @@ namespace LimbDamageMultiplier;
 /// <summary>
 /// Limb damage multipliers declared on item elements:
 /// <code>
-/// &lt;LimbDamageMultiplier&gt;
-///   &lt;LimbDamage targetlimbs="LeftThigh,RightThigh" targetafflictions="gunshotwound" Multiplier="1.5" /&gt;
-/// &lt;/LimbDamageMultiplier&gt;
+/// &lt;DeepLimbDamageMultiplier&gt;
+///   &lt;DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" /&gt;
+/// &lt;/DeepLimbDamageMultiplier&gt;
 /// </code>
 /// A gun whose item element declares the block scales the listed afflictions on the listed limbs by
-/// <c>Multiplier</c> (below 1 reduces damage). <c>targetlimbs</c> and <c>Multiplier</c> are required;
-/// <c>targetafflictions</c> defaults to <c>gunshotwound</c>, which keeps the pre-conversion behaviour
+/// <c>deep_multiplier</c> (below 1 reduces damage). <c>deep_targetlimbs</c> and <c>deep_multiplier</c> are required;
+/// <c>deep_targetafflictions</c> defaults to <c>gunshotwound</c>, which keeps the pre-conversion behaviour
 /// of the hardcoded SMG table. Overlapping rows take the highest multiplier instead of stacking.
 /// Items without the block are not touched, so the XML is the single source of truth; the old
 /// four-SMG table only survives as an emergency fallback when the prefab data cannot be read at all.
@@ -20,11 +20,11 @@ namespace LimbDamageMultiplier;
 internal static class LimbDamageMultiplierRules
 {
     private const string LogPrefix = "[LimbDamageMultiplier] ";
-    private const string BlockElement = "LimbDamageMultiplier";
-    private const string RowElement = "LimbDamage";
-    private const string LimbsAttribute = "targetlimbs";
-    private const string AfflictionsAttribute = "targetafflictions";
-    private const string MultiplierAttribute = "Multiplier";
+    private const string BlockElement = "DeepLimbDamageMultiplier";
+    private const string RowElement = "DeepLimbDamage";
+    private const string LimbsAttribute = "deep_targetlimbs";
+    private const string AfflictionsAttribute = "deep_targetafflictions";
+    private const string MultiplierAttribute = "deep_multiplier";
     private const string DefaultAffliction = "gunshotwound";
 
     // Pre-conversion hardcoded profile: four SMGs, the six lower-body limbs, gunshot wounds. Only
@@ -71,7 +71,7 @@ internal static class LimbDamageMultiplierRules
             {
                 _legacyFallbackReported = true;
                 DebugConsole.ThrowError(LogPrefix +
-                    "item prefabs could not be read, so the LimbDamageMultiplier element is unusable. " +
+                    "item prefabs could not be read, so the DeepLimbDamageMultiplier element is unusable. " +
                     $"Falling back to the four hardcoded SMGs ({e.Message}).");
             }
             BuildLegacyFallback(profiles);
@@ -254,7 +254,7 @@ internal static class LimbDamageMultiplierRules
 
         DebugConsole.NewMessage(sorted.Count > 0
             ? $"{LogPrefix}{sorted.Count} XML rule(s): {LogSummary.Shorten(signature)}"
-            : $"{LogPrefix}no item defines a LimbDamageMultiplier element; limb damage multipliers are inactive.");
+            : $"{LogPrefix}no item defines a DeepLimbDamageMultiplier element; limb damage multipliers are inactive.");
     }
 
     private static void BuildLegacyFallback(Dictionary<uint, Profile> profiles)
@@ -360,7 +360,7 @@ internal static class LimbDamageMultiplierRules
         }
     }
 
-    /// <summary>One parsed <c>&lt;LimbDamage&gt;</c> row.</summary>
+    /// <summary>One parsed <c>&lt;DeepLimbDamage&gt;</c> row.</summary>
     internal sealed class Entry
     {
         internal Entry(float multiplier, LimbType[] limbs, string[] afflictions)

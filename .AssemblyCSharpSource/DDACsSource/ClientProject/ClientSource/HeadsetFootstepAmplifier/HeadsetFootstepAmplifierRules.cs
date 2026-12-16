@@ -21,11 +21,11 @@ internal static class HeadsetFootstepAmplifierRules
 {
     private const string LogPrefix = "[HeadsetFootstepAmplifier] ";
 
-    private const string AttrVolumeMult = "footstepvolumemult";
-    private const string AttrRangeMult = "footsteprangemult";
-    private const string AttrSelfVolumeMult = "selffootstepvolumemult";
-    private const string AttrDoorPenetration = "footstepdoorpenetration";
-    private const string AttrPriority = "footsteppriority";
+    private const string AttrVolumeMult = "deep_footstepvolumemult";
+    private const string AttrRangeMult = "deep_footsteprangemult";
+    private const string AttrSelfVolumeMult = "deep_selffootstepvolumemult";
+    private const string AttrDoorPenetration = "deep_footstepdoorpenetration";
+    private const string AttrPriority = "deep_footsteppriority";
 
     private static readonly Dictionary<uint, FootstepAmpRule> ByPrefabId = new();
     private static string? _lastLogSignature;

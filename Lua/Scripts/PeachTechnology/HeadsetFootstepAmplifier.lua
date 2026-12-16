@@ -1,5 +1,5 @@
 -- 已完整迁移为 C# 原生客户端插件（ClientProject/ClientSource/HeadsetFootstepAmplifier/）：
---   - 由物品 XML 属性 footstepvolumemult / footsteprangemult / selffootstepvolumemult / footstepdoorpenetration / footsteppriority 驱动；
+--   - 由物品 XML 属性 deep_footstepvolumemult / deep_footsteprangemult / deep_selffootstepvolumemult / deep_footstepdoorpenetration / deep_footsteppriority 驱动；
 --   - 事件驱动装备缓存（零 0.5s 轮询）+ Harmony Prefix/Finalizer 严格栈作用域 + ShouldMuffleSound 短路。
 -- 此文件保留作历史参考，不再执行。
 do return end

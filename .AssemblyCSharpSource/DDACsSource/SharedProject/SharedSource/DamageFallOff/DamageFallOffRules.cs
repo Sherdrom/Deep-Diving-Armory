@@ -41,8 +41,8 @@ internal readonly struct DamageFallOffRule
 /// Damage falloff declared on the ammo item element:
 /// <code>
 /// &lt;Item identifier="deep_12shell_lead" ...&gt;
-///   &lt;DamageFallOffAll falloffStartDistance="600" falloffEndDistance="1200" minDamageMultiplier="0.05"
-///                      inwatermultiplier="0.5" leviathanmultiplier="0.1" /&gt;
+///   &lt;DeepDamageFallOffAll deep_falloffstartdistance="600" deep_falloffenddistance="1200" deep_mindamagemultiplier="0.05"
+///                      deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" /&gt;
 /// &lt;/Item&gt;
 /// </code>
 /// Replaces the talent markers of Lua/Scripts/PeachTechnology/DamageFallOffAll.lua: which round
@@ -56,12 +56,12 @@ internal readonly struct DamageFallOffRule
 internal static class DamageFallOffRules
 {
     private const string LogPrefix = "[DamageFallOff] ";
-    private const string ElementName = "damagefalloffall";
-    private const string StartAttribute = "falloffStartDistance";
-    private const string EndAttribute = "falloffEndDistance";
-    private const string MinAttribute = "minDamageMultiplier";
-    private const string InWaterAttribute = "inwatermultiplier";
-    private const string LeviathanAttribute = "leviathanmultiplier";
+    private const string ElementName = "DeepDamageFallOffAll";
+    private const string StartAttribute = "deep_falloffstartdistance";
+    private const string EndAttribute = "deep_falloffenddistance";
+    private const string MinAttribute = "deep_mindamagemultiplier";
+    private const string InWaterAttribute = "deep_inwatermultiplier";
+    private const string LeviathanAttribute = "deep_leviathanmultiplier";
 
     private const float DefaultMinMultiplier = 0.05f;
 
@@ -159,7 +159,7 @@ internal static class DamageFallOffRules
 
         if (!hasStart && !hasWater && !hasLeviathan)
         {
-            reason = "no usable attribute (expected a falloffStartDistance/falloffEndDistance pair, " +
+            reason = "no usable attribute (expected a deep_falloffstartdistance/deep_falloffenddistance pair, " +
                 $"{InWaterAttribute} or {LeviathanAttribute})";
             return false;
         }

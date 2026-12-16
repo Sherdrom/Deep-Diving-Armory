@@ -7,29 +7,29 @@ namespace SpawnBlindBox;
 /// <code>
 /// &lt;ItemSet commonness="100"&gt;
 ///   &lt;Item identifier="idcard" equip="true" /&gt;
-///   &lt;BlindBox rolls="1"&gt;
-///     &lt;Prize weight="50"&gt;
+///   &lt;DeepBlindBox deep_rolls="1"&gt;
+///     &lt;DeepPrize deep_weight="50"&gt;
 ///       &lt;Item identifier="deep_m1" equip="true"&gt;
 ///         &lt;Item identifier="deep_plate_metal_6" /&gt;
 ///       &lt;/Item&gt;
-///     &lt;/Prize&gt;
-///     &lt;Prize weight="50" /&gt;
-///   &lt;/BlindBox&gt;
+///     &lt;/DeepPrize&gt;
+///     &lt;DeepPrize deep_weight="50" /&gt;
+///   &lt;/DeepBlindBox&gt;
 /// &lt;/ItemSet&gt;
 /// </code>
 /// Ported from Lua/Scripts/PeachTechnology/SpawnBlindBox.lua. The Lua version spawned the prizes when a
 /// supply crate broke; here the same pools are rolled while the NPC is created, and every prize is spawned
-/// by HumanPrefab.InitializeItem so the native item XML semantics (equip, nesting, loadoutammo) apply.
+/// by HumanPrefab.InitializeItem so the native item XML semantics (equip, nesting, deep_loadoutammo) apply.
 /// Nested &lt;Item&gt; elements replace the Lua "contains" table, multiple &lt;Item&gt; children replace "bundle",
-/// and an empty &lt;Prize&gt; is the Lua empty bundle (a roll that grants nothing).
+/// and an empty &lt;DeepPrize&gt; is the Lua empty bundle (a roll that grants nothing).
 /// </summary>
 internal static class BlindBoxRules
 {
     internal const string LogPrefix = "[SpawnBlindBox] ";
-    internal const string BlindBoxElement = "blindbox";
-    internal const string PrizeElement = "prize";
-    internal const string RollsAttribute = "rolls";
-    internal const string WeightAttribute = "weight";
+    internal const string BlindBoxElement = "DeepBlindBox";
+    internal const string PrizeElement = "DeepPrize";
+    internal const string RollsAttribute = "deep_rolls";
+    internal const string WeightAttribute = "deep_weight";
 
     private static ConditionalWeakTable<HumanPrefab, Sheet> _sheets = new();
     private static string _lastSignature = string.Empty;
@@ -40,7 +40,7 @@ internal static class BlindBoxRules
         internal readonly Dictionary<XElement, Pool> Pools = new();
     }
 
-    /// <summary>One blind box: <c>rolls</c> independent draws, each yielding one prize array.</summary>
+    /// <summary>One blind box: <c>deep_rolls</c> independent draws, each yielding one prize array.</summary>
     internal sealed class Pool
     {
         internal readonly int Rolls;

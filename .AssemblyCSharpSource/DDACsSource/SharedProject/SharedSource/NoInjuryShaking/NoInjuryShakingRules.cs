@@ -20,7 +20,7 @@ internal enum InjuryImmunity
 /// <summary>
 /// Afflictions opt out of the injury penalties with XML attributes on their own element:
 /// <code>
-/// &lt;Affliction identifier="deep_calm_buff" ... noarmshaking="true" nolegdeceleration="true"&gt;
+/// &lt;Affliction identifier="deep_calm_buff" ... deep_noarmshaking="true" deep_nolegdeceleration="true"&gt;
 /// </code>
 /// While the affliction is active (strength above zero) the character stops swaying when aiming and
 /// stops losing movement speed from damaged limbs. Replaces the hardcoded buff list of
@@ -33,8 +33,8 @@ internal enum InjuryImmunity
 internal static class NoInjuryShakingRules
 {
     private const string LogPrefix = "[NoInjuryShaking] ";
-    private const string ArmShakingAttribute = "noarmshaking";
-    private const string LegDecelerationAttribute = "nolegdeceleration";
+    private const string ArmShakingAttribute = "deep_noarmshaking";
+    private const string LegDecelerationAttribute = "deep_nolegdeceleration";
 
     /// <summary>
     /// Talent/equipment marker granted by AdjustEquipmentStatvalue.lua while a QBZ rifle is held.
@@ -104,7 +104,7 @@ internal static class NoInjuryShakingRules
         {
             _legacyFallbackReported = true;
             DebugConsole.ThrowError(LogPrefix +
-                "AfflictionPrefab.configElement not found, so noarmshaking/nolegdeceleration cannot be read. " +
+                "AfflictionPrefab.configElement not found, so deep_noarmshaking/deep_nolegdeceleration cannot be read. " +
                 "Falling back to the two afflictions the Lua hardcoded (both immunities).");
         }
 

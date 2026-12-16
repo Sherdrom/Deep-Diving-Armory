@@ -1,5 +1,5 @@
 -- 已完整迁移为 C# 原生 ItemComponent + IDrawableComponent 组件（SharedProject/SharedSource/SpinningBarrels/SpinningBarrels.cs）：
---   - 由物品 XML <SpinningBarrels ... /> 子元素驱动，零 Harmony 补丁、零 Item.ItemList 周期全扫、原版视锥剔除与深度直传。
+--   - 由物品 XML <DeepSpinningBarrels ... /> 子元素驱动，零 Harmony 补丁、零 Item.ItemList 周期全扫、原版视锥剔除与深度直传。
 -- 此文件保留作历史参考，不再执行。
 do return end
 

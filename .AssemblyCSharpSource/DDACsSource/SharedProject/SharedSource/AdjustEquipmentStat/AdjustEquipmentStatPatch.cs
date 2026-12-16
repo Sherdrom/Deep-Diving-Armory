@@ -4,7 +4,7 @@ using Barotrauma.Items.Components;
 namespace AdjustEquipmentStat;
 
 /// <summary>
-/// Applies the <c>&lt;EquipEffects&gt;</c> elements parsed by <see cref="AdjustEquipmentStatRules"/>,
+/// Applies the <c>&lt;DeepEquipEffects&gt;</c> elements parsed by <see cref="AdjustEquipmentStatRules"/>,
 /// along with full compatibility for the retired Lua <c>AdjustEquipmentStatvalue.lua</c>:
 ///   - every source (worn item, item inside a worn container, held weapon, weapon accessory) is
 ///     collected from equipment/hand slots (including DeepSlotExpanded custom slots) and
@@ -41,7 +41,7 @@ internal static class AdjustEquipmentStatPatch
     private const string SupporterPackageName = "Deep-Diving-Armory-Supporter-Pack";
 
     /// <summary>
-    /// <c>blockedbydeepenemy</c> only applies to the two deep enemy jobs. They are the only jobs
+    /// <c>deep_blockedbydeepenemy</c> only applies to the two deep enemy jobs. They are the only jobs
     /// whose talents grant <c>deep_enemy_affliction_resistance</c>, so the job check replaces the old
     /// affliction-strength read and stays correct even before the talent's first interval tick.
     /// </summary>
@@ -189,7 +189,7 @@ internal static class AdjustEquipmentStatPatch
             DebugConsole.ThrowError(LogPrefix + "CharacterHealth.AddLimbAffliction not found; legacy affliction compatibility is disabled.");
         }
 
-        DebugConsole.NewMessage(LogPrefix + "item <EquipEffects> elements, none-team compensation, and legacy afflictions are active.");
+        DebugConsole.NewMessage(LogPrefix + "item <DeepEquipEffects> elements, none-team compensation, and legacy afflictions are active.");
     }
 
 #if CLIENT
@@ -569,7 +569,7 @@ internal static class AdjustEquipmentStatPatch
 
                 if (rule.StatGroup is null || !BlockedGroups.Contains(rule.StatGroup))
                 {
-                    // Same statskey means the same original affliction: only the first active source
+                    // Same deep_statskey means the same original affliction: only the first active source
                     // contributes its stats, mirroring the Lua reference count.
                     if (rule.StatsKey is null || StatsKeys.Add(rule.StatsKey))
                     {

@@ -6,7 +6,7 @@ namespace NoFriendlyDamage;
 /// <summary>
 /// Friendly-fire multiplier declared by the item that carries it:
 /// <code>
-/// &lt;Item identifier="chip_friendly_fire" ... friendlydamagemultiplier="0"&gt;
+/// &lt;Item identifier="chip_friendly_fire" ... deep_friendlydamagemultiplier="0"&gt;
 /// </code>
 /// Replaces the hardcoded table of Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua (the
 /// <c>friendly_fire</c> talent marker plus three <c>deep_noff_reduce*</c> afflictions that no XML
@@ -15,7 +15,7 @@ namespace NoFriendlyDamage;
 internal static class NoFriendlyDamageRules
 {
     private const string LogPrefix = "[NoFriendlyDamage] ";
-    private const string MultiplierAttribute = "friendlydamagemultiplier";
+    private const string MultiplierAttribute = "deep_friendlydamagemultiplier";
 
     /// <summary>Enemy talent debuff that suppressed accessory effects in the Lua configuration.</summary>
     internal static readonly Identifier EnemyResistanceId = new("deep_enemy_affliction_resistance");

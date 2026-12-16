@@ -3,13 +3,13 @@ using System.Xml.Linq;
 namespace SpawnBlindBox;
 
 /// <summary>
-/// Rolls the &lt;BlindBox&gt; pools of the itemset an NPC spawns with (see <see cref="BlindBoxRules"/>).
+/// Rolls the &lt;DeepBlindBox&gt; pools of the itemset an NPC spawns with (see <see cref="BlindBoxRules"/>).
 /// Ported from Lua/Scripts/PeachTechnology/SpawnBlindBox.lua.
 ///
 /// HumanPrefab.GiveItems picks one weighted &lt;ItemSet&gt; and spawns every &lt;Item&gt; it contains, ignoring
 /// unknown elements. The prefix reproduces that pick and walks the itemset in document order: plain
-/// &lt;Item&gt; elements and the prizes of each &lt;BlindBox&gt; both go through HumanPrefab.InitializeItem, so
-/// equip slots, nested containers, network events and the loadoutammo fill stay native.
+/// &lt;Item&gt; elements and the prizes of each &lt;DeepBlindBox&gt; both go through HumanPrefab.InitializeItem, so
+/// equip slots, nested containers, network events and the deep_loadoutammo fill stay native.
 ///
 /// The prefab is only taken over when it declares a blind box; every other NPC keeps the vanilla path.
 /// Draws use the randSync the game passes in, so the client and the server roll the same prize.
@@ -31,7 +31,7 @@ internal static class BlindBoxPatch
 
         harmony.Patch(giveItems, prefix: new HarmonyMethod(typeof(BlindBoxPatch), nameof(GiveItemsPrefix)));
         DebugConsole.NewMessage(BlindBoxRules.LogPrefix +
-            "NPC itemsets roll their <BlindBox> pools on spawn; the supply crates are no longer needed.");
+            "NPC itemsets roll their <DeepBlindBox> pools on spawn; the supply crates are no longer needed.");
     }
 
     private static bool GiveItemsPrefix(HumanPrefab __instance, Character character, Submarine submarine,

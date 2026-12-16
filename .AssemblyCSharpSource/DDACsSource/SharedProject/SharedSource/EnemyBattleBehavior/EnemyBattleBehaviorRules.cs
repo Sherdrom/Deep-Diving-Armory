@@ -109,13 +109,13 @@ internal readonly struct FleeItemRule
 
 /// <summary>
 /// Parses XML attributes for <see cref="EnemyBattleBehaviorPatch"/>:
-///   - <c>&lt;Job&gt;</c>: <c>attackdistancelimit</c>, <c>attackdistancelimitbypassaffliction</c>,
-///     <c>canreport</c>, <c>forceoffensive</c>, <c>targetupdatetimemultiplier</c>,
-///     <c>spotenemiesinterval</c>, <c>nocrouch</c>, <c>visionfov</c>,
-///     <c>randomweaponswitch</c>, <c>weaponswitchinterval</c>.
-///   - <c>&lt;Affliction&gt;</c>: <c>aiorder</c>, <c>aiforceorder</c>, <c>aimlimb</c>,
-///     <c>executeplayers</c>.
-///   - <c>&lt;Item&gt;</c>: <c>aifleerange</c>, <c>aifleethreshold</c> (plus fallback for the
+///   - <c>&lt;Job&gt;</c>: <c>deep_attackdistancelimit</c>, <c>deep_attackdistancelimitbypassaffliction</c>,
+///     <c>deep_canreport</c>, <c>deep_forceoffensive</c>, <c>deep_targetupdatetimemultiplier</c>,
+///     <c>deep_spotenemiesinterval</c>, <c>deep_nocrouch</c>, <c>deep_visionfov</c>,
+///     <c>deep_randomweaponswitch</c>, <c>deep_weaponswitchinterval</c>.
+///   - <c>&lt;Affliction&gt;</c>: <c>deep_aiorder</c>, <c>deep_aiforceorder</c>, <c>deep_aimlimb</c>,
+///     <c>deep_executeplayers</c>.
+///   - <c>&lt;Item&gt;</c>: <c>deep_aifleerange</c>, <c>deep_aifleethreshold</c> (plus fallback for the
 ///     legacy <c>deep_ai_escape</c> tag).
 /// </summary>
 internal static class EnemyBattleBehaviorRules
@@ -186,33 +186,33 @@ internal static class EnemyBattleBehaviorRules
             if (element is null) { continue; }
 
             bool hasAnyAttr =
-                HasAttribute(element, "attackdistancelimit") ||
-                HasAttribute(element, "attackdistancelimitbypassaffliction") ||
-                HasAttribute(element, "canreport") ||
-                HasAttribute(element, "forceoffensive") ||
-                HasAttribute(element, "targetupdatetimemultiplier") ||
-                HasAttribute(element, "spotenemiesinterval") ||
-                HasAttribute(element, "nocrouch") ||
-                HasAttribute(element, "visionfov") ||
-                HasAttribute(element, "randomweaponswitch") ||
-                HasAttribute(element, "weaponswitchinterval");
+                HasAttribute(element, "deep_attackdistancelimit") ||
+                HasAttribute(element, "deep_attackdistancelimitbypassaffliction") ||
+                HasAttribute(element, "deep_canreport") ||
+                HasAttribute(element, "deep_forceoffensive") ||
+                HasAttribute(element, "deep_targetupdatetimemultiplier") ||
+                HasAttribute(element, "deep_spotenemiesinterval") ||
+                HasAttribute(element, "deep_nocrouch") ||
+                HasAttribute(element, "deep_visionfov") ||
+                HasAttribute(element, "deep_randomweaponswitch") ||
+                HasAttribute(element, "deep_weaponswitchinterval");
 
             if (!hasAnyAttr) { continue; }
 
-            if (!TryParseOptionalPositiveFloat(element, "attackdistancelimit", 0f, $"job \"{job.Identifier}\"", errors, out float distLimit) ||
-                !TryParseOptionalBool(element, "canreport", true, $"job \"{job.Identifier}\"", errors, out bool canReport) ||
-                !TryParseOptionalBool(element, "forceoffensive", false, $"job \"{job.Identifier}\"", errors, out bool forceOffensive) ||
-                !TryParseOptionalPositiveFloat(element, "targetupdatetimemultiplier", 0f, $"job \"{job.Identifier}\"", errors, out float targetMult) ||
-                !TryParseOptionalPositiveFloat(element, "spotenemiesinterval", 0f, $"job \"{job.Identifier}\"", errors, out float spotInterval) ||
-                !TryParseOptionalBool(element, "nocrouch", false, $"job \"{job.Identifier}\"", errors, out bool noCrouch) ||
-                !TryParseOptionalPositiveFloat(element, "visionfov", 0f, $"job \"{job.Identifier}\"", errors, out float visionFov) ||
-                !TryParseOptionalBool(element, "randomweaponswitch", true, $"job \"{job.Identifier}\"", errors, out bool randomSwitch) ||
-                !TryParseOptionalPositiveFloat(element, "weaponswitchinterval", DefaultWeaponSwitchInterval, $"job \"{job.Identifier}\"", errors, out float switchInterval))
+            if (!TryParseOptionalPositiveFloat(element, "deep_attackdistancelimit", 0f, $"job \"{job.Identifier}\"", errors, out float distLimit) ||
+                !TryParseOptionalBool(element, "deep_canreport", true, $"job \"{job.Identifier}\"", errors, out bool canReport) ||
+                !TryParseOptionalBool(element, "deep_forceoffensive", false, $"job \"{job.Identifier}\"", errors, out bool forceOffensive) ||
+                !TryParseOptionalPositiveFloat(element, "deep_targetupdatetimemultiplier", 0f, $"job \"{job.Identifier}\"", errors, out float targetMult) ||
+                !TryParseOptionalPositiveFloat(element, "deep_spotenemiesinterval", 0f, $"job \"{job.Identifier}\"", errors, out float spotInterval) ||
+                !TryParseOptionalBool(element, "deep_nocrouch", false, $"job \"{job.Identifier}\"", errors, out bool noCrouch) ||
+                !TryParseOptionalPositiveFloat(element, "deep_visionfov", 0f, $"job \"{job.Identifier}\"", errors, out float visionFov) ||
+                !TryParseOptionalBool(element, "deep_randomweaponswitch", true, $"job \"{job.Identifier}\"", errors, out bool randomSwitch) ||
+                !TryParseOptionalPositiveFloat(element, "deep_weaponswitchinterval", DefaultWeaponSwitchInterval, $"job \"{job.Identifier}\"", errors, out float switchInterval))
             {
                 continue;
             }
 
-            string? bypassRaw = GetAttribute(element, "attackdistancelimitbypassaffliction")?.Trim();
+            string? bypassRaw = GetAttribute(element, "deep_attackdistancelimitbypassaffliction")?.Trim();
             Identifier bypassId = string.IsNullOrEmpty(bypassRaw) ? Identifier.Empty : new Identifier(bypassRaw);
 
             jobRules[job.UintIdentifier] = new EnemyJobRule(
@@ -221,16 +221,16 @@ internal static class EnemyBattleBehaviorRules
                 randomSwitch, switchInterval);
         }
 
-        // 2. Parse <Affliction> attributes (aiorder, aiforceorder, aimlimb, executeplayers).
+        // 2. Parse <Affliction> attributes (deep_aiorder, deep_aiforceorder, deep_aimlimb, deep_executeplayers).
         foreach (AfflictionPrefab prefab in AfflictionPrefab.Prefabs)
         {
             XElement? element = (AfflictionConfigElementField?.GetValue(prefab) as ContentXElement)?.Element;
             if (element is null) { continue; }
 
-            string? orderRaw = GetAttribute(element, "aiorder")?.Trim();
+            string? orderRaw = GetAttribute(element, "deep_aiorder")?.Trim();
             if (!string.IsNullOrEmpty(orderRaw))
             {
-                if (TryParseOptionalBool(element, "aiforceorder", false, $"affliction \"{prefab.Identifier}\"", errors, out bool forceOrder))
+                if (TryParseOptionalBool(element, "deep_aiforceorder", false, $"affliction \"{prefab.Identifier}\"", errors, out bool forceOrder))
                 {
                     bool isDismiss = string.Equals(orderRaw, "dismiss", StringComparison.OrdinalIgnoreCase);
                     var rule = new OrderAfflictionRule(
@@ -243,7 +243,7 @@ internal static class EnemyBattleBehaviorRules
                 }
             }
 
-            string? aimRaw = GetAttribute(element, "aimlimb")?.Trim();
+            string? aimRaw = GetAttribute(element, "deep_aimlimb")?.Trim();
             if (!string.IsNullOrEmpty(aimRaw))
             {
                 if (TryParseAimLimb(aimRaw, out AimLimbKind limb))
@@ -255,12 +255,12 @@ internal static class EnemyBattleBehaviorRules
                 }
                 else
                 {
-                    errors.Add($"affliction \"{prefab.Identifier}\" has invalid aimlimb \"{aimRaw}\" (expected head/thigh/legs/torso); ignored.");
+                    errors.Add($"affliction \"{prefab.Identifier}\" has invalid deep_aimlimb \"{aimRaw}\" (expected head/thigh/legs/torso); ignored.");
                 }
             }
 
-            if (HasAttribute(element, "executeplayers") &&
-                TryParseOptionalBool(element, "executeplayers", false, $"affliction \"{prefab.Identifier}\"", errors, out bool execute) &&
+            if (HasAttribute(element, "deep_executeplayers") &&
+                TryParseOptionalBool(element, "deep_executeplayers", false, $"affliction \"{prefab.Identifier}\"", errors, out bool execute) &&
                 execute && executeSeen.Add(prefab.Identifier))
             {
                 executeList.Add(prefab.Identifier);
@@ -277,11 +277,11 @@ internal static class EnemyBattleBehaviorRules
             executeList.Add(LegacyExecuteId);
         }
 
-        // 3. Parse <Item> grenade flee attributes (aifleerange, aifleethreshold) + deep_ai_escape tag fallback.
+        // 3. Parse <Item> grenade flee attributes (deep_aifleerange, deep_aifleethreshold) + deep_ai_escape tag fallback.
         foreach (ItemPrefab prefab in ItemPrefab.Prefabs)
         {
             XElement? element = prefab.ConfigElement?.Element;
-            bool hasRangeAttr = element is not null && HasAttribute(element, "aifleerange");
+            bool hasRangeAttr = element is not null && HasAttribute(element, "deep_aifleerange");
             bool hasLegacyTag = prefab.Tags.Contains(LegacyEscapeTag);
             if (!hasRangeAttr && !hasLegacyTag) { continue; }
 
@@ -290,12 +290,12 @@ internal static class EnemyBattleBehaviorRules
             if (element is not null)
             {
                 if (hasRangeAttr &&
-                    !TryParseOptionalPositiveFloat(element, "aifleerange", DefaultFleeRange, $"item \"{prefab.Identifier}\"", errors, out range))
+                    !TryParseOptionalPositiveFloat(element, "deep_aifleerange", DefaultFleeRange, $"item \"{prefab.Identifier}\"", errors, out range))
                 {
                     continue;
                 }
-                if (HasAttribute(element, "aifleethreshold") &&
-                    !TryParseOptionalFiniteFloat(element, "aifleethreshold", DefaultFleeThreshold, $"item \"{prefab.Identifier}\"", errors, out threshold))
+                if (HasAttribute(element, "deep_aifleethreshold") &&
+                    !TryParseOptionalFiniteFloat(element, "deep_aifleethreshold", DefaultFleeThreshold, $"item \"{prefab.Identifier}\"", errors, out threshold))
                 {
                     continue;
                 }
