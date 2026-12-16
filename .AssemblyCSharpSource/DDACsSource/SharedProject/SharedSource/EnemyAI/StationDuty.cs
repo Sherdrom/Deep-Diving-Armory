@@ -15,9 +15,10 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     private Order? order;
     private TacticalOrder? tactical;
     private Hull? lastReport, lastPatrolRoom, lastPatrolGoal;
-    private double retryAt, returnUntil, nextPatrolReport;
+    private double retryAt, returnUntil, nextPatrolReport, nextCombatCommand;
     internal double LastAlertAt { get; private set; } = double.NegativeInfinity;
     internal void MarkAlert(double now) => LastAlertAt = now;
+    internal bool RunInTransit => tactical?.Directive == 2;
     internal bool IsIdleOrdinary => Role == StationRole.Ordinary && order == null && tactical == null &&
         Now >= retryAt && !Actor.LockHands && Actor.CurrentHull != null && !Actor.Removed && !Actor.IsIncapacitated;
     internal bool LinkedTo(StationDuty other) => Linked(Actor, other.Actor);
@@ -336,6 +337,17 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         if (obs.Contact != 0)
         {
             if (tactical != null) Cancel("contact");
+            if (Role == StationRole.Outpost && neuralSector)
+            {
+                if (order != null) Cancel("neural");
+                if (now >= nextCombatCommand && clue.Sub == home.Submarine &&
+                    Hull.FindHull(clue.World, here) is { } contactHull)
+                {
+                    nextCombatCommand = now + 1.5;
+                    ApplyDirective(2, contactHull, neuralGoal, now);
+                }
+                return null;
+            }
             if (sweep && order is { Quiet:true, Covered:true } active && here != home &&
                 active.Other.order == active && Linked(Actor,active.Other.Actor) && now < active.Until)
             {

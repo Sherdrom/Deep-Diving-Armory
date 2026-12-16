@@ -129,7 +129,6 @@ end
 AfflictionHelper.Static = {
     GameMain = LuaUserData.CreateStatic("Barotrauma.GameMain"),
     Identifier = LuaUserData.CreateStatic("Barotrauma.Identifier"),
-    HumanAIController = LuaUserData.CreateStatic("Barotrauma.HumanAIController"),
 }
 
 _G.AfflictionHelper = AfflictionHelper

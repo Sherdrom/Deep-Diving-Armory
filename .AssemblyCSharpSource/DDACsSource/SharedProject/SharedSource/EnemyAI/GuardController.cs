@@ -32,7 +32,11 @@ internal sealed class GuardController
     private int contactNumber;
     private bool hasLoss, sameDoorway, anotherResponding;
     private AIObjectiveCombat? combat;
-    private bool registered, environmentalEmergency;
+    private bool registered, environmentalEmergency, fleeingGrenade;
+    private Vector2 fleePoint;
+    private Submarine? fleeSub;
+    private double fleeUntil;
+    internal bool FleeingGrenade => fleeingGrenade;
     internal bool OwnsRegistered(AIObjectiveCombat objective) => registered && combat == objective;
 
     internal void ReleaseCombat()
@@ -68,7 +72,7 @@ internal sealed class GuardController
     private void UpdateRegisteredCombat(AIObjectiveManager manager, GuardAction next)
     {
         bool hazard = Visible != null && NeedsSafety();
-        if (Visible == null || next is not (GuardAction.Aim or GuardAction.Engage) || hazard)
+        if (Visible == null || next is not (GuardAction.Aim or GuardAction.Engage) || hazard || fleeingGrenade)
         {
             ReleaseCombat();
             environmentalEmergency = hazard;
@@ -300,7 +304,7 @@ internal sealed class GuardController
             }
             reportAt = now + 1.25;
         }
-        bool obstacles = Breach != null && Trial == null && !urgent && !NeedsSafety();
+        bool obstacles = Breach != null && Trial == null && !urgent && !fleeingGrenade && !NeedsSafety();
         if (obstacles)
         {
             Breach!.HelmetRange = GuardSenses.PrepareOptics(guard,Cue != CueKind.None && now - clueTime < 5.5);
@@ -313,9 +317,11 @@ internal sealed class GuardController
             Breach?.Cancel();
         if (urgent)
         {
+            fleeingGrenade = false;
             if (!registerCombat) combat = null;
             return true;
         }
+        if (TryFleeGrenade()) return false;
         if (Action == GuardAction.Guard)
         {
             Cue = CueKind.None;
@@ -392,8 +398,90 @@ internal sealed class GuardController
         return Vector2.DistanceSquared(clue.World, guard.WorldPosition) > direction.LengthSquared() &&
             Vector2.Dot(ally.AnimController.Collider.LinearVelocity, direction) > 20;
     }
-    internal bool CanFire => !environmentalEmergency && Action == GuardAction.Engage && Visible is { IsOnPlayerTeam: true } &&
-        !ai.IsFriendly(Visible) && GuardSenses.CanSee(guard, Visible) &&
+    private bool TryFleeGrenade()
+    {
+        if (GuardSystem.FindGrenadeThreat(guard, out var grenade) && grenade != null)
+        {
+            if (!fleeingGrenade)
+            {
+                GuardSystem.Neural.GrenadeFlees++;
+                Record(now, $"flee {grenade.Prefab.Identifier}");
+            }
+            fleeingGrenade = true;
+            fleePoint = ChooseFleePoint(grenade);
+            fleeSub = guard.Submarine;
+            fleeUntil = now + 0.6;
+        }
+        else if (fleeingGrenade)
+        {
+            if (now >= fleeUntil || fleeSub != guard.Submarine ||
+                Vector2.DistanceSquared(guard.WorldPosition, fleePoint) <= 64f * 64f)
+            {
+                fleeingGrenade = false;
+                return false;
+            }
+        }
+        else return false;
+
+        ReleaseCombat();
+        Breach?.Cancel();
+        guard.ClearInput(InputType.Shoot);
+        guard.ClearInput(InputType.Aim);
+        ai.AutoFaceMovement = true;
+        Vector2 sim = Submarine.GetRelativeSimPositionFromWorldPosition(fleePoint, guard.Submarine, fleeSub);
+        if (ai.SteeringManager is IndoorsSteeringManager indoors)
+            indoors.SteeringSeek(sim, 1f, startNodeFilter: indoors.IsStartNodeOnCharactersSide, checkVisiblity: false);
+        else
+            ai.SteeringManager.SteeringSeek(sim);
+        return true;
+    }
+
+    private Vector2 ChooseFleePoint(Item grenade)
+    {
+        Vector2 gPos = grenade.WorldPosition;
+        if (guard.CurrentHull is { } here)
+        {
+            Hull? bestHull = null;
+            float bestScore = Vector2.DistanceSquared(here.WorldPosition, gPos);
+            var gaps = here.ConnectedGaps;
+            for (int i = 0; i < gaps.Count; i++)
+            {
+                var gap = gaps[i];
+                if (gap.Removed || !gap.IsRoomToRoom) continue;
+                if (gap.ConnectedDoor is { IsOpen: false, IsBroken: false } door &&
+                    ai.SteeringManager is IndoorsSteeringManager s && !s.CanAccessDoor(door)) continue;
+                var linked = gap.linkedTo;
+                for (int j = 0; j < linked.Count; j++)
+                {
+                    if (linked[j] is not Hull next || next == here || next.Removed || next.Submarine != here.Submarine) continue;
+                    if (next.FireCount > 0 || (next.LethalPressure > 0 && !guard.IsProtectedFromPressure)) continue;
+                    float score = Vector2.DistanceSquared(next.WorldPosition, gPos);
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestHull = next;
+                    }
+                }
+            }
+            if (bestHull != null) return bestHull.WorldPosition;
+            float margin = Math.Min(48f, here.WorldRect.Width * 0.25f);
+            float minX = here.WorldRect.X + margin;
+            float maxX = here.WorldRect.Right - margin;
+            float targetX = guard.WorldPosition.X >= gPos.X ? maxX : minX;
+            if (Math.Abs(targetX - guard.WorldPosition.X) < 80f)
+                targetX = Math.Abs(maxX - gPos.X) >= Math.Abs(minX - gPos.X) ? maxX : minX;
+            return new Vector2(targetX, guard.WorldPosition.Y);
+        }
+        Vector2 away = guard.WorldPosition - gPos;
+        if (away.LengthSquared() < 1f) away = Vector2.UnitX * guard.AnimController.Dir;
+        else away.Normalize();
+        return guard.WorldPosition + away * 500f;
+    }
+
+    internal bool CanFire => CanFireWeapon(null);
+    internal bool CanFireWeapon(Item? weapon) => !environmentalEmergency && !fleeingGrenade &&
+        (Action == GuardAction.Engage || (Action == GuardAction.Aim && GuardSystem.IsInstantWeapon(weapon))) &&
+        Visible is { IsOnPlayerTeam: true } && !ai.IsFriendly(Visible) && GuardSenses.CanSee(guard, Visible) &&
         (Breach == null || Visible.Submarine != guard.Submarine ||
             !GuardBarrier.Trace(guard,Visible.AnimController.MainLimb.WorldPosition,out _));
     private void Record(double now, string message)

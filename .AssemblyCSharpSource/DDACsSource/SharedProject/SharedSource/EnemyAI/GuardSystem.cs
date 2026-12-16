@@ -28,10 +28,12 @@ internal static class GuardSystem
     internal struct NeuralCounters
     {
         internal long Inferences, SafetySkips, SameFrameSafetyYield, BlockedReplans, ReachedRoom, ReachedPoint;
-        internal long OrdReports, CmdHold, CmdPush, CmdConverge;
+        internal long OrdReports, CmdHold, CmdPush, CmdConverge, GrenadeFlees;
     }
     internal static NeuralCounters Neural;
     private static readonly List<StationDuty> idleOrdinaryScratch = new();
+    private static readonly List<Item> activeGrenades = new();
+    private static double nextGrenadeScan;
     internal static bool NeuralEnabled { get; private set; } = true;
     internal static bool Authority => GameMain.NetworkMember is not { IsClient: true };
 
@@ -59,6 +61,8 @@ internal static class GuardSystem
         Neural = default;
         equipment.Clear();
         GuardSenses.Clear();
+        activeGrenades.Clear();
+        nextGrenadeScan = 0;
         session = null;
         nextPrune = 0;
         recordNext = false;
@@ -119,7 +123,12 @@ internal static class GuardSystem
             GuardSenses.PruneSmoke();
             nextPrune = GameMain.GameSession.RoundDuration + 1;
         }
-        if (guards.Count > 0) { GuardSenses.SampleSteps(); }
+        if (guards.Count > 0)
+        {
+            GuardSenses.SampleSteps();
+            if (GameMain.GameSession.RoundDuration >= nextGrenadeScan)
+                ScanActiveGrenades(GameMain.GameSession.RoundDuration);
+        }
     }
     private static void EnsureSession()
     {
@@ -251,7 +260,7 @@ internal static class GuardSystem
         foreach (var (c, guard) in guards)
         {
             if (guard.Station is { IsIdleOrdinary: true } peer && c != caller.Actor &&
-                guard.Visible == null && guard.Trial == null && peer.LinkedTo(caller))
+                guard.Visible == null && !guard.FleeingGrenade && guard.Trial == null && peer.LinkedTo(caller))
                 idleOrdinaryScratch.Add(peer);
         }
         return idleOrdinaryScratch;
@@ -347,6 +356,56 @@ internal static class GuardSystem
     {
         private static bool Prefix(HumanAIController __instance) => Get(__instance.Character) == null;
     }
+    internal static bool IsInstantWeapon(Item? item) => item != null &&
+        (item.GetComponent<Throwable>() != null ||
+         item.GetComponent<MeleeWeapon>() != null ||
+         item.HasTag(HandGrenadeTag) ||
+         item.HasTag(GrenadeTag) ||
+         item.Prefab.Subcategory == "deep_grenade");
+
+    private static readonly Identifier EscapeTag = "deep_ai_escape".ToIdentifier();
+    private static readonly Identifier HandGrenadeTag = "handgrenade".ToIdentifier();
+    private static readonly Identifier GrenadeTag = "grenade".ToIdentifier();
+
+    private static bool IsActiveGrenade(Item item)
+    {
+        if (item.Removed || item.ParentInventory != null || item.Condition <= 0) return false;
+        if (item.IsDangerous)
+            return item.HasTag(EscapeTag) || item.HasTag(GrenadeTag) || item.HasTag(HandGrenadeTag) ||
+                   item.Prefab.Subcategory == "deep_grenade" || item.GetComponent<Throwable>() != null;
+        return item.HasTag(GrenadeTag) && item.GetComponent<Throwable>() != null && item.Condition < item.MaxCondition * 0.95f;
+    }
+
+    private static void ScanActiveGrenades(double now)
+    {
+        nextGrenadeScan = now + 0.10;
+        activeGrenades.Clear();
+        foreach (Item item in Item.ItemList)
+        {
+            if (IsActiveGrenade(item)) activeGrenades.Add(item);
+        }
+    }
+
+    internal static bool FindGrenadeThreat(Character guard, out Item? threat)
+    {
+        threat = null;
+        if (activeGrenades.Count == 0 || guard.Removed || guard.IsIncapacitated) return false;
+        float bestD2 = 460f * 460f;
+        var eye = guard.AnimController.GetLimb(LimbType.Head) ?? guard.AnimController.MainLimb;
+        for (int i = 0; i < activeGrenades.Count; i++)
+        {
+            var item = activeGrenades[i];
+            if (item.Removed || item.ParentInventory != null || item.Condition <= 0 || item.Submarine != guard.Submarine) continue;
+            float d2 = Vector2.DistanceSquared(guard.WorldPosition, item.WorldPosition);
+            if (d2 >= bestD2) continue;
+            if (item.CurrentHull != guard.CurrentHull &&
+                !ISpatialEntity.CheckVisibility(item, eye, seeThroughWindows: false)) continue;
+            bestD2 = d2;
+            threat = item;
+        }
+        return threat != null;
+    }
+
     [HarmonyPatch(typeof(AIObjectiveCombat), "UseWeapon")]
     private static class FireGate
     {
@@ -354,7 +413,7 @@ internal static class GuardSystem
         {
             bool owned = guards.TryGetValue(__instance.character,out var previous) && previous.OwnsRegistered(__instance);
             var guard = Get(__instance.character);
-            return guard == null ? !owned : guard.Visible == __instance.Enemy && guard.CanFire;
+            return guard == null ? !owned : guard.Visible == __instance.Enemy && guard.CanFireWeapon(__instance.Weapon);
         }
     }
 
@@ -377,7 +436,8 @@ internal static class GuardSystem
         private static void Postfix(AIObjective __instance, ref bool __result)
         {
             if (!__result && __instance is AIObjectiveIdle && Authority && guards.TryGetValue(__instance.character,out var guard) &&
-                guard.Action == GuardAction.Patrol && guard.Duty?.Route?.RunInTransit == true) __result = true;
+                (guard.FleeingGrenade || (guard.Action == GuardAction.Patrol &&
+                    (guard.Duty?.Route?.RunInTransit == true || guard.Station?.RunInTransit == true)))) __result = true;
         }
     }
 
@@ -450,7 +510,7 @@ internal static class GuardSystem
     private static class DirectShot
     {
         private static bool Prefix(Item __instance, ItemComponent ic, Character? user) =>
-            ic is not RangedWeapon || user == null || Get(user) is not { } guard || guard.CanFire || guard.Breach?.FiringWeapon == __instance;
+            ic is not RangedWeapon || user == null || Get(user) is not { } guard || guard.CanFireWeapon(__instance) || guard.Breach?.FiringWeapon == __instance;
 
         private static void Postfix(Item __instance, ItemComponent ic, Character? user, bool __result)
         {
@@ -603,7 +663,7 @@ internal static class GuardSystem
                 $" active={active} sectorActive={sectorActive} inferences={Neural.Inferences}" +
                 $" preUrgentSkipped={Neural.SafetySkips} sameFrameSafetyYield={Neural.SameFrameSafetyYield}" +
                 $" blockedReplans={Neural.BlockedReplans} reachedRoom={Neural.ReachedRoom} reachedPoint={Neural.ReachedPoint}" +
-                $" ordReports={Neural.OrdReports} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge}");
+                $" ordReports={Neural.OrdReports} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge} grenadeFlees={Neural.GrenadeFlees}");
             return;
         }
         if (args is ["breach", var breachId, "on" or "off"] && Authority && GameMain.GameSession != null &&

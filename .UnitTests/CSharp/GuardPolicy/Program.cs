@@ -34,6 +34,7 @@ foreach (int tier in Enumerable.Range(3, 7))
 {
     double notice = tier < 6 ? 0.32 : 0.23;
     double reaction = tier < 6 ? 0.85 : tier < 8 ? 0.72 : 0.61;
+    double alertShot = tier < 6 ? 0.45 : tier < 8 ? 0.34 : 0.26;
     var p = new GuardPolicy(tier);
     for (int frame = 0; frame < 90; frame++)
     {
@@ -42,11 +43,19 @@ foreach (int tier in Enumerable.Range(3, 7))
             p.Decide(See(t)), $"N{tier} first contact frame {frame}");
     }
     Equal(GuardAction.Investigate, p.Decide(Lost(1.51)), "lost sight immediately");
-    Equal(GuardAction.Notice, p.Decide(See(1.55)), "quick peek cannot aim on its first frame");
-    Equal(GuardAction.Aim, p.Decide(See(1.76)), "reacquisition preserves limited preparation");
-    Equal(GuardAction.Notice, p.Decide(See(1.97, 2)), "different contact gets no credit");
-    Equal(GuardAction.Investigate, p.Decide(Lost(2.1)), "different exit");
-    Equal(GuardAction.Notice, p.Decide(See(4, 2)), "long gap resets preparation");
+    Equal(GuardAction.Aim, p.Decide(See(1.55)), "alerted quick peek skips Notice into Aim without instant fire");
+    Equal(GuardAction.Engage, p.Decide(See(1.55 + alertShot - 0.05)), "quick peek preserves limited preparation");
+    Equal(GuardAction.Aim, p.Decide(See(1.97, 2)), "target switch stays gun-up in Aim with positive fire delay");
+    Equal(GuardAction.Engage, p.Decide(See(1.97 + alertShot + 0.01, 2)), "target switch engages after pre-aim delay");
+    Equal(GuardAction.Investigate, p.Decide(Lost(2.5)), "different exit");
+    Equal(GuardAction.Guard, p.Decide(Lost(8.5) with { Cue = CueKind.None }), "quiet gap clears alert");
+    Equal(GuardAction.Notice, p.Decide(See(8.6, 2)), "long quiet gap returns to cold Notice");
+
+    var alerted = new GuardPolicy(tier);
+    Equal(GuardAction.Listen, alerted.Decide(Lost(1.0) with { Cue = CueKind.Footstep }), $"N{tier} hears footstep");
+    Equal(GuardAction.Aim, alerted.Decide(See(2.0)), $"N{tier} alerted sighting skips Notice into Aim");
+    Equal(GuardAction.Aim, alerted.Decide(See(2.0 + alertShot - 0.02)), $"N{tier} alerted sighting still waits before firing");
+    Equal(GuardAction.Engage, alerted.Decide(See(2.0 + alertShot + 0.01)), $"N{tier} alerted sighting engages after pre-aim");
 
     foreach (CueKind cue in new[] { CueKind.Footstep, CueKind.Thermal, CueKind.Gunshot, CueKind.Report })
     {
