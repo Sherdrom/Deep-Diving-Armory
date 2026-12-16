@@ -260,3 +260,64 @@ class CommandHead(nn.Module):
             net.logits.bias.zero_()
             net.logits.bias[:3].copy_(ml[:, 16])
         return net
+
+
+G2_SCHEMA = "patrol-modules/1"
+G2_ORIGIN = "synthetic-modules/1"
+G2_FEATURES = dict(
+    space="localX localY absX absY travel links hops clearance".split(),
+    cooperation="ownAge peerAge peerKnown claimAge claimKnown inverseHops confirmed covered".split(),
+    state="vitality vitalityKnown oxygen oxygenKnown distance inverseHops blocked confirmed".split(),
+    interaction="vitality vitalityKnown oxygen oxygenKnown dx absDy up progress".split(),
+)
+
+
+class ModuleHeads(nn.Module):
+    """Unfrozen G2 4 specialist heads (space, cooperation, state, interaction), each 104 -> 16 -> 1."""
+    def __init__(self, parent_meta=None):
+        super().__init__()
+        self.parent_meta = parent_meta or {}
+        for name in G2_FEATURES:
+            setattr(self, f"{name}_hidden", nn.Linear(104, 16, dtype=torch.float64))
+            setattr(self, f"{name}_score", nn.Linear(16, 1, dtype=torch.float64))
+
+    def score_head(self, name: str, fused: torch.Tensor, g_node: torch.Tensor, local: torch.Tensor) -> torch.Tensor:
+        x = torch.cat((fused, g_node, local), -1)
+        h = torch.tanh(getattr(self, f"{name}_hidden")(x))
+        return getattr(self, f"{name}_score")(h).squeeze(-1)
+
+    def export(self):
+        heads = {}
+        for name, feats in G2_FEATURES.items():
+            hl = getattr(self, f"{name}_hidden")
+            sl = getattr(self, f"{name}_score")
+            hm = torch.cat((hl.weight, hl.bias[:, None]), 1).detach()
+            sm = torch.cat((sl.weight, sl.bias[:, None]), 1).detach()
+            if not (hm.abs() <= 32).all() or not (sm.abs() <= 32).all():
+                raise ValueError(name)
+            heads[name] = dict(features=feats, hidden=hm.tolist(), score=sm.tolist())
+        return canonical(dict(schema=G2_SCHEMA, origin=G2_ORIGIN, parent=self.parent_meta, heads=heads))
+
+    @classmethod
+    def restore(cls, raw):
+        obj = json.loads(raw)
+        if obj.get("schema") != G2_SCHEMA or obj.get("origin") != G2_ORIGIN:
+            raise ValueError("g2 modules ABI")
+        with torch.random.fork_rng(devices=[]):
+            net = cls(parent_meta=obj.get("parent", {}))
+        with torch.no_grad():
+            for name, feats in G2_FEATURES.items():
+                hd = obj["heads"][name]
+                if hd.get("features") != feats:
+                    raise ValueError(f"g2 features {name}")
+                hm = torch.tensor(hd["hidden"], dtype=torch.float64)
+                sm = torch.tensor(hd["score"], dtype=torch.float64)
+                if hm.shape != (16, 105) or sm.shape != (1, 17):
+                    raise ValueError(f"g2 shape {name}")
+                hl = getattr(net, f"{name}_hidden")
+                sl = getattr(net, f"{name}_score")
+                hl.weight.copy_(hm[:, :-1])
+                hl.bias.copy_(hm[:, -1])
+                sl.weight.copy_(sm[:, :-1])
+                sl.bias.copy_(sm[:, -1])
+        return net

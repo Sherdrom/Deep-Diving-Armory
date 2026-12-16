@@ -23,14 +23,20 @@ internal sealed class GuardNeuralModel
         catch (Exception) { return null; }
     }
 
-    internal static GuardNeuralModel? LoadFromFiles(string graphPath, string? commandPath = null)
+    internal static GuardNeuralModel? LoadFromFiles(string? graphPath, string? commandPath = null, string? modulesPath = null, bool sectorDefault = false)
     {
         try
         {
             var assembly = typeof(GuardNeuralModel).Assembly;
-            using var graph = System.IO.File.OpenRead(graphPath);
-            using var modules = assembly.GetManifestResourceStream("DDA.GuardModuleWeights");
-            using var command = string.IsNullOrEmpty(commandPath) ? null : System.IO.File.OpenRead(commandPath);
+            using var graph = string.IsNullOrEmpty(graphPath)
+                ? assembly.GetManifestResourceStream(sectorDefault ? "DDA.GuardSectorGraphWeights" : "DDA.GuardGraphWeights")
+                : System.IO.File.OpenRead(graphPath);
+            using var modules = string.IsNullOrEmpty(modulesPath)
+                ? assembly.GetManifestResourceStream("DDA.GuardModuleWeights")
+                : System.IO.File.OpenRead(modulesPath);
+            using var command = string.IsNullOrEmpty(commandPath)
+                ? (sectorDefault ? assembly.GetManifestResourceStream("DDA.GuardSectorCommandWeights") : null)
+                : System.IO.File.OpenRead(commandPath);
             return TryLoad(graph, modules, command);
         }
         catch (Exception) { return null; }

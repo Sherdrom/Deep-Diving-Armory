@@ -113,8 +113,9 @@ internal static class GuardCombatTactics
         if (activeWeapon == null || activeWeapon.Removed || enemy == null || enemy.Removed) return false;
         if (IsLethalGrenade(activeWeapon))
         {
+            float minSafe = GuardSystem.Tactics(guard).GrenadeMinSafeDist;
             float d2 = Vector2.DistanceSquared(guard.WorldPosition, enemy.WorldPosition);
-            if (d2 < GuardCombatPolicy.GrenadeMinSafeDist * GuardCombatPolicy.GrenadeMinSafeDist) return true;
+            if (d2 < minSafe * minSafe) return true;
             if (HasAllyNearTarget(guard, enemy)) return true;
             return HasCloseObstacle(guard, enemy);
         }
@@ -135,7 +136,8 @@ internal static class GuardCombatTactics
             bool blocked = HasCloseObstacle(guard, enemy);
             bool diffRoom = guard.CurrentHull != null && enemy.CurrentHull != null && guard.CurrentHull != enemy.CurrentHull;
             bool clustered = !smoke && IsEnemyClustered(enemy);
-            return GuardCombatPolicy.AdjustGrenadePriority(basePriority, dist, smoke, allyNear, blocked, diffRoom, clustered);
+            return GuardCombatPolicy.AdjustGrenadePriority(basePriority, dist, smoke, allyNear, blocked, diffRoom, clustered,
+                GuardSystem.Tactics(guard));
         }
         if (weapon is RangedWeapon)
         {
@@ -197,7 +199,8 @@ internal static class GuardCombatTactics
                 !ally.IsHuman || ally.CurrentHull != hull || !GuardSystem.SameSquad(guard, ally)) continue;
             if (!engaging(ally)) continue;
             Vector2 aPos = ally.WorldPosition;
-            if (GuardCombatPolicy.ShouldCrouchForDoubleStack(gPos.X, gPos.Y, enemyX, aPos.X, aPos.Y))
+            var cfg = GuardSystem.Tactics(guard);
+            if (GuardCombatPolicy.ShouldCrouchForDoubleStack(gPos.X, gPos.Y, enemyX, aPos.X, aPos.Y, cfg))
                 return true;
         }
         return false;

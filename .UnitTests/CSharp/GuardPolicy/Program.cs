@@ -188,24 +188,28 @@ if (GuardCombatPolicy.AdjustFirearmPriority(100, false, true) >= 20 ||
     GuardCombatPolicy.AdjustFirearmPriority(100, false, false) != 100 ||
     GuardCombatPolicy.AdjustFirearmPriority(100, true, true) != 100)
     throw new Exception("Sidearm swap priority checks failed.");
+var tac = GuardTacticsConfig.Default;
 var cover = new GuardCombatCover();
-if (!cover.Update(1.0, true, 1f, false, true) || !cover.Active)
+if (!cover.Update(1.0, true, 1f, false, true, tac) || !cover.Active)
     throw new Exception("Dry reload must enter tactical cover.");
-if (cover.Update(4.1, true, 1f, false, true) || cover.Active)
+double reloadEnd = 1.0 + tac.ReloadCoverDuration + 0.1;
+if (cover.Update(reloadEnd, true, 1f, false, true, tac) || cover.Active)
     throw new Exception("Reload cover must cap continuous duration.");
-if (cover.Update(5.0, true, 1f, false, true))
+if (cover.Update(reloadEnd + 0.9, true, 1f, false, true, tac))
     throw new Exception("Reload cover must respect cooldown.");
-if (!cover.Update(10.0, false, 0.40f, false, true) || !cover.Active)
+double lowStart = reloadEnd + 6.0;
+float lowHp = tac.LowHealthRatio - 0.05f;
+if (!cover.Update(lowStart, false, lowHp, false, true, tac) || !cover.Active)
     throw new Exception("Low HP must trigger short cover duck.");
-if (!cover.Update(11.5, false, 0.40f, false, true))
+if (!cover.Update(lowStart + 1.5, false, lowHp, false, true, tac))
     throw new Exception("Low HP cover must hold within 2s window.");
-if (cover.Update(12.1, false, 0.40f, false, true) || cover.Active)
+if (cover.Update(lowStart + 2.1, false, lowHp, false, true, tac) || cover.Active)
     throw new Exception("Low HP cover must end after 2s and enter cooldown.");
-if (cover.Update(15.0, false, 0.30f, true, true))
+if (cover.Update(lowStart + 5.0, false, lowHp - 0.10f, true, true, tac))
     throw new Exception("Low HP cover must not retrigger during 9s cooldown.");
-if (!cover.Update(19.1, false, 0.80f, true, true))
+if (!cover.Update(lowStart + 9.1, false, 0.80f, true, true, tac))
     throw new Exception("Heavy bleed must trigger cover once cooldown expires.");
-if (cover.Update(19.2, false, 0.80f, true, false) || cover.Active)
+if (cover.Update(lowStart + 9.2, false, 0.80f, true, false, tac) || cover.Active)
     throw new Exception("Missing cover route must clear cover immediately.");
 
 if (!GuardCombatPolicy.ShouldCrouchForDoubleStack(200, 0, 500, 100, 10) ||
@@ -251,7 +255,28 @@ Require(GuardCombatPolicy.CalloutAllowed(20, 15, 10, 12) &&
     !GuardCombatPolicy.CalloutAllowed(20, 16, 10, 12) &&
     !GuardCombatPolicy.CalloutAllowed(20, 15, 13, 12) &&
     !GuardCombatPolicy.CalloutAllowed(20, 15, 10, 15), "Tactical callout anti-spam cooldown checks");
-Console.WriteLine("CQB combat tactics (optics/NVG, hazard doors, blood-rush, last-stand, callouts, grenade/cover/double-stack) passed.");
+Require(GuardCombatPolicy.DecisionTemperature(9) == 0.0 &&
+    GuardCombatPolicy.DecisionTemperature(7) > 0.0 &&
+    GuardCombatPolicy.DecisionTemperature(4) > GuardCombatPolicy.DecisionTemperature(7) &&
+    GuardCombatPolicy.DecisionCadence(9) < GuardCombatPolicy.DecisionCadence(7) &&
+    GuardCombatPolicy.DecisionCadence(7) < GuardCombatPolicy.DecisionCadence(4), "Tier temperature and cadence gradient");
+{
+    var defTac = GuardTacticsConfig.Default;
+    Require(defTac.GrenadeMinSafeDist is >= 220f and <= 320f && defTac.LowHealthRatio is >= 0.30f and <= 0.60f, "Embedded tactics.json fairness bounds");
+    using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+        """{"schema":"guard-tactics/1","grenadeMinSafeDist":999,"lowHealthRatio":0.01,"bloodRushHpRatio":0.99}"""));
+    var clamped = GuardTacticsConfig.LoadFromStream(ms) ?? throw new Exception("tactics clamp parse failed");
+    Require(clamped.GrenadeMinSafeDist == 320f && clamped.LowHealthRatio == 0.30f && clamped.BloodRushHpRatio == 0.55f,
+        "GuardTacticsConfig fairness clamping");
+    double[] sc = [1.0, 0.9, 0.8];
+    bool[] lg = [true, true, true];
+    double[] rt = [0, 0, 0];
+    int greedy = PatrolRoute.Select(sc, lg, rt, -1, 10.0, 0.0, 7);
+    int sampleA = PatrolRoute.Select(sc, lg, rt, -1, 10.0, 0.5, 7);
+    int sampleB = PatrolRoute.Select(sc, lg, rt, -1, 10.0, 0.5, 7);
+    Require(greedy == 0 && sampleA == sampleB && sampleA is >= 0 and <= 2, "Deterministic temperature sampling");
+}
+Console.WriteLine("CQB combat tactics (optics/NVG, hazard doors, blood-rush, last-stand, callouts, tactics.json, tier temp) passed.");
 
 static void Require(bool ok, string scenario)
 {
@@ -317,8 +342,10 @@ static void CheckP2()
         !GuardCombatPolicy.WaitForEntry(8,140,true,true,0,false) &&
         !GuardCombatPolicy.WaitForEntry(8,140,true,false,1.5,false) &&
         !GuardCombatPolicy.WaitForEntry(8,140,true,false,.1,true), "Sync release on arrival, timeout or interruption");
-    Require(GuardCombatPolicy.ShouldHeal(6,6,6,false,.65f,15) &&
-        !GuardCombatPolicy.ShouldHeal(6,6,6,false,.65f,14.99f) &&
+    float healEdge = GuardTacticsConfig.Default.HealHpThreshold;
+    Require(GuardCombatPolicy.ShouldHeal(6,6,6,false,healEdge,15) &&
+        !GuardCombatPolicy.ShouldHeal(6,6,6,false,healEdge,14.99f) &&
+        GuardCombatPolicy.ShouldHeal(6,6,6,false,healEdge - 0.05f,0) &&
         !GuardCombatPolicy.ShouldHeal(6,5.9,6,false,.4f,30) &&
         !GuardCombatPolicy.ShouldHeal(6,6,6,true,.4f,30), "Treatment cooldown, bleeding and line of sight");
     Require(GuardCombatPolicy.CanScavenge(false,false,true,4,4) &&

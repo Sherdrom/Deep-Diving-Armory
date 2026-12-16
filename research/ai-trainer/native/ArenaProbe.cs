@@ -171,6 +171,18 @@ static class ArenaProbe
         Command(c, "DDAWEIGHTS ok");
     }
 
+    static void ApplyG2(string team, string g2)
+    {
+        if (string.IsNullOrEmpty(g2)) return;
+        Command($"weights {team} g2 {g2}", "DDAWEIGHTS ok");
+    }
+
+    static void ApplyTactics(string team, string tac)
+    {
+        if (string.IsNullOrEmpty(tac)) return;
+        Command($"tactics {team} {tac}", "DDATACTICS ok");
+    }
+
     static void Play(JsonElement job)
     {
         double start=Clock.Elapsed.TotalSeconds;
@@ -194,6 +206,10 @@ static class ArenaProbe
         ApplyWeights("team0", "sector", OptString(job, "team0G1"), OptString(job, "team0Cmd"));
         ApplyWeights("team1", "hunt", OptString(job, "team1G1"), null);
         ApplyWeights("team1", "sector", OptString(job, "team1SectorG1"), OptString(job, "team1Cmd"));
+        ApplyG2("team0", OptString(job, "team0G2"));
+        ApplyG2("team1", OptString(job, "team1G2"));
+        ApplyTactics("team0", OptString(job, "team0Tactics"));
+        ApplyTactics("team1", OptString(job, "team1Tactics"));
 
         var sq0 = f0 == "co" ? CoSquad : SepSquad;
         var sq1 = f1 == "co" ? CoSquad : SepSquad;
@@ -261,18 +277,11 @@ static class ArenaProbe
             team1[i].AIController.Enabled=true;
         }
 
-        // Team0: Wave 1 Sector Commander + 4 specialist ordinaries.
+        // Team0: Wave 1 Sector Commander + 4 neural specialist ordinaries (all 5 share weights with independent GRU(64)).
         Command($"duty {team0[0].ID} outpost station","station=Outpost");
         for(int i=1;i<5;i++) Command($"duty {team0[i].ID} ordinary station","station=Ordinary");
-        // Team1: 2 full-map Wave 2 Hunters (Leader + Grenadier) + 3 assault specialists pushing outpost.
-        Command($"duty {team1[0].ID} hunter station","station=Hunter");
-        Command($"duty {team1[3].ID} hunter station","station=Hunter");
-        foreach(int idx in new[]{1,2,4})
-        {
-            Command($"duty {team1[idx].ID} ordinary station","station=Ordinary");
-            if (team1[idx].AIController is HumanAIController hai)
-                hai.ObjectiveManager.AddObjective(new AIObjectiveGoTo(homeHull, team1[idx], hai.ObjectiveManager, repeat:true));
-        }
+        // Team1: All 5 attackers run independent Hunter neural brains (shared weights, independent GRU(64) & role features).
+        for(int i=0;i<5;i++) Command($"duty {team1[i].ID} hunter station","station=Hunter");
         Command("combat registered","DDACOMBAT registered");
         foreach(var c in all) Command($"breach {c.ID} on","DDABREACH on");
 

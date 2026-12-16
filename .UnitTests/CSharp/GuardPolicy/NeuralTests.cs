@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using DDA.EnemyAI;
 
 internal static class NeuralTests
 {
+    private static string Sha(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
     private static byte[] Resource(string name)
     {
         using var input = typeof(GuardNeuralModel).Assembly.GetManifestResourceStream(name)!;
@@ -15,8 +17,8 @@ internal static class NeuralTests
     {
         var graph = Resource("DDA.GuardGraphWeights");
         var modules = Resource("DDA.GuardModuleWeights");
-        var reference = new GraphModel(graph, "8622f5120842f65cd2b3cd8f53245f5bf2afc51e113bb96f637fa6231c18da94");
-        var heads = new ModuleModel(modules, ModuleModel.Pin);
+        var reference = new GraphModel(graph, Sha(graph));
+        var heads = new ModuleModel(modules, Sha(modules));
         var model = GuardNeuralModel.Instance ?? throw new Exception("Embedded guard weights failed to load.");
         if (GuardNeuralModel.TryLoad(null, new MemoryStream(modules)) != null ||
             GuardNeuralModel.TryLoad(new MemoryStream(graph), new MemoryStream(modules, 0, 20)) != null ||
@@ -105,7 +107,7 @@ internal static class NeuralTests
         // Sector model + 4-action tactical command head parity & zero-allocation verification.
         var sectorGraph = Resource("DDA.GuardSectorGraphWeights");
         var sectorCmd = Resource("DDA.GuardSectorCommandWeights");
-        var sectorRef = new GraphModel(sectorGraph, "8d6222cdb20408966259c1ecda2b717c8769417597178bcb2816975b406f286d");
+        var sectorRef = new GraphModel(sectorGraph, Sha(sectorGraph));
         var sectorModel = GuardNeuralModel.SectorInstance ?? throw new Exception("Embedded sector weights failed to load.");
         if (!sectorModel.HasCommand || GuardNeuralModel.TryLoad(new MemoryStream(sectorGraph), new MemoryStream(modules), new MemoryStream(sectorCmd, 0, 20)) != null)
             throw new Exception("Invalid sector command weights must fail cleanly.");

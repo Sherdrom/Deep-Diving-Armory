@@ -12,7 +12,48 @@ internal static class GuardSystem
     internal static bool HasOpenMask(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.OpenMask;
     private static readonly ConditionalWeakTable<StatusEffect, object> observedEffects = new();
     private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | neural [on|off|status] | duty ID | combat [auto|registered|private] | breach ID on|off | optics observer subject | raidstate IDs";
-    private static readonly DebugConsole.Command command = new("ddaai", Usage, Inspect, isCheat: true);
+    private static readonly DebugConsole.Command command = CreateCommand();
+#if SERVER
+    private static Barotrauma.Networking.Client? replyClient;
+#endif
+    private static DebugConsole.Command CreateCommand()
+    {
+        var cmd = new DebugConsole.Command("ddaai", Usage, Inspect, isCheat: false);
+#if CLIENT
+        cmd.RelayToServer = true;
+#endif
+#if SERVER
+        cmd.OnClientRequestExecute = (client, _, args) =>
+        {
+            replyClient = client;
+            try { Inspect(args); }
+            finally { replyClient = null; }
+        };
+#endif
+        return cmd;
+    }
+
+    private static void Reply(string message)
+    {
+        DebugConsole.NewMessage(message);
+#if SERVER
+        if (GameMain.Server is { } server)
+        {
+            if (replyClient != null)
+            {
+                server.SendConsoleMessage(message, replyClient);
+            }
+            else if (server.ConnectedClients.Count > 0)
+            {
+                foreach (var client in server.ConnectedClients)
+                {
+                    if (client.HasPermission(Barotrauma.Networking.ClientPermissions.ConsoleCommands))
+                        server.SendConsoleMessage(message, client);
+                }
+            }
+        }
+#endif
+    }
     private static DutyAction[]? missionTable;
     private static PatrolStyle missionPatrol;
     private static HandoffPolicy? missionHandoff;
@@ -38,9 +79,16 @@ internal static class GuardSystem
     private static readonly bool[] teamNeural = [true, true];
     private static readonly GuardNeuralModel?[] teamHuntOverride = new GuardNeuralModel?[2];
     private static readonly GuardNeuralModel?[] teamSectorOverride = new GuardNeuralModel?[2];
+    private static readonly string?[] teamHuntPath = new string?[2];
+    private static readonly string?[] teamSectorPath = new string?[2];
+    private static readonly string?[] teamSectorCmdPath = new string?[2];
+    private static readonly string?[] teamG2Path = new string?[2];
+    private static readonly GuardTacticsConfig?[] teamTacticsOverride = new GuardTacticsConfig?[2];
     internal static bool SparringMode { get; private set; }
     private static int TeamSlot(Character c) => c.TeamID == CharacterTeamType.Team1 ? 1 : 0;
     internal static ref NeuralCounters Counters(Character c) => ref teamCounters[TeamSlot(c)];
+    internal static GuardTacticsConfig Tactics(Character c) => teamTacticsOverride[TeamSlot(c)] ?? GuardTacticsConfig.Default;
+    internal static int TierOf(Character c) => guards.TryGetValue(c, out var g) ? g.Policy.Tier : Tier(c);
     internal static bool IsManagedTeam(Character c) => !c.IsOnPlayerTeam || (SparringMode && c.IsBot && c.TeamID == CharacterTeamType.Team1);
     internal static bool IsHostile(Character observer, Character target) =>
         SparringMode ? (observer.TeamID != target.TeamID && target.TeamID != CharacterTeamType.FriendlyNPC)
@@ -118,6 +166,11 @@ internal static class GuardSystem
         teamNeural[0] = teamNeural[1] = true;
         teamHuntOverride[0] = teamHuntOverride[1] = null;
         teamSectorOverride[0] = teamSectorOverride[1] = null;
+        teamHuntPath[0] = teamHuntPath[1] = null;
+        teamSectorPath[0] = teamSectorPath[1] = null;
+        teamSectorCmdPath[0] = teamSectorCmdPath[1] = null;
+        teamG2Path[0] = teamG2Path[1] = null;
+        teamTacticsOverride[0] = teamTacticsOverride[1] = null;
         SparringMode = false;
         equipment.Clear();
         GuardSenses.Clear();
@@ -181,10 +234,10 @@ internal static class GuardSystem
                         if (!hunter && OrdinaryGarrison(c)) role = StationRole.Ordinary;
                         controller.AssignStation(new(c,role,SpawnMission(c),timeBids:missionTimeBids && role == StationRole.Outpost));
                     }
-                    if (role != StationRole.Ordinary)
+                    if (role != StationRole.Ordinary || controller.Policy.Tier >= 6)
                     {
                         controller.Duty = new(c, hunter, missionTable, controller.Policy.Tier >= 6 ? missionPatrol : PatrolStyle.Original,
-                            controller.Policy.Tier >= 6 ? missionHandoff : null);
+                            role == StationRole.Ordinary ? null : (controller.Policy.Tier >= 6 ? missionHandoff : null));
                     }
                     if (MissionCombat && controller.Policy.Tier >= 6) controller.EnableBreach(true);
                 }
@@ -841,19 +894,19 @@ internal static class GuardSystem
                     Release(pair.Value);
                 }
             }
-            DebugConsole.NewMessage(missionTable == null ? "DDADUTY disabled" : "DDADUTY enabled");
+            Reply(missionTable == null ? "DDADUTY disabled" : "DDADUTY enabled");
             return;
         }
         if (args.Length < 2 || !ushort.TryParse(args[1], out ushort id) || Entity.FindEntityByID(id) is not Character c ||
-            Get(c) is not { } g) { DebugConsole.NewMessage(help); return; }
+            Get(c) is not { } g) { Reply(help); return; }
         if (args.Length == 2)
         {
-            if (g.Duty == null && g.Station == null) { DebugConsole.NewMessage("DDADUTY off"); return; }
+            if (g.Duty == null && g.Station == null) { Reply("DDADUTY off"); return; }
             string status = g.Duty?.Describe() ?? "DDADUTY role=ordinary";
-            DebugConsole.NewMessage($"{status}{g.Station?.Describe()} mission={SpawnMission(c) ?? "none"}");
+            Reply($"{status}{g.Station?.Describe()} mission={SpawnMission(c) ?? "none"}");
             return;
         }
-        if (args is [_, _, "off"]) { g.DutyDisabled = true; g.EnableBreach(false); g.Duty = null; g.AssignStation(null); DebugConsole.NewMessage("DDADUTY off"); return; }
+        if (args is [_, _, "off"]) { g.DutyDisabled = true; g.EnableBreach(false); g.Duty = null; g.AssignStation(null); Reply("DDADUTY off"); return; }
         if (args is [_, _, var role, var policy] && c.CurrentHull != null)
         {
             bool timeBids = role == "outpost" && policy == "eta";
@@ -885,13 +938,14 @@ internal static class GuardSystem
                 g.Trial = null;
                 g.DutyDisabled = false;
                 g.AssignStation(policy == "station" ? new(c, hunter.Value ? StationRole.Hunter : role == "ordinary" ? StationRole.Ordinary : StationRole.Outpost,SpawnMission(c),cadence,sweep,squadSteps,timeBids) : null);
-                g.Duty = role == "ordinary" ? null : new(c, hunter.Value, table, g.Policy.Tier >= 6 ? Style(policy) : PatrolStyle.Original,
-                    g.Policy.Tier >= 6 ? HandoffPolicy.Parse(policy) : null);
-                DebugConsole.NewMessage((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());
+                g.Duty = role == "ordinary" && g.Policy.Tier < 6 ? null
+                    : new(c, hunter.Value, table, g.Policy.Tier >= 6 ? Style(policy) : PatrolStyle.Original,
+                        role == "ordinary" ? null : (g.Policy.Tier >= 6 ? HandoffPolicy.Parse(policy) : null));
+                Reply((g.Duty?.Describe() ?? "DDADUTY role=ordinary") + g.Station?.Describe());
                 return;
             }
         }
-        DebugConsole.NewMessage(help);
+        Reply(help);
     }
 
     private static void Inspect(string[] args)
@@ -899,7 +953,7 @@ internal static class GuardSystem
         ushort id = 0;
         if (args is ["neural"] or ["neural", "on" or "off" or "status"] or ["neural", "team0" or "team1", "on" or "off" or "status"])
         {
-            if (!Authority) { DebugConsole.NewMessage("DDANEURAL server only"); return; }
+            if (!Authority) { Reply("DDANEURAL server only"); return; }
             int filterTeam = args.Length == 3 ? (args[1] == "team1" ? 1 : 0) : -1;
             string verb = args.Length >= 2 ? args[^1] : "status";
             if (verb is "on" or "off")
@@ -933,7 +987,7 @@ internal static class GuardSystem
             string weights = huntM == null ? "fallback-v6" : (filterTeam >= 0 && teamHuntOverride[filterTeam] != null ? "override" : "loaded");
             string sectorWeights = secM == null ? "fallback-rule" :
                 (secM.HasCommand ? (filterTeam >= 0 && teamSectorOverride[filterTeam] != null ? "override+cmd" : "loaded+cmd") : "loaded");
-            DebugConsole.NewMessage($"DDANEURAL mode={(modeOn ? "on" : "off")} weights={weights} sector={sectorWeights}" +
+            Reply($"DDANEURAL mode={(modeOn ? "on" : "off")} weights={weights} sector={sectorWeights}" +
                 $" active={active} sectorActive={sectorActive} inferences={c.Inferences}" +
                 $" preUrgentSkipped={c.SafetySkips} sameFrameSafetyYield={c.SameFrameSafetyYield}" +
                 $" blockedReplans={c.BlockedReplans} reachedRoom={c.ReachedRoom} reachedPoint={c.ReachedPoint}" +
@@ -955,8 +1009,26 @@ internal static class GuardSystem
         {
             teamHuntOverride[0] = teamHuntOverride[1] = null;
             teamSectorOverride[0] = teamSectorOverride[1] = null;
+            teamHuntPath[0] = teamHuntPath[1] = null;
+            teamSectorPath[0] = teamSectorPath[1] = null;
+            teamSectorCmdPath[0] = teamSectorCmdPath[1] = null;
+            teamG2Path[0] = teamG2Path[1] = null;
             foreach (var g in guards.Values) g.Duty?.ResetNeural();
             DebugConsole.NewMessage("DDAWEIGHTS reset");
+            return;
+        }
+        if (args is ["weights", "team0" or "team1", "g2", var g2Path] && GameMain.Server is { ConnectedClients.Count: 0 })
+        {
+            int slot = args[1] == "team1" ? 1 : 0;
+            var loadedHunt = GuardNeuralModel.LoadFromFiles(teamHuntPath[slot], null, g2Path, sectorDefault: false);
+            var loadedSec = GuardNeuralModel.LoadFromFiles(teamSectorPath[slot], teamSectorCmdPath[slot], g2Path, sectorDefault: true);
+            if (loadedHunt == null || loadedSec == null) { DebugConsole.NewMessage("DDAWEIGHTS error"); return; }
+            teamG2Path[slot] = g2Path;
+            teamHuntOverride[slot] = loadedHunt;
+            teamSectorOverride[slot] = loadedSec;
+            foreach (var (actor, g) in guards)
+                if (TeamSlot(actor) == slot) g.Duty?.ResetNeural();
+            DebugConsole.NewMessage($"DDAWEIGHTS ok team={slot} kind=g2");
             return;
         }
         if (args.Length is 4 or 5 && args[0] == "weights" && args[1] is "team0" or "team1" && args[2] is "sector" or "hunt" &&
@@ -964,13 +1036,28 @@ internal static class GuardSystem
         {
             int slot = args[1] == "team1" ? 1 : 0;
             bool isSector = args[2] == "sector";
-            var loaded = GuardNeuralModel.LoadFromFiles(args[3], args.Length == 5 ? args[4] : null);
+            string? cmdPath = args.Length == 5 ? args[4] : null;
+            var loaded = GuardNeuralModel.LoadFromFiles(args[3], cmdPath, teamG2Path[slot], sectorDefault: isSector);
             if (loaded == null) { DebugConsole.NewMessage("DDAWEIGHTS error"); return; }
-            if (isSector) teamSectorOverride[slot] = loaded;
-            else teamHuntOverride[slot] = loaded;
+            if (isSector) { teamSectorPath[slot] = args[3]; teamSectorCmdPath[slot] = cmdPath; teamSectorOverride[slot] = loaded; }
+            else { teamHuntPath[slot] = args[3]; teamHuntOverride[slot] = loaded; }
             foreach (var (actor, g) in guards)
                 if (TeamSlot(actor) == slot) g.Duty?.ResetNeural();
             DebugConsole.NewMessage($"DDAWEIGHTS ok team={slot} kind={args[2]} cmd={loaded.HasCommand}");
+            return;
+        }
+        if (args is ["tactics", "reset"] && GameMain.Server is { ConnectedClients.Count: 0 })
+        {
+            teamTacticsOverride[0] = teamTacticsOverride[1] = null;
+            DebugConsole.NewMessage("DDATACTICS reset");
+            return;
+        }
+        if (args is ["tactics", "team0" or "team1", var tacPath] && GameMain.Server is { ConnectedClients.Count: 0 })
+        {
+            int slot = args[1] == "team1" ? 1 : 0;
+            if (!System.IO.File.Exists(tacPath)) { DebugConsole.NewMessage("DDATACTICS error"); return; }
+            teamTacticsOverride[slot] = GuardTacticsConfig.LoadFromFile(tacPath);
+            DebugConsole.NewMessage($"DDATACTICS ok team={slot}");
             return;
         }
         if (args is ["arenastate"] && GameMain.Server is { ConnectedClients.Count: 0 } && GameMain.GameSession != null)
@@ -1179,11 +1266,11 @@ internal static class GuardSystem
                 return;
             }
         }
-        if (args.Length > 0 && !ushort.TryParse(args[0], out id)) { DebugConsole.NewMessage(Usage); return; }
-        DebugConsole.NewMessage($"DDA guards={guards.Count}");
+        if (args.Length > 0 && !ushort.TryParse(args[0], out id)) { Reply(Usage); return; }
+        Reply($"DDA guards={guards.Count}");
         foreach (var pair in guards)
         {
-            if (id == 0 || id == pair.Key.ID) { DebugConsole.NewMessage(pair.Value.Describe()); }
+            if (id == 0 || id == pair.Key.ID) { Reply(pair.Value.Describe()); }
         }
     }
 }

@@ -55,8 +55,9 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
             (current != GuardAction.Patrol || (Route?.Brain != null
                 ? Route.MayThrottle(destination, GameMain.GameSession.RoundDuration)
                 : destination != actor.CurrentHull))) return current;
-        // Offset quiet updates by actor. Contact, a changed cue, entry and failed searches bypass the timer.
-        nextCheck = o.Time + (Route?.Brain == null ? 0.25 : 0.20 + actor.ID % 7 / 60d);
+        // Offset quiet updates by actor and tier (N8-N9 fast, N6-N7 moderate, N3-N5 slow).
+        double baseCadence = Route?.Brain == null ? 0.25 : GuardCombatPolicy.DecisionCadence(GuardSystem.TierOf(actor));
+        nextCheck = o.Time + baseCadence + actor.ID % 7 / 60d;
         oldCue = o.Cue;
         var room = actor.CurrentHull;
         visited[room] = o.Time;

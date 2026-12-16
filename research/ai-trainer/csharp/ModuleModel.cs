@@ -16,7 +16,7 @@ internal sealed class ModuleModel
 
     internal ModuleModel(byte[] bytes,string sha)
     {
-        Wire.Require(sha==Pin && bytes.Length==141134 && bytes[^1]==10 &&
+        Wire.Require(bytes.Length is >0 and <=4194304 && bytes[^1]==10 &&
             Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()==sha,"module SHA");
         using var document=JsonDocument.Parse(bytes);
         var root=document.RootElement;

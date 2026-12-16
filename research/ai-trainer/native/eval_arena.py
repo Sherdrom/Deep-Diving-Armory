@@ -83,7 +83,7 @@ def prepare_arena(work, dll, jobs, weight_files):
     rewritten = []
     for j in jobs:
         j2 = dict(j)
-        for k in ('team0G1', 'team0Cmd', 'team1G1', 'team1SectorG1', 'team1Cmd'):
+        for k in ('team0G1', 'team0Cmd', 'team0G2', 'team0Tactics', 'team1G1', 'team1SectorG1', 'team1Cmd', 'team1G2', 'team1Tactics'):
             if j2.get(k) in staged:
                 j2[k] = staged[j2[k]]
         rewritten.append(j2)
@@ -194,14 +194,19 @@ def main():
     p.add_argument('--no-traj', action='store_true')
     p.add_argument('--team0-g1', type=Path, default=None)
     p.add_argument('--team0-cmd', type=Path, default=None)
+    p.add_argument('--team0-g2', type=Path, default=None)
+    p.add_argument('--team0-tactics', type=Path, default=None)
     p.add_argument('--team1-g1', type=Path, default=None)
+    p.add_argument('--team1-g2', type=Path, default=None)
+    p.add_argument('--team1-tactics', type=Path, default=None)
     p.add_argument('--out', type=Path, default=HERE.parent / 'runs/arena_5v5.json')
     p.add_argument('--traj-out', type=Path, default=HERE.parent / 'runs/arena_5v5_trajectories.jsonl')
     args = p.parse_args()
 
     dll = MOD / DLL
     check(dll.is_file(), 'missing production Server DLL')
-    weight_files = dict(t0_g1=args.team0_g1, t0_cmd=args.team0_cmd, t1_g1=args.team1_g1)
+    weight_files = dict(t0_g1=args.team0_g1, t0_cmd=args.team0_cmd, t0_g2=args.team0_g2, t0_tac=args.team0_tactics,
+                        t1_g1=args.team1_g1, t1_g2=args.team1_g2, t1_tac=args.team1_tactics)
 
     arms = ['mirror', 'vs-rule'] if args.mode == 'both' else [args.mode]
     jobs = []
@@ -218,7 +223,11 @@ def main():
                     team0Neural=True, team1Neural=(arm == 'mirror'),
                     team0G1='t0_g1' if args.team0_g1 else None,
                     team0Cmd='t0_cmd' if args.team0_cmd else None,
+                    team0G2='t0_g2' if args.team0_g2 else None,
+                    team0Tactics='t0_tac' if args.team0_tactics else None,
                     team1G1='t1_g1' if (args.team1_g1 and arm == 'mirror') else None,
+                    team1G2='t1_g2' if (args.team1_g2 and arm == 'mirror') else None,
+                    team1Tactics='t1_tac' if args.team1_tactics else None,
                     maxFrames=max(args.max_frames, LARGE_MAP_FRAMES.get(name, args.max_frames)), recordTraj=not args.no_traj,
                 ))
 

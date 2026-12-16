@@ -1,0 +1,13 @@
+{
+  "schema": "guard-tactics/1",
+  "grenadeMinSafeDist": 257.4651,
+  "grenadeMaxThrowDist": 950.0,
+  "lowHealthRatio": 0.45,
+  "heavyBleedThreshold": 25.0,
+  "reloadCoverDuration": 3.2362,
+  "doubleStackMaxDist": 240.0,
+  "suppressWindow": 1.2,
+  "bloodRushHpRatio": 0.45,
+  "bloodRushSelfMinHp": 0.55,
+  "healHpThreshold": 0.6975
+}

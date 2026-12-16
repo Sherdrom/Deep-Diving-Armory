@@ -220,6 +220,7 @@ internal sealed class GuardController
         if (guard.CurrentHull is { } curHull)
         {
             if (previousHull != null && curHull != previousHull && (now <= coverActiveUntil || fleeingGrenade) &&
+                (fleeingGrenade || (Duty?.Route?.Brain?.ShouldCloseDoor(0.4, 0.8, false, 0.0) ?? true)) &&
                 GuardCombatTactics.TryCloseDoorBehind(guard, previousHull, curHull, emergencyGrenade: fleeingGrenade))
             {
                 GuardSystem.Counters(guard).DoorCloses++;
@@ -367,7 +368,8 @@ internal sealed class GuardController
             Breach?.Heat.SeeHostile(clue,now);
             GuardSystem.MarkCombatHeat(Visible.CurrentHull, GameMain.GameSession.RoundDuration);
             if (GuardCombatPolicy.ShouldBloodRush(Visible.IsIncapacitated,
-                Visible.Vitality / MathF.Max(1f, Visible.MaxVitality), Visible.Bleeding, scannedBleeding))
+                Visible.Vitality / MathF.Max(1f, Visible.MaxVitality), Visible.Bleeding, scannedBleeding,
+                GuardSystem.Tactics(guard)))
                 GuardSystem.MarkBloodRush(guard, clue);
             clueTime = now;
             if (Trial != null)
@@ -399,7 +401,8 @@ internal sealed class GuardController
             {
                 if (Duty.Route?.Brain != null) GuardSystem.Counters(guard).SafetySkips++;
             }
-            else next = Duty.Decide(observation, next, clue, Policy.RecentLosses, Station);
+            else if (!(Station is { Role: StationRole.Ordinary, Busy: true }))
+                next = Duty.Decide(observation, next, clue, Policy.RecentLosses, Station);
         }
         bool registerCombat = GuardSystem.RegisterCombat(this);
         if (registerCombat) UpdateRegisteredCombat(manager,next);
@@ -434,7 +437,7 @@ internal sealed class GuardController
             out bool rushOn, out var rushTarget);
         float selfHpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
         bloodRushActive = rushOn && GuardCombatPolicy.CanParticipateBloodRush(IsSniper, selfHpRatio,
-            (float)GuardCombatTactics.AmmoRatio(guard), fleeingGrenade, IsTakingCover);
+            (float)GuardCombatTactics.AmmoRatio(guard), fleeingGrenade, IsTakingCover, GuardSystem.Tactics(guard));
         if (bloodRushActive && Visible == null && Cue == CueKind.None && rushTarget.Sub == guard.Submarine)
             Hear(CueKind.Report, rushTarget);
 
@@ -474,7 +477,8 @@ internal sealed class GuardController
             if (now >= nextHazardSealAt)
             {
                 nextHazardSealAt = now + 1.2;
-                if (GuardCombatTactics.TrySealHazardDoor(guard, here))
+                if ((Duty?.Route?.Brain?.ShouldCloseDoor(0.3, 1.0, false, 0.0) ?? true) &&
+                    GuardCombatTactics.TrySealHazardDoor(guard, here))
                 {
                     GuardSystem.Counters(guard).HazardSeals++;
                     GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.HazardSeal);
@@ -484,7 +488,7 @@ internal sealed class GuardController
             if (TrySuppress(here,deltaTime)) return false;
             if (obstacles && Breach!.TryHeat(now,deltaTime)) return false;
             if (GuardCombatPolicy.ShouldHeal(Policy.Tier,now,nextTreatment,false,
-                guard.Vitality / Math.Max(guard.MaxVitality,1),guard.Bleeding))
+                guard.Vitality / Math.Max(guard.MaxVitality,1),guard.Bleeding, GuardSystem.Tactics(guard)))
             {
                 nextTreatment = now + 6;
                 if (GuardCombatTactics.Heal(guard)) GuardSystem.Counters(guard).SelfHeals++;
@@ -713,7 +717,7 @@ internal sealed class GuardController
             if (GuardCombatTactics.Hand(guard,i) is not { } gun) continue;
             int rounds = GuardCombatTactics.Ammunition(gun,out int capacity);
             if (!GuardCombatPolicy.Suppress(Policy.Tier,Visible != null,Cue,now-lostAt,now-burstAt,rounds,capacity,
-                rounds > 0 && GuardCombatTactics.ClearLine(guard,lastLoss.World,room,false))) continue;
+                rounds > 0 && GuardCombatTactics.ClearLine(guard,lastLoss.World,room,false), GuardSystem.Tactics(guard))) continue;
             burstAt = Math.Min(burstAt,now);
             Breach?.Cancel();
             UseAt(gun,lastLoss.World,dt);
@@ -855,10 +859,11 @@ internal sealed class GuardController
                 GuardCombatTactics.TriggerWeaponReeval(combat);
             }
         }
+        var cfg = GuardSystem.Tactics(guard);
         bool dry = GuardCombatTactics.IsReloadingDry(guard, combat?.Weapon);
         float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
         bool wasCover = cover.Active;
-        if (cover.Update(now, dry, hpRatio, guard.Bleeding >= GuardCombatPolicy.HeavyBleedThreshold, guard.CurrentHull != null))
+        if (cover.Update(now, dry, hpRatio, guard.Bleeding >= cfg.HeavyBleedThreshold, guard.CurrentHull != null, cfg))
         {
             if (!wasCover)
             {

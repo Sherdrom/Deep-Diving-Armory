@@ -21,20 +21,51 @@ internal sealed class PatrolRoute(int rooms)
     }
 
     // Keep wins ties. Prefer unblocked routes, or retry the oldest failure if all are blocked.
+    // When temperature > 0 (e.g. N6-N7 tier gradient), sample deterministically via stackalloc softmax.
     internal static int Select(ReadOnlySpan<double> scores, ReadOnlySpan<bool> legal,
-        ReadOnlySpan<double> retryAfter, int keep, double now)
+        ReadOnlySpan<double> retryAfter, int keep, double now, double temperature = 0.0, int salt = 0)
     {
         int best = keep;
         double earliest = keep < 0 ? double.PositiveInfinity : Math.Max(now, retryAfter[keep]);
+        double maxScore = keep < 0 ? double.NegativeInfinity : scores[keep];
         for (int i = 0; i < legal.Length; i++)
         {
             if (!legal[i]) continue;
             double retry = Math.Max(now, retryAfter[i]);
-            if (retry < earliest || retry == earliest && (best < 0 || scores[i] > scores[best]))
+            if (retry < earliest)
             {
                 earliest = retry;
                 best = i;
+                maxScore = scores[i];
             }
+            else if (retry == earliest && (best < 0 || scores[i] > maxScore))
+            {
+                best = i;
+                maxScore = scores[i];
+            }
+        }
+        if (temperature <= 0.0 || best < 0) return best;
+        double sum = 0.0;
+        int eligibleCount = 0;
+        for (int i = 0; i < legal.Length; i++)
+        {
+            if (!legal[i] && i != keep) continue;
+            if (Math.Max(now, retryAfter[i]) != earliest) continue;
+            sum += Math.Exp(Math.Clamp((scores[i] - maxScore) / temperature, -30.0, 0.0));
+            eligibleCount++;
+        }
+        if (eligibleCount <= 1 || sum <= 0.0) return best;
+        uint h = unchecked((uint)salt * 2654435761u ^ (uint)(int)(now * 4.0) * 2246822519u ^ 0x9e3779b9u);
+        h = unchecked((h ^ (h >> 16)) * 3266489917u);
+        h ^= h >> 15;
+        double draw = (h & 0x00ffffffu) / (double)0x01000000u * sum;
+        double acc = 0.0;
+        for (int i = 0; i < legal.Length; i++)
+        {
+            if (!legal[i] && i != keep) continue;
+            if (Math.Max(now, retryAfter[i]) != earliest) continue;
+            acc += Math.Exp(Math.Clamp((scores[i] - maxScore) / temperature, -30.0, 0.0));
+            if (acc >= draw) return i;
         }
         return best;
     }

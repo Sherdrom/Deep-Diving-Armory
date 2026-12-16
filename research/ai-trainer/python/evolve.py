@@ -30,6 +30,8 @@ def run_live_server_gate(gen: int, manifest: dict, args) -> dict:
     """Hot-reload current league champions into live 5v5 Barotrauma DedicatedServer workers."""
     c_def = next(d for d in manifest["defenders"] if d["id"] == manifest["championDef"])
     c_atk = next(a for a in manifest["attackers"] if a["id"] == manifest["championAtk"])
+    c_g2 = LEAGUE / manifest["championG2"]
+    c_tac = LEAGUE / manifest["championTactics"]
     out_json = RUNS / f"arena_5v5_gen{gen}.json"
     traj_out = RUNS / f"arena_5v5_gen{gen}_trajectories.jsonl"
     cmd = [
@@ -38,7 +40,11 @@ def run_live_server_gate(gen: int, manifest: dict, args) -> dict:
         "--workers", str(args.workers),
         "--team0-g1", str(LEAGUE / c_def["g1"]),
         "--team0-cmd", str(LEAGUE / c_def["cmd"]),
+        "--team0-g2", str(c_g2),
+        "--team0-tactics", str(c_tac),
         "--team1-g1", str(LEAGUE / c_atk["g1"]),
+        "--team1-g2", str(c_g2),
+        "--team1-tactics", str(c_tac),
         "--out", str(out_json),
         "--traj-out", str(traj_out),
     ]
@@ -82,13 +88,15 @@ def run_live_server_gate(gen: int, manifest: dict, args) -> dict:
 
 
 def deploy_champions(manifest: dict):
-    """Copy league champions into EnemyAI/Weights/, run GuardPolicy.Tests, and rebuild 6 Release DLLs."""
+    """Copy league champions (G1 + Cmd + G2 + tactics.json) into EnemyAI/Weights/, run GuardPolicy.Tests, rebuild 6 DLLs."""
     c_def = next(d for d in manifest["defenders"] if d["id"] == manifest["championDef"])
     c_atk = next(a for a in manifest["attackers"] if a["id"] == manifest["championAtk"])
-    print(f"\n[Deploy] Promoting {c_def['id']} + {c_atk['id']} -> {WEIGHTS}", flush=True)
+    print(f"\n[Deploy] Promoting {c_def['id']} + {c_atk['id']} + {manifest['championG2']} + {manifest['championTactics']} -> {WEIGHTS}", flush=True)
     (WEIGHTS / "sector_g1_model.json").write_bytes((LEAGUE / c_def["g1"]).read_bytes())
     (WEIGHTS / "sector_cmd.json").write_bytes((LEAGUE / c_def["cmd"]).read_bytes())
     (WEIGHTS / "g1_model.json").write_bytes((LEAGUE / c_atk["g1"]).read_bytes())
+    (WEIGHTS / "g2_model.json").write_bytes((LEAGUE / manifest["championG2"]).read_bytes())
+    (WEIGHTS / "tactics.json").write_bytes((LEAGUE / manifest["championTactics"]).read_bytes())
 
     env_test = dict(os.environ, DOTNET_ROLL_FORWARD="Major")
     print("[Deploy] Running GuardPolicy.Tests (Release)...", flush=True)
@@ -124,26 +132,32 @@ def main():
         manifest_before = ensure_league()
         prev_def = manifest_before["championDef"]
         prev_atk = manifest_before["championAtk"]
+        prev_g2 = manifest_before["championG2"]
+        prev_tac = manifest_before["championTactics"]
 
         train_ns = argparse.Namespace(
             rounds=args.rounds, warmup=args.warmup, batch=args.batch,
             lr=args.lr, anchor=args.anchor, max_regression=args.max_regression,
+            train_g2=True, evolve_tactics=True,
             threads=args.threads, seed=args.seed + 100 * step, promote=True,
         )
         sim_report = train_generation(train_ns)
         gen = sim_report["gen"]
         manifest_after = ensure_league()
 
-        promoted_any = bool(sim_report["promotedDef"] or sim_report["promotedAtk"])
+        promoted_any = bool(sim_report["promotedDef"] or sim_report["promotedAtk"] or
+                            sim_report.get("promotedG2") or sim_report.get("promotedTactics"))
         server_gate = None
         rolled_back = False
 
         if not args.skip_server and (promoted_any or args.always_eval_server):
             server_gate = run_live_server_gate(gen, manifest_after, args)
             if not server_gate["passed"] and promoted_any:
-                print(f"[Evolve Gen {gen}] Live server gate FAILED — rolling back champions to {prev_def} / {prev_atk}!", flush=True)
+                print(f"[Evolve Gen {gen}] Live server gate FAILED — rolling back champions to {prev_def} / {prev_atk} / {prev_g2} / {prev_tac}!", flush=True)
                 manifest_after["championDef"] = prev_def
                 manifest_after["championAtk"] = prev_atk
+                manifest_after["championG2"] = prev_g2
+                manifest_after["championTactics"] = prev_tac
                 save_manifest(manifest_after)
                 rolled_back = True
 

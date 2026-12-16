@@ -197,7 +197,9 @@ internal sealed class GuardNeuralBrain
         GuardSystem.Counters(actor).Inferences++;
         lastTime = now;
         var activeMask = sectorHome >= 0 && anySectorLegal ? sectorLegal : legal;
-        int chosen = PatrolRoute.Select(state.Scores, activeMask, retryAfter, keep ? task : -1, now);
+        int tier = GuardSystem.TierOf(actor);
+        int chosen = PatrolRoute.Select(state.Scores, activeMask, retryAfter, keep ? task : -1, now,
+            GuardCombatPolicy.DecisionTemperature(tier), actor.ID);
         if (clue >= 0 && !keep && GuardSystem.IsSniper(actor))
         {
             int perch = HunterPatrol.OverwatchIndex(map, here, clue, activeMask, retryAfter, now);
@@ -226,7 +228,7 @@ internal sealed class GuardNeuralBrain
             scene[13], scene[14]]) > 0;
         Run = known && extra[3] == 1 && model.Score(2, state, task, [extra[0], 1, extra[2], 1,
             node[13], node[6], scene[7], scene[13]]) > 0;
-        if (sectorHome >= 0 && model.HasCommand && station != null)
+        if (sectorHome >= 0 && model.HasCommand && station is { Role: StationRole.Outpost })
         {
             Span<double> cmdLocal = stackalloc double[12];
             int targetIdx = clue >= 0 ? clue : task;
@@ -235,6 +237,17 @@ internal sealed class GuardNeuralBrain
         }
         else Directive = -1;
         return task;
+    }
+
+    // Reuse G2 interaction head (slot 3, patrol-modules/1 8-dim schema) for non-emergency tactical door seals.
+    internal bool ShouldCloseDoor(double dxNorm, double threatOrHazard, bool emergency, double progress)
+    {
+        if (emergency || task < 0) return true;
+        var health = state.Extra;
+        if (health[1] != 1 || health[3] != 1) return true;
+        double score = model.Score(3, state, task, [health[0], 1, health[2], 1,
+            Math.Clamp(dxNorm, 0, 1), Math.Clamp(threatOrHazard, 0, 1), 1, Math.Clamp(progress, -1, 1)]);
+        return score > -0.25;
     }
 
     // Cache only authored topology. Live waypoints are checked on each walk.

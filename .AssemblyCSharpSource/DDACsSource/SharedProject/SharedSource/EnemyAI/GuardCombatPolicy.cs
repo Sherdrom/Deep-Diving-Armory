@@ -1,6 +1,76 @@
+using System.Text.Json;
+
 namespace DDA.EnemyAI;
 
 internal enum GuardTacticalRole { Assault, Sniper, Heavy, Grenadier, Medic }
+
+// Fairness-clamped, evolvable CQB combat micro-tactics parameters (never bypasses sensory/reaction rules).
+internal sealed class GuardTacticsConfig
+{
+    private static readonly Lazy<GuardTacticsConfig> embedded = new(LoadEmbedded);
+    internal static GuardTacticsConfig Default => embedded.Value;
+
+    internal float GrenadeMinSafeDist { get; init; } = 260f;
+    internal float GrenadeMaxThrowDist { get; init; } = 950f;
+    internal float LowHealthRatio { get; init; } = 0.45f;
+    internal float HeavyBleedThreshold { get; init; } = 25f;
+    internal double ReloadCoverDuration { get; init; } = 3.0;
+    internal float DoubleStackMaxDist { get; init; } = 240f;
+    internal double SuppressWindow { get; init; } = 1.2;
+    internal float BloodRushHpRatio { get; init; } = 0.45f;
+    internal float BloodRushSelfMinHp { get; init; } = 0.55f;
+    internal float HealHpThreshold { get; init; } = 0.65f;
+
+    internal static GuardTacticsConfig LoadFromFile(string path)
+    {
+        try
+        {
+            using var s = System.IO.File.OpenRead(path);
+            return LoadFromStream(s) ?? Default;
+        }
+        catch (Exception) { return Default; }
+    }
+
+    private static GuardTacticsConfig LoadEmbedded()
+    {
+        try
+        {
+            using var s = typeof(GuardTacticsConfig).Assembly.GetManifestResourceStream("DDA.GuardTacticsConfig");
+            return s != null ? (LoadFromStream(s) ?? new GuardTacticsConfig()) : new GuardTacticsConfig();
+        }
+        catch (Exception) { return new GuardTacticsConfig(); }
+    }
+
+    internal static GuardTacticsConfig? LoadFromStream(System.IO.Stream stream)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(stream);
+            var r = doc.RootElement;
+            if (r.TryGetProperty("schema", out var sc) && sc.GetString() != "guard-tactics/1") return null;
+            static float ReadF(JsonElement root, string key, float def, float min, float max) =>
+                root.TryGetProperty(key, out var p) && p.TryGetSingle(out float v) && float.IsFinite(v)
+                    ? Math.Clamp(v, min, max) : def;
+            static double ReadD(JsonElement root, string key, double def, double min, double max) =>
+                root.TryGetProperty(key, out var p) && p.TryGetDouble(out double v) && double.IsFinite(v)
+                    ? Math.Clamp(v, min, max) : def;
+            return new GuardTacticsConfig
+            {
+                GrenadeMinSafeDist = ReadF(r, "grenadeMinSafeDist", 260f, 220f, 320f),
+                GrenadeMaxThrowDist = ReadF(r, "grenadeMaxThrowDist", 950f, 750f, 1100f),
+                LowHealthRatio = ReadF(r, "lowHealthRatio", 0.45f, 0.30f, 0.55f),
+                HeavyBleedThreshold = ReadF(r, "heavyBleedThreshold", 25f, 15f, 35f),
+                ReloadCoverDuration = ReadD(r, "reloadCoverDuration", 3.0, 1.8, 4.0),
+                DoubleStackMaxDist = ReadF(r, "doubleStackMaxDist", 240f, 180f, 300f),
+                SuppressWindow = ReadD(r, "suppressWindow", 1.2, 0.8, 1.8),
+                BloodRushHpRatio = ReadF(r, "bloodRushHpRatio", 0.45f, 0.35f, 0.55f),
+                BloodRushSelfMinHp = ReadF(r, "bloodRushSelfMinHp", 0.55f, 0.45f, 0.70f),
+                HealHpThreshold = ReadF(r, "healHpThreshold", 0.65f, 0.55f, 0.75f),
+            };
+        }
+        catch (Exception) { return null; }
+    }
+}
 
 // Pure CQB combat micro-tactics rules shared between the game runtime and unit tests.
 internal static class GuardCombatPolicy
@@ -32,9 +102,13 @@ internal static class GuardCombatPolicy
 
     internal static bool Overwatch(int hops, int width) => hops is 1 or 2 && width >= 550;
 
+    internal static double DecisionTemperature(int tier) => tier >= 8 ? 0.0 : tier >= 6 ? 0.35 : 0.90;
+    internal static double DecisionCadence(int tier) => tier >= 8 ? 0.20 : tier >= 6 ? 0.55 : 1.20;
+
     internal static bool Suppress(int tier, bool visible, CueKind cue, double lossAge, double burstAge,
-        int rounds, int capacity, bool clear) => tier >= 6 && !visible && cue == CueKind.LastSeen &&
-        lossAge is >= 0 and < 1.2 && burstAge < 0.6 && capacity > 0 && rounds > capacity * 0.3f && clear;
+        int rounds, int capacity, bool clear, GuardTacticsConfig? cfg = null) => tier >= 6 && !visible && cue == CueKind.LastSeen &&
+        lossAge is >= 0 && lossAge < (cfg ?? GuardTacticsConfig.Default).SuppressWindow &&
+        burstAge < 0.6 && capacity > 0 && rounds > capacity * 0.3f && clear;
 
     // Keep 2-man fire concentration against normal firearms; spread on 3+ clumping or 2+ facing shotgun/AoE threats.
     internal static float SpacingOffset(int tier, float x, float other, int dir, bool later, bool stacked,
@@ -55,8 +129,9 @@ internal static class GuardCombatPolicy
     internal static bool WaitForEntry(int tier, float doorDistance, bool partnerApproaching, bool partnerReady,
         double elapsed, bool interrupted) => tier >= 8 && doorDistance < 180 && partnerApproaching &&
         !partnerReady && elapsed < 1.5 && !interrupted;
-    internal static bool ShouldHeal(int tier, double now, double next, bool visible, float health, float bleeding) =>
-        tier >= 6 && !visible && now >= next && (health < .65f || bleeding >= 15);
+    internal static bool ShouldHeal(int tier, double now, double next, bool visible, float health, float bleeding,
+        GuardTacticsConfig? cfg = null) =>
+        tier >= 6 && !visible && now >= next && (health < (cfg ?? GuardTacticsConfig.Default).HealHpThreshold || bleeding >= 15);
     internal static bool CanScavenge(bool visible, bool armed, bool safe, double now, double next) =>
         !visible && !armed && safe && now >= next;
     internal static bool LootExpired(double now, double since) => now - since >= 6;
@@ -64,13 +139,14 @@ internal static class GuardCombatPolicy
         (ground || deadOwner) && (loadedGun || matchingAmmo);
 
     internal static float AdjustGrenadePriority(float basePriority, float dist, bool isSmoke,
-        bool allyNearTarget, bool closeObstacle, bool differentRoom, bool clustered)
+        bool allyNearTarget, bool closeObstacle, bool differentRoom, bool clustered, GuardTacticsConfig? cfg = null)
     {
+        var c = cfg ?? GuardTacticsConfig.Default;
         if (basePriority <= 0f) return 0f;
         if (closeObstacle) return 0f;
-        if (isSmoke) return dist is >= 120f and <= GrenadeMaxThrowDist ? basePriority : 0f;
-        if (dist < GrenadeMinSafeDist || allyNearTarget) return 0f;
-        if (dist > GrenadeMaxThrowDist) return basePriority * 0.25f;
+        if (isSmoke) return dist >= 120f && dist <= c.GrenadeMaxThrowDist ? basePriority : 0f;
+        if (dist < c.GrenadeMinSafeDist || allyNearTarget) return 0f;
+        if (dist > c.GrenadeMaxThrowDist) return basePriority * 0.25f;
         return differentRoom || clustered ? MathF.Max(basePriority, 950f) : basePriority;
     }
 
@@ -79,12 +155,13 @@ internal static class GuardCombatPolicy
     internal static float AdjustFirearmPriority(float basePriority, bool hasLoadedRound, bool hasOtherLoadedFirearm) =>
         !hasLoadedRound && hasOtherLoadedFirearm ? basePriority * 0.15f : basePriority;
 
-    internal static bool ShouldCrouchForDoubleStack(float guardX, float guardY, float enemyX, float allyX, float allyY)
+    internal static bool ShouldCrouchForDoubleStack(float guardX, float guardY, float enemyX, float allyX, float allyY,
+        GuardTacticsConfig? cfg = null)
     {
         float engageDir = MathF.Sign(enemyX - guardX);
         if (engageDir == 0f || MathF.Abs(allyY - guardY) >= 60f) return false;
         float behind = (guardX - allyX) * engageDir;
-        return behind is >= 40f and <= 240f;
+        return behind >= 40f && behind <= (cfg ?? GuardTacticsConfig.Default).DoubleStackMaxDist;
     }
 
     internal static (bool Evade, bool CrouchFallback) ShouldEvadeSensoryHazard(bool blinded, bool inSmoke, float thermalRange)
@@ -107,11 +184,13 @@ internal static class GuardCombatPolicy
     internal static bool ShouldSealHazardDoor(bool selfDry, float neighborWaterPct, int neighborFireCount, bool neighborPressure) =>
         selfDry && (neighborWaterPct >= 45f || neighborFireCount > 0 || neighborPressure);
 
-    internal static bool ShouldBloodRush(bool targetDown, float targetHpRatio, float targetBleeding, bool scannedBleeding) =>
-        targetDown || targetHpRatio < 0.45f || targetBleeding >= 20f || scannedBleeding;
+    internal static bool ShouldBloodRush(bool targetDown, float targetHpRatio, float targetBleeding, bool scannedBleeding,
+        GuardTacticsConfig? cfg = null) =>
+        targetDown || targetHpRatio < (cfg ?? GuardTacticsConfig.Default).BloodRushHpRatio || targetBleeding >= 20f || scannedBleeding;
 
-    internal static bool CanParticipateBloodRush(bool isSniper, float selfHpRatio, float ammoRatio, bool fleeing, bool takingCover) =>
-        !isSniper && !fleeing && !takingCover && selfHpRatio >= 0.55f && ammoRatio >= 0.25f;
+    internal static bool CanParticipateBloodRush(bool isSniper, float selfHpRatio, float ammoRatio, bool fleeing, bool takingCover,
+        GuardTacticsConfig? cfg = null) =>
+        !isSniper && !fleeing && !takingCover && selfHpRatio >= (cfg ?? GuardTacticsConfig.Default).BloodRushSelfMinHp && ammoRatio >= 0.25f;
 
     internal static bool IsLastStand(int aliveSquad, int peakSquad, float selfHpRatio) =>
         (peakSquad >= 3 && aliveSquad <= 2) || (aliveSquad <= 1 && selfHpRatio < 0.65f);
@@ -137,8 +216,10 @@ internal struct GuardCombatCover
         coverUntil = double.NegativeInfinity;
     }
 
-    internal bool Update(double now, bool reloadingDry, float healthRatio, bool heavyBleed, bool hasCoverRoute)
+    internal bool Update(double now, bool reloadingDry, float healthRatio, bool heavyBleed, bool hasCoverRoute,
+        GuardTacticsConfig? cfg = null)
     {
+        var c = cfg ?? GuardTacticsConfig.Default;
         if (!hasCoverRoute)
         {
             Clear();
@@ -156,7 +237,7 @@ internal struct GuardCombatCover
             }
             if (inReloadCover)
             {
-                if (now - reloadCoverStart < 3.0)
+                if (now - reloadCoverStart < c.ReloadCoverDuration)
                 {
                     Active = true;
                     coverUntil = Math.Max(coverUntil, now + 0.4);
@@ -174,7 +255,7 @@ internal struct GuardCombatCover
             Active = false;
         }
 
-        if (!Active && (healthRatio < GuardCombatPolicy.LowHealthRatio || heavyBleed) && now >= nextLowHpCoverAt)
+        if (!Active && (healthRatio < c.LowHealthRatio || heavyBleed) && now >= nextLowHpCoverAt)
         {
             Active = true;
             coverUntil = now + 2.0;
