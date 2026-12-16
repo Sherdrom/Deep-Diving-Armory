@@ -1,0 +1,50 @@
+{
+  "episodes": 12,
+  "decisiveRate": 0.5833,
+  "team0WinRate": 0.5,
+  "team1WinRate": 0.0833,
+  "meanSeconds": 93.69,
+  "roles": {
+    "Assault": {
+      "units": 48,
+      "survivalRate": 0.5417,
+      "hopsPerSec": 0.1295,
+      "engageFrac": 0.4687,
+      "hpDrainPerEngSec": 0.04,
+      "ammoBurnPerEngSec": 0.01
+    },
+    "Sniper": {
+      "units": 24,
+      "survivalRate": 0.375,
+      "hopsPerSec": 0.0721,
+      "engageFrac": 0.3003,
+      "hpDrainPerEngSec": 0.04,
+      "ammoBurnPerEngSec": 0.01
+    },
+    "Heavy": {
+      "units": 24,
+      "survivalRate": 0.5,
+      "hopsPerSec": 0.0891,
+      "engageFrac": 0.466,
+      "hpDrainPerEngSec": 0.04,
+      "ammoBurnPerEngSec": 0.01
+    },
+    "Grenadier": {
+      "units": 24,
+      "survivalRate": 0.5,
+      "hopsPerSec": 0.1348,
+      "engageFrac": 0.3707,
+      "hpDrainPerEngSec": 0.04,
+      "ammoBurnPerEngSec": 0.0249
+    },
+    "Medic": {
+      "units": 0,
+      "survivalRate": 0.0,
+      "hopsPerSec": 0.05,
+      "engageFrac": 0.0,
+      "hpDrainPerEngSec": 0.04,
+      "ammoBurnPerEngSec": 0.01
+    }
+  },
+  "totalCalibratedEpisodes": 24
+}
