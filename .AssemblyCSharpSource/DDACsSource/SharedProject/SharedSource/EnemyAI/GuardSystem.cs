@@ -231,7 +231,7 @@ internal static class GuardSystem
                     StationRole role = hunter ? StationRole.Hunter : StationRole.Outpost;
                     if (stationMode)
                     {
-                        if (!hunter && OrdinaryGarrison(c)) role = StationRole.Ordinary;
+                        if (!hunter) role = ResolveStationRole(c);
                         controller.AssignStation(new(c,role,SpawnMission(c),timeBids:missionTimeBids && role == StationRole.Outpost));
                     }
                     if (role != StationRole.Ordinary || controller.Policy.Tier >= 6)
@@ -280,18 +280,37 @@ internal static class GuardSystem
             "deep_separatists_moderate" => 6,
             "deep_separatists_hard" or "deep_separatists_elite" or "deep_co" or "deep_co_elite" => 7,
             "deep_ghost" or "deep_ghost_elite" => 8,
-            "deep_grizzlies" or "deep_grizzlies_elite" => 9,
+            "deep_grizzlies" or "deep_grizzlies_elite" or "deep_pigcat_team" or "deep_pigcat_team2" => 9,
             _ => 0
         };
     }
     internal static bool HunterPrefab(Character c) => c.HumanPrefab.Identifier.Value.EndsWith("_hunter_elite", StringComparison.Ordinal) ||
         (c.HumanPrefab.NpcSetIdentifier == "deep_pigcat_team" && c.HumanPrefab.Identifier.Value.EndsWith("_hunter", StringComparison.Ordinal));
     private static bool? MissionDuty(Character c) => HunterPrefab(c) ? true :
-        Tier(c) >= 6 && SpawnMission(c)?.StartsWith("deep_destory_", StringComparison.Ordinal) == true ? false : null;
+        Tier(c) >= 6 && GuardCombatPolicy.NeuralCombatMission(SpawnMission(c)) ? false : null;
     private static bool OrdinaryGarrison(Character c) => GuardCombatPolicy.OrdinaryGarrison(c.HumanPrefab.Identifier.Value);
+    private static bool HasLiveCommander(Character actor)
+    {
+        var sub = actor.CurrentHull?.Submarine;
+        if (sub == null) return false;
+        foreach (var (peer, guard) in guards)
+            if (peer != actor && !peer.Removed && !peer.IsDead && peer.TeamID == actor.TeamID &&
+                peer.CurrentHull?.Submarine == sub && guard.Station is { Role: StationRole.Outpost })
+                return true;
+        return false;
+    }
+    private static StationRole ResolveStationRole(Character c)
+    {
+        string id = c.HumanPrefab.Identifier.Value;
+        if (GuardCombatPolicy.IsSquadLeader(id)) return StationRole.Outpost;
+        if (HasLiveCommander(c)) return StationRole.Ordinary;
+        bool isPigcat = c.HumanPrefab.NpcSetIdentifier.Value.StartsWith("deep_pigcat_team", StringComparison.Ordinal);
+        return (!OrdinaryGarrison(c) || isPigcat) ? StationRole.Outpost : StationRole.Ordinary;
+    }
 
     private static string? SpawnMission(Character c) =>
-        GameMain.GameSession.Missions.FirstOrDefault(m => m.characters.Contains(c))?.Prefab.Identifier.Value;
+        GameMain.GameSession?.Missions.FirstOrDefault(m => m.characters.Contains(c))?.Prefab.Identifier.Value ??
+        GameMain.GameSession?.Missions.FirstOrDefault(m => GuardCombatPolicy.NeuralCombatMission(m.Prefab.Identifier.Value))?.Prefab.Identifier.Value;
     private static GuardController? Get(Character c)
     {
         if (!Eligible(c) || c.Removed || c.IsDead || c.AIController is not HumanAIController ai || GameMain.GameSession == null)

@@ -83,8 +83,15 @@ internal static class GuardCombatPolicy
     internal const float LowHealthRatio = 0.45f;
     internal const float HeavyBleedThreshold = 25f;
 
+    internal static bool IsSquadLeader(string id) =>
+        id.EndsWith("_leader", StringComparison.Ordinal) || id.Contains("_leader_", StringComparison.Ordinal);
+
     internal static bool OrdinaryGarrison(string id) => !id.EndsWith("_elite", StringComparison.Ordinal) &&
-        !id.EndsWith("_leader", StringComparison.Ordinal) && !id.Contains("_leader_", StringComparison.Ordinal);
+        !IsSquadLeader(id);
+
+    internal static bool NeuralCombatMission(string? id) => id != null &&
+        (id.StartsWith("deep_destory_", StringComparison.Ordinal) ||
+         id.StartsWith("deep_meet_on_the_battleground", StringComparison.Ordinal));
 
     internal static GuardTacticalRole Role(string id, bool scopedRifle)
     {

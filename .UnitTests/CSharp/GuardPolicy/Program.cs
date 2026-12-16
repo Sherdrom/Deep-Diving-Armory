@@ -288,7 +288,15 @@ static void CheckP2()
     Require(!GuardCombatPolicy.OrdinaryGarrison("deep_separatist_leader_hard") &&
         !GuardCombatPolicy.OrdinaryGarrison("deep_co_leader") &&
         !GuardCombatPolicy.OrdinaryGarrison("deep_co_soldier_elite") &&
-        GuardCombatPolicy.OrdinaryGarrison("deep_separatist_sniper_moderate"), "Station leadership");
+        GuardCombatPolicy.OrdinaryGarrison("deep_separatist_sniper_moderate") &&
+        GuardCombatPolicy.IsSquadLeader("deep_grizzlies_leader_elite") &&
+        GuardCombatPolicy.IsSquadLeader("deep_co_leader") &&
+        !GuardCombatPolicy.IsSquadLeader("deep_grizzlies_heavy_gl_elite") &&
+        GuardCombatPolicy.NeuralCombatMission("deep_destory_grizzlies_base_hard") &&
+        GuardCombatPolicy.NeuralCombatMission("deep_destory_pigcatteam_nightmare_first") &&
+        GuardCombatPolicy.NeuralCombatMission("deep_meet_on_the_battleground_separatists") &&
+        !GuardCombatPolicy.NeuralCombatMission("deep_mine_sulfur_mineral") &&
+        !GuardCombatPolicy.NeuralCombatMission(null), "Station leadership & neural combat missions");
     Require(GuardCombatPolicy.Role("deep_co_sniper",false) == GuardTacticalRole.Sniper &&
         GuardCombatPolicy.Role("deep_co_soldier",true) == GuardTacticalRole.Sniper &&
         GuardCombatPolicy.Role("deep_co_striker",false) == GuardTacticalRole.Assault &&
