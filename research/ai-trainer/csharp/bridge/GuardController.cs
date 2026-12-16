@@ -269,6 +269,9 @@ internal sealed class GuardController
         recording?.Add(observation, next);
         PatrolBridge.Context(guard,Cue,Visible!=null,Action,environmentalEmergency);
         PatrolBridge.Observe(guard);
+        bool Emergency() => environmentalEmergency || manager.CurrentObjective is AIObjectiveFindSafety safety &&
+            safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
+        bool preUrgent = Trial == null && Duty != null && Emergency();
         var movementDuty = Duty;
         if (Trial != null)
         {
@@ -279,12 +282,17 @@ internal sealed class GuardController
         {
             double time = GameMain.GameSession.RoundDuration;
             Duty.Route?.Observe(guard.CurrentHull, time);
-            movementDuty = Station?.SelectPatrol(observation, next) ?? Duty;
-            next = movementDuty.Decide(observation, next, clue, Policy.RecentLosses);
+            if (preUrgent) PatrolBridge.SkipUrgent(guard);
+            else
+            {
+                movementDuty = Station?.SelectPatrol(observation, next) ?? Duty;
+                next = movementDuty.Decide(observation, next, clue, Policy.RecentLosses);
+            }
         }
         bool registerCombat = GuardSystem.RegisterCombat(this);
         if (registerCombat) UpdateRegisteredCombat(manager,next);
-        bool urgent = environmentalEmergency || manager.CurrentObjective is AIObjectiveFindSafety safety && safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
+        // Combat registration can both discover a hazard and clear the previous hazard flag.
+        bool urgent = preUrgent || Emergency();
         if (Trial == null && Station is { } station)
         {
             var order = station.Step(observation, next, clue, urgent);
@@ -293,7 +301,7 @@ internal sealed class GuardController
         }
         patrolGoal = next == GuardAction.Patrol ? Station?.Destination?.ID ?? movementDuty?.TraceGoal ?? 0 : (ushort)0;
         if (Trial == null)
-            Duty?.Route?.Broadcast(movementDuty == Duty && next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&
+            Duty?.Route?.Broadcast(!urgent && movementDuty == Duty && next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&
                 Station?.Busy != true && Station?.Destination == null, GameMain.GameSession.RoundDuration);
         bool ownPatrol = next == GuardAction.Patrol && movementDuty == Duty && Trial == null &&
             Duty?.Route?.Goal != null && Duty.Relay?.Inspecting != true && Station?.Busy != true &&

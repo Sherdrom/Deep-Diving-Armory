@@ -9,15 +9,11 @@ internal static partial class PatrolBridge
     private static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private static string episode = "";
     private static int frame, sampled, fallbacks;
-    private static readonly string root = System.Environment.GetEnvironmentVariable("N8_RESEARCH_OUTPUT") ?? "";
-    private static void Write<T>(string name, T value) { Mirror(name,value); File.AppendAllText(Path.Combine(root,name+".jsonl"),JsonSerializer.Serialize(value,json)+"\n"); }
-
     internal static void Start(string key, Character[] crew)
     {
         if (seats.Count!=0 || crew.Length!=2 || crew.Any(c=>!c.IsBot || c.IsDead)) throw new InvalidOperationException();
-        var observer = TakeIntent(key);
+        var observer = new IntentRound();
         episode = key;
-        if (!System.IO.Path.IsPathFullyQualified(root)) throw new InvalidOperationException("N8 output not bound");
         Register();
         frame = sampled = fallbacks = 0;
         for (int i=0;i<crew.Length;i++) seats.Add(crew[i],new(key,"h"+i));
@@ -46,13 +42,14 @@ internal static partial class PatrolBridge
     {
         while (ex.Feedback is { } result)
         {
-            Write("actions",result);
+            Receipt(result);
             ex.Acknowledge(result.Seq);
         }
     }
 
     internal static void Observe(Character c)
     {
+        if (seats.TryGetValue(c,out var current)) CheckPoint(c,current);
         if (seats.ContainsKey(c)) intent?.ObserveLife(c);
         if (!seats.TryGetValue(c,out var ex) || ex.Active==0) return;
         if (c.Removed) ex.Close(frame,true);
@@ -80,6 +77,8 @@ internal static partial class PatrolBridge
     internal static void Decide(Character c, int from, int to, int[] legal, ActionResult? previous)
     {
         if (!seats.TryGetValue(c,out var ex)) return;
+        points.Remove(c);
+        sent.Remove(c);
         ex.Decide(frame,ex.Count+1,from,to,legal,previous); Opened(c,ex,from,legal);
         Drain(ex);
     }
@@ -87,6 +86,8 @@ internal static partial class PatrolBridge
     internal static void Yield(Character c, string reason)
     {
         if (!seats.TryGetValue(c,out var ex)) return;
+        points.Remove(c);
+        sent.Remove(c);
         LiveIntent.EndGraph(c,reason);
         LiveIntent.DropPoint(c,"yield");
         if (reason != "policy_change") LiveIntent.Forget(c);
@@ -98,8 +99,12 @@ internal static partial class PatrolBridge
     {
         if (!seats.TryGetValue(c,out var ex)) { native(); return; }
         if (GraphActing(c) && !LiveIntent.CanSeek(c,ex,goal)) return;
-        if (ex.Active==0 && LiveIntent.FinalSeek(c,goal,native)) return;
-        Mirror("seek_enter",new {seat=Who(c),active=ex.Active,goal,origin=c.CurrentHull?.ID ?? 0});
+        if (ex.Active==0 && LiveIntent.FinalSeek(c,goal,native))
+        {
+            counts.moveCommands++;
+            counts.finalCommands++;
+            return;
+        }
         // A safety override may release the movement slot while native code keeps its cached plan.
         // Its resumption is a new execution, with no new legal ranking to report.
         if (ex.Ready && c.CurrentHull is { } h && h.ID!=goal && goal>0)
@@ -109,24 +114,22 @@ internal static partial class PatrolBridge
             fallbacks++;
             Yield(c,"other_destination");
             native();
+            counts.moveCommands++;
             return;
         }
         int id=ex.Active;
-        if (!DispatchRecorded(c,ex,id,goal,native)) fallbacks++;
+        if (DispatchRecorded(c,ex,id,goal,native)) counts.moveCommands++;
+        else fallbacks++;
     }
 
     internal static void Stop(bool lost)
     {
         if (seats.Count==0) return;
-        var counts = new Dictionary<string,int>();
-        int i=0;
         foreach (var ex in seats.Values)
         {
             ex.Close(frame,lost);
             Drain(ex);
-            counts.Add("h"+i++,ex.Count);
         }
-        Write("closure",new {episode, end=frame, sampled, counts, lost, fallbacks});
         LiveIntent.CloseGraph(lost);
         LiveIntent.CloseModules();
         EndTrace(); seats.Clear(); StopIntent();

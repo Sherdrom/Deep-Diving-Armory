@@ -127,10 +127,10 @@ internal static partial class PatrolBridge
             internal bool Dead, Used, Resumed, Rejected;
         }
 
-        private sealed class Request(Turn turn, Prediction prediction, ActionExecutor ex, Personal owner)
+        private sealed class Request(Turn turn, Prediction? prediction, ActionExecutor ex, Personal owner)
         {
             internal readonly Turn Key = turn;
-            internal readonly Prediction Pred = prediction;
+            internal readonly Prediction? Pred = prediction;
             internal readonly Rank? Prior = owner.Last;
             internal readonly int Active = ex.Active;
             internal readonly int? Goal = ex.Active == 0 ? null : ex.Target;
@@ -146,7 +146,7 @@ internal static partial class PatrolBridge
         }
 
         private readonly Personal[] people = {new(),new()};
-        private readonly IntentMemory memory;
+        private readonly IntentMemory? memory;
         private readonly string mode;
         private readonly Action<string> sink;
         private Request? open;
@@ -174,7 +174,7 @@ internal static partial class PatrolBridge
             GraphLife(c);
             if (!p.Dead && (c.IsDead || Ended113(c)))
             {
-                memory.Death(episode,Who(c),frame);
+                memory?.Death(episode,Who(c),frame);
                 p.Dead = true;
             }
         }
@@ -187,7 +187,7 @@ internal static partial class PatrolBridge
             Wire.Require(open == null && !c.Removed && !p.Dead && recipient != null &&
                          (ex.Active == 0 || (ex.Active == p.Seq && ex.Target == p.Target)), "intent entry");
             var key = new Turn(episode,Who(c),frame,checked(chooseCalls[c==recipient?0:1]+1),c.CurrentHull?.ID ?? 0);
-            open = new Request(key,memory.Enter(key),ex,p);
+            open = new Request(key,memory?.Enter(key),ex,p);
             if (graph!=null) Log(c,"enter",new {origin=key.Origin,rankSeq=ex.Count+1,
                 rankCall=routeCalls[c==recipient?0:1]+1},key.Call);
         }
@@ -216,6 +216,7 @@ internal static partial class PatrolBridge
             r.Branch = "cache";
             r.Old = target.ID;
             if (graph?.Active==true) return DecideGraph(c,r);
+            if (memory==null) { r.Reason="native_cache"; return false; }
             string Reason()
             {
                 if (p.Dead || c.Removed || c.IsDead || c.IsIncapacitated || Ended113(c)) return "inactive";
@@ -243,7 +244,7 @@ internal static partial class PatrolBridge
             }
             r.Reason = Reason();
             r.Eligible = r.Reason == "eligible";
-            r.Suggested = r.Eligible && r.Pred.logits["reconsider"] >= 0;
+            r.Suggested = r.Eligible && r.Pred!.logits["reconsider"] >= 0;
             r.Veto = r.Suggested && r.Prior is { ByPolicy: true };
             r.Applied = r.Suggested && !r.Veto;
             return r.Applied;
@@ -317,11 +318,12 @@ internal static partial class PatrolBridge
                          (ranked ? r.New!.Goal==goal : r.Old==goal) &&
                          (!ranked || goal==null || (ex.Active==r.New!.Seq && ex.Target==goal)) &&
                          (!r.Applied || r.K>0 || graph?.Active==true && r.New?.Goal==null),"intent return");
-            memory.Complete(r.Key,ranked,goal,r.K,r.Selected);
+            memory?.Complete(r.Key,ranked,goal,r.K,r.Selected);
             CommitGraph(c,r,goal);
             if (ranked && goal==null) DropPoint(c,"empty");
             if (ranked) { p.Last = r.New; p.Used = false; }
             else if (r.Eligible) p.Used = true;
+            if (r.Pred==null) { open=null; return; }
             var t = r.Key;
             var data = JsonSerializer.Serialize(new {
                 schema="patrol-intent-resume/1", game=t.Game, seat=t.Seat, actor=(int)c.ID, frame=t.Frame,
@@ -341,7 +343,7 @@ internal static partial class PatrolBridge
         {
             Wire.Require(open == null,"unfinished intent request");
             foreach (var p in people) p.Aim=null;
-            memory.Close();
+            memory?.Close();
         }
     }
 }
@@ -409,7 +411,9 @@ internal static partial class PatrolBridge
 
     internal static void NewPoint(Character c, Hull target, WayPoint original)
     {
-        if (seats.ContainsKey(c)) LiveIntent.AssignPoint(c, target, original);
+        if (!seats.ContainsKey(c)) return;
+        LiveIntent.AssignPoint(c, target, original);
+        points[c]=LiveIntent.Resolve(c,target) ?? original;
     }
 
     internal static Vector2 PositionFor(Character c, Hull target, WayPoint original)
@@ -450,7 +454,7 @@ internal static partial class PatrolBridge
         }
 
         private void LogPoint(Character c,int seq,int goal,string kind,object data) =>
-            report!(JsonSerializer.Serialize(new {game=episode,seat=Who(c),actor=(int)c.ID,frame,seq,goal,kind,data}));
+            report?.Invoke(JsonSerializer.Serialize(new {game=episode,seat=Who(c),actor=(int)c.ID,frame,seq,goal,kind,data}));
 
         private static bool InMap(WayPoint w,Submarine sub) =>
             !w.Removed && !w.IsDisabled && w.SpawnType==SpawnType.Path &&
@@ -468,7 +472,7 @@ internal static partial class PatrolBridge
 
         internal void AssignPoint(Character c,Hull target,WayPoint original)
         {
-            if (spatial==null) return;
+            if (spatial==null && !Enabled(0)) return;
             var r=Current(c);
             var rank=r.New ?? throw new InvalidOperationException("unranked spatial action");
             var owner=Owner(c);
@@ -516,7 +520,7 @@ internal static partial class PatrolBridge
             bool overflow=domain.Length>PointHead.Limit;
             var rows=overflow ? Array.Empty<double[]>() : domain.Select(n=>PointHead.Features(n.x,n.y,
                      target.Rect.Width,target.Rect.Height,ax,ay,n.links.Length,distance[n.id])).ToArray();
-            var (index,scores)=spatial.Choose(rows,r.Pred.h);
+            var (index,scores)=spatial?.Choose(rows,r.Pred!.h) ?? (-1,Array.Empty<double>());
             int legacyIndex=index;
             index=PickPoint(c,r,rank,original.ID,domain.Select(n=>n.id).ToArray(),rows,overflow,index);
             if (Enabled(0) && Acting(0) && index<0)
@@ -698,6 +702,7 @@ internal static partial class PatrolBridge
             var mind = Owner(c).Mind;
             var task = mind.Task;
             int ordinal = checked(++mind.Event);
+            if (memory==null) return ordinal;
             graph!.Trace(JsonSerializer.Serialize(new {
                 schema="intent-graph/1",game=episode,seat=Who(c),actor=(int)c.ID,frame,
                 @event=ordinal,mode=graph.Mode,kind,taskId=task?.Id,call,seq=task?.Seq,data
@@ -861,10 +866,14 @@ internal static partial class PatrolBridge
             var result = graph!.Model.Forward(x,links,scene,extra,m.Hidden);
             Wire.Require(graph.Active,"G3 requires active graph");
             double[] scores=domain.Select(i=>result.Scores[i]).ToArray();
-            var g3=m.Behavior.Select(episode,Who(c),(int)c.ID,t?.Id,t?.Seq,
+            bool hold;
+            int index;
+            var g3=this.memory==null
+                ? Greedy(canKeep ? result.Scores[dest] : null,mask,scores,out hold,out index)
+                : m.Behavior.Select(episode,Who(c),(int)c.ID,t?.Id,t?.Seq,
                 canKeep ? t!.Goal : null,canKeep ? result.Scores[dest] : null,
                 signal?.Goal,signal?.Confirmed==true,signal?.Covered==true,legal,mask,scores,
-                out bool hold,out int index);
+                out hold,out index);
             Wire.Require(hold || index>=0 || legal.Length==0, "no valid graph target");
             int? goal = hold ? t!.Goal : index<0 ? null : legal[index];
             string choice = hold ? "keep" : index<0 ? "empty" :
@@ -1141,6 +1150,7 @@ internal static partial class PatrolBridge
             var t=preparing==null ? m.Task : null;
             int? proposal=preparing?.Event ?? (t==null ? null : m.Tools.Current?.Proposal);
             int next=checked(++m.Tools.Event);
+            if (memory==null) { moduleOrdinal++; return next; }
             modules!.Sink(JsonSerializer.Serialize(new {
                 schema="intent-modules/1",game=episode,seat=Who(c),actor=(int)c.ID,frame,
                 @event=next,ordinal=checked(++moduleOrdinal),graphEvent=m.Event==0 ? (int?)null : m.Event,module=ModuleModel.Names[i],
