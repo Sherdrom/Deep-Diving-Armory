@@ -137,3 +137,56 @@ class Policy(nn.Module):
         if net.export() != raw:
             raise ValueError("noncanonical graph model")
         return net
+
+
+CMD_SCHEMA = "sector-command/1"
+CMD_FEATURES = "hasIdle idleFrac ordDistGoal ordDistHome clueKnown clueConfirmed eliteHomeHops ordReport".split()
+CMD_ACTIONS = ["hold_cover", "push_probe", "converge"]
+
+
+class CommandHead(nn.Module):
+    """3-action tactical command head (104 -> 16 -> 3) sharing G1's fused/node latent space."""
+    def __init__(self):
+        super().__init__()
+        self.hidden = nn.Linear(104, 16, dtype=torch.float64)
+        self.logits = nn.Linear(16, 3, dtype=torch.float64)
+        with torch.no_grad():
+            nn.init.xavier_uniform_(self.hidden.weight, gain=0.5)
+            nn.init.zeros_(self.hidden.bias)
+            nn.init.zeros_(self.logits.weight)
+            nn.init.zeros_(self.logits.bias)
+
+    def forward(self, fused, g_node, local):
+        x = torch.cat((fused, g_node, local), -1)
+        return self.logits(torch.tanh(self.hidden(x)))
+
+    def export(self):
+        layers = {}
+        for key in ("hidden", "logits"):
+            layer = getattr(self, key)
+            m = torch.cat((layer.weight, layer.bias[:, None]), 1).detach()
+            if not (m.abs() <= 32).all():
+                raise ValueError(key)
+            layers[key] = m.tolist()
+        return canonical(dict(schema=CMD_SCHEMA, features=CMD_FEATURES,
+                              actions=CMD_ACTIONS, layers=layers))
+
+    @classmethod
+    def restore(cls, raw):
+        obj = json.loads(raw)
+        if (obj.get("schema") != CMD_SCHEMA or obj.get("features") != CMD_FEATURES
+                or obj.get("actions") != CMD_ACTIONS or set(obj.get("layers", ())) != {"hidden", "logits"}):
+            raise ValueError("command head ABI")
+        with torch.random.fork_rng(devices=[]):
+            net = cls()
+        with torch.no_grad():
+            for key, (ins, outs) in (("hidden", (104, 16)), ("logits", (16, 3))):
+                m = torch.tensor(obj["layers"][key], dtype=torch.float64)
+                if m.shape != (outs, ins + 1) or not (m.abs() <= 32).all():
+                    raise ValueError(key)
+                layer = getattr(net, key)
+                layer.weight.copy_(m[:, :-1])
+                layer.bias.copy_(m[:, -1])
+        if net.export() != raw:
+            raise ValueError("noncanonical command head")
+        return net

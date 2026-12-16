@@ -85,4 +85,4 @@ dotnet run --project .UnitTests/CSharp/GuardPolicy/GuardPolicy.Tests.csproj -- 8
 
 ### 神经巡查
 
-服务端或单机默认开启 N8+ 学习型追猎者的 G1 + G2 巡查。用 `ddaai neural off` 立即清除角色神经状态并回退到 route-v6，`ddaai neural on` 重新开启。开关跨局保留，权重加载失败时自动回退。`ddaai neural status` 显示开关、权重、活跃角色数及本局累计推理、安全拦截、同帧安全让权、遇阻换路、到舱和到点次数。
+服务端或单机默认开启 N8+ 学习型追猎者（Wave 2 全图 `g1_model.json`）与前哨守备精英（Wave 1 三跳扇区 `sector_g1_model.json` + 3 动作小队指挥头 `sector_cmd.json`）的 G1 + G2 神经协同。普通守备兵通过真实电台向精英上报巡查位置与接敌线索，精英据此在扇区内机动并向空闲普通兵下达守喉（`HoldCover`）、前探牵制（`PushProbe`）或协同集火（`Converge`）指令。用 `ddaai neural off` 立即清除神经状态并回退到 `route-v6` 与规则 `StationDuty`，`ddaai neural on` 重新开启。开关跨局保留，权重加载失败时自动回退。`ddaai neural status` 显示开关、权重、活跃角色数及本局累计推理、安全拦截、同帧安全让权、遇阻换路、到舱/到点、普通兵上报与三类指挥指令计数。

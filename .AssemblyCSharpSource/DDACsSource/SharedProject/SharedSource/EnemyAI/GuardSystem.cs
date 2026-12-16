@@ -28,8 +28,10 @@ internal static class GuardSystem
     internal struct NeuralCounters
     {
         internal long Inferences, SafetySkips, SameFrameSafetyYield, BlockedReplans, ReachedRoom, ReachedPoint;
+        internal long OrdReports, CmdHold, CmdPush, CmdConverge;
     }
     internal static NeuralCounters Neural;
+    private static readonly List<StationDuty> idleOrdinaryScratch = new();
     internal static bool NeuralEnabled { get; private set; } = true;
     internal static bool Authority => GameMain.NetworkMember is not { IsClient: true };
 
@@ -65,6 +67,7 @@ internal static class GuardSystem
     private static void Release(GuardController controller)
     {
         controller.Duty?.ResetNeural();
+        controller.Station?.Cancel("released");
         controller.ReleaseCombat();
     }
 
@@ -220,6 +223,40 @@ internal static class GuardSystem
             if (guard.Station?.CanConfirmStep(listener,heard) == true) return true;
         return false;
     }
+    internal static void QueryOrdinarySquad(StationDuty caller, HunterPatrol.Map map, int sectorHome, int targetIdx,
+        double now, out int idleCount, out int bestGoalHops, out int bestHomeHops, out bool anyAlert)
+    {
+        idleCount = 0;
+        bestGoalHops = 99;
+        bestHomeHops = 99;
+        anyAlert = false;
+        foreach (var (c, guard) in guards)
+        {
+            if (guard.Station is not { Role: StationRole.Ordinary } peer || c == caller.Actor || c.Removed ||
+                c.IsIncapacitated || c.CurrentHull is not { } hull || !peer.LinkedTo(caller)) continue;
+            if (now - peer.LastAlertAt < 4) anyAlert = true;
+            if (!peer.IsIdleOrdinary || guard.Visible != null || guard.Trial != null) continue;
+            idleCount++;
+            if (!map.Index.TryGetValue(hull, out int roomIdx)) continue;
+            int dg = roomIdx == targetIdx ? 0 : (map.Distance[roomIdx, targetIdx] > 0 ? map.Distance[roomIdx, targetIdx] : 99);
+            int dh = roomIdx == sectorHome ? 0 : (map.Distance[roomIdx, sectorHome] > 0 ? map.Distance[roomIdx, sectorHome] : 99);
+            if (dg < bestGoalHops) bestGoalHops = dg;
+            if (dh < bestHomeHops) bestHomeHops = dh;
+        }
+    }
+
+    internal static List<StationDuty> CollectIdleOrdinaries(StationDuty caller)
+    {
+        idleOrdinaryScratch.Clear();
+        foreach (var (c, guard) in guards)
+        {
+            if (guard.Station is { IsIdleOrdinary: true } peer && c != caller.Actor &&
+                guard.Visible == null && guard.Trial == null && peer.LinkedTo(caller))
+                idleOrdinaryScratch.Add(peer);
+        }
+        return idleOrdinaryScratch;
+    }
+
     internal static StationDuty? FindStationPartner(StationDuty caller, Hull room, bool quiet = false)
     {
         StationDuty? best = null;
@@ -546,15 +583,27 @@ internal static class GuardSystem
             if (args.Length == 2 && args[1] != "status" && NeuralEnabled != (args[1] == "on"))
             {
                 NeuralEnabled = args[1] == "on";
-                foreach (var guard in guards.Values) guard.Duty?.ResetNeural();
+                foreach (var guard in guards.Values)
+                {
+                    guard.Duty?.ResetNeural();
+                    if (!NeuralEnabled) guard.Station?.Cancel("neural_off");
+                }
             }
-            int active = 0;
+            int active = 0, sectorActive = 0;
             foreach (var (actor, guard) in guards)
-                if (!actor.Removed && !actor.IsDead && guard.Duty?.Route?.Brain != null) active++;
+                if (!actor.Removed && !actor.IsDead && guard.Duty?.Route?.Brain is { } brain)
+                {
+                    active++;
+                    if (brain.IsSector) sectorActive++;
+                }
             string weights = GuardNeuralModel.Instance == null ? "fallback-v6" : "loaded";
-            DebugConsole.NewMessage($"DDANEURAL mode={(NeuralEnabled ? "on" : "off")} weights={weights} active={active}" +
-                $" inferences={Neural.Inferences} preUrgentSkipped={Neural.SafetySkips} sameFrameSafetyYield={Neural.SameFrameSafetyYield}" +
-                $" blockedReplans={Neural.BlockedReplans} reachedRoom={Neural.ReachedRoom} reachedPoint={Neural.ReachedPoint}");
+            string sectorWeights = GuardNeuralModel.SectorInstance == null ? "fallback-rule" :
+                (GuardNeuralModel.SectorInstance.HasCommand ? "loaded+cmd" : "loaded");
+            DebugConsole.NewMessage($"DDANEURAL mode={(NeuralEnabled ? "on" : "off")} weights={weights} sector={sectorWeights}" +
+                $" active={active} sectorActive={sectorActive} inferences={Neural.Inferences}" +
+                $" preUrgentSkipped={Neural.SafetySkips} sameFrameSafetyYield={Neural.SameFrameSafetyYield}" +
+                $" blockedReplans={Neural.BlockedReplans} reachedRoom={Neural.ReachedRoom} reachedPoint={Neural.ReachedPoint}" +
+                $" ordReports={Neural.OrdReports} cmdHold={Neural.CmdHold} cmdPush={Neural.CmdPush} cmdConverge={Neural.CmdConverge}");
             return;
         }
         if (args is ["breach", var breachId, "on" or "off"] && Authority && GameMain.GameSession != null &&

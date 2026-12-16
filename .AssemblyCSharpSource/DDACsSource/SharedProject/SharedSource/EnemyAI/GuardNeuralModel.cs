@@ -5,27 +5,33 @@ namespace DDA.EnemyAI;
 // Immutable process-wide parameters. All recurrent and intermediate data belongs to the caller.
 internal sealed class GuardNeuralModel
 {
-    private static readonly Lazy<GuardNeuralModel?> cached = new(() =>
+    private static readonly Lazy<GuardNeuralModel?> cached = new(() => LoadEmbedded("DDA.GuardGraphWeights", "DDA.GuardModuleWeights", null));
+    private static readonly Lazy<GuardNeuralModel?> sectorCached = new(() => LoadEmbedded("DDA.GuardSectorGraphWeights", "DDA.GuardModuleWeights", "DDA.GuardSectorCommandWeights"));
+    internal static GuardNeuralModel? Instance => cached.Value;
+    internal static GuardNeuralModel? SectorInstance => sectorCached.Value;
+
+    private static GuardNeuralModel? LoadEmbedded(string graphName, string moduleName, string? commandName)
     {
         try
         {
             var assembly = typeof(GuardNeuralModel).Assembly;
-            using var graph = assembly.GetManifestResourceStream("DDA.GuardGraphWeights");
-            using var modules = assembly.GetManifestResourceStream("DDA.GuardModuleWeights");
-            return TryLoad(graph, modules);
+            using var graph = assembly.GetManifestResourceStream(graphName);
+            using var modules = assembly.GetManifestResourceStream(moduleName);
+            using var command = commandName == null ? null : assembly.GetManifestResourceStream(commandName);
+            return TryLoad(graph, modules, command);
         }
         catch (Exception) { return null; }
-    });
-    internal static GuardNeuralModel? Instance => cached.Value;
+    }
 
-    internal static GuardNeuralModel? TryLoad(System.IO.Stream? graph, System.IO.Stream? modules)
+    internal static GuardNeuralModel? TryLoad(System.IO.Stream? graph, System.IO.Stream? modules, System.IO.Stream? command = null)
     {
         if (graph == null || modules == null) return null;
         try
         {
             using var g1 = JsonDocument.Parse(graph);
             using var g2 = JsonDocument.Parse(modules);
-            return new(g1.RootElement, g2.RootElement);
+            using var cmd = command == null ? null : JsonDocument.Parse(command);
+            return new(g1.RootElement, g2.RootElement, cmd?.RootElement);
         }
         catch (Exception) { return null; }
     }
@@ -71,13 +77,25 @@ internal sealed class GuardNeuralModel
             for (int j = 0; j < inputs; j++) sum += weights[j] * x[j];
             return sum;
         }
+
+        internal void LinearVec(ReadOnlySpan<double> x, Span<double> y)
+        {
+            for (int i = 0, offset = 0; i < outputs; i++, offset += inputs + 1)
+            {
+                double sum = weights[offset + inputs];
+                for (int j = 0; j < inputs; j++) sum += weights[offset + j] * x[j];
+                y[i] = sum;
+            }
+        }
     }
 
     private readonly Layer encoder1, encoder2, graphContext, neighbor1, neighbor2, update, reset, proposal,
                            fusion, actor, score, critic, value;
     private readonly (Layer Hidden, Layer Score)[] heads = new (Layer, Layer)[4];
+    private readonly (Layer Hidden, Layer Logits)? commandHead;
+    internal bool HasCommand => commandHead.HasValue;
 
-    private GuardNeuralModel(JsonElement graph, JsonElement modules)
+    private GuardNeuralModel(JsonElement graph, JsonElement modules, JsonElement? command)
     {
         static void Columns(JsonElement parent, string name, string expected)
         {
@@ -120,6 +138,15 @@ internal sealed class GuardNeuralModel
         Head(1, "cooperation", "ownAge peerAge peerKnown claimAge claimKnown inverseHops confirmed covered");
         Head(2, "state", "vitality vitalityKnown oxygen oxygenKnown distance inverseHops blocked confirmed");
         Head(3, "interaction", "vitality vitalityKnown oxygen oxygenKnown dx absDy up progress");
+
+        if (command is { } cmd)
+        {
+            if (cmd.GetProperty("schema").GetString() != "sector-command/1") throw new JsonException("command schema");
+            Columns(cmd, "features", "hasIdle idleFrac ordDistGoal ordDistHome clueKnown clueConfirmed eliteHomeHops ordReport");
+            Columns(cmd, "actions", "hold_cover push_probe converge");
+            var cl = cmd.GetProperty("layers");
+            commandHead = (new(cl, "hidden", 104, 16), new(cl, "logits", 16, 3));
+        }
     }
 
     internal sealed class Scratch
@@ -240,5 +267,22 @@ internal sealed class GuardNeuralModel
         var head = heads[slot];
         head.Hidden.Run(input, hidden);
         return head.Score.Linear(hidden);
+    }
+
+    internal int Command(Scratch s, int node, ReadOnlySpan<double> local)
+    {
+        if (commandHead is not { } head) return -1;
+        Span<double> input = stackalloc double[104];
+        Span<double> hidden = stackalloc double[16];
+        Span<double> logits = stackalloc double[3];
+        s.Fused.CopyTo(input);
+        s.G.AsSpan(node * 32, 32).CopyTo(input[64..]);
+        local.CopyTo(input[96..]);
+        head.Hidden.Run(input, hidden);
+        head.Logits.LinearVec(hidden, logits);
+        int best = 0;
+        if (logits[1] > logits[best]) best = 1;
+        if (logits[2] > logits[best]) best = 2;
+        return best;
     }
 }

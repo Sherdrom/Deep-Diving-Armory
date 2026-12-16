@@ -10,7 +10,7 @@ import torch
 from torch.nn.utils import clip_grad_norm_
 
 from eval_sim import RUNS, PARENT, check_model, decode, logits, play, tensors
-from graph_torch import Policy, SIZES
+from graph_torch import CommandHead, Policy, SIZES
 from sim_env import Batch, library, summarize
 
 
@@ -28,7 +28,7 @@ def gae(rewards, values, alive, gamma, lam):
 
 
 @torch.no_grad()
-def rollout(net, base, env, gamma, lam, anchor):
+def rollout(net, base, env, gamma, lam, anchor, cmd_head=None):
     device = next(net.parameters()).device
     adj = torch.as_tensor(env.map.adj,dtype=torch.float32,device=device)
     h = torch.zeros((env.b*env.a,64),device=device)
@@ -49,22 +49,40 @@ def rollout(net, base, env, gamma, lam, anchor):
         # Sample without consuming the simulator's random stream.
         pick = torch.multinomial(logp.exp(),1)
         chosen = logp.gather(1,pick).flatten()
-        reward = env.step(decode(pick.flatten(),x).cpu().numpy())
+        act_idx = decode(pick.flatten(),x)
+        act_np = act_idx.cpu().numpy()
+        if cmd_head is not None:
+            cfeat = torch.as_tensor(env.cmd_features(act_np),device=device,dtype=torch.float32)
+            row_idx = torch.arange(len(act_idx),device=device)
+            clp = cmd_head(out.fused, out.g[row_idx, act_idx], cfeat).log_softmax(1)
+            cpick = torch.multinomial(clp.exp(), 1)
+            cchosen = clp.gather(1, cpick).flatten()
+            cmd_np = cpick.flatten().cpu().numpy()
+        else:
+            cfeat = torch.zeros((len(act_idx), 8), device=device, dtype=torch.float32)
+            cpick = torch.zeros((len(act_idx), 1), device=device, dtype=torch.long)
+            cchosen = torch.zeros(len(act_idx), device=device, dtype=torch.float32)
+            cmd_np = None
+        reward = env.step(act_np, cmd_np)
         history.append((x,s,e,mask,pick,chosen,out.value,alive,
-                        torch.as_tensor(reward,device=device,dtype=torch.float32),rf,rg))
-    x,s,e,mask,pick,old,value,valid,rewards,rf,rg = map(torch.stack,zip(*history))
+                        torch.as_tensor(reward,device=device,dtype=torch.float32),rf,rg,
+                        act_idx,cfeat,cpick,cchosen))
+    x,s,e,mask,pick,old,value,valid,rewards,rf,rg,act_idx,cfeat,cpick,cold = map(torch.stack,zip(*history))
     adv,target = gae(rewards,value,valid,gamma,lam)
-    return adj,env.steps.repeat(env.a),(x,s,e,mask,pick,old,adv,target,rf,rg)
+    return adj,env.steps.repeat(env.a),(x,s,e,mask,pick,old,adv,target,rf,rg,act_idx,cfeat,cpick,cold)
 
 
 class Learner:
-    def __init__(self, net, args):
-        self.net, self.args = net, args
+    def __init__(self, net, args, cmd_head=None):
+        self.net, self.args, self.cmd_head = net, args, cmd_head
         self.actor, self.critic = [], []
         for name,p in net.named_parameters():
             (self.critic if name.startswith(("critic.","value.")) else self.actor).append(p)
-        self.opt = torch.optim.Adam([dict(params=self.actor,lr=args.actor_lr),
-                                     dict(params=self.critic,lr=args.critic_lr)],eps=1e-5)
+        groups = [dict(params=self.actor,lr=args.actor_lr),
+                  dict(params=self.critic,lr=args.critic_lr)]
+        if cmd_head is not None:
+            groups.append(dict(params=list(cmd_head.parameters()), lr=args.actor_lr * 3.0))
+        self.opt = torch.optim.Adam(groups, eps=1e-5)
 
     def update(self, trajectory, rng):
         adj,lengths,data = trajectory
@@ -75,7 +93,7 @@ class Learner:
                 # Live rows form a shrinking prefix. No padded sample or reset enters the loss.
                 sizes = np.bincount(lengths[ids])[::-1].cumsum()[::-1][1:]
                 index = torch.as_tensor(ids,device=adj.device)
-                x,s,e,mask,pick,old,adv,target,rf,rg = [z.index_select(1,index) for z in data]
+                x,s,e,mask,pick,old,adv,target,rf,rg,act_idx,cfeat,cpick,cold = [z.index_select(1,index) for z in data]
                 h = adj.new_zeros((len(ids),64))
                 policy, entropy, errors, clips, anchors = [], [], [], [], []
                 for t,n in enumerate(sizes):
@@ -87,11 +105,21 @@ class Learner:
                         anchors.append((out.fused - rf[t,:n]).square().mean() +
                                        (out.g - rg[t,:n]).square().mean())
                     lp = logits(out.scores,xt,mask[t,:n]).log_softmax(1)
-                    ratio = (lp.gather(1,pick[t,:n]).flatten()-old[t,:n]).exp()
+                    log_prob = lp.gather(1,pick[t,:n]).flatten()
+                    old_lp = old[t,:n]
+                    ent_t = -(lp.exp()*lp.masked_fill(torch.isinf(lp),0.)).sum(1)
+                    if self.cmd_head is not None:
+                        ridx = torch.arange(n, device=adj.device)
+                        # Detach trunk features so command head never perturbs frozen G2 alignment.
+                        clp = self.cmd_head(out.fused.detach(), out.g.detach()[ridx, act_idx[t,:n]], cfeat[t,:n]).log_softmax(1)
+                        log_prob = log_prob + clp.gather(1, cpick[t,:n]).flatten()
+                        old_lp = old_lp + cold[t,:n]
+                        ent_t = ent_t - (clp.exp() * clp).sum(1)
+                    ratio = (log_prob - old_lp).exp()
                     a = adv[t,:n]
                     bound = self.args.clip
                     policy.append(torch.minimum(ratio*a,ratio.clamp(1-bound,1+bound)*a))
-                    entropy.append(-(lp.exp()*lp.masked_fill(torch.isinf(lp),0.)).sum(1))
+                    entropy.append(ent_t)
                     clips.append((ratio.detach().sub(1).abs()>bound).float())
                     # This stop-gradient is intentional: no critic update enters the actor trunk.
                     v = self.net.value(torch.tanh(self.net.critic(out.fused.detach()))).flatten()
@@ -105,19 +133,24 @@ class Learner:
                 loss.backward()
                 na = clip_grad_norm_(self.actor,self.args.actor_clip,error_if_nonfinite=True)
                 nc = clip_grad_norm_(self.critic,self.args.critic_clip,error_if_nonfinite=True)
+                if self.cmd_head is not None:
+                    clip_grad_norm_(self.cmd_head.parameters(), self.args.actor_clip, error_if_nonfinite=True)
                 self.opt.step()
                 with torch.no_grad():
                     for p in self.net.parameters():
                         p.clamp_(-32,32)
+                    if self.cmd_head is not None:
+                        for p in self.cmd_head.parameters():
+                            p.clamp_(-32, 32)
                 stats.append(torch.stack((objective.detach(),ent.detach(),mse.detach(),
                                           anc.detach(),torch.cat(clips).mean(),na,nc)))
         return dict(zip(("surrogate","entropy","mse","anchor","clipFraction","actorNorm","criticNorm"),
                         torch.stack(stats).mean(0).cpu().tolist()))
 
 
-def save(net,path):
+def save(net,path,cls=Policy):
     payload = deepcopy(net).cpu().double().export()
-    Policy.restore(payload)
+    cls.restore(payload)
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(payload)
     tmp.replace(path)
@@ -126,10 +159,12 @@ def save(net,path):
 def validation_key(mode, score):
     rate, seconds = score["winRate"], score["winTime"]
     speed = -seconds if seconds is not None else -float("inf")
-    if mode=="sector":
-        return rate, speed
-    # Favor real win rate, fast catches, low clumping, and low mid-task switch churn.
     sw_per_game = score["switches"] * score["steps"] / max(1, score["games"])
+    if mode=="sector":
+        utility = (rate + .25*score["crossfire"] - .08*score["sameRoom"]
+                   - .010*sw_per_game + .0015*speed)
+        return utility, rate, speed
+    # Favor real win rate, fast catches, low clumping, and low mid-task switch churn.
     utility = (rate - .10*score["sameGoal"] - .12*score["sameRoom"]
                - .012*sw_per_game + .005*min(score["separation"],3.) + .002*speed)
     return utility, rate, speed
@@ -147,9 +182,11 @@ def train(args):
     net = deepcopy(base).to(args.device)
     for p in net.parameters():
         p.requires_grad_(True)
-    learner = Learner(net,args)
-    teams = (2,) if args.mode=="hunt" else (2,3)
+    cmd_head = CommandHead().float().to(args.device) if args.mode=="sector" else None
+    learner = Learner(net,args,cmd_head)
+    teams = (2,) if args.mode=="hunt" else (1,2)
     path = RUNS/f"{args.mode}_best_g1.json"
+    cmd_path = RUNS/f"{args.mode}_best_cmd.json"
     stats, curve, updates = [], [], []
     best = None
     elapsed = 0.
@@ -161,25 +198,29 @@ def train(args):
             m = train_maps[order[(i-1)%len(train_maps)]]
             tick = perf_counter()
             env = Batch(m,args.batch,args.seed+i,args.mode,teams[(i-1)%len(teams)])
-            rollout_data = rollout(net,base,env,args.gamma,args.lam,args.anchor)
+            rollout_data = rollout(net,base,env,args.gamma,args.lam,args.anchor,cmd_head)
             measures = learner.update(rollout_data,rng)
             elapsed += perf_counter()-tick
             stats.append(env.result())
             updates.append(dict(round=i,map=m.name,agents=env.a,**stats[-1],**measures))
         if i%args.eval_every and i!=args.rounds:
             continue
-        score,_ = play(validation,net,args.mode,args.eval_batch,50100,teams=teams)
+        score,_ = play(validation,net,args.mode,args.eval_batch,50100,teams=teams,cmd_head=cmd_head)
         rate, speed = score["winRate"],score["winTime"]
         key = validation_key(args.mode,score)
         entry = dict(round=i,winRate=rate,winTime=speed,games=score["games"])
-        if args.mode=="hunt":
-            entry.update({k:score[k] for k in ("sameGoal","sameRoom","separation","crossfire")})
-            entry["switchesPerGame"] = score["switches"]*score["steps"]/max(1,score["games"])
-            entry["utility"] = key[0] if speed is not None else None
+        entry.update({k:score[k] for k in ("sameGoal","sameRoom","separation","crossfire")})
+        entry["switchesPerGame"] = score["switches"]*score["steps"]/max(1,score["games"])
+        if args.mode=="sector":
+            tot_cmd = max(1e-9, score["cmdHold"]+score["cmdPush"]+score["cmdConverge"])
+            entry["cmdDist"] = [round(score[k]/tot_cmd, 3) for k in ("cmdHold","cmdPush","cmdConverge")]
+        entry["utility"] = key[0] if speed is not None else None
         curve.append(entry)
         if i and (best is None or key>best):
             best, best_round = key,i
             save(net,path)
+            if cmd_head is not None:
+                save(cmd_head, cmd_path, CommandHead)
         print("validation",entry,"training seconds",round(elapsed,2),flush=True)
     wall = perf_counter()-started
     best_net = Policy.restore(path.read_bytes())

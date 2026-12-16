@@ -6,15 +6,18 @@ internal sealed class HunterPatrol
 {
     private readonly Character actor;
     private readonly Submarine? assignedBoat;
-    private readonly bool survey, learned;
+    private readonly Hull? homeHull;
+    private readonly bool survey, learned, sector;
     private readonly int initialContext;
-    internal HunterPatrol(Character actor, PatrolStyle style)
+    internal HunterPatrol(Character actor, PatrolStyle style, bool sector = false)
     {
         this.actor = actor;
-        assignedBoat = actor.CurrentHull?.Submarine;
+        this.sector = sector;
+        homeHull = actor.CurrentHull;
+        assignedBoat = homeHull?.Submarine;
         initialContext = Context(actor);
         learned = style == PatrolStyle.Learned;
-        survey = style == PatrolStyle.Survey || style == PatrolStyle.Learned && traversal.Value[initialContext] > 0;
+        survey = !sector && (style == PatrolStyle.Survey || style == PatrolStyle.Learned && traversal.Value[initialContext] > 0);
     }
     internal static int Context(Character actor)
     {
@@ -114,8 +117,10 @@ internal sealed class HunterPatrol
     private bool initialSurvey = true;
     private double surveyUntil;
     private int surveys;
-    internal bool CanPlan => room >= 0;
+    internal bool CanPlan => room >= 0 && (!sector || Brain != null);
     internal GuardNeuralBrain? Brain { get; private set; }
+    internal Hull? CurrentGoalHull => destination >= 0 && map != null ? map.Rooms[destination] : null;
+    internal int Directive => Brain?.Directive ?? -1;
     internal bool RunInTransit => CanPlan && (survey || Brain is { Run: true, Issued: true } &&
         destination >= 0 && destination != room && GameMain.GameSession.RoundDuration < deadline);
 
@@ -168,9 +173,15 @@ internal sealed class HunterPatrol
             room = destination = -1;
             return;
         }
-        if (learned && Brain == null && GuardSystem.NeuralEnabled && GuardSystem.Authority &&
-            GuardNeuralModel.Instance is { } model)
-            Brain = new(actor, map, model);
+        if (learned && Brain == null && GuardSystem.NeuralEnabled && GuardSystem.Authority)
+        {
+            var model = sector ? GuardNeuralModel.SectorInstance : GuardNeuralModel.Instance;
+            if (model != null)
+            {
+                int homeIdx = sector && homeHull != null && map.Index.TryGetValue(homeHull, out int hi) ? hi : (sector ? here : -1);
+                Brain = new(actor, map, model, homeIdx, sectorRadius: 3);
+            }
+        }
         if (Brain != null && !Brain.Observe(here, destination, now, here != room)) destination = -1;
         if (here != room && destination >= 0) deadline = now + 6;
         room = here;
@@ -192,12 +203,12 @@ internal sealed class HunterPatrol
             destination < 0 || destination != room && Brain is { Reserve: false } ? null : map.Rooms[destination],now);
     }
 
-    internal Hull? Choose(double now, int clue, GuardObservation observation)
+    internal Hull? Choose(double now, int clue, GuardObservation observation, StationDuty? station = null)
     {
         if (room < 0) return null;
         if (Brain != null)
         {
-            destination = Brain.Choose(room, destination, memory!, now, deadline, clue, observation);
+            destination = Brain.Choose(room, destination, memory!, now, deadline, clue, observation, station);
             if (Brain.Started) deadline = now + 6;
             return destination < 0 ? null : map!.Rooms[destination];
         }

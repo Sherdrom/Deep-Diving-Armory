@@ -9,6 +9,7 @@ import torch
 
 from calibrate import ARCHIVE
 from eval_sim import PARENT, RUNS, logits, ref
+from graph_torch import CommandHead
 from maps import ROOT, bfs, extract
 from ppo_train import gae
 from sim_env import Batch, DT, Layout, handwritten_follow, library
@@ -103,6 +104,18 @@ def check_locks():
             break
         env2.step(np.where(obs2[1][:,8]>0, env2.at, np.array([2,2])))
     assert saw_final, "expected final in-room lease"
+    # Verify CommandHead canonical export/restore roundtrip and 1-elite + 2-ordinary sector squad.
+    ch = CommandHead()
+    raw_ch = ch.export()
+    ch2 = CommandHead.restore(raw_ch)
+    assert ch2.export() == raw_ch
+    s_env = Batch(m, 2, 109, mode="sector", agents=1)
+    s_obs = s_env.observe()
+    s_act = handwritten_follow(s_obs)
+    cf = s_env.cmd_features(s_act)
+    assert cf.shape == (2, 8) and np.all(np.isfinite(cf)) and np.all((cf >= 0) & (cf <= 1))
+    s_env.step(s_act, np.array([1, 2]))
+    assert s_env.metrics["cmdPush"] == 1.0 and s_env.metrics["cmdConverge"] == 1.0
 
 
 def invariants():

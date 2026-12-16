@@ -7,7 +7,8 @@ internal sealed class GuardNeuralBrain
     private readonly HunterPatrol.Map map;
     private readonly GuardNeuralModel model;
     private readonly GuardNeuralModel.Scratch state = new();
-    private readonly bool[] legal;
+    private readonly int sectorHome, sectorRadius;
+    private readonly bool[] legal, sectorLegal;
     private readonly double[] retryAfter;
     private readonly int[] queue, hops;
     private readonly HashSet<ushort> attempted = new();
@@ -23,14 +24,20 @@ internal sealed class GuardNeuralBrain
     internal bool Blocked => pathOpen == false;
     internal bool Reserve { get; private set; }
     internal bool Run { get; private set; }
+    internal int Directive { get; private set; } = -1;
+    internal bool IsSector => sectorHome >= 0;
 
-    internal GuardNeuralBrain(Character actor, HunterPatrol.Map map, GuardNeuralModel model)
+    internal GuardNeuralBrain(Character actor, HunterPatrol.Map map, GuardNeuralModel model,
+        int sectorHome = -1, int sectorRadius = 3)
     {
         this.actor = actor;
         this.map = map;
         this.model = model;
+        this.sectorHome = sectorHome;
+        this.sectorRadius = sectorRadius;
         state.Reserve(map.Rooms.Length);
         legal = new bool[map.Rooms.Length];
+        sectorLegal = new bool[map.Rooms.Length];
         retryAfter = new double[map.Rooms.Length];
         queue = new int[map.Points.Value.Nodes.Length];
         hops = new int[queue.Length];
@@ -42,6 +49,7 @@ internal sealed class GuardNeuralBrain
         Point = null;
         enteredAt = -1;
         Started = Issued = Run = Reserve = false;
+        Directive = -1;
         pathOpen = null;
         attempted.Clear();
     }
@@ -98,12 +106,22 @@ internal sealed class GuardNeuralBrain
         Math.Abs((double)w.WorldPosition.X - h.WorldPosition.X) * 2 <= h.Rect.Width &&
         Math.Abs((double)w.WorldPosition.Y - h.WorldPosition.Y) * 2 <= h.Rect.Height;
 
+    private int HopsBetween(int a, int b)
+    {
+        if (a == b) return 0;
+        int d = map.Distance[a, b];
+        return d > 0 ? d : 99;
+    }
+
     internal int Choose(int here, int destination, PatrolRoute visits, double now, double deadline,
-        int clue, GuardObservation observation)
+        int clue, GuardObservation observation, StationDuty? station = null)
     {
         Replan = false;
         bool keep = task >= 0 && task == destination && now < deadline;
+        bool confirmedClue = clue >= 0 && (observation.Cue is CueKind.Report or CueKind.LastSeen ||
+            observation.CueDuration - observation.CueAge >= 0.15);
         int count = 0;
+        bool anySectorLegal = false;
         double gap = 0;
         bool freshClaim = false;
         for (int i = 0; i < map.Rooms.Length; i++)
@@ -112,7 +130,15 @@ internal sealed class GuardNeuralBrain
             int distance = map.Distance[here, i];
             bool candidate = distance is >= 1 and <= 6 && map.Links[i].Length > 0;
             if (candidate) count++;
-            legal[i] = candidate && !(keep && (Final || i == task)) && Valid(map.Goals[i], room);
+            bool ok = candidate && !(keep && (Final || i == task)) && Valid(map.Goals[i], room);
+            legal[i] = ok;
+            if (sectorHome >= 0)
+            {
+                int homeHops = HopsBetween(sectorHome, i);
+                bool inZone = homeHops <= sectorRadius || (i == clue && confirmedClue && homeHops <= sectorRadius + 1);
+                sectorLegal[i] = ok && inZone;
+                if (sectorLegal[i]) anySectorLegal = true;
+            }
             var x = state.Node(i);
             visits.WriteVisits(i, now, x);
             if ((distance > 0 || i == here) && x[5] == 1 && x[4] < 1) freshClaim = true;
@@ -141,8 +167,7 @@ internal sealed class GuardNeuralBrain
         scene[10] = clue >= 0 ? 1 : 0;
         scene[11] = clue >= 0 ? Math.Clamp(observation.CueAge / 4, 0, 1) : 0;
         scene[12] = clue >= 0 ? Math.Clamp(observation.CueDuration, 0, 1) : 0;
-        scene[13] = clue >= 0 && (observation.Cue is CueKind.Report or CueKind.LastSeen ||
-            observation.CueDuration - observation.CueAge >= 0.15) ? 1 : 0;
+        scene[13] = confirmedClue ? 1 : 0;
         scene[14] = clue >= 0 && observation.AnotherGuardResponding ? 1 : 0;
         scene[15] = keep && Issued ? 1 : 0;
 
@@ -162,7 +187,8 @@ internal sealed class GuardNeuralBrain
         model.Forward(state, map.Links);
         GuardSystem.Neural.Inferences++;
         lastTime = now;
-        int chosen = PatrolRoute.Select(state.Scores, legal, retryAfter, keep ? task : -1, now);
+        var activeMask = sectorHome >= 0 && anySectorLegal ? sectorLegal : legal;
+        int chosen = PatrolRoute.Select(state.Scores, activeMask, retryAfter, keep ? task : -1, now);
         if (chosen < 0) { Cancel(); return -1; }
         if (!keep || chosen != task)
         {
@@ -181,6 +207,14 @@ internal sealed class GuardNeuralBrain
             scene[13], scene[14]]) > 0;
         Run = known && extra[3] == 1 && model.Score(2, state, task, [extra[0], 1, extra[2], 1,
             node[13], node[6], scene[7], scene[13]]) > 0;
+        if (sectorHome >= 0 && model.HasCommand && station != null)
+        {
+            Span<double> cmdLocal = stackalloc double[8];
+            int targetIdx = clue >= 0 ? clue : task;
+            station.WriteCommandFeatures(map, sectorHome, here, targetIdx, clue >= 0, confirmedClue, now, cmdLocal);
+            Directive = model.Command(state, task, cmdLocal);
+        }
+        else Directive = -1;
         return task;
     }
 

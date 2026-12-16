@@ -19,5 +19,7 @@
     <Compile Include="../../../research/ai-trainer/csharp/Wire.cs" Link="Reference/Wire.cs" />
     <EmbeddedResource Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/Weights/g1_model.json" LogicalName="DDA.GuardGraphWeights" />
     <EmbeddedResource Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/Weights/g2_model.json" LogicalName="DDA.GuardModuleWeights" />
+    <EmbeddedResource Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/Weights/sector_g1_model.json" LogicalName="DDA.GuardSectorGraphWeights" />
+    <EmbeddedResource Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/Weights/sector_cmd.json" LogicalName="DDA.GuardSectorCommandWeights" />
   </ItemGroup>
 </Project>

@@ -120,8 +120,18 @@ internal sealed class GuardController
         clue = place;
         clueTime = now;
         sameDoorway = hasLoss && Vector2.DistanceSquared(clue.World, lastLoss.World) < 220 * 220;
-        if (kind is CueKind.Footstep or CueKind.Gunshot && Duty?.Relay?.CanOffer == true)
-            GuardSystem.Report(guard, place);
+        if (kind is CueKind.Footstep or CueKind.Gunshot)
+        {
+            if (Duty?.Relay?.CanOffer == true)
+                GuardSystem.Report(guard, place);
+            else if (Station?.Role == StationRole.Ordinary && now >= reportAt)
+            {
+                GuardSystem.Report(guard, place);
+                Station.MarkAlert(GameMain.GameSession?.RoundDuration ?? now);
+                GuardSystem.Neural.OrdReports++;
+                reportAt = now + 1.25;
+            }
+        }
     }
 
     internal void Fired()
@@ -259,7 +269,7 @@ internal sealed class GuardController
             {
                 if (Duty.Route?.Brain != null) GuardSystem.Neural.SafetySkips++;
             }
-            else next = Duty.Decide(observation, next, clue, Policy.RecentLosses);
+            else next = Duty.Decide(observation, next, clue, Policy.RecentLosses, Station);
         }
         bool registerCombat = GuardSystem.RegisterCombat(this);
         if (registerCombat) UpdateRegisteredCombat(manager,next);
@@ -267,7 +277,9 @@ internal sealed class GuardController
         bool urgent = preUrgent || Emergency();
         if (urgent && Trial == null && Duty?.Route?.Brain is { Started: true })
             GuardSystem.Neural.SameFrameSafetyYield++;
-        if (Trial == null && Station?.Step(observation,next,clue,urgent) is { } order) next = order;
+        bool neuralSector = Duty?.Route?.Brain is { IsSector: true };
+        if (Trial == null && Station?.Step(observation,next,clue,urgent,neuralSector,
+            neuralSector ? Duty!.Route!.Directive : -1, neuralSector ? Duty!.Route!.CurrentGoalHull : null) is { } order) next = order;
         if (Trial == null)
             Duty?.Route?.Broadcast(!urgent && next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&
                 Station?.Busy != true && Station?.Destination == null, GameMain.GameSession.RoundDuration);
@@ -281,6 +293,11 @@ internal sealed class GuardController
         if (Policy.Tier >= 6 && Action is GuardAction.Aim or GuardAction.Engage && now >= reportAt)
         {
             GuardSystem.Report(guard, clue);
+            if (Station?.Role == StationRole.Ordinary)
+            {
+                Station.MarkAlert(GameMain.GameSession.RoundDuration);
+                GuardSystem.Neural.OrdReports++;
+            }
             reportAt = now + 1.25;
         }
         bool obstacles = Breach != null && Trial == null && !urgent && !NeedsSafety();

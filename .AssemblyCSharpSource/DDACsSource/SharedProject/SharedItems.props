@@ -10,6 +10,8 @@
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/traversal-v7.json" LogicalName="DDA.HunterTraversalWeights" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/g1_model.json" LogicalName="DDA.GuardGraphWeights" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/g2_model.json" LogicalName="DDA.GuardModuleWeights" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/sector_g1_model.json" LogicalName="DDA.GuardSectorGraphWeights" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/sector_cmd.json" LogicalName="DDA.GuardSectorCommandWeights" />
   </ItemGroup>
   <Target Name="ReadGameVersion" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="ResolveReferences">
     <GetAssemblyIdentity AssemblyFiles="$(GameReference)">

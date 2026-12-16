@@ -11,7 +11,7 @@ import numpy as np
 import torch
 
 import graph_network as ref
-from graph_torch import Policy
+from graph_torch import CommandHead, Policy
 from sim_env import Batch, ROOT, library, handwritten_follow, summarize
 
 RUNS = ROOT/"runs"
@@ -35,7 +35,7 @@ def decode(indices, x):
 
 
 @torch.no_grad()
-def play(layouts, net, mode, batch, seed, forget=False, teams=(2,), lock_rate=.5):
+def play(layouts, net, mode, batch, seed, forget=False, teams=(2,), lock_rate=.5, cmd_head=None):
     rows, outcomes = [], []
     start = perf_counter()
     for idx,m in enumerate(layouts):
@@ -47,6 +47,7 @@ def play(layouts, net, mode, batch, seed, forget=False, teams=(2,), lock_rate=.5
                 adj = torch.as_tensor(m.adj,device=h.device,dtype=h.dtype)
             while env.live.any():
                 obs = env.observe()
+                cmd = None
                 if net is None:
                     actions = handwritten_follow(obs)
                 else:
@@ -56,10 +57,17 @@ def play(layouts, net, mode, batch, seed, forget=False, teams=(2,), lock_rate=.5
                     out = net(x[i],adj,s[i],e[i],h[i])
                     pick = logits(out.scores,x[i],mask[i]).argmax(1)
                     actions = np.where(obs[3].any(1),obs[3].argmax(1),env.goal)
-                    actions[i.cpu().numpy()] = decode(pick,x[i]).cpu().numpy()
+                    chosen = decode(pick,x[i])
+                    actions[i.cpu().numpy()] = chosen.cpu().numpy()
+                    if cmd_head is not None:
+                        cfeat = torch.as_tensor(env.cmd_features(actions),device=h.device,dtype=h.dtype)
+                        row_idx = torch.arange(len(i),device=h.device)
+                        clogits = cmd_head(out.fused, out.g[row_idx, chosen], cfeat[i])
+                        cmd = np.zeros(batch*a, dtype=int)
+                        cmd[i.cpu().numpy()] = clogits.argmax(1).cpu().numpy()
                     if not forget:
                         h[i] = out.hidden
-                env.step(actions)
+                env.step(actions, cmd)
             rows.append(env.result())
             outcomes.append(env.win)
     report = summarize(rows,perf_counter()-start)
@@ -180,17 +188,21 @@ def evaluate(path, mode, batch, seed, lock_rate=.5, previous=None):
     layouts = library("holdout")
     champion = Policy.restore(path.read_bytes())
     parent = Policy.restore(PARENT.read_bytes())
+    cmd_path = path.with_name(f"{mode}_best_cmd.json")
+    cmd_head = CommandHead.restore(cmd_path.read_bytes()) if mode=="sector" and cmd_path.is_file() else None
     result = dict(mode=mode,split="holdout",seed=seed,batch=batch,checks=check_model(path,mode),
                   g2Alignment=g2_alignment(champion,parent,layouts[0],seed),
                   lockRate=lock_rate if mode=="hunt" else 0)
-    teams = (2,3) if mode=="sector" else (2,)
-    models = [("ppo",champion),("parent",parent),("handwritten",None),("zeroGRU",champion)]
+    if cmd_head is not None:
+        result["cmdSha256"] = hashlib.sha256(cmd_path.read_bytes()).hexdigest()
+    teams = (1,2) if mode=="sector" else (2,)
+    models = [("ppo",champion,cmd_head),("parent",parent,None),("handwritten",None,None),("zeroGRU",champion,cmd_head)]
     if previous:
         raw = previous.read_bytes()
         result["previousSha256"] = hashlib.sha256(raw).hexdigest()
-        models.append(("previous",Policy.restore(raw)))
-    for label,net in models:
-        report,wins = play(layouts,net,mode,batch,seed,label=="zeroGRU",teams,lock_rate)
+        models.append(("previous",Policy.restore(raw),None))
+    for label,net,ch in models:
+        report,wins = play(layouts,net,mode,batch,seed,label=="zeroGRU",teams,lock_rate,ch)
         report["switchesPerGame"] = report["switches"]*report["steps"]/max(1,report["games"])
         report["newTasksPerGame"] = report["newTasks"]*report["steps"]/max(1,report["games"])
         if label=="ppo":

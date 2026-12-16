@@ -5,7 +5,8 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
     HandoffPolicy? handoff = null)
 {
     internal readonly GuardHandoff? Relay = handoff == null ? null : new(actor, hunter, handoff);
-    internal readonly HunterPatrol? Route = hunter && style != PatrolStyle.Original ? new(actor,style) : null;
+    internal readonly HunterPatrol? Route = style != PatrolStyle.Original && (hunter || style == PatrolStyle.Learned)
+        ? new(actor, style, sector: !hunter) : null;
     private readonly Hull? home = actor.CurrentHull;
     internal readonly GuardPlace Post = GuardPlace.At(actor.Submarine, actor.WorldPosition);
     private readonly Dictionary<Hull, double> visited = new();
@@ -29,7 +30,7 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         current = GuardAction.Guard;
     }
 
-    internal GuardAction Decide(GuardObservation o, GuardAction rule, GuardPlace clue, int losses)
+    internal GuardAction Decide(GuardObservation o, GuardAction rule, GuardPlace clue, int losses, StationDuty? station = null)
     {
         // New contact and native awareness/weapon timers always have priority.
         if (Route?.Brain != null && actor.IsIncapacitated)
@@ -67,14 +68,15 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         selected = table[key];
         decisions++;
         if (!hunter && room.Submarine != home.Submarine) return current = GuardAction.Return;
-        if (selected == DutyAction.Anchor && !(hunter && !fresh)) return current = room == home ? GuardAction.Hold : GuardAction.Return;
+        bool sectorNeural = !hunter && Route?.Brain != null;
+        if (!sectorNeural && selected == DutyAction.Anchor && !(hunter && !fresh)) return current = room == home ? GuardAction.Hold : GuardAction.Return;
         int graphClue = Route?.ClueIndex(clueHull) ?? -1;
         if (graphClue < 0 && selected == DutyAction.Follow && fresh && (hunter || clue.Sub == home.Submarine))
             return current = o.AtCue ? GuardAction.Search : GuardAction.Investigate;
         if (Route is { CanPlan: true })
         {
             if (Route.Brain?.Final != true && Route.Survey(GameMain.GameSession.RoundDuration)) return current = GuardAction.Search;
-            destination = Route.Choose(GameMain.GameSession.RoundDuration, graphClue, o);
+            destination = Route.Choose(GameMain.GameSession.RoundDuration, graphClue, o, station);
             return current = destination == null ? GuardAction.Search : GuardAction.Patrol;
         }
         if (destination == null || destination == room || destination.Removed || destination.Submarine != room.Submarine || o.Time - destinationSince > 5)

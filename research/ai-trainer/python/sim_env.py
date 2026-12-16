@@ -74,7 +74,7 @@ class Layout:
 class Batch:
     """All stochastic inputs are drawn for every game at each tick, even after termination."""
     def __init__(self, layout, batch, seed, mode="hunt", agents=2, lock_rate=.5, inertia=True):
-        if mode not in ("hunt","sector") or agents not in ((2,) if mode=="hunt" else (2,3)):
+        if mode not in ("hunt","sector") or agents not in ((2,) if mode=="hunt" else (1,2,3)):
             raise ValueError("mode/team size")
         self.map, self.mode, self.b, self.a, self.inertia = layout, mode, batch, agents, inertia
         self.cal = c = json.loads((DATA/"calibration.json").read_bytes())
@@ -102,8 +102,10 @@ class Batch:
                                       "switches","newTasks"),0.)
         if mode=="hunt":
             self.metrics.update(lockBlocked=0.,detour=0.)
+        else:
+            self.metrics.update(cmdHold=0.,cmdPush=0.,cmdConverge=0.,ordReports=0.)
         # Hunt squads usually spawn co-located in the same room (matching Probe/campaign);
-        # sector garrisons start at separated posts around the defended core.
+        # sector elites anchor around the defended sector core with 2 ordinary garrison troopers.
         self.core = r.integers(n,size=batch)
         d = layout.hops[self.core]
         starts = np.argsort(r.random(d.shape) + np.where((d>0)&(d<=2),0,2),axis=1)[:,:agents]
@@ -117,7 +119,19 @@ class Batch:
         if inertia:
             slot = self.rows % agents
             self.offset[:,0] = (slot - 0.5*(agents-1)) * 40.0
-        self.radius = r.integers(2,5,size=batch*agents)
+        self.radius = np.full(batch*agents, 3, int) if mode=="sector" else r.integers(2,5,size=batch*agents)
+        # Ordinary garrison troopers (rule-driven, radio uplink + elite tactical directives).
+        self.ord_n = 2 if mode=="sector" else 0
+        if self.ord_n:
+            ord_near = np.argsort(r.random(d.shape) + np.where(d<=1, 0, 2), axis=1)[:,:self.ord_n]
+            self.ord_at = ord_near.copy()
+            self.ord_seg = ord_near.copy()
+            self.ord_goal = np.full((batch, self.ord_n), -1, int)
+            self.ord_until = np.zeros((batch, self.ord_n))
+            self.ord_travel = np.zeros((batch, self.ord_n))
+            self.ord_stall = np.zeros((batch, self.ord_n))
+            self.ord_report_at = np.full((batch, self.ord_n), -np.inf)
+            self.ord_speed = (c["signedSpeed"]["mean"] if inertia else c["positiveSpeed"]["median"]) * r.uniform(.82, 1.05, size=(batch, self.ord_n))
         far = layout.hops[starts].min(1)
         cut = np.minimum(far.max(1), max(2,min(6,n//7)))
         self.prey = (r.random(far.shape) + (far>=cut[:,None])*2).argmax(1)
@@ -145,6 +159,10 @@ class Batch:
         self.unknown = self.blocked.copy()
         self.own, self.peer, self.claim = np.full((3,len(self.rows),n),-np.inf)
         self.own[self.rows,self.at] = 0
+        if self.ord_n:
+            for k in range(self.ord_n):
+                for s_idx in range(agents):
+                    self.peer[self.episodes*agents + s_idx, self.ord_at[:,k]] = 0.0
         self.maximum = c["maximum"]["median"]
         self.vitality = r.uniform(c["vitality"]["p10"],self.maximum,len(self.rows))
         self.oxygen = c["oxygen"]["median"]
@@ -171,6 +189,18 @@ class Batch:
             np.where((dist==3)|(dist==4), np.where(moving, 0.02, 0.0), 0.0)))
         u = r.random((3, len(self.rows)))
         heard = (u[0] < p) & m.legal[self.at, prey_room]
+        # Ordinary garrison radio uplink: ordinary troopers spot/hear intruders and radio the elite.
+        ord_alert = np.zeros(len(self.rows), bool)
+        if self.ord_n:
+            ord_d = m.hops[self.ord_at, self.prey[:,None]]
+            ord_see = (ord_d == 0)
+            ord_hear = (ord_d == 1) & (r.random((self.b, self.ord_n)) < np.where(prey_active[:,None], 0.30, 0.05))
+            ord_hit = (ord_see | ord_hear) & (now - self.ord_report_at >= 1.25)
+            self.ord_report_at = np.where(ord_hit, now, self.ord_report_at)
+            ep_rep = ord_hit.any(1)
+            self.metrics["ordReports"] += float((ep_rep & self.live).sum())
+            ord_alert = ep_rep[ep] & m.legal[self.at, prey_room]
+            heard |= ord_alert
         same_clue = heard & (self.clue == prey_room) & ((now - self.clue_at) < 4.0)
         new_clue = heard & ~same_clue
         self.clue = np.where(heard, prey_room, self.clue)
@@ -181,15 +211,47 @@ class Batch:
         self.clue = np.where(alive_clue, self.clue, -1)
         self.age = np.where(alive_clue, np.maximum(0.0, now - self.clue_at), 0.0)
         self.duration = np.where(alive_clue, np.maximum(0.0, now - self.clue_since), 0.0)
-        conf_new = (dist <= 2) | (u[1] < 0.65)
+        conf_new = (dist <= 2) | ord_alert | (u[1] < 0.65)
         self.confirmed = np.where(new_clue, conf_new, np.where(same_clue, self.confirmed | conf_new, self.confirmed & alive_clue))
-        # Covered if a teammate is already at/adjacent to the clue or targeting it.
-        if self.a == 2:
+        # Covered if a teammate or ordinary trooper is already at/adjacent to the clue or targeting it.
+        if self.ord_n:
+            clue_ep = np.maximum(0, self.clue)
+            ord_at_ep = self.ord_at[ep]
+            ord_goal_ep = self.ord_goal[ep]
+            ord_near = ((ord_goal_ep == self.clue[:,None]) | (m.hops[ord_at_ep, clue_ep[:,None]] <= 1)).any(1)
+            self.covered = alive_clue & (ord_near | (u[2] < 0.02))
+        elif self.a == 2:
             mate = self.rows ^ 1
             mate_near = (self.goal[mate] == self.clue) | (m.hops[self.at[mate], np.maximum(0, self.clue)] <= 1)
             self.covered = alive_clue & (mate_near | (u[2] < 0.02))
         else:
             self.covered = alive_clue & (u[2] < self.cal["covered"])
+
+    def cmd_features(self, action):
+        """8 local features for the sector tactical command head, matching C# GuardNeuralBrain."""
+        m, now = self.map, self.t * DT
+        feat = np.zeros((len(self.rows), 8), dtype=np.float32)
+        if not self.ord_n:
+            return feat
+        ep = self.rows // self.a
+        idle = self.ord_goal < 0  # [B, ord_n]
+        idle_cnt = idle.sum(1)    # [B]
+        has_idle = idle_cnt > 0
+        target = np.where(self.clue >= 0, self.clue, action)  # [B*A]
+        d_goal = m.hops[self.ord_at[ep], target[:,None]]      # [B*A, ord_n]
+        d_home = m.hops[self.ord_at[ep], self.home[:,None]]   # [B*A, ord_n]
+        idle_row = idle[ep]
+        best_goal = np.where(idle_row, d_goal, 99).min(1)
+        best_home = np.where(idle_row, d_home, 99).min(1)
+        feat[:,0] = has_idle[ep]
+        feat[:,1] = np.minimum(1.0, idle_cnt[ep] / 4.0)
+        feat[:,2] = np.where((best_goal > 0) & (best_goal < 99), 1.0 / np.maximum(1, best_goal), np.where(best_goal == 0, 1.0, 0.0))
+        feat[:,3] = np.where(best_home < 99, 1.0 / (1.0 + best_home), 0.0)
+        feat[:,4] = (self.clue >= 0)
+        feat[:,5] = self.confirmed
+        feat[:,6] = np.minimum(1.0, m.hops[self.at, self.home] / 4.0)
+        feat[:,7] = ((now - self.ord_report_at) < 4.0).any(1)[ep]
+        return feat
 
     def observe(self):
         m, now, rows = self.map, self.t*DT, self.rows
@@ -239,6 +301,13 @@ class Batch:
             # Do not reassign a recently failed goal while a fresh choice exists.
             allowed = mask & (self.retry<=self.t)
             mask = np.where(allowed.any(1,keepdims=True),allowed,mask)
+        else:
+            # Wave 1 Outpost Elite: stay within 3-hop sector (+1 hop on confirmed clue).
+            d_home = m.hops[self.home]
+            in_sector = d_home <= self.radius[:,None]
+            clue_ok = (x[:,:,10] == 1) & self.confirmed[:,None] & (d_home <= self.radius[:,None] + 1)
+            allowed = mask & (in_sector | clue_ok)
+            mask = np.where(allowed.any(1,keepdims=True), allowed, mask)
         return x,s,extra,mask
 
     def view(self, obs, i):
@@ -257,8 +326,14 @@ class Batch:
         noise = r.random((self.b,m.n))
         threat = m.hops[start].min(1)
         if self.mode=="sector":
-            score = noise - m.hops[self.core]*(u[0,:,None]<.82)
-            pause = (u[1]<.17) | (p==self.core)
+            # Realistic CQB attacker mix (matches Probe/players):
+            # 0: direct assault toward core, 1: skirmish/hold 1-2 hops out, 2: flank perimeter 2-3 hops out, 3: cautious probe
+            d_core = m.hops[self.core]
+            target_ring = np.where(self.style==0, 0, np.where(self.style==1, 1, np.where(self.style==2, 2, 1)))[:,None]
+            score = noise - np.abs(d_core - target_ring) * (u[0,:,None] < .80)
+            # Attacker pauses to hold angles once inside its skirmish ring, so passive core-camping times out.
+            at_ring = (d_core[self.episodes, p] == target_ring[:,0])
+            pause = (at_ring & (u[1] < .75)) | (u[1] < .20)
         else:
             # Random walk, flee nearby noise, avoid doubling back, or camp/ambush in a distant room.
             flee = (self.style==1) & (threat[self.episodes,p]<=3)
@@ -315,7 +390,95 @@ class Batch:
         self.known |= attempt
         return np.where(detour,alt,first), failed, detour
 
-    def step(self, action):
+    def _step_ordinary(self, action, cmd, active, now):
+        """Dispatch idle ordinary troopers from elite directive and advance them physically."""
+        m, r = self.map, self.rng
+        # Primary elite's directive drives squad dispatch per episode (indices 0, a, 2a, ...).
+        lead = np.arange(self.b) * self.a
+        if cmd is None:
+            # Rule fallback (used by handwritten/untrained baselines): HoldCover unless confirmed clue -> PushProbe.
+            directive = np.where((self.clue[lead] >= 0) & self.confirmed[lead], 1, 0)
+        else:
+            directive = cmd[lead]
+        self.metrics["cmdHold"] += float(((directive == 0) & active).sum())
+        self.metrics["cmdPush"] += float(((directive == 1) & active).sum())
+        self.metrics["cmdConverge"] += float(((directive == 2) & active).sum())
+
+        # Expire finished/timed-out ordinary orders.
+        done = (self.ord_goal >= 0) & ((self.ord_at == self.ord_goal) | (now >= self.ord_until))
+        self.ord_goal = np.where(done, -1, self.ord_goal)
+
+        # Target room for push/converge: elite's clue if known, else elite's chosen destination.
+        clue_room = self.clue[lead]
+        act_room = action[lead]
+        target = np.where(clue_room >= 0, clue_room, act_room)
+
+        # Dispatch idle ordinary troopers (at most 1 for HoldCover/PushProbe, up to 2 for Converge).
+        for b_idx in np.flatnonzero(active):
+            d = int(directive[b_idx])
+            idle_slots = np.flatnonzero(self.ord_goal[b_idx] < 0)
+            if len(idle_slots) == 0:
+                continue
+            if d == 0:
+                # HoldCover: move nearest idle trooper not already at core back to core choke room.
+                away = [k for k in idle_slots if self.ord_at[b_idx, k] != self.core[b_idx]]
+                if away:
+                    k = min(away, key=lambda j: m.hops[self.ord_at[b_idx, j], self.core[b_idx]])
+                    self.ord_goal[b_idx, k] = self.core[b_idx]
+                    self.ord_until[b_idx, k] = now + 10.0
+            elif d == 1:
+                # PushProbe: send nearest idle trooper directly to clue, or to an alternate sector frontier room.
+                if clue_room[b_idx] >= 0:
+                    tgt = int(clue_room[b_idx])
+                else:
+                    # Pick an unvisited/oldest room 1-2 hops from core distinct from elite's own goal.
+                    d_c = m.hops[self.core[b_idx]]
+                    cands = [j for j in range(m.n) if 1 <= d_c[j] <= 2 and j != int(act_room[b_idx])]
+                    tgt = min(cands, key=lambda j: self.peer[lead[b_idx], j]) if cands else int(act_room[b_idx])
+                k = min(idle_slots, key=lambda j: m.hops[self.ord_at[b_idx, j], tgt])
+                if self.ord_at[b_idx, k] != tgt:
+                    self.ord_goal[b_idx, k] = tgt
+                    self.ord_until[b_idx, k] = now + 10.0
+            else:
+                # Converge: send up to 2 idle troopers onto clue/target to force crossfire.
+                tgt = int(target[b_idx])
+                for k in idle_slots[:2]:
+                    if self.ord_at[b_idx, k] != tgt:
+                        self.ord_goal[b_idx, k] = tgt
+                        self.ord_until[b_idx, k] = now + 10.0
+
+        # Physical movement of ordinary troopers + radio ReportPatrol uplink to all elites in episode.
+        has_goal = self.ord_goal >= 0
+        nxt = np.where(has_goal, m.next[self.ord_at, np.maximum(0, self.ord_goal)], self.ord_at)
+        stalled = self.ord_stall > 0
+        self.ord_stall = np.maximum(0.0, self.ord_stall - DT)
+        v = r.random((self.b, self.ord_n))
+        budget = self.ord_speed * DT * (0.75 + 0.50 * v) * has_goal * (~stalled)
+        same = self.ord_seg == nxt
+        prog = np.where(same, self.ord_travel, -self.ord_travel) + budget
+        self.ord_seg = np.where(~has_goal, self.ord_at, np.where(prog < 0, self.ord_seg, nxt))
+        self.ord_travel = np.where(~has_goal, 0.0, np.abs(prog))
+        arr = has_goal & (self.ord_travel >= m.cost[self.ord_at, self.ord_seg])
+        vert = arr & m.vertical[self.ord_at, self.ord_seg]
+        self.ord_at = np.where(arr, self.ord_seg, self.ord_at)
+        self.ord_travel[arr] = 0.0
+        if self.inertia:
+            self.ord_stall = np.where(vert, np.maximum(self.ord_stall, 1.00),
+                             np.where(arr, np.maximum(self.ord_stall, 0.50), self.ord_stall))
+        # Broadcast ordinary positions & assigned target claims to elites (~1 Hz or on arrival/dispatch).
+        send = (r.random((self.b, self.ord_n)) < 1 - np.exp(-DT * self.cal["peerHz"])) | arr | has_goal
+        end = (self.t + 1) * DT
+        for k in range(self.ord_n):
+            idx = self.episodes[send[:, k]]
+            if len(idx) == 0:
+                continue
+            g_idx = self.episodes[send[:, k] & (self.ord_goal[:, k] >= 0)]
+            for s_idx in range(self.a):
+                self.peer[idx * self.a + s_idx, self.ord_at[idx, k]] = end
+                if len(g_idx):
+                    self.claim[g_idx * self.a + s_idx, self.ord_goal[g_idx, k]] = end
+
+    def step(self, action, cmd=None):
         m, r, rows, active = self.map, self.rng, self.rows, self.live.copy()
         in_final = self.final_left > 0
         valid_act = np.where(in_final, action == self.at, (action >= 0) & m.legal[self.at, np.maximum(0, action)])
@@ -328,8 +491,12 @@ class Batch:
             # Only penalize reservations visible when the actor ranked this action.
             reserved = (self.t*DT-self.claim[rows,action] < 5).reshape(start.shape)
             trailing = (self.t*DT-self.peer[rows,action] < 8) & (action!=self.clue)
+        else:
+            reserved = (self.t*DT-self.claim[rows,action] < 5).reshape(start.shape)
         self._radio(action,start)
         now = self.t*DT
+        if self.ord_n:
+            self._step_ordinary(action, cmd, active, now)
         had_goal = (self.goal >= 0) & ~in_final
         changed = (action != self.goal) & ~in_final
         mid_switch = had_goal & changed
@@ -397,15 +564,26 @@ class Batch:
         same_goal = np.zeros(self.b)
         separation = np.zeros(self.b)
         cross = np.zeros(self.b,bool)
-        for i,j in self.pairs:
-            d = m.hops[pos[:,i],pos[:,j]]
-            same_room += (d==0)
-            same_goal += (goals[:,i]==goals[:,j])
-            separation += d
-            cross |= nearby[:,i] & nearby[:,j] & (d>0)
-        same_room /= len(self.pairs)
-        same_goal /= len(self.pairs)
-        separation /= len(self.pairs)
+        if self.pairs:
+            for i,j in self.pairs:
+                d = m.hops[pos[:,i],pos[:,j]]
+                same_room += (d==0)
+                same_goal += (goals[:,i]==goals[:,j])
+                separation += d
+                cross |= nearby[:,i] & nearby[:,j] & (d>0)
+            same_room /= len(self.pairs)
+            same_goal /= len(self.pairs)
+            separation /= len(self.pairs)
+        elif self.ord_n:
+            # Single-elite squad: measure spacing & flanking crossfire against ordinary garrison troopers.
+            for k in range(self.ord_n):
+                d = m.hops[pos[:,0], self.ord_at[:,k]]
+                same_room += (d == 0)
+                same_goal += (goals[:,0] == self.ord_goal[:,k])
+                separation += d
+            same_room /= self.ord_n
+            same_goal /= self.ord_n
+            separation /= self.ord_n
         hit = contact.any(1)
         spill = np.maximum(0,m.hops[self.home,self.at]-self.radius).reshape(self.b,self.a)
         if self.mode=="hunt":
@@ -436,17 +614,33 @@ class Batch:
             churn = mid_switch & ~was_blocked & ~((action == self.clue) & self.confirmed)
             reward -= .035*churn.reshape(pos.shape)
         else:
-            # Two contacts, or support from another doorway, repel the probe (cooldown matches 1.5s cadence).
-            hit_evt = (hit | cross) & (self.hit_cd <= 0)
-            breach_evt = (prey == self.core) & (self.breach_cd <= 0)
-            self.hits += (hit & (self.hit_cd <= 0)).astype(int) + (cross & (self.hit_cd <= 0)).astype(int)
-            self.breach += breach_evt.astype(int)
-            self.hit_cd = np.where(hit_evt, int(1.5/DT), np.maximum(0, self.hit_cd - 1))
-            self.breach_cd = np.where(breach_evt, int(1.5/DT), np.maximum(0, self.breach_cd - 1))
-            won = self.hits>=2
-            lost = (self.breach>=2) & ~won
-            team = 3.*won - 2.*lost + .55*(hit & hit_evt) + .42*(cross & hit_evt) - scale*(.09*same_room + .04*same_goal)
-            reward = team[:,None] + .22*(contact & hit_evt[:,None]) - scale*.12*spill
+            # Wave 1 Outpost CQB: elite(s) + ordinary garrison repel intruder via crossfire & flanking.
+            ord_contact = (self.ord_at == prey[:,None]) if self.ord_n else np.zeros((self.b, 1), bool)
+            ord_nearby = (m.hops[self.ord_at, prey[:,None]] <= 1) if self.ord_n else np.zeros((self.b, 1), bool)
+            ord_hit = ord_contact.any(1)
+            # Elite-Ordinary crossfire: one engages/flanks from an adjacent doorway while the other holds/engages.
+            if self.ord_n:
+                for i in range(self.a):
+                    for k in range(self.ord_n):
+                        d_eo = m.hops[pos[:,i], self.ord_at[:,k]]
+                        cross |= (nearby[:,i] & ord_nearby[:,k] & (d_eo > 0) & (hit | ord_hit))
+            any_hit = hit | ord_hit
+            rate = contact.sum(1)*DT + 0.65*ord_contact.sum(1)*DT + 0.75*cross*DT
+            self.engage = np.where(any_hit, self.engage + rate, np.maximum(0.0, self.engage - 0.25*DT))
+            # Uncontested core breach counts up; defender presence in core contests it.
+            core_defended = (pos == self.core[:,None]).any(1) | ((self.ord_at == self.core[:,None]).any(1) if self.ord_n else False)
+            uncontested = (prey == self.core) & ~core_defended
+            self.breach = np.where(uncontested, self.breach + 1, np.maximum(0, self.breach - 1))
+            won = self.engage >= 3.5
+            lost = (self.breach >= int(5.0 / DT)) & ~won
+            crowd = ~(any_hit | cross)
+            team = ((3.+1.5*(1-self.t/HORIZON))*won - 2.0*lost
+                    + scale*(.25*any_hit + .40*cross - .06*uncontested - .09*crowd*same_room - .05*crowd*same_goal))
+            reward = team[:,None] + scale*.30*contact + .40*contact*won[:,None] - scale*.12*spill
+            reward -= scale*.12*(reserved & crowd[:,None])
+            churn = mid_switch & ~was_blocked & ~((action == self.clue) & self.confirmed)
+            reward -= .035*churn.reshape(pos.shape)
+            hit = any_hit
         # Dense credit for investigating reported rooms and closing distance. The referee
         # uses actual post-action distances only in rewards, never in the observation.
         before = m.hops[start,self.prey[:,None]]

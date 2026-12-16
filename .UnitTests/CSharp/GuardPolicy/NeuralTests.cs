@@ -101,5 +101,33 @@ internal static class NeuralTests
         double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds / repeats;
         Console.WriteLine($"G1 + 4 heads ({links.Length} nodes, {repeats} passes): {ms:F6} ms, {(double)allocated / repeats:F3} B/pass ({allocated} B total).");
         if (allocated >= 1024L * repeats || !double.IsFinite(checksum)) throw new Exception("Neural inference budget failed.");
+
+        // Sector model + 3-action tactical command head parity & zero-allocation verification.
+        var sectorGraph = Resource("DDA.GuardSectorGraphWeights");
+        var sectorCmd = Resource("DDA.GuardSectorCommandWeights");
+        var sectorRef = new GraphModel(sectorGraph, "5ba5fa933738230a1ee9ff59c908563674d7007d0d49e5c7342c9e11490ccf77");
+        var sectorModel = GuardNeuralModel.SectorInstance ?? throw new Exception("Embedded sector weights failed to load.");
+        if (!sectorModel.HasCommand || GuardNeuralModel.TryLoad(new MemoryStream(sectorGraph), new MemoryStream(modules), new MemoryStream(sectorCmd, 0, 20)) != null)
+            throw new Exception("Invalid sector command weights must fail cleanly.");
+        Array.Clear(s.Hidden);
+        Array.Clear(hidden);
+        var sectorExpected = sectorRef.Forward(referenceNodes, links, s.Scene, s.Extra, hidden);
+        sectorModel.Forward(s, links);
+        double sectorErr = Math.Abs(s.Value - sectorExpected.Value);
+        for (int i = 0; i < links.Length; i++) sectorErr = Math.Max(sectorErr, Math.Abs(s.Scores[i] - sectorExpected.Scores[i]));
+        if (!(sectorErr < 1e-13)) throw new Exception($"Sector parity failed: {sectorErr:R}");
+        int cmdCheck = 0;
+        for (int i = 0; i < 64; i++) { sectorModel.Forward(s, links); cmdCheck += sectorModel.Command(s, 0, local); }
+        long secBefore = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < repeats; i++)
+        {
+            sectorModel.Forward(s, links);
+            int d = sectorModel.Command(s, 0, local);
+            if (d is < 0 or > 2) throw new Exception($"Invalid sector command {d}");
+            cmdCheck += d;
+        }
+        long secAlloc = GC.GetAllocatedBytesForCurrentThread() - secBefore;
+        Console.WriteLine($"Sector G1 + CommandHead ({links.Length} nodes, {repeats} passes): {(double)secAlloc / repeats:F3} B/pass ({secAlloc} B total), err={sectorErr:R}, sum={cmdCheck}.");
+        if (secAlloc != 0) throw new Exception($"Sector inference allocated {secAlloc} B.");
     }
 }

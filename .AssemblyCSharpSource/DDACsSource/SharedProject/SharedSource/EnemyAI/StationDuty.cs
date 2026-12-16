@@ -13,11 +13,25 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     private readonly string? missionId = mission;
     private readonly Hull home = actor.CurrentHull!;
     private Order? order;
-    private Hull? lastReport;
-    private double retryAt, returnUntil;
+    private TacticalOrder? tactical;
+    private Hull? lastReport, lastPatrolRoom, lastPatrolGoal;
+    private double retryAt, returnUntil, nextPatrolReport;
+    internal double LastAlertAt { get; private set; } = double.NegativeInfinity;
+    internal void MarkAlert(double now) => LastAlertAt = now;
+    internal bool IsIdleOrdinary => Role == StationRole.Ordinary && order == null && tactical == null &&
+        Now >= retryAt && !Actor.LockHands && Actor.CurrentHull != null && !Actor.Removed && !Actor.IsIncapacitated;
+    internal bool LinkedTo(StationDuty other) => Linked(Actor, other.Actor);
+    private sealed class TacticalOrder(StationDuty owner, Hull goal, int directive, double until)
+    {
+        internal readonly StationDuty Owner = owner;
+        internal readonly Hull Goal = goal;
+        internal readonly int Directive = directive;
+        internal readonly double Until = until;
+    }
     private int accepted, covered, checkedRooms, failures;
     private string lastResult = "none";
     private readonly Dictionary<Hull,double>? roundAttempts = cadence > 0 ? new() : null;
+    private readonly Dictionary<Hull,double> probeHistory = new();
     private double lastEvidence = Now, nextRound;
     private int roundsIssued, roundsDone, matchedSteps;
     private int routeReports;
@@ -51,14 +65,14 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             progressPosition = Actor.Position;
             progressAt = Now;
         }
-        else if (order != null && Now - progressAt > 3.5)
+        else if ((order != null || tactical != null) && Now - progressAt > 3.5)
         {
             Cancel("blocked");
             return GuardAction.Hold;
         }
         return GuardAction.Patrol;
     }
-    internal bool Busy => order != null;
+    internal bool Busy => order != null || tactical != null;
 
     private sealed class Order(StationDuty owner, StationDuty other, Hull room, bool relief, double now, bool quiet = false)
     {
@@ -174,11 +188,96 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
 
     internal void Cancel(string reason)
     {
+        if (tactical != null)
+        {
+            tactical = null;
+            Destination = null;
+            lastResult = reason;
+            if (reason == "blocked") retryAt = Now + 3;
+        }
         if (order is not { } job) return;
         // A disconnected peer will independently time out its last message.
         StationDuty peer = job.Owner == this ? job.Other : job.Owner;
         Finish(job,reason);
         if (peer.order == job && Linked(Actor,peer.Actor)) peer.Finish(job,reason);
+    }
+
+    internal void WriteCommandFeatures(HunterPatrol.Map map, int sectorHome, int eliteHere, int targetIdx,
+        bool clueKnown, bool clueConfirmed, double now, Span<double> local)
+    {
+        GuardSystem.QueryOrdinarySquad(this, map, sectorHome, targetIdx, now,
+            out int idleCount, out int bestGoalHops, out int bestHomeHops, out bool anyAlert);
+        int eliteHomeHops = eliteHere == sectorHome ? 0 : (map.Distance[sectorHome, eliteHere] > 0 ? map.Distance[sectorHome, eliteHere] : 4);
+        local[0] = idleCount > 0 ? 1 : 0;
+        local[1] = Math.Min(1, idleCount / 4d);
+        local[2] = bestGoalHops == 0 ? 1 : (bestGoalHops < 99 ? 1d / bestGoalHops : 0);
+        local[3] = bestHomeHops < 99 ? 1d / (1 + bestHomeHops) : 0;
+        local[4] = clueKnown ? 1 : 0;
+        local[5] = clueConfirmed ? 1 : 0;
+        local[6] = Math.Min(1, eliteHomeHops / 4d);
+        local[7] = anyAlert ? 1 : 0;
+    }
+
+    private void ApplyDirective(int directive, Hull? clueRoom, Hull? eliteGoal, double now)
+    {
+        if (Role != StationRole.Outpost || directive is < 0 or > 2) return;
+        var idle = GuardSystem.CollectIdleOrdinaries(this);
+        if (idle.Count == 0) return;
+        if (directive == 0)
+        {
+            StationDuty? best = null;
+            float closest = float.MaxValue;
+            foreach (var peer in idle)
+            {
+                if (peer.Actor.CurrentHull is not { } room || room == home || room.Submarine != home.Submarine) continue;
+                float d = Vector2.DistanceSquared(room.WorldPosition, home.WorldPosition);
+                if (d < closest) { closest = d; best = peer; }
+            }
+            if (best == null) return;
+            best.AssignTactical(this, home, 0, now + 10);
+            GuardSystem.Neural.CmdHold++;
+            return;
+        }
+        Hull? target = clueRoom;
+        if (target == null && directive == 1)
+            target = HunterPatrol.NextRoundRoom(home, eliteGoal ?? home, probeHistory) ?? eliteGoal;
+        else target ??= eliteGoal;
+        if (target == null || target.Removed || target.Submarine != home.Submarine) return;
+        int limit = directive == 2 ? 2 : 1;
+        int sent = 0;
+        for (int pass = 0; pass < limit; pass++)
+        {
+            StationDuty? best = null;
+            float closest = float.MaxValue;
+            foreach (var peer in idle)
+            {
+                if (!peer.IsIdleOrdinary || peer.Actor.CurrentHull is not { } room || room == target || room.Submarine != target.Submarine) continue;
+                float d = Vector2.DistanceSquared(room.WorldPosition, target.WorldPosition);
+                if (d < closest) { closest = d; best = peer; }
+            }
+            if (best == null) break;
+            best.AssignTactical(this, target, directive, now + 10);
+            sent++;
+        }
+        if (sent > 0)
+        {
+            if (directive == 1)
+            {
+                probeHistory[target] = now;
+                GuardSystem.Neural.CmdPush += sent;
+            }
+            else GuardSystem.Neural.CmdConverge += sent;
+        }
+    }
+
+    private void AssignTactical(StationDuty owner, Hull goal, int directive, double until)
+    {
+        tactical = new(owner, goal, directive, until);
+        cachedRoom = null;
+        accepted++;
+        owner.accepted++;
+        if (Actor.CurrentHull is { } here)
+            GuardSystem.ReportPatrol(Actor, here, goal, Now);
     }
 
     private void Finish(Order job, string reason)
@@ -200,18 +299,20 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         if (this == job.Owner && Actor.CurrentHull != home) returnUntil = Now + 12;
     }
 
-    internal GuardAction? Step(GuardObservation obs, GuardAction rule, GuardPlace clue, bool urgent)
+    internal GuardAction? Step(GuardObservation obs, GuardAction rule, GuardPlace clue, bool urgent,
+        bool neuralSector = false, int directive = -1, Hull? neuralGoal = null)
     {
         Destination = null;
         var here = Actor.CurrentHull;
+        double now = Now;
         bool fresh = obs.Cue != CueKind.None && obs.CueAge < 4;
-        if (fresh || obs.Contact != 0 || urgent) lastEvidence = Now;
+        if (fresh || obs.Contact != 0 || urgent) lastEvidence = now;
         if (fresh && order is { Quiet: true } quiet)
         {
             // Keep the relief at the post while the commander recalls a covered patrol.
             if (quiet.Relief && quiet.Covered && quiet.Owner.order == quiet.Other.order && Linked(quiet.Owner.Actor,quiet.Other.Actor))
             {
-                if (quiet.ReturnReason == null) quiet.ReturnToPost("cue", Now);
+                if (quiet.ReturnReason == null) quiet.ReturnToPost("cue", now);
             }
             else Cancel("cue");
         }
@@ -221,19 +322,56 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             Cancel("interrupted");
             return null;
         }
+        if (Role == StationRole.Ordinary)
+        {
+            Hull? ordGoal = tactical?.Goal ?? order?.Goal;
+            if (now >= nextPatrolReport || here != lastPatrolRoom || ordGoal != lastPatrolGoal)
+            {
+                nextPatrolReport = now + 1.25;
+                lastPatrolRoom = here;
+                lastPatrolGoal = ordGoal;
+                GuardSystem.ReportPatrol(Actor, here, ordGoal, now);
+            }
+        }
         if (obs.Contact != 0)
         {
+            if (tactical != null) Cancel("contact");
             if (sweep && order is { Quiet:true, Covered:true } active && here != home &&
-                active.Other.order == active && Linked(Actor,active.Other.Actor) && Now < active.Until)
+                active.Other.order == active && Linked(Actor,active.Other.Actor) && now < active.Until)
             {
-                active.LastOwner = Now;
-                if (active.ReturnReason == null) active.ReturnToPost("contact", Now);
+                active.LastOwner = now;
+                if (active.ReturnReason == null) active.ReturnToPost("contact", now);
             }
             else Cancel("contact");
             return null;
         }
-        double now = Now;
         if (rule == GuardAction.Listen) return null;
+        if (Role == StationRole.Ordinary && tactical is { } tac)
+        {
+            if (tac.Goal.Removed || tac.Goal.Submarine != here.Submarine || now >= tac.Until ||
+                !Linked(Actor, tac.Owner.Actor))
+            {
+                Cancel(now >= tac.Until ? "expired" : "lost");
+                return null;
+            }
+            if (here == tac.Goal)
+            {
+                checkedRooms++;
+                Cancel("checked");
+                return tac.Directive == 0 ? GuardAction.Hold : GuardAction.Search;
+            }
+            return Go(tac.Goal);
+        }
+        if (Role == StationRole.Outpost && neuralSector)
+        {
+            if (order != null) Cancel("neural");
+            if (directive >= 0)
+            {
+                Hull? clueHull = fresh && clue.Sub == home.Submarine ? Hull.FindHull(clue.World, here) : null;
+                ApplyDirective(directive, clueHull, neuralGoal, now);
+            }
+            return null;
+        }
         if (order == null && Role == StationRole.Outpost && fresh && clue.Sub == home.Submarine &&
             Hull.FindHull(clue.World,here) is { } room && room != home)
         {
