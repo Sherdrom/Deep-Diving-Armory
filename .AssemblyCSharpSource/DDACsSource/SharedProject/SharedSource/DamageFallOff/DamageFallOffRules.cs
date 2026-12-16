@@ -65,12 +65,26 @@ internal static class DamageFallOffRules
 
     private const float DefaultMinMultiplier = 0.05f;
 
+    // Lua parity: classifyShotgunAmmo also gave the vanilla shotgun shell the 600-1200 profile
+    // (DamageFallOffAll.lua). A vanilla prefab cannot carry our element, so the profile is built
+    // in with the same numbers as deep_12shell_lead; an XML declaration always wins.
+    private static readonly Identifier BuiltInShotgunShellId = new("shotgunshell");
+    private static readonly DamageFallOffRule BuiltInShotgunShellRule =
+        new(600f, 1200f, DefaultMinMultiplier, 0.5f, 0.1f);
+
     // Swap the whole dictionary instead of mutating it: readers always see a complete rule set.
     private static Dictionary<uint, DamageFallOffRule> _rules = new();
     private static string _lastSignature = string.Empty;
     private static string _lastInvalidSignature = string.Empty;
 
     internal static bool TryGet(uint prefabId, out DamageFallOffRule rule) => _rules.TryGetValue(prefabId, out rule);
+
+    /// <summary>Number of usable rules in the cache (diagnostics for the deepfalloff command).</summary>
+    internal static int Count => _rules.Count;
+
+    /// <summary>Whether the prefab exists and carries a usable rule (diagnostics for the deepfalloff command).</summary>
+    internal static bool Has(Identifier id) =>
+        ItemPrefab.Prefabs.TryGet(id, out ItemPrefab? prefab) && prefab is not null && _rules.ContainsKey(prefab.UintIdentifier);
 
     /// <summary>
     /// Rebuilds the cache. Called after content load and at every round start: OnContentLoaded fires
@@ -102,9 +116,15 @@ internal static class DamageFallOffRules
             }
         }
 
+        if (ItemPrefab.Prefabs.TryGet(BuiltInShotgunShellId, out ItemPrefab? shotgunShell) &&
+            shotgunShell is not null &&
+            rules.TryAdd(shotgunShell.UintIdentifier, BuiltInShotgunShellRule))
+        {
+            labels[shotgunShell.UintIdentifier] = Format(shotgunShell.Identifier, BuiltInShotgunShellRule);
+        }
+
         _rules = rules;
         ReportInvalidValues(invalid);
-
         string signature = FormatSignature(labels);
         if (signature == _lastSignature) { return; }
         _lastSignature = signature;

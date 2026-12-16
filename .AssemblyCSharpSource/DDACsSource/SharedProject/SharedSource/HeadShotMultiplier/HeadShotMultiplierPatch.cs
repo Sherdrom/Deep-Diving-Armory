@@ -87,6 +87,9 @@ internal static class HeadShotMultiplierPatch
     {
         Character? character = __instance.Character;
         if (character is null || limb is null) { return; }
+        // Only the armed head hit consumes: another application on a different limb inside the
+        // same ApplyAttack window (e.g. a talent marker) must not spend the profile's bits.
+        if (limb.type != LimbType.Head) { return; }
         if (!Pending.TryGetValue(character.ID, out PendingHit hit)) { return; }
 
         AfflictionPrefab? prefab = newAffliction?.Prefab;

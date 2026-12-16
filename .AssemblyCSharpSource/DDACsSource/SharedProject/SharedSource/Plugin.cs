@@ -291,6 +291,7 @@ public sealed class Plugin : IBarotraumaPlugin
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Clear();
         DeepArmor.DeepArmorRules.Clear();
         DeepSlotExpanded.SlotRegistry.ClearForReload();
+        DamageFallOff.DamageFallOffPatch.Dispose();
         DDA.AmmoLoading.Plugin.Dispose();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.Dispose();

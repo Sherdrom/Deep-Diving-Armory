@@ -82,6 +82,9 @@ internal static class LimbDamageMultiplierPatch
         Character? character = __instance.Character;
         if (character is null || limb is null) { return; }
         if (!Pending.TryGetValue(character.ID, out PendingHit hit)) { return; }
+        // Only the armed limb consumes: another application on a different limb inside the same
+        // ApplyAttack window (e.g. a talent marker) must not spend the profile's bits.
+        if (limb.type != hit.Limb) { return; }
 
         AfflictionPrefab? prefab = newAffliction?.Prefab;
         if (prefab is null) { return; }

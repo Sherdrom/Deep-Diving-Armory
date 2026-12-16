@@ -118,10 +118,12 @@ internal static class NoFriendlyDamagePatch
     {
         if (!pending) { return; }
         if (__instance.Character is not { } target || target.ID != pendingTargetId) { return; }
-        pending = false;
-        pendingTargetId = 0;
+        // One shot can trigger several damage applications on the same target before ApplyAttack
+        // returns (talent abilities apply their own afflictions through additional ApplyDamage
+        // calls). Consuming on the first call let that damage steal the multiplier, leaving the
+        // round's own afflictions unscaled. The token stays armed for the whole ApplyAttack
+        // window; its finalizer clears it.
         float multiplier = pendingMultiplier;
-        pendingMultiplier = 1f;
         if (multiplier >= 1f || attackResult.Afflictions is null) { return; }
 
         var afflictions = attackResult.Afflictions;

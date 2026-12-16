@@ -938,9 +938,9 @@ deep_adjustpenetration="0"
 ### 15.4 与旧 Lua 的行为差异
 
 - 不再读取枪的 `deep_condition_100` tag 与 `deepgun_inwater_detect_chip` 标记；`AdjustEquipmentStatvalue` 里对应配置（`WeaponMagazines` 的 falloff 标记、`WeaponChips` 的 `chip_gun_in_water` 标记）已删除。芯片改为 C# 直接读持握武器的 `OwnInventory`，不再经过 Lua 标记（脚本在多人跨巡回可能失效，标记也会残留）。
-- 原版 `shotgunshell` 未声明属性，因此不再有距离衰减。
+- 原版 `shotgunshell` 无法携带本元素，改为 `DamageFallOffRules.Warm()` 内置 600–1200/0.05 档（与 `deep_12shell_lead` 同数值，含水中 0.5 / 巨兽 0.1），XML 声明优先于内置；2026-12-17 起，见 §15.9。
 - 未声明该元素的弹药（包括其他深潜枪弹药）不再有距离/水中/巨兽衰减；需要时在该弹药物品上补一行即可。
-- 当前登记（共 179 种；2026-12-16 按当前 XML 实测计数，与无头专服回合日志 `179 ammo item(s)` 一致）：
+- 当前登记（共 180 种 = XML 179 种 + 内置 1 种；XML 计数 2026-12-16 按当前 XML 实测为 179，与无头专服回合日志 `179 ammo item(s)` 一致；2026-12-17 起汇总日志为 180，见 §15.9）：
   - 主包 175 种：常规 `deep_round` 系弹药 150 种（25 个口径文件 × 6 品质）+ `deep_12shell_*` 6 种（600–1200）+ `deep_12slug_*` 6 种（仅水中/巨兽）+ `9x39round_*` 6 种（1500–2300）+ `SpecialRound.xml` 7 种（仅水中/巨兽）。
   - Supporter Pack 4 种：`gauss_round`、`izanagi_paidaxing_round_fu` / `_ap`（仅水中/巨兽）、`deep_12shell_three`（600–1200，2026-12-16 补齐距离对，见 §15.8）。
   - 不登记：炮塔弹链 `deep_m2_bolt*`、投掷手雷（`grenade` 标签）、发射器没有 `deep_condition_100` 的 `deep_clustermsl_saint`、以及当前未声明该元素的 `40mm_meteorite`——它们原本就不受深潜枪衰减影响，保持原版伤害。
@@ -995,6 +995,21 @@ deep_adjustpenetration="0"
   - 真实武器链路（`deep_1887` 手持，`SwitchableRangedWeapon.Use` → VCE 分发 → `Projectile.Shoot` → `Attack.DoDamageToLimb` → `Character.ApplyAttack`）：258 cm 命中 `gunshotwound = 9.1`、`bleeding = 6.29`；远距离端到端因测试时水体气压伤/传送限制未单独复测，距离衰减复用同一 `ApplyAttack`/`ApplyDamage` 路径（上一条已覆盖 1100 cm）。
 - 验证边界：功能断言在无头专服完成；客户端图形进程未重启做端到端复测（双端共用该共享代码，客户端 19:47 构建已含相同字面量）。
 
+### 15.9 原版 12 号霰弹衰减回归修复（2026-12-17）
+
+- 现象：`deep_m870` 0 号槽装**原版** `shotgunshell`（实体弹、打一发删一发，走 `SwitchableRangedWeapon.SelectProjectile` → 霰弹 item 自带 hitscan `Projectile` 的原版路径）攻击 1200 cm 外目标无距离衰减；同批实测 9x39（VCE 虚拟弹匣，`TopIdentifier` 解析到 `9x39round_*`）衰减正常。
+- 根因：旧 Lua `classifyShotgunAmmo`（`DamageFallOffAll.lua:85-95`）按弹药物品标识分类，`deep_12slug_*` 不衰减、`deep_12shell_*` **和原版 `shotgunshell`** 都吃 600–1200/0.05 档，且实体弹/虚拟弹同一套分类。C# 移植改为「弹药 XML 自声明」后，原版 prefab 无法携带 `<DeepDamageFallOffAll>`，这条覆盖被静默丢弃（§15.4 原已记录为行为差异）；`deep_12shell_*` 本身不受影响（2026-12-16 无头专服已端到端实测有效，见 §15.8）。
+- 修复：`DamageFallOffRules.Warm()` 在 XML 扫描后为 `shotgunshell` 补一条内置规则（600–1200、min 0.05、水中 0.5、巨兽 0.1，与 `deep_12shell_lead` 同数值；`rules.TryAdd` 保证 XML 声明优先）。物理弹与 VCE 虚拟弹两条解析路径最终都落在同一 `TryGet(prefab.UintIdentifier)`，因此 m870 直装与虚拟弹匣两种装填方式都恢复衰减。`shotgunshellblunt` / `shotgunslugexplosive` 旧 Lua 从未覆盖，保持无衰减。
+- 附带确认：霰弹「打一发删一发」是原版 hitscan 行为（`Projectile.DoHitscan` 先 `item.Drop`（Projectile.cs:672），`removeonhit` 命中后 0.5 s 延迟删除（Projectile.cs:1387-1398）），与原版霰弹枪一致，不是 bug。
+- 加固（2026-12-17）：`TryResolveRule` 直查分支不再因 `source.Removed` 提前退出——实体霰弹出膛瞬间被 `item.Drop`、命中后延迟删除，prefab 内容不可变，直查合法；虚拟弹分支维持原校验。同批新增 `deepfalloff` 诊断命令（status / trace / probe；控制台 `args` **不含命令名**，见 `DebugConsole.cs:2907` 的 `Skip(1)`——首版子命令索引偏移一位导致 `probe` 误入 status 分支，已修正为 `args[0]` 起）。
+- **根因二（2026-12-17，探针插桩定位）**：衰减令牌原为「一次命中只许消费一次」（`ApplyDamage` 前缀首笔即清）。但 `deep_talent_all` 的 OnAttack 天赋效果（`Talents/talents_all.xml` 的 `deep_headshot_3x_balance_talent`）会在 `Limb.AddDamage` 内经 `CheckTalents(OnAddDamageAffliction)`（Limb.cs:995）**追加独立的 `ApplyDamage` 入账调用**（`deep_headshot_3` / `deep_bodyshot_30`，`isbuff="true"`、`maxstrength="1"`）——天赋这笔先抢走令牌，霰弹本体的 `gunshotwound/bleeding` 轮到时令牌已空、原额入账。带该天赋的玩家霰弹永远无衰减，而合成探针（不经天赋）各环验证都"对"。全工程检索确认这两个 marker 标识**无任何消费者**（所有爆头机制读的是 `deep_headshot_*` 物品标签，另一套），故按用户指示注释停用该 `AbilityGroupEffect` 块（无功能损失）。
+- 修复（令牌窗口化）：令牌改为**整个 `ApplyAttack` 窗口内持续 armed**——窗口内每次命中同一目标的 `ApplyDamage` 都按衰减倍率缩放（霰弹本体与天赋追加伤害一并衰减），由 `ApplyAttack` finalizer 统一清场。同类加固：`NoFriendlyDamage`（同为「首笔消费」空白令牌，marker 虽是 buff 也照抢）同改窗口化；`HeadShotMultiplier` / `LimbDamageMultiplier`（按 profile 标识逐条 bitmask 消费，marker 不在 profile 内故未被抢）在消费处补「入账肢体必须等于武装肢体」门，防未来窗口内错肢体应用抢位。附带发现：marker 缩放经 `Affliction.Strength` setter 会被 `Prefab.MaxStrength` 钳制（100×0.2083→1），现该路径已随天赋块注释消失。
+- 验收（2026-12-17，用户单机实测，新 DLL 34 模块）：
+  - `deepfalloff` status：`180 falloff rule(s); deep_12shell_lead=rule, shotgunshell=rule`。
+  - 真实 m870 霰弹（`deep_12shell_lead`，9 条 hitscan）射击 1217 cm 目标的 trace：`shot deep_12shell_lead(removed=False) -> id 597: d=1217 mult=0.05 water=False leviathan=False armed, consumed`——`ApplyAttack` 前缀解析规则并 arm，`CharacterHealth.ApplyDamage` 前缀消费令牌并把 ×0.05 乘进 `AttackResult.Afflictions`，原方法随后逐条入账（`CharacterHealth.cs:649-660` 遍历的正是这批被缩放的实例）。端到端确认修复生效。
+  - 交叉干扰排查：伤害链上 8 个 DDA 模块（AdjustEquipmentStat / DeepArmor / NoFriendlyDamage / HeadShotMultiplier / LimbDamageMultiplier / EnemyBattleBehavior / KillNotification / ContractNoHighPenetration）逐一审阅均不阻断（只读、乘法叠加或门控不触发）；运行时 `list_harmony_patches` 显示 `Character.ApplyAttack` 仅 DDA 补丁，`CharacterHealth.ApplyDamage` 上 `LuaCsForBarotrauma.Events` 事件总线前缀无活跃脚本钩子（该会话仅 7 个 autorun Lua 执行，TSM/Kilo 等 workshop 护甲 Lua 未运行）。
+  - 探针比值断言（60 vs 1100 cm，期望 ratio≈0.2083）：插桩版探针 2026-12-17 首跑复现症状（`armed, consumed` 但 ratio=1，霰弹本体入账未缩放），据此定位根因二；窗口化修复 + 天赋块停用部署后，用户实弹复测确认霰弹距离衰减恢复正常（近/远伤害差符合 600–1200 档预期）。
+
 ## 16. 友伤缩放：`deep_friendlydamagemultiplier`
 
 实现模块：`SharedProject/SharedSource/NoFriendlyDamage/`（`NoFriendlyDamageRules.cs` 解析与缓存属性、`NoFriendlyDamagePatch.cs` 打两个前缀）。移植自 `Lua/Scripts/PeachTechnology/NoFriendlyDamage.lua`（Lua 已 `do return end`，`init.lua` 里的 `dofile` 已注释）。
@@ -1012,6 +1027,7 @@ deep_adjustpenetration="0"
 - buff affliction（`IsBuff`）永远不缩放，药品/增益不受影响。
 - `deep_enemy_affliction_resistance > 0` 时芯片失效（复制旧配置的 `blockedByEnemyResistance`）。
 - 与旧 Lua 的差异：旧版用一张全局“攻击者栈”覆盖所有伤害来源（`Attack.DoDamage` / `Explosion.Explode` / `FireSource.DamageCharacters` 等），并按射手身上的 `friendly_fire` 标记判定，导致**持有芯片的人给友军治疗时治疗量也被清零（止痛药无效）**；现在只认子弹，且令牌由 `ApplyAttack` 后缀清空，不可能泄漏到其它伤害路径。爆炸/火焰不再被缩放（属有意收窄）。
+- 加固（2026-12-17，与 DamageFallOff 根因二同批）：令牌原为「首笔 `ApplyDamage` 消费即清」，`deep_talent_all` 的 OnAttack 天赋在攻击窗口内追加的入账调用（现为 buff marker，已随天赋块注释停用）会先抢走令牌、真弹伤害原额入账。已改为**整个 `ApplyAttack` 窗口内持续 armed**，每次命中同一目标的 `ApplyDamage` 都缩放非 buff affliction，finalizer 清场（见 §15.9 根因二）。
 
 ### 16.2 示例
 

@@ -5,7 +5,9 @@
     <Description tag="talentdescription.deep_talent_all">
     </Description>
     <!-- 平衡天赋 -->
-    <!-- 其他模组枪不在水中时加伤害 -->
+    <!-- 其他模组枪不在水中时加伤害（deep_headshot_3/deep_bodyshot_30 全工程无消费者；且这个 OnAttack
+         效果会在攻击窗口内追加独立的伤害入账，抢走 DamageFallOff/NoFriendlyDamage 的单次令牌，
+         导致霰弹距离衰减被静默跳过。2026-12-17 注释停用，衰减令牌已改为整窗口生效）
     <AbilityGroupEffect abilityeffecttype="OnAttack">
       <Conditions>
         <AbilityConditionInWater invert="true" />
@@ -22,7 +24,7 @@
           </StatusEffects>
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
-    </AbilityGroupEffect>
+    </AbilityGroupEffect>-->
     <!--  深潜枪打巨兽类敌人时，造成5%伤害（已转为稳定的lua脚本）
     <AbilityGroupEffect abilityeffecttype="OnAttack">
       <Conditions>
