@@ -75,9 +75,13 @@ internal sealed class GuardNeuralBrain
                 if (Issued) GuardSystem.Counters(actor).ReachedRoom++;
                 enteredAt = now;
             }
-            if (Issued && Point != null)
+            if (Issued)
             {
-                if (Gap(Point) <= 70) GuardSystem.Counters(actor).ReachedPoint++;
+                var goalPoint = Point ?? map.Goals[task];
+                if (Gap(goalPoint) <= 70)
+                {
+                    if (Point != null) GuardSystem.Counters(actor).ReachedPoint++;
+                }
                 else if (now - enteredAt < 2) return true;
             }
         }
@@ -148,9 +152,9 @@ internal sealed class GuardNeuralBrain
             var x = state.Node(i);
             visits.WriteVisits(i, now, x);
             if ((distance > 0 || i == here) && x[5] == 1 && x[4] < 1) freshClaim = true;
-            // In peaceful idle patrol, mask out rooms already occupied or claimed by a squadmate so guards disperse instead of bunching on hubs.
+            // In peaceful idle patrol, mask out pure ladder shafts and rooms already occupied/claimed by squadmates.
             bool peerBusy = (x[5] == 1 && x[4] < 1) || (x[3] == 1 && x[2] < 0.25);
-            bool freeOk = quietIdle && (sectorHome >= 0 ? sectorLegal[i] : ok) && !peerBusy;
+            bool freeOk = quietIdle && (sectorHome >= 0 ? sectorLegal[i] : ok) && !peerBusy && map.Goals[i].Ladders == null;
             quietLegal[i] = freeOk;
             if (freeOk) anyQuietLegal = true;
             x[6] = distance > 0 ? 1d / distance : 0;

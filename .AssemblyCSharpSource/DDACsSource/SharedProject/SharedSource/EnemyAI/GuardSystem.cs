@@ -352,6 +352,8 @@ internal static class GuardSystem
         foreach (var (listener, guard) in guards)
         {
             if (listener == source || listener.Removed || !listener.IsBot || listener.IsIncapacitated || !IsManagedTeam(listener)) { continue; }
+            // Friendly/same-squad footsteps behind closed doors or on adjacent decks must never trigger enemy alarms.
+            if (source != null && kind == CueKind.Footstep && !IsHostile(listener, source)) { continue; }
             if (source != null && SameSquad(listener, source) && GuardSenses.CanSee(listener, source)) { continue; }
             if (GuardSenses.TryHear(listener, position, hull, kind, range, out var place))
             {
@@ -847,9 +849,7 @@ internal static class GuardSystem
             }
             if (__result) return;
             if (__instance is AIObjectiveCombat && guard.IsTakingCover) { __result = true; return; }
-            if (__instance is AIObjectiveIdle &&
-                (guard.FleeingGrenade || guard.EvadingSensory || guard.IsBloodRushing || (guard.Action == GuardAction.Patrol &&
-                    (guard.Duty?.Route?.RunInTransit == true || guard.Station?.RunInTransit == true)))) __result = true;
+            if (__instance is AIObjectiveIdle && guard.WantsSprint) __result = true;
         }
     }
 
