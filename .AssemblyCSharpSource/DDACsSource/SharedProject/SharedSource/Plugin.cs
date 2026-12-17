@@ -2,7 +2,7 @@ using ModuleHealth;
 
 namespace DeepDivingArmory;
 
-internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet }
+internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet, CorpseRemovalSetting }
 
 public sealed class Plugin : IBarotraumaPlugin
 {
@@ -79,11 +79,14 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("WreckEnemyPatrol", "[WreckEnemyPatrol] ", () => WreckEnemyPatrol.WreckEnemyPatrolPatch.Install(harmony));
         ModuleMonitor.Install("BattlefieldWreckCleaner", "[BattlefieldWreckCleaner] ", () => BattlefieldWreckCleaner.BattlefieldWreckCleanerPatch.Install(harmony));
         ModuleMonitor.Install("BlockOutpostClaim", "[BlockOutpostClaim] ", () => BlockOutpostClaim.BlockOutpostClaimPatch.Install(harmony));
+        // Ported from Lua/Scripts/AliceTechnology/CorpseRemover.lua (the Lua side is disabled).
+        ModuleMonitor.Install("CorpseRemover", "[CorpseRemover] ", () => CorpseRemover.CorpseRemoverPatch.Install(harmony));
         // WreckEnemyPatrol polls a 1 s report tick, like the Lua think hook it replaces.
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(WreckEnemyPatrol.WreckEnemyPatrolPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(ClaymoreAutoArm.ClaymoreAutoArmPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(ConditionTransfer.ConditionTransferPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(EnemyBattleBehavior.EnemyBattleBehaviorPatch.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(CorpseRemover.CorpseRemoverPatch.Update);
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::KillNotification.KillNotificationHud.Update);
@@ -259,6 +262,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ShotgunReload.ShotgunReloadPatch.ClearRound();
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.Clear();
         global::KillNotification.KillNotificationSync.ClearRound();
+        CorpseRemover.CorpseRemoverPatch.ClearRound();
         global::DeepHitmarker.HitmarkerSync.ClearRound();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();

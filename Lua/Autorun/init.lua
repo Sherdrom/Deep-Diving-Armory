@@ -23,8 +23,8 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/HelpFunctions.lua")--Help 
 --end
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/configmisc.lua")--护甲配置注册接口(已停用)
 
---尸体自动清除(服务器权威执行,多人客户端同步开关,内部自带端侧守卫)
-dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/CorpseRemover.lua")
+--尸体自动清除(已转为C#插件CorpseRemover,含权威端门控/30s延迟/管理员客户端开关同步)
+--dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/CorpseRemover.lua")
 
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/deployables.lua")--Deployables
 
