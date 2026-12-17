@@ -180,10 +180,24 @@ if (GuardCombatPolicy.AdjustGrenadePriority(800, 180, false, false, false, false
     GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, true, true, false) != 0 ||
     GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, false, true, false) < 950 ||
     GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, false, false, true) < 950 ||
-    GuardCombatPolicy.AdjustGrenadePriority(800, 1100, false, false, false, true, false) >= 800 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 1100, false, false, false, true, false) != 0 ||
     GuardCombatPolicy.AdjustGrenadePriority(400, 200, true, true, false, false, false) != 400 ||
+    // Loaded gun tactical gates: no self-stun throws in open 1v1, under fire, or by snipers.
+    GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, false, false, false, hasLoadedFirearm: true) != 0 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, false, true, false, hasLoadedFirearm: true, underFire: true) != 0 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, false, true, false, hasLoadedFirearm: true, role: GuardTacticalRole.Sniper) != 0 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, false, true, false, hasLoadedFirearm: true) < 950 ||
+    GuardCombatPolicy.AdjustGrenadePriority(800, 420, false, false, false, false, false, hasLoadedFirearm: true, role: GuardTacticalRole.Grenadier) != 800 ||
+    GuardCombatPolicy.AdjustGrenadePriority(2000, 420, true, false, false, false, false, hasLoadedFirearm: true) != 0 ||
+    GuardCombatPolicy.AdjustGrenadePriority(2000, 420, true, false, false, true, false, hasLoadedFirearm: true, role: GuardTacticalRole.Sniper, takingCoverOrLowHp: true) != 0 ||
+    GuardCombatPolicy.AdjustGrenadePriority(2000, 420, true, false, false, true, false, hasLoadedFirearm: true, underFire: true, takingCoverOrLowHp: true) != 0 ||
+    GuardCombatPolicy.AdjustGrenadePriority(2000, 420, true, false, false, false, false, hasLoadedFirearm: true, takingCoverOrLowHp: true) != 2000 ||
+    GuardCombatPolicy.AdjustGrenadePriority(2000, 420, true, false, false, true, false, hasLoadedFirearm: true, hasThermal: true) != 2000 ||
+    !GuardCombatPolicy.SmokeReady(20, 8) || GuardCombatPolicy.SmokeReady(19.9, 8) ||
+    !GuardCombatPolicy.ShouldStandUpFromCrouch(true) ||
+    GuardCombatPolicy.ShouldStandUpFromCrouch(false) ||
     GuardCombatPolicy.AllowLethalGrenadeFire(199) || !GuardCombatPolicy.AllowLethalGrenadeFire(200))
-    throw new Exception("Grenade throw window / anti-self-blast checks failed.");
+    throw new Exception("Grenade throw window / anti-self-blast / fair crouch checks failed.");
 if (GuardCombatPolicy.AdjustFirearmPriority(100, false, true) >= 20 ||
     GuardCombatPolicy.AdjustFirearmPriority(100, false, false) != 100 ||
     GuardCombatPolicy.AdjustFirearmPriority(100, true, true) != 100)

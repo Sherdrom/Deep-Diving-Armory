@@ -17,6 +17,7 @@ internal static class GuardReplayRecorder
     private static float maxSpan = 1f;
     private static double raidStart = -1;
     private static double nextSample;
+    private static double lastGunshotT = -1;
     private static string mapName = "";
     private static string missionName = "";
 
@@ -63,6 +64,7 @@ internal static class GuardReplayRecorder
         maxSpan = 1f;
         raidStart = -1;
         nextSample = 0;
+        lastGunshotT = -1;
         mapName = "";
         missionName = "";
     }
@@ -124,6 +126,9 @@ internal static class GuardReplayRecorder
         double now = GameMain.GameSession?.RoundDuration ?? 0;
         BeginIfNeeded(actor!, hull, now);
         if (hull.Submarine != raidSub) return;
+        // Throttle rapid full-auto gunshots to 0.5s so long raids stay compact without losing bursts.
+        if (kind == "gunshot" && lastGunshotT >= 0 && now - lastGunshotT < 0.5) return;
+        if (kind == "gunshot") lastGunshotT = now;
         float hp = actor!.MaxVitality > 0 ? Math.Clamp(actor.Vitality / actor.MaxVitality, 0f, 1f) : 1f;
         AddEvent(now, kind, hull, hp);
     }

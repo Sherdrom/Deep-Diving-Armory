@@ -108,16 +108,36 @@ internal static class GuardCombatTactics
         activeWeapon.GetComponent<RangedWeapon>() != null &&
         !HasLoadedRound(activeWeapon) && !HasOtherLoadedFirearm(guard, activeWeapon);
 
-    internal static bool ShouldReevaluateWeapon(Character guard, Item? activeWeapon, Character? enemy)
+    internal static bool IsUnderDirectFire(Character guard, Character? enemy, double now, double lastDamagedAt)
+    {
+        if (now - lastDamagedAt < 2.5) return true;
+        if (enemy == null || enemy.Removed || enemy.IsDead || enemy.IsIncapacitated) return false;
+        if (enemy.IsKeyDown(InputType.Shoot)) return true;
+        if (!enemy.IsKeyDown(InputType.Aim)) return false;
+        float dx = guard.WorldPosition.X - enemy.WorldPosition.X;
+        float d2 = Vector2.DistanceSquared(guard.WorldPosition, enemy.WorldPosition);
+        return d2 < 750f * 750f && (MathF.Abs(dx) < 32f || MathF.Sign(dx) == MathF.Sign(enemy.AnimController.Dir));
+    }
+
+    internal static bool ShouldReevaluateWeapon(Character guard, Item? activeWeapon, Character? enemy, GuardController? ctrl = null)
     {
         if (activeWeapon == null || activeWeapon.Removed || enemy == null || enemy.Removed) return false;
-        if (IsLethalGrenade(activeWeapon))
+        if (IsGrenadeWeapon(activeWeapon))
         {
-            float minSafe = GuardSystem.Tactics(guard).GrenadeMinSafeDist;
-            float d2 = Vector2.DistanceSquared(guard.WorldPosition, enemy.WorldPosition);
-            if (d2 < minSafe * minSafe) return true;
-            if (HasAllyNearTarget(guard, enemy)) return true;
-            return HasCloseObstacle(guard, enemy);
+            float dist = Vector2.Distance(guard.WorldPosition, enemy.WorldPosition);
+            bool smoke = IsSmokeGrenade(activeWeapon);
+            bool allyNear = !smoke && HasAllyNearTarget(guard, enemy);
+            bool blocked = HasCloseObstacle(guard, enemy);
+            bool diffRoom = guard.CurrentHull != null && enemy.CurrentHull != null && guard.CurrentHull != enemy.CurrentHull;
+            bool clustered = !smoke && IsEnemyClustered(enemy);
+            bool hasGun = HasOtherLoadedFirearm(guard, activeWeapon);
+            var role = ctrl?.TacticalRole ?? Role(guard);
+            bool underFire = ctrl != null && IsUnderDirectFire(guard, enemy, ctrl.Clock, ctrl.LastDamagedAt);
+            float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
+            bool coverOrLow = (ctrl?.IsTakingCover ?? false) || hpRatio < 0.55f;
+            bool hasThermal = ctrl?.HasThermalOptics ?? false;
+            return GuardCombatPolicy.AdjustGrenadePriority(800f, dist, smoke, allyNear, blocked, diffRoom, clustered,
+                GuardSystem.Tactics(guard), hasGun, role, underFire, coverOrLow, hasThermal) <= 0f;
         }
         if (activeWeapon.GetComponent<RangedWeapon>() != null &&
             !HasLoadedRound(activeWeapon) && HasOtherLoadedFirearm(guard, activeWeapon))
@@ -125,7 +145,8 @@ internal static class GuardCombatTactics
         return false;
     }
 
-    internal static float AdjustWeaponPriority(Character guard, Character? enemy, ItemComponent weapon, float basePriority)
+    internal static float AdjustWeaponPriority(Character guard, Character? enemy, ItemComponent weapon, float basePriority,
+        GuardController? ctrl = null)
     {
         if (basePriority <= 0f || weapon?.Item is not { } item || enemy == null || enemy.Removed) return basePriority;
         if (IsGrenadeWeapon(item))
@@ -136,8 +157,14 @@ internal static class GuardCombatTactics
             bool blocked = HasCloseObstacle(guard, enemy);
             bool diffRoom = guard.CurrentHull != null && enemy.CurrentHull != null && guard.CurrentHull != enemy.CurrentHull;
             bool clustered = !smoke && IsEnemyClustered(enemy);
+            bool hasGun = HasOtherLoadedFirearm(guard, item);
+            var role = ctrl?.TacticalRole ?? Role(guard);
+            bool underFire = ctrl != null && IsUnderDirectFire(guard, enemy, ctrl.Clock, ctrl.LastDamagedAt);
+            float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
+            bool coverOrLow = (ctrl?.IsTakingCover ?? false) || hpRatio < 0.55f;
+            bool hasThermal = ctrl?.HasThermalOptics ?? false;
             return GuardCombatPolicy.AdjustGrenadePriority(basePriority, dist, smoke, allyNear, blocked, diffRoom, clustered,
-                GuardSystem.Tactics(guard));
+                GuardSystem.Tactics(guard), hasGun, role, underFire, coverOrLow, hasThermal);
         }
         if (weapon is RangedWeapon)
         {

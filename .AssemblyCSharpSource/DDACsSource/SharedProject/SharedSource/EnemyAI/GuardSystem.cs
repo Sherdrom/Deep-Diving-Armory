@@ -129,6 +129,7 @@ internal static class GuardSystem
     private static readonly HashSet<ushort> reportedDown = new();
     private static readonly Dictionary<Door, double> doorOpenedAt = new();
     private static readonly Dictionary<(CharacterTeamType, Hull), double> grenades = new(64);
+    private static readonly Dictionary<(CharacterTeamType, Hull), double> smokes = new(64);
     private static readonly Dictionary<Hull, double> combatHeatAt = new(64);
     private static readonly Dictionary<(CharacterTeamType, Submarine), int> squadPeakAlive = new();
     private static readonly Dictionary<(CharacterTeamType, Submarine), (double Until, GuardPlace Target)> bloodRush = new();
@@ -179,6 +180,7 @@ internal static class GuardSystem
         reportedDown.Clear();
         doorOpenedAt.Clear();
         grenades.Clear();
+        smokes.Clear();
         combatHeatAt.Clear();
         squadPeakAlive.Clear();
         bloodRush.Clear();
@@ -647,6 +649,13 @@ internal static class GuardSystem
     internal static void GrenadeThrown(Character actor, Hull room, bool pending = false) =>
         grenades[(actor.TeamID,room)] = GameMain.GameSession.RoundDuration - (pending ? 3 : 0);
 
+    internal static bool SmokeReady(Character actor, Hull room) =>
+        !smokes.TryGetValue((actor.TeamID, room), out double last) ||
+        GuardCombatPolicy.SmokeReady(GameMain.GameSession.RoundDuration, last);
+
+    internal static void SmokeThrown(Character actor, Hull room) =>
+        smokes[(actor.TeamID, room)] = GameMain.GameSession.RoundDuration;
+
     internal static bool EntryPartner(Character actor, Hull target, out bool ready)
     {
         ready = false;
@@ -735,9 +744,12 @@ internal static class GuardSystem
             if (guard == null) return !owned;
             if (guard.Visible != __instance.Enemy || !guard.CanFireWeapon(__instance.Weapon)) return false;
             // Throwable starts an asynchronous animation. Reserve its room until the actual drop.
-            if (__instance.Weapon is { } item && item.GetComponent<Throwable>() != null &&
-                GuardCombatTactics.IsLethalGrenade(item) && guard.Visible?.CurrentHull is { } room)
-                guard.BeginThrow(item,room);
+            if (__instance.Weapon is { } item && guard.Visible?.CurrentHull is { } room)
+            {
+                if (GuardCombatTactics.IsSmokeGrenade(item)) SmokeThrown(__instance.character, room);
+                else if (item.GetComponent<Throwable>() != null && GuardCombatTactics.IsLethalGrenade(item))
+                    guard.BeginThrow(item, room);
+            }
             return true;
         }
     }
@@ -757,15 +769,21 @@ internal static class GuardSystem
     {
         private static void Postfix(AIObjectiveCombat __instance, ItemComponent weapon, ref float __result)
         {
-            if (__result <= 0f || !Authority || !guards.TryGetValue(__instance.character, out _)) return;
+            if (__result <= 0f || !Authority || !guards.TryGetValue(__instance.character, out var guard)) return;
+            if (GuardCombatTactics.IsSmokeGrenade(weapon.Item) && __instance.Enemy?.CurrentHull is { } smokeTarget &&
+                !SmokeReady(__instance.character, smokeTarget))
+            {
+                __result = 0;
+                return;
+            }
             if (GuardCombatTactics.IsLethalGrenade(weapon.Item) && __instance.Enemy?.CurrentHull is { } target &&
                 !GrenadeReady(__instance.character,target))
             {
                 __result = 0;
-                guards[__instance.character].Stagger();
+                guard.Stagger();
                 return;
             }
-            __result = GuardCombatTactics.AdjustWeaponPriority(__instance.character, __instance.Enemy, weapon, __result);
+            __result = GuardCombatTactics.AdjustWeaponPriority(__instance.character, __instance.Enemy, weapon, __result, guard);
         }
     }
 
@@ -811,11 +829,41 @@ internal static class GuardSystem
     {
         private static void Postfix(AIObjective __instance, ref bool __result)
         {
-            if (__result || !Authority || !guards.TryGetValue(__instance.character, out var guard)) return;
+            if (!Authority || !guards.TryGetValue(__instance.character, out var guard)) return;
+            // Players cannot sprint while crouched; never allow ForceRun when crouching.
+            if (__instance.character.AnimController is HumanoidAnimController { Crouching: true })
+            {
+                __result = false;
+                return;
+            }
+            if (__result) return;
             if (__instance is AIObjectiveCombat && guard.IsTakingCover) { __result = true; return; }
             if (__instance is AIObjectiveIdle &&
                 (guard.FleeingGrenade || guard.EvadingSensory || guard.IsBloodRushing || (guard.Action == GuardAction.Patrol &&
                     (guard.Duty?.Route?.RunInTransit == true || guard.Station?.RunInTransit == true)))) __result = true;
+        }
+    }
+
+    // Player-fair gait invariant: crouching allows crouch-walk (forward or back), never crouch-sprint.
+    [HarmonyPatch(typeof(HumanAIController), nameof(HumanAIController.Update), typeof(float))]
+    private static class FairCrouchGait
+    {
+        private static void Postfix(HumanAIController __instance)
+        {
+            if (!Authority || __instance.Character is not { Removed: false } c || !guards.TryGetValue(c, out var guard)) return;
+            if (c.AnimController is not HumanoidAnimController human) return;
+            if (!human.Crouching && !c.IsKeyDown(InputType.Crouch)) return;
+            bool wantsSprint = guard.WantsSprint;
+            if (GuardCombatPolicy.ShouldStandUpFromCrouch(wantsSprint))
+            {
+                c.ClearInput(InputType.Crouch);
+                human.Crouching = false;
+            }
+            else
+            {
+                // Keep crouching (crouch-walk is legal), but forbid sprinting while crouched.
+                c.ClearInput(InputType.Run);
+            }
         }
     }
 

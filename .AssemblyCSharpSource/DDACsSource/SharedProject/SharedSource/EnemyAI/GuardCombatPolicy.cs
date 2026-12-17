@@ -147,6 +147,7 @@ internal static class GuardCombatPolicy
     }
 
     internal static bool GrenadeReady(double now, double last) => now - last >= 4;
+    internal static bool SmokeReady(double now, double last) => now - last >= 12;
     internal static bool Confirmed(CueKind cue, double age, bool visualReport = true) =>
         age < 4 && (cue is CueKind.LastSeen or CueKind.Gunshot || cue == CueKind.Report && visualReport);
     internal static bool ClearRoom(int tier, float doorDistance, bool open, bool confirmed, bool clear, bool ready) =>
@@ -164,16 +165,34 @@ internal static class GuardCombatPolicy
         (ground || deadOwner) && (loadedGun || matchingAmmo);
 
     internal static float AdjustGrenadePriority(float basePriority, float dist, bool isSmoke,
-        bool allyNearTarget, bool closeObstacle, bool differentRoom, bool clustered, GuardTacticsConfig? cfg = null)
+        bool allyNearTarget, bool closeObstacle, bool differentRoom, bool clustered, GuardTacticsConfig? cfg = null,
+        bool hasLoadedFirearm = false, GuardTacticalRole role = GuardTacticalRole.Assault,
+        bool underFire = false, bool takingCoverOrLowHp = false, bool hasThermal = false)
     {
         var c = cfg ?? GuardTacticsConfig.Default;
-        if (basePriority <= 0f) return 0f;
-        if (closeObstacle) return 0f;
-        if (isSmoke) return dist >= 120f && dist <= c.GrenadeMaxThrowDist ? basePriority : 0f;
-        if (dist < c.GrenadeMinSafeDist || allyNearTarget) return 0f;
-        if (dist > c.GrenadeMaxThrowDist) return basePriority * 0.25f;
+        if (basePriority <= 0f || closeObstacle) return 0f;
+        if (isSmoke)
+        {
+            if (dist < 160f || dist > c.GrenadeMaxThrowDist) return 0f;
+            if (hasLoadedFirearm)
+            {
+                if (role == GuardTacticalRole.Sniper || underFire) return 0f;
+                bool smokeTactic = takingCoverOrLowHp || (differentRoom && hasThermal);
+                if (!smokeTactic) return 0f;
+            }
+            return basePriority;
+        }
+        if (dist < c.GrenadeMinSafeDist || dist > c.GrenadeMaxThrowDist || allyNearTarget) return 0f;
+        if (hasLoadedFirearm)
+        {
+            if (underFire || role == GuardTacticalRole.Sniper) return 0f;
+            if (!differentRoom && !clustered && role != GuardTacticalRole.Grenadier) return 0f;
+        }
         return differentRoom || clustered ? MathF.Max(basePriority, 950f) : basePriority;
     }
+
+    // Players can crouch-walk (forward or backward), but cannot crouch-sprint.
+    internal static bool ShouldStandUpFromCrouch(bool wantsSprint) => wantsSprint;
 
     internal static bool AllowLethalGrenadeFire(float dist) => dist >= GrenadeAbortFireDist;
 
