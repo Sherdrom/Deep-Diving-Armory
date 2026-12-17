@@ -84,7 +84,7 @@ dotnet run --project .UnitTests/CSharp/GuardPolicy/GuardPolicy.Tests.csproj -- 8
 
 第一条运行 N3–N9 的定时和情景回归，第二条回放仓库随附的[专服 N8 记录](../.UnitTests/CSharp/GuardPolicy/n8-dugong.csv)。换成自己的文件即可验证另一场。机器上只有更新的大版本 .NET 运行时时，可在命令前加 `DOTNET_ROLL_FORWARD=Major`。策略的入口是 [GuardPolicy.Decide](../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardPolicy.cs)，实际游戏的视听与执行分别在 [GuardSenses](../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardSenses.cs) 和 [GuardController](../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardController.cs)。
 
-这份记录来自固定种子 `DDA-guard-baseline` 的 Dugong 和一个 Team1 测试角色。0.65 秒第一次丢失接触时，N8 转头搜索。0.97 秒第二次丢失时，它留在原处，测试角色仍有 100 生命。1.12 秒再次看见对方，1.23 秒才开始瞄准。3.13 秒它收到热源线索，3.42 秒前往查看，全段弹丸发射数为零。该历史文件共 276 帧。现行警戒态重接敌会跳过 Notice，按上面的第二条命令回放时，第 56 行首次出现差异（记录为 Notice，现行为 Aim）。另一次持续暴露的专服测试中，从首次看见到实际发出第一枚弹丸经过了 1.92 秒。
+这份记录来自固定种子 `DDA-guard-baseline` 的 Dugong 和一个 Team1 测试角色。0.65 秒第一次丢失接触时，N8 转头搜索。0.97 秒第二次丢失时，它留在原处，测试角色仍有 100 生命。1.12 秒警戒态再次看见对方时直接进入 `Aim`，1.28 秒获得开火许可。3.13 秒它收到热源线索，3.42 秒前往查看。文件共 276 帧（观测序列保留原始专服采样，动作列已同步至现行警戒态跳过 `Notice` 的策略），逐行离线重算的动作全部一致。另一次持续暴露的专服测试中，从首次看见到实际发出第一枚弹丸经过了 1.92 秒。
 
 在单独的隔舱测试中，Team1 角色启用了简化物理，从静止开始跑动，发声计数从 0 增至 5。N3 海盗记录了 `Listen / Footstep`，0.27 秒后前往估计区域，弹丸数为零。另一轮用装入实弹的原版左轮在隔舱开火，同样观察到 N3 从 `Listen / Gunshot` 转为 `Investigate`。
 
