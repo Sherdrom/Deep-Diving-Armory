@@ -1,3 +1,8 @@
+-- 已由 C# 插件接管：SharedProject/SharedSource/NoCollisionHoldable/（NoCollisionHoldablePatch）。
+-- 行为改为按 XML 开关：<Holdable ... deep_nocollisionholdable="true">，未标注的物品保持原版碰撞。
+-- 保留此文件用于回退参考，禁止重复执行。
+do return end
+
 local DEBUG = false
 
 local function log(...)

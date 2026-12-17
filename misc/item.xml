@@ -75,17 +75,17 @@
     <Deconstruct time="5">
       <Item identifier="copper" amount="1" />
     </Deconstruct>
-    <Sprite texture="%ModDir%/misc/ui2.png" depth="0.65" sourcerect="171,15,151,133" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/misc/SpecialItem.png" depth="0.65" sourcerect="28,20,151,133" origin="0.5,0.5" />
     <Body width="110" height="160" density="20" />
     <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand+LeftHand" msg="ItemMsgPickUpSelect" PickingTime="3.0" aimpos="65,-10" handle1="0,0" attachable="true" aimable="false"></Holdable>
   </Item>
   <Item name="" identifier="deep_white_keycard" subcategory="deep_tac" category="Equipment" maxstacksize="1" Tags="smallitem,deep_white_keycard,deep_importantitem_del" scale="0.2" impactsoundtag="impact_metal_light">
-    <Sprite texture="%ModDir%/misc/ui2.png" depth="0.65" sourcerect="332,11,138,143" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/misc/SpecialItem.png" depth="0.65" sourcerect="191,16,135,138" origin="0.5,0.5" />
     <Body width="110" height="160" density="20" />
     <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand+LeftHand" msg="ItemMsgPickUpSelect" PickingTime="3.0" aimpos="65,-10" handle1="0,0" attachable="true" aimable="false"></Holdable>
   </Item>
   <Item name="" identifier="deep_separatist_confidential_information" subcategory="deep_tac" category="Equipment" maxstacksize="1" Tags="smallitem" scale="0.2" impactsoundtag="impact_metal_light">
-    <Sprite texture="%ModDir%/misc/ui2.png" depth="0.65" sourcerect="325,175,158,184" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/misc/SpecialItem.png" depth="0.65" sourcerect="10,179,158,184" origin="0.5,0.5" />
     <Body width="110" height="160" density="20" />
     <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand+LeftHand" msg="ItemMsgPickUpSelect" PickingTime="3.0" aimpos="65,-10" handle1="0,0" attachable="true" aimable="false"></Holdable>
   </Item>
@@ -111,10 +111,9 @@
       </Button>
     </CustomInterface>
   </Item>
-
   <Item name="" identifier="deep_reinforce_transmitter" subcategory="deep_tac" category="Equipment" maxstacksize="1" Tags="smallitem,deep_importantitem_del" scale="0.2" impactsoundtag="impact_metal_light" isshootable="true" InvulnerabletoDamage="true">
-    <InventoryIcon texture="%ModDir%/jobgear/tac/tac.png" sourcerect="10,747,168,166" origin="0.5,0.5" />
-    <Sprite texture="%ModDir%/jobgear/tac/tac.png" depth="0.65" sourcerect="206,758,37,147" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/misc/SpecialItem.png" sourcerect="10,747,168,166" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/misc/SpecialItem.png" depth="0.65" sourcerect="583,211,37,147" origin="0.5,0.5" />
     <Body width="110" height="160" density="20" />
     <Holdable slots="RightHand+LeftHand" controlpose="true" aimpos="35,-10" handle1="0,0" msg="ItemMsgPickUpSelect">
       <StatusEffect type="OnUse" target="this">
@@ -125,7 +124,15 @@
       </StatusEffect>
     </Holdable>
   </Item>
-<!--<Item name="" identifier="deep_button_call" subcategory="deep_tac" category="Equipment" tags="smallitem" linkable="true" cargocontaineridentifier="metalcrate" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true" maxstacksize="1">
+  <Item name="" identifier="deep_separatists_dog_tag" subcategory="deep_tac" category="Equipment" maxstacksize="1" Tags="smallitem" scale="0.2" impactsoundtag="impact_metal_light">
+    <Deconstruct time="5">
+      <Item identifier="iron" amount="1" />
+    </Deconstruct>
+    <Sprite texture="%ModDir%/misc/SpecialItem.png" depth="0.65" sourcerect="12,382,130,184" origin="0.5,0.5" />
+    <Body width="110" height="160" density="20" />
+    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand+LeftHand" msg="ItemMsgPickUpSelect" PickingTime="3.0" aimpos="65,-10" handle1="0,0" attachable="true" aimable="false"></Holdable>
+  </Item>
+  <!--<Item name="" identifier="deep_button_call" subcategory="deep_tac" category="Equipment" tags="smallitem" linkable="true" cargocontaineridentifier="metalcrate" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true" maxstacksize="1">
     <Sprite texture="contract.png" sourcerect="8,339,106,110" depth="0.8" origin="0.5,0.5" />
     <Body width="36" height="40" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" controlpose="true" aimpos="35,-10" handle1="0,0" msg="ItemMsgPickUpSelect">
@@ -145,5 +152,4 @@
 
     </Holdable>
   </Item>-->
-
 </Items>

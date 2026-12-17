@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/LimbDamageMultiplier/ (LimbDamageMultiplierPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 --[[
     LimbDamageMultiplier.lua
     武器对指定肢体的伤害倍率：按武器ID配置肢体集合与倍率,

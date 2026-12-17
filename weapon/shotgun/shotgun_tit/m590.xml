@@ -71,49 +71,27 @@
       <StatusEffect type="OnUse" target="This">
         <Explosion range="150.0" force="3" shockwave="false" smoke="false" flash="true" sparks="false" flames="false" underwaterbubble="false" camerashake="24" />
       </StatusEffect>
-      <!-- ===========动画开始=========== -->
-      <!-- 上膛并抛壳 -->
-      <StatusEffect type="OnUse" target="This" delay="0.2" setValue="true" holdpos="40,-10" aimpos="35,-9" holdangle="30" aimangle="30" disabledeltatime="true" />
-      <StatusEffect type="OnUse" target="This" delay="0.2" disabledeltatime="true">
-        <LuaHook name="M590PumbInSprite" />
-      </StatusEffect>
       <!-- 抛壳特效(12号霰弹,6种材质) -->
-      <StatusEffect type="OnUse" target="This" delay="0.3" setvalue="true" handle2="50,19" handle1="-42,-14" disabledeltatime="true">
+      <StatusEffect type="OnUse" target="This" delay="0.26" disabledeltatime="true">
         <ParticleEmitter particle="deep_casingfirearm_12shell" particleamount="1" anglemin="90" anglemax="150" velocitymin="50" velocitymax="250" CopyEntityAngle="true" />
         <RequiredItems items="deep_12shell_lead,deep_12shell_tit,deep_12shell_phy,deep_12shell_fu,deep_12shell_ap,deep_12shell_du" type="Contained" targetslot="0" />
       </StatusEffect>
       <!-- 抛壳特效(原版弹药红色) -->
-      <StatusEffect type="OnUse" target="This" delay="0.3" setvalue="true" handle2="50,19" handle1="-42,-14" disabledeltatime="true">
+      <StatusEffect type="OnUse" target="This" delay="0.26" disabledeltatime="true">
         <ParticleEmitter particle="deep_casingfirearm_12shell" particleamount="1" anglemin="90" anglemax="150" velocitymin="50" velocitymax="250" CopyEntityAngle="true" />
         <RequiredItems items="shotgunshell,shotgunshellblunt,shotgunslugexplosive" type="Contained" targetslot="0" />
       </StatusEffect>
       <!-- 抛壳特效(12号独头,6种材质) -->
-      <StatusEffect type="OnUse" target="This" delay="0.3" setvalue="true" handle2="50,19" handle1="-42,-14" disabledeltatime="true">
+      <StatusEffect type="OnUse" target="This" delay="0.26" disabledeltatime="true">
         <ParticleEmitter particle="deep_casingfirearm_12shell_slug" particleamount="1" anglemin="90" anglemax="150" velocitymin="50" velocitymax="250" CopyEntityAngle="true" />
         <RequiredItems items="deep_12slug_lead,deep_12slug_tit,deep_12slug_phy,deep_12slug_fu,deep_12slug_ap,deep_12slug_du" type="Contained" targetslot="0" />
       </StatusEffect>
-
-      <!-- 回归常规态 -->
-      <StatusEffect type="OnUse" target="This" delay="0.6" setvalue="true" holdpos="40,-10" aimpos="55,12" holdangle="-35" aimangle="0" />
-      <StatusEffect type="OnUse" target="This" delay="0.6" disabledeltatime="true">
-        <LuaHook name="M590PumbOutSprite" />
-      </StatusEffect>
-      <StatusEffect type="OnUse" target="This" delay="0.7" setvalue="true" handle2="60,0" handle1="-80,-25" />
-      <!-- ===========动画结束=========== -->
       <RequiredItems items="shotgunammo" type="Contained" msg="ItemMsgAmmoRequired" />
       <RequiredSkill identifier="weapons" level="70" />
       <StatusHUD drawhudwhenequipped="true" overlaycolor="0,0,0,0" range="3000" thermalgoggles="false" showdeadcharacters="false" showtexts="false" />
     </SwitchableRangedWeapon>
     <ItemContainer capacity="1" maxstacksize="9" hideitems="false" containedstateindicatorslot="0" containedstateindicatorstyle="bullet">
-      <Containable items="shotgunammo" hide="true" setactive="true">
-        <!-- 进入lua脚本执行换弹. -->
-        <StatusEffect type="OnInserted" target="This" Condition="0" setValue="true">
-          <LuaHook name="M590Reload" />
-        </StatusEffect>
-        <StatusEffect type="OnRemoved" target="This">
-          <LuaHook name="M590Removed" />
-        </StatusEffect>
-      </Containable>
+      <Containable items="shotgunammo" hide="true" setactive="true" />
       <SlotIcon slotindex="0" texture="%ModDir%/misc/ui.png" sourcerect="10,8,64,57" origin="0.5,0.5" />
       <SlotIcon slotindex="1" texture="%ModDir%/misc/ui3.png" sourcerect="124,2,121,94" origin="0.5,0.5" />
       <SlotIcon slotindex="2" texture="%ModDir%/misc/ui3.png" sourcerect="262,2,121,94" origin="0.5,0.5" />
@@ -142,11 +120,24 @@
         <Containable tags="deep_chip" excludedidentifiers="chip_light_mag" hide="true" itempos="26,-1.5" setactive="true" containedspritedepth="0.45" depth="0.55" />
       </SubContainer>
     </ItemContainer>
+    <DeepShotgunReload deep_style="pump"
+                   deep_opensourcerect="20,123,533,114"
+                   deep_hangsound="%ModDir%/weapon/ammo/m870Hang.ogg"
+                   deep_insertsound="%ModDir%/weapon/ammo/m870Insert.ogg" />
     <aitarget sightrange="3000" soundrange="5000" fadeouttime="5" />
     <Quality>
       <QualityStat stattype="FirepowerMultiplier" value="0.1" />
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="70" />
+    <DeepEquipEffects>
+      <DeepEffect deep_source="held">
+        <DeepTalentMarker deep_name="deep_shotgun_damgage_balance" />
+      </DeepEffect>
+      <DeepEffect deep_source="held" deep_statskey="deep_upgrade_shotgun" deep_condition="hosttag=deep_upgrade_tool_steel_tit_confirm" deep_interval="0.25">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.3" />
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.1" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 </Items>

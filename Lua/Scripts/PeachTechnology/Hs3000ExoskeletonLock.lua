@@ -1,3 +1,7 @@
+-- 已由 C# 插件接管：SharedProject/SharedSource/Hs3000ExoskeletonLock/（Hs3000ExoskeletonLockPatch + Hs3000ExoskeletonLockRule）。
+-- 保留此文件用于回退参考，禁止重复执行。
+do return end
+
 -- =====================================================================
 -- Hs3000ExoskeletonLock.lua (HS-3000 外骨骼持握限制)
 --

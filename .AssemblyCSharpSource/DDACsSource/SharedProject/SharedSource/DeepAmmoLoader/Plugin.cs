@@ -11,8 +11,9 @@ internal static class Plugin
     internal static void Init(Harmony harmony, ContentPackage package)
     {
         ownerPackage = package;
+        // 1.15.38.1 adds deferAlwaysContainedItemSpawns as the fifth parameter.
         var itemLoadMethod = AccessTools.Method(typeof(Item), nameof(Item.Load),
-            [typeof(ContentXElement), typeof(Submarine), typeof(IdRemap), typeof(bool)]);
+            [typeof(ContentXElement), typeof(Submarine), typeof(IdRemap), typeof(bool), typeof(bool)]);
         if (itemLoadMethod is null)
         {
             DebugConsole.NewMessage("[DDA.AmmoLoading] Item.Load patch skipped: method not found");

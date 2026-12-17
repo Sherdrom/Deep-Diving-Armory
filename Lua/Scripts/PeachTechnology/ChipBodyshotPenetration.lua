@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/ChipBodyshotPenetration/ (ChipBodyshotPenetrationPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 --[[
     ChipBodyshotPenetration.lua
     碎甲芯片(chip_bodyshot)位于枪械物品栏内时, 该枪械造成的伤害穿透 +0.1(=1 级穿甲);

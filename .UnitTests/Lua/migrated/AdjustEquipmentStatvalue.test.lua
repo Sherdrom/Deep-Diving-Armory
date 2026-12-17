@@ -107,8 +107,13 @@ local permanentMarkerPrefab = { id = "permanent_marker", Duration = 0 }
 function permanentMarkerPrefab:Instantiate(strength)
     return { id = self.id, Strength = strength, Duration = self.Duration }
 end
+-- Production reads prefab identifiers through .Value (LuaCs userdata) and formats them with
+-- tostring(), which yields the identifier string. Model both on the test double.
+local function identifierObject(value)
+    return setmetatable({ Value = value }, { __tostring = function(self) return self.Value end })
+end
 local function makeLegacyPrefab(identifier)
-    local prefab = { id = identifier, Identifier = identifier, Duration = 0 }
+    local prefab = { id = identifier, Identifier = identifierObject(identifier), Duration = 0 }
     function prefab:Instantiate(strength)
         return {
             id = self.id,
@@ -286,7 +291,7 @@ _G.AdjustEquipmentConfig = {
 
 local function makeItem(identifier)
     local item = {
-        Prefab = { Identifier = identifier },
+        Prefab = { Identifier = identifierObject(identifier) },
         Removed = false,
         contents = {},
         inventoryScans = 0,

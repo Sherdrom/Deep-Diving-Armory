@@ -168,5 +168,16 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="70" />
+    <DeepEquipEffects>
+      <DeepEffect deep_source="held" deep_statskey="deep_pistol_mozambique_aff" deep_condition="hastalent=deep_talent_all, vitalityratio&lt;=0.5" deep_blockedbydeepenemy="true">
+        <DeepStat deep_stattype="AttackMultiplier" deep_value="0.5" />
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.1" />
+      </DeepEffect>
+      <DeepEffect deep_source="held" deep_statskey="deep_upgrade_pistol" deep_condition="hosttag=deep_upgrade_tool_steel_tit_confirm" deep_interval="0.25">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.3" />
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.1" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.5" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 </Items>

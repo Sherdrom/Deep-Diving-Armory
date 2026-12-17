@@ -1,3 +1,10 @@
+-- 已全量迁移并重构为原生 C# 插件：
+--   SharedProject/SharedSource/DeepArmor/DeepArmor.cs
+--   SharedProject/SharedSource/DeepArmor/DeepArmorRules.cs
+--   SharedProject/SharedSource/DeepArmor/DeepArmorPatch.cs
+-- 全部护甲配置已迁入各物品 XML 的 <DeepArmor ... /> 子元素。本脚本保留作历史参考，不再执行。
+do return end
+
 -- 移植自 VCE Legacy(Lua/Scripts/armorMain.lua), 核心逻辑与原版一致。
 -- 移植时加固(用户规则 nil 防御, 不改变正常路径行为):
 -- 1. isHelmet 分支对 LightComponent 缺失做 nil 防御(原版直接 .IsOn 会报错)
@@ -69,37 +76,28 @@ local function CaculateMetalDamage(item,affliction,data)
     return condition
 end
 
--- 未击穿时通知攻击者：多人由服务器发消息给攻击者客户端，单机直接置共享标记
--- isRicochet 为 true 时客户端额外显示蓝色击杀反馈（跳弹更醒目）
-local function NotifyBlockedHit(attacker, isRicochet)
-    if attacker == nil then return end
-    if Game.IsMultiplayer then
-        local client = Util.FindClientCharacter(attacker)
-        if client ~= nil and client.Connection ~= nil then
-            local message = Networking.Start("DDAArmorBlocked")
-            message.WriteBoolean(isRicochet == true)
-            Networking.Send(message, client.Connection)
-        end
-    elseif attacker == Character.Controlled then
-        Deep_Lua.ArmorBlockedHit = true
-        if isRicochet then
-            Deep_Lua.ArmorBlockedRicochet = true
-        end
-    end
-end
+-- 未击穿/跳弹通知已由 C# 插件 DeepHitmarker.HitmarkerSync 通过 Character.DamageLimb 后置哨兵值
+-- （damageMultiplier = -1.0 未击穿 / -2.0 跳弹 / -3.0 未击穿+跳弹）接管，单人同帧直达、多人由原生 C# 网络单播给攻击者。
 
 
-function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,affliction,char,limb,attacker)
+function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,affliction,char,limb,attacker,playSound)
     local continue = true
     if data.isHelmet then                                                        --If target is a masked helmet
         local light = item.GetComponentString("LightComponent")
         if light ~= nil and light.IsOn then                                      --mask was raised, no protection
-            return damagemultiplier, penlevel, continue
+            return damagemultiplier, penlevel, continue, 0
         end
     end
 
-    -- 耐久为 0 的插板/护甲不再参与跳弹判定，避免破损护甲仍触发蓝色未击穿反馈
-    local ricochet = item.Condition > 0 and VCE.HF.DoChance(data.ricochetchance) --Roll the dice
+    -- 耐久为 0 的插板/护甲不再参与跳弹判定，避免破损护甲仍触发蓝色未击穿反馈；
+    -- 非物理打击类 StatusEffect（playSound == false，如 HS-3000 开火手部后坐力）、自身伤害（attacker == char）
+    -- 以及纯钝伤（blunttrauma）不触发跳弹与 ricochet.ogg，仅走常规防弹等级减免/格挡判定。
+    local affId = (affliction ~= nil and affliction.identifier ~= nil) and affliction.identifier.Value or nil
+    local canRicochet = item.Condition > 0
+        and playSound ~= false
+        and (attacker == nil or attacker ~= char)
+        and affId ~= "blunttrauma"
+    local ricochet = canRicochet and VCE.HF.DoChance(data.ricochetchance)        --Roll the dice
 
     -- correction 仅在未击穿(跳弹/未破防)时施加；击穿时不施加
     local function ApplyCorrection()
@@ -130,7 +128,6 @@ function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,afflictio
     if ricochet then                                                             --Jackpot
         continue = false
         ApplyCorrection()                                                        --未击穿(跳弹)，施加 correction
-        NotifyBlockedHit(attacker, true)                                         --未击穿反馈(蓝色命中+蓝色击杀框)
         if Game.IsMultiplayer then
             local message = Networking.Start("PlayRicochetSound")
             message.WriteString(item.Prefab.Identifier)
@@ -146,7 +143,8 @@ function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,afflictio
             local Range = VCE.ArmorConfigs[item.Prefab.Identifier.Value].SoundRange or 1000
             SoundPlayer.PlaySound(RicochetSound, Vector2(item.WorldPosition.X, item.WorldPosition.Y), 1, Range, 1)
         end
-        return 0, 0, continue
+        local isNonPen = penlevel < data.level
+        return 0, 0, continue, (isNonPen and 3 or 2)
     end
 
     --Plate damage stuff
@@ -165,8 +163,7 @@ function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,afflictio
     if penlevel < data.level and item.Condition > 0 then                         --No Pen, good condition
         continue = false
         ApplyCorrection()                                                        --未击穿(未破防)，施加 correction
-        NotifyBlockedHit(attacker)                                               --未击穿反馈(蓝色命中)
-        return 0, 0, continue
+        return 0, 0, continue, 1
     end
 
     if item.Condition > 0 then
@@ -176,7 +173,7 @@ function VCE.ArmorSystem.PlateMain(data,item,penlevel,damagemultiplier,afflictio
     end
 
 
-    return damagemultiplier,penlevel,continue                                    --Damage caculation thing, work after everything is done
+    return damagemultiplier,penlevel,continue,0                                  --Damage caculation thing, work after everything is done
 end
 
 local function checkid(input, required)                                          --2025/7/21 qol update
@@ -281,16 +278,24 @@ Hook.Patch("Kilo","Barotrauma.Character", "DamageLimb", function(instance, ptabl
 
     local damagemultiplier = 1.0
     local continue = true
+    local blockCode = 0
+    local playSound = ptable["playSound"]
     if executeplate then
-        damagemultiplier,penetrationlevel,continue = VCE.ArmorSystem.PlateMain(platedata,innerplate,penetrationlevel,damagemultiplier,plateaffliction,targetcharacter,targetlimb,attacker)
+        damagemultiplier,penetrationlevel,continue,blockCode = VCE.ArmorSystem.PlateMain(platedata,innerplate,penetrationlevel,damagemultiplier,plateaffliction,targetcharacter,targetlimb,attacker,playSound)
         ptable.PreventExecution = not continue
-        if not continue then return end
+        if not continue then
+            ptable["damageMultiplier"] = Single(-(blockCode or 1))
+            return
+        end
     end
     --Note: Basically we are doing what we did again.
     if executecloth and clothdata.protectionarea ~= nil and clothdata.protectionarea[targetlimb.type] then
-        damagemultiplier,penetrationlevel,continue =  VCE.ArmorSystem.PlateMain(clothdata,outercloth,penetrationlevel,damagemultiplier,clothaffliction,targetcharacter,targetlimb,attacker)
+        damagemultiplier,penetrationlevel,continue,blockCode = VCE.ArmorSystem.PlateMain(clothdata,outercloth,penetrationlevel,damagemultiplier,clothaffliction,targetcharacter,targetlimb,attacker,playSound)
         ptable.PreventExecution = not continue
-        if not continue then return end
+        if not continue then
+            ptable["damageMultiplier"] = Single(-(blockCode or 1))
+            return
+        end
     end
 
     --Damage stuffs

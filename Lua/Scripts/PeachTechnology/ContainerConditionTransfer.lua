@@ -1,3 +1,9 @@
+-- 已完整移植并重构为 C# 原生插件（SharedProject/SharedSource/ConditionTransfer/）：
+--   - 启用容器改由 <Item deep_conditiontransfer="true"> 驱动，配方改由 <DeepConditionTransfer>/<DeepTransfer> XML 声明；
+--   - 纯事件唤醒 + 无可转移对自动休眠 + O(1) 整数表查询 + 零分配缓冲。
+-- 此文件保留作历史参考，不再执行。
+do return end
+
 -- ContainerConditionTransfer: 同容器耐久转移 (插板修理台)
 --
 -- 功能:

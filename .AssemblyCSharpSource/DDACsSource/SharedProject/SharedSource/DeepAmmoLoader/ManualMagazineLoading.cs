@@ -4,9 +4,9 @@ using VCE_VirtualizedMagazine;
 
 namespace DDA.AmmoLoading;
 
-public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerializable, IServerSerializable
+public sealed partial class DeepManualMagazineLoading : ItemComponent, IClientSerializable, IServerSerializable
 {
-    private static readonly Dictionary<Character, ManualMagazineLoading> active = new();
+    private static readonly Dictionary<Character, DeepManualMagazineLoading> active = new();
     private static readonly Identifier packageTag = "deep_ammopackage".ToIdentifier();
     private static readonly Identifier weapons = "weapons".ToIdentifier();
     private VirtualizedMagazine? magazine;
@@ -21,7 +21,7 @@ public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerial
     private ItemPrefab? pendingPackage;
     private bool Unloading => owner != null && package == null;
 
-    public ManualMagazineLoading(Item item, ContentXElement element) : base(item, element)
+    public DeepManualMagazineLoading(Item item, ContentXElement element) : base(item, element)
     {
         UpdateWhenBroken = true; // An empty virtual magazine has zero condition.
         IsActive = false;

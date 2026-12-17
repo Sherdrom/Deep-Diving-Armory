@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-	<Item name="" identifier="gssh01_headset" scale="0.3" subcategory="deep_headset" category="Equipment" tags="smallitem,mobileradio,headset,deep_cloth_invisible" allowasextracargo="true" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
+	<Item name="" identifier="gssh01_headset" scale="0.3" subcategory="deep_headset" category="Equipment" tags="smallitem,mobileradio,headset,deep_cloth_invisible" allowasextracargo="true" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light" deep_footstepvolumemult="3.0" deep_footsteprangemult="3.5" deep_selffootstepvolumemult="2.0" deep_footstepdoorpenetration="0.2" deep_footsteppriority="50">
 		<Price baseprice="400" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
 			<Price storeidentifier="merchantoutpost" multiplier="1" />
 			<Price storeidentifier="merchantcity" multiplier="1" />
@@ -43,7 +43,7 @@
 		</Wearable>
 	</Item>
 
-	<Item name="" identifier="m32_headset" scale="0.3" subcategory="deep_headset" category="Equipment" tags="smallitem,mobileradio,headset,deep_cloth_invisible" allowasextracargo="true" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
+	<Item name="" identifier="m32_headset" scale="0.3" subcategory="deep_headset" category="Equipment" tags="smallitem,mobileradio,headset,deep_cloth_invisible" allowasextracargo="true" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light" deep_footstepvolumemult="2.0" deep_footsteprangemult="3.0" deep_selffootstepvolumemult="1.0" deep_footstepdoorpenetration="0.4" deep_footsteppriority="40">
 		<Price baseprice="400" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
 			<Price storeidentifier="merchantoutpost" multiplier="1" />
 			<Price storeidentifier="merchantcity" multiplier="1" />
@@ -87,7 +87,7 @@
 		</Wearable>
 	</Item>
 
-	<Item name="" identifier="walker_headset" scale="0.3" subcategory="deep_headset" category="Equipment" tags="smallitem,mobileradio,headset,deep_cloth_invisible" allowasextracargo="true" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
+	<Item name="" identifier="walker_headset" scale="0.3" subcategory="deep_headset" category="Equipment" tags="smallitem,mobileradio,headset,deep_cloth_invisible" allowasextracargo="true" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light" deep_footstepvolumemult="2.0" deep_footsteprangemult="3.0" deep_selffootstepvolumemult="0.5" deep_footstepdoorpenetration="0.5" deep_footsteppriority="30">
 		<Price baseprice="600" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
 			<Price storeidentifier="merchantoutpost" multiplier="1" />
 			<Price storeidentifier="merchantcity" multiplier="1" />

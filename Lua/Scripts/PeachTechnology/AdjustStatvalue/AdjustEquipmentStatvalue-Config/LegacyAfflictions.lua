@@ -14,6 +14,9 @@ local function copyProfile(source, keepWhen)
 end
 
 return function(current)
+    local legacyPath = Deep_Lua.Path
+        .. "/Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue-Config/LegacyProfiles.lua"
+    local legacySources = dofile(legacyPath)
     local profiles = {}
 
     local function indexConfig(config)
@@ -27,7 +30,10 @@ return function(current)
         end
     end
 
-    for _, configs in ipairs({ current.subItems, current.weaponAccessories, current.heldWeapons }) do
+    for _, configs in ipairs({
+        current.subItems, current.weaponAccessories, current.heldWeapons,
+        legacySources.subItems, legacySources.weaponAccessories, legacySources.heldWeapons,
+    }) do
         for _, config in pairs(configs) do indexConfig(config) end
     end
 
@@ -36,8 +42,51 @@ return function(current)
         assert(not legacy[identifier], "duplicate legacy Affliction: " .. identifier)
         legacy[identifier] = copyProfile(source, keepWhen)
     end
+
+    -- Weapon chips migrated to item XML: their config entries are gone, but old saves still carry
+    -- the Afflictions, so the profiles are inlined here instead of being copied from the config.
+    local migratedProfiles = {
+        chip_first_aid = {
+            blockedByEnemyResistance = true,
+            statsKey = "chip_first_aid",
+            stats = { { statType = "MovementSpeed", value = 0.1 } },
+            flags = { "MoveNormallyWhileDragging" },
+        },
+        chip_rapid_receiver = {
+            blockedByEnemyResistance = true,
+            statsKey = "chip_rapid_receiver",
+            stats = {
+                { statType = "RangedAttackSpeed", value = 0.15 },
+                { statType = "RangedSpreadReduction", value = -0.3 },
+            },
+        },
+        chip_unstable_gunpowder = {
+            blockedByEnemyResistance = true,
+            statsKey = "chip_unstable_gunpowder",
+            stats = { { statType = "RangedAttackMultiplier", value = 0.2 } },
+        },
+        improved_barrel = {
+            blockedByEnemyResistance = true,
+            statsKey = "improved_barrel",
+            stats = { { statType = "RangedSpreadReduction", value = 0.2 } },
+        },
+        chip_oc_gun = {
+            blockedByEnemyResistance = true,
+            statsKey = "chip_oc_gun",
+            stats = {
+                { statType = "RangedSpreadReduction", value = -0.8 },
+                { statType = "RangedAttackMultiplier", value = 0.3 },
+                { statType = "RangedAttackSpeed", value = 0.3 },
+            },
+        },
+        chip_headshot_detect = {
+            talentMarkers = { "chip_headshot_detect" },
+        },
+    }
+
     local function addProfile(identifier, sourceIdentifier, keepWhen)
-        add(identifier, profiles[sourceIdentifier or identifier], keepWhen)
+        local key = sourceIdentifier or identifier
+        add(identifier, profiles[key] or migratedProfiles[key], keepWhen)
     end
 
     -- Sub-items whose old Affliction name did not become a statsKey or talent marker.
@@ -71,7 +120,7 @@ return function(current)
         chip_captain_2 = "chip_captain_2",
     }
     for identifier, itemIdentifier in pairs(subAliases) do
-        add(identifier, current.subItems[itemIdentifier])
+        add(identifier, current.subItems[itemIdentifier] or legacySources.subItems[itemIdentifier])
     end
 
     for _, identifier in ipairs({
@@ -100,7 +149,7 @@ return function(current)
         end
     end
     for identifier, itemIdentifier in pairs(plateAliases) do
-        add(identifier, current.subItems[itemIdentifier])
+        add(identifier, current.subItems[itemIdentifier] or legacySources.subItems[itemIdentifier])
     end
 
     -- These three were coordination markers; retaining the identifier is the behavior.
@@ -116,15 +165,14 @@ return function(current)
         "chip_first_aid", "chip_headshot_detect", "chip_oc_gun", "chip_rapid_receiver",
         "chip_unstable_gunpowder", "corner_grip", "cqr_grips", "deep_18c_buttstock",
         "deep_Burst", "deep_Semi", "deep_compensator",
-        "deep_damage_fall_off_1500_2300_detect", "deep_damage_fall_off_600_1200_detect",
         "deep_fn57_mute", "deep_laser_1",
         "deep_machinegunner_heavy_detect", "deep_machinegunner_light_detect", "deep_muffler",
         "deep_muzzle_brake", "deep_pistol_mozambique_aff",
         "deep_shotgun_damgage_balance", "deep_shotgun_damgage_balance_12shell",
         "deep_sniper_aim_heavy_damage_reduce_1", "deep_sniper_aim_heavy_damage_reduce_2",
         "deep_sniper_aim_heavy_damage_reduce_3", "deep_stable_shooting",
-        "deep_sub_hanging_debuff", "deepgun_inwater_detect_chip",
-        "extended_barrel", "flash_hider", "friendly_fire", "holographic_sight",
+        "deep_sub_hanging_debuff",
+        "extended_barrel", "flash_hider", "holographic_sight",
         "improved_barrel", "oblique_grips", "red_sight", "smg",
         "thermalgoggles_sight", "thermalgoggles_sight_6x", "vertical_grip",
         "vertical_grip_short", "vertical_grips_hollow_out",
@@ -147,7 +195,7 @@ return function(current)
     addProfile("deep_machinegun_crouch", nil, true)
     addProfile("deep_pistol_mozambique_hand", "deep_pistol_mozambique_aff", true)
     addProfile("deep_knife_detect_1", nil, true)
-    add("deep_wuchuan_detection", current.heldWeapons.deep_wuchuan, true)
+    add("deep_wuchuan_detection", current.heldWeapons.deep_wuchuan or legacySources.heldWeapons.deep_wuchuan, true)
     add("deep_sniper_aim_heavy", {
         effects = {
             copyProfile(profiles.deep_sniper_aim_heavy_damage_reduce_1, true),

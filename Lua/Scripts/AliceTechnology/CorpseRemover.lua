@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/CorpseRemover/ (CorpseRemoverPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- 尸体自动清除：服务器权威执行，多人下由客户端把设置同步给服务器
 -- 开关来自 Config/PluginSettings.xml 的 CorpseRemoval（默认开启）
 

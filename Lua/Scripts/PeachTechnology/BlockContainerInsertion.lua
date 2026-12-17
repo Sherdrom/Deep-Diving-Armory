@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/BlockContainerInsertion/ (BlockContainerInsertionPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- =====================================================================
 -- BlockContainerInsertion.lua (容器准入强制拦截 - 按物品独立配置)
 --

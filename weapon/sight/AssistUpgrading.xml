@@ -15,6 +15,11 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="SkillGainSpeed" deep_value="1" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_learn_2" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -33,6 +38,16 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="SkillGainSpeed" deep_value="2" />
+        <DeepStat deep_stattype="HelmSkillOverride" deep_value="60" />
+        <DeepStat deep_stattype="MedicalSkillOverride" deep_value="60" />
+        <DeepStat deep_stattype="WeaponsSkillOverride" deep_value="60" />
+        <DeepStat deep_stattype="ElectricalSkillOverride" deep_value="60" />
+        <DeepStat deep_stattype="MechanicalSkillOverride" deep_value="60" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_learn_3" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -51,6 +66,17 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="SkillGainSpeed" deep_value="3" />
+        <DeepStat deep_stattype="HelmSkillOverride" deep_value="80" />
+        <DeepStat deep_stattype="MedicalSkillOverride" deep_value="80" />
+        <DeepStat deep_stattype="WeaponsSkillOverride" deep_value="80" />
+        <DeepStat deep_stattype="ElectricalSkillOverride" deep_value="80" />
+        <DeepStat deep_stattype="MechanicalSkillOverride" deep_value="80" />
+        <DeepFlag deep_name="GainSkillPastMaximum" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_mechanical" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -68,6 +94,16 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="MechanicalSkillGainSpeed" deep_value="1" />
+        <DeepStat deep_stattype="MechanicalRepairSpeed" deep_value="0.3" />
+        <DeepStat deep_stattype="RepairToolStructureRepairMultiplier" deep_value="0.3" />
+        <DeepStat deep_stattype="RepairToolStructureDamageMultiplier" deep_value="0.3" />
+        <DeepStat deep_stattype="RepairToolDeattachTimeMultiplier" deep_value="0.3" />
+        <DeepStat deep_stattype="FlowResistance" deep_value="0.5" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_mechanical_2" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -85,6 +121,20 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="MechanicalSkillGainSpeed" deep_value="2" />
+        <DeepStat deep_stattype="MechanicalSkillOverride" deep_value="55" />
+        <DeepStat deep_stattype="MechanicalRepairSpeed" deep_value="0.5" />
+        <DeepStat deep_stattype="RepairToolStructureRepairMultiplier" deep_value="0.5" />
+        <DeepStat deep_stattype="RepairToolStructureDamageMultiplier" deep_value="0.5" />
+        <DeepStat deep_stattype="RepairToolDeattachTimeMultiplier" deep_value="0.5" />
+        <DeepStat deep_stattype="DeconstructorSpeedMultiplier" deep_value="0.5" />
+        <DeepStat deep_stattype="FabricationSpeed" deep_value="0.5" />
+        <DeepStat deep_stattype="IncreaseFabricationQuality" deep_value="1" />
+        <DeepStat deep_stattype="FlowResistance" deep_value="0.8" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_electrician" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -102,6 +152,16 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="ElectricalSkillGainSpeed" deep_value="1" />
+        <DeepStat deep_stattype="MaxRepairConditionMultiplierElectrical" deep_value="0.3" />
+        <DeepStat deep_stattype="RepairSpeed" deep_value="0.5" />
+        <DeepStat deep_stattype="FlowResistance" deep_value="0.5" />
+        <DeepResistance deep_id="burn" deep_multiplier="0.5" />
+        <DeepResistance deep_id="electricshock" deep_multiplier="0.5" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_electrician_2" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -119,6 +179,20 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="ElectricalSkillGainSpeed" deep_value="2" />
+        <DeepStat deep_stattype="ElectricalSkillOverride" deep_value="55" />
+        <DeepStat deep_stattype="MaxRepairConditionMultiplierElectrical" deep_value="0.5" />
+        <DeepStat deep_stattype="RepairSpeed" deep_value="0.7" />
+        <DeepStat deep_stattype="DeconstructorSpeedMultiplier" deep_value="0.5" />
+        <DeepStat deep_stattype="FabricationSpeed" deep_value="0.5" />
+        <DeepStat deep_stattype="IncreaseFabricationQuality" deep_value="1" />
+        <DeepStat deep_stattype="FlowResistance" deep_value="0.8" />
+        <DeepResistance deep_id="burn" deep_multiplier="0.7" />
+        <DeepResistance deep_id="electricshock" deep_multiplier="0.7" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
 
@@ -137,6 +211,20 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="WeaponsSkillGainSpeed" deep_value="1" />
+        <DeepStat deep_stattype="MovementSpeed" deep_value="0.1" />
+        <DeepStat deep_stattype="MaximumHealthMultiplier" deep_value="0.1" />
+        <DeepStat deep_stattype="MeleeAttackMultiplier" deep_value="0.2" />
+        <DeepStat deep_stattype="MeleeAttackSpeed" deep_value="0.2" />
+        <DeepStat deep_stattype="BuffDurationMultiplier" deep_value="0.2" />
+        <DeepStat deep_stattype="DebuffDurationMultiplier" deep_value="0.2" />
+        <DeepStat deep_stattype="FlowResistance" deep_value="0.5" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.2" />
+        <DeepStat deep_stattype="TurretAttackSpeed" deep_value="0.1" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_security_2" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -154,6 +242,22 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="WeaponsSkillGainSpeed" deep_value="2" />
+        <DeepStat deep_stattype="MovementSpeed" deep_value="0.2" />
+        <DeepStat deep_stattype="MaximumHealthMultiplier" deep_value="0.2" />
+        <DeepStat deep_stattype="MeleeAttackMultiplier" deep_value="0.4" />
+        <DeepStat deep_stattype="MeleeAttackSpeed" deep_value="0.4" />
+        <DeepStat deep_stattype="BuffDurationMultiplier" deep_value="0.4" />
+        <DeepStat deep_stattype="DebuffDurationMultiplier" deep_value="0.4" />
+        <DeepStat deep_stattype="FlowResistance" deep_value="0.8" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.25" />
+        <DeepStat deep_stattype="TurretAttackSpeed" deep_value="0.15" />
+        <DeepStat deep_stattype="TeamAttackMultiplier" deep_value="-0.5" />
+        <DeepStat deep_stattype="TurretPowerCostReduction" deep_value="0.2" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_captain" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -171,6 +275,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="HelmSkillGainSpeed" deep_value="1" />
+        <DeepTalentMarker deep_name="chip_captain" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_captain_2" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -188,6 +298,12 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="HelmSkillGainSpeed" deep_value="2" />
+        <DeepTalentMarker deep_name="chip_captain_2" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_medic" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -205,6 +321,16 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="MedicalSkillGainSpeed" deep_value="1" />
+        <DeepStat deep_stattype="MovementSpeed" deep_value="0.1" />
+        <DeepStat deep_stattype="PoisonMultiplier" deep_value="0.2" />
+        <DeepStat deep_stattype="CPRBoost" deep_value="0.5" />
+        <DeepStat deep_stattype="GeneticMaterialRefineBonus" deep_value="0.1" />
+        <DeepStat deep_stattype="GeneticMaterialTaintedProbabilityReductionOnCombine" deep_value="0.5" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_medic_2" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -222,6 +348,16 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="MedicalSkillGainSpeed" deep_value="2" />
+        <DeepStat deep_stattype="MovementSpeed" deep_value="0.2" />
+        <DeepStat deep_stattype="PoisonMultiplier" deep_value="0.3" />
+        <DeepStat deep_stattype="CPRBoost" deep_value="0.7" />
+        <DeepStat deep_stattype="GeneticMaterialRefineBonus" deep_value="0.2" />
+        <DeepStat deep_stattype="GeneticMaterialTaintedProbabilityReductionOnCombine" deep_value="0.7" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_assistant" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -239,6 +375,15 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="SkillGainSpeed" deep_value="0.5" />
+        <DeepStat deep_stattype="MovementSpeed" deep_value="0.1" />
+        <DeepResistance deep_id="oxygenlow" deep_multiplier="0" />
+        <DeepAffliction deep_id="clownpower" deep_strength="10" />
+        <DeepAffliction deep_id="psychosis" deep_strength="10" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 
   <Item name="" identifier="chip_assistant_2" subcategory="deep_headset_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="4" Tags="smallitem,deep_chip_headset" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -256,5 +401,14 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable">
+        <DeepStat deep_stattype="SkillGainSpeed" deep_value="1" />
+        <DeepStat deep_stattype="MovementSpeed" deep_value="0.2" />
+        <DeepResistance deep_id="oxygenlow" deep_multiplier="0" />
+        <DeepAffliction deep_id="chip_assistant_2" deep_strength="2" />
+        <DeepAffliction deep_id="clownpower" deep_strength="10" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 </Items>

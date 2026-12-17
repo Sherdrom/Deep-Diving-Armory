@@ -2,6 +2,9 @@
 <npcsets>
 	<npcset identifier="deep_co_elite">
 		<npc identifier="deep_co_soldier_elite" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="40" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
@@ -10,17 +13,17 @@
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_tactec" equip="true">
 					<Item identifier="deep_plate_ceramic_6" />
-					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_tit" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
 				<Item identifier="deep_t20" equip="true" />
 				<Item identifier="deep_C8-SFW">
-					<Item identifier="deep_556x45_virtual_30_stanag" />
+					<Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round_tit" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_soidier_elite" />
@@ -34,17 +37,17 @@
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_tactec" equip="true">
 					<Item identifier="deep_plate_ceramic_6" />
-					<Item identifier="deep_762x51_virtual_20_kac" amount="2" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_762x51_virtual_20_kac" amount="2" deep_loadoutammo="762x51round_tit" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
 				<Item identifier="deep_t20" equip="true" />
 				<Item identifier="deep_sr25">
-					<Item identifier="deep_762x51_virtual_20_kac" />
+					<Item identifier="deep_762x51_virtual_20_kac" deep_loadoutammo="762x51round_tit" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_soidier_elite" />
@@ -58,17 +61,17 @@
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_tactec" equip="true">
 					<Item identifier="deep_plate_ceramic_6" />
-					<Item identifier="deep_762x51_virtual_20_kac" amount="4" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_762x51_virtual_20_kac" amount="4" deep_loadoutammo="762x51round_tit" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
 				<Item identifier="deep_t20" equip="true" />
 				<Item identifier="deep_arx200">
-					<Item identifier="deep_762x51_virtual_20_kac" />
+					<Item identifier="deep_762x51_virtual_20_kac" deep_loadoutammo="762x51round_tit" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_soidier_elite" />
@@ -76,6 +79,9 @@
 		</npc>
 
 		<npc identifier="deep_co_striker_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="60" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
@@ -85,7 +91,7 @@
 				<Item identifier="deep_tactec" equip="true">
 					<Item identifier="deep_plate_ceramic_6" />
 					<Item identifier="deep_12shell_tit" amount="12" />
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
@@ -95,7 +101,7 @@
 					<Item identifier="shotgun_ammo_bag" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_striker_elite" />
@@ -110,7 +116,7 @@
 				<Item identifier="deep_tactec" equip="true">
 					<Item identifier="deep_plate_ceramic_6" />
 					<Item identifier="deep_12shell_tit" amount="12" />
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
@@ -119,7 +125,7 @@
 					<Item identifier="deep_12shell_tit" amount="6" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_striker_elite" />
@@ -127,14 +133,17 @@
 		</npc>
 
 		<npc identifier="deep_co_heavy_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="30" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
 				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_mk3" equip="true">
-					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_tit" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="gen4_heavy" equip="true">
@@ -143,10 +152,10 @@
 				</Item>
 				<Item identifier="deep_kiver_m" equip="true" />
 				<Item identifier="deep_C8-SFW">
-					<Item identifier="deep_556x45_virtual_30_stanag" />
+					<Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round_tit" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_heavy_elite" />
@@ -158,8 +167,8 @@
 				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_mk3" equip="true">
-					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_tit" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="gen4_heavy" equip="true">
@@ -168,10 +177,10 @@
 				</Item>
 				<Item identifier="deep_kiver_m" equip="true" />
 				<Item identifier="deep_c7a1">
-					<Item identifier="deep_556x45_virtual_30_stanag" />
+					<Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round_tit" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_heavy_elite" />
@@ -183,8 +192,8 @@
 				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_mk3" equip="true">
-					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_tit" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="gen4_heavy" equip="true">
@@ -193,10 +202,10 @@
 				</Item>
 				<Item identifier="deep_kiver_m" equip="true" />
 				<Item identifier="deep_FAMAS">
-					<Item identifier="deep_556x45_virtual_30_stanag" />
+					<Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round_tit" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_heavy_elite" />
@@ -204,14 +213,17 @@
 		</npc>
 
 		<npc identifier="deep_co_sniper_elite" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="30" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
 				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_coalition" equip="true">
-					<Item identifier="deep_338lm_virtual_10_awm" amount="2" />
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_338lm_virtual_10_awm" amount="2" deep_loadoutammo="338lmround_tit" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="deep_hpc" equip="true">
@@ -219,11 +231,11 @@
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
 				<Item identifier="deep_AWM">
-					<Item identifier="deep_338lm_virtual_10_awm" amount="1" />
+					<Item identifier="deep_338lm_virtual_10_awm" amount="1" deep_loadoutammo="338lmround_tit" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_sniper_elite" />
@@ -235,8 +247,8 @@
 				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_coalition" equip="true">
-					<Item identifier="deep_762x51_virtual_20_kac" amount="2" />
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_762x51_virtual_20_kac" amount="2" deep_loadoutammo="762x51round_tit" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="deep_hpc" equip="true">
@@ -244,11 +256,11 @@
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
 				<Item identifier="deep_sr25">
-					<Item identifier="deep_762x51_virtual_20_kac" amount="1" />
+					<Item identifier="deep_762x51_virtual_20_kac" amount="1" deep_loadoutammo="762x51round_tit" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_sniper_elite" />
@@ -260,8 +272,8 @@
 				<Item identifier="m32_headset" equip="true" />
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_coalition" equip="true">
-					<Item identifier="deep_127x99_virtual_10_m82a1" amount="2" />
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_127x99_virtual_10_m82a1" amount="2" deep_loadoutammo="127x99round_tit" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 					<Item identifier="antibleeding1" amount="2" />
 				</Item>
 				<Item identifier="deep_hpc" equip="true">
@@ -269,11 +281,11 @@
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
 				<Item identifier="deep_m82a1">
-					<Item identifier="deep_127x99_virtual_10_m82a1" amount="1" />
+					<Item identifier="deep_127x99_virtual_10_m82a1" amount="1" deep_loadoutammo="127x99round_tit" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_sniper_elite" />
@@ -281,6 +293,9 @@
 		</npc>
 
 		<npc identifier="deep_co_grenadier_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="30" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
@@ -288,17 +303,17 @@
 				<Item identifier="brown_combat_suit" equip="true" />
 				<Item identifier="deep_coalition" equip="true">
 					<Item identifier="antibleeding1" amount="2" />
-					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
-					<Item identifier="deep_45acp_virtual_30_mac" amount="4" />
+					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_tit" />
+					<Item identifier="deep_45acp_virtual_30_mac" amount="4" deep_loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="thor" equip="true">
 					<Item identifier="deep_plate_composite_6" />
 				</Item>
 				<Item identifier="deep_FAMAS">
-					<Item identifier="deep_556x45_virtual_30_stanag" />
+					<Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round_tit" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
 				<Item identifier="deep_m67_weapon" equip="true">
@@ -309,6 +324,9 @@
 		</npc>
 
 		<npc identifier="deep_co_leader_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="90" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
@@ -319,19 +337,19 @@
 				<Item identifier="deep_osprey" equip="true">
 					<Item identifier="deep_plate_composite_6" />
 					<Item identifier="deep_plate_metal_arm_6" />
-					<Item identifier="deep_762x51_virtual_20_kac" amount="4" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_762x51_virtual_20_kac" amount="4" deep_loadoutammo="762x51round_tit" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="deep_medical_kit_small" amount="1" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc_night4" equip="true">
 				</Item>
 				<Item identifier="deep_attack2" equip="true" />
 				<Item identifier="deep_SCAR-H">
-					<Item identifier="deep_762x51_virtual_20_kac" />
+					<Item identifier="deep_762x51_virtual_20_kac" deep_loadoutammo="762x51round_tit" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_leader_elite" />
@@ -349,19 +367,19 @@
 				<Item identifier="deep_osprey" equip="true">
 					<Item identifier="deep_plate_composite_6" />
 					<Item identifier="deep_plate_metal_arm_6" />
-					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_tit" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="deep_medical_kit_small" amount="1" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc_night4" equip="true">
 				</Item>
 				<Item identifier="deep_attack2" equip="true" />
 				<Item identifier="deep_R4C">
-					<Item identifier="deep_556x45_virtual_30_stanag" />
+					<Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round_tit" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_leader_elite" />
@@ -379,19 +397,19 @@
 				<Item identifier="deep_osprey" equip="true">
 					<Item identifier="deep_plate_composite_6" />
 					<Item identifier="deep_plate_metal_arm_6" />
-					<Item identifier="deep_545x39_virtual_95_rpk16" amount="1" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_545x39_virtual_95_rpk16" amount="1" deep_loadoutammo="545x39round_tit" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="deep_medical_kit_small" amount="1" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc_night4" equip="true">
 				</Item>
 				<Item identifier="deep_attack2" equip="true" />
 				<Item identifier="deep_rpk16">
-					<Item identifier="deep_545x39_virtual_95_rpk16" />
+					<Item identifier="deep_545x39_virtual_95_rpk16" deep_loadoutammo="545x39round_tit" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_leader_elite" />
@@ -409,17 +427,17 @@
 				<Item identifier="deep_osprey" equip="true">
 					<Item identifier="deep_plate_composite_6" />
 					<Item identifier="deep_plate_metal_arm_6" />
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="deep_medical_kit_small" amount="1" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc_night4" equip="true">
 				</Item>
 				<Item identifier="deep_m82a1" equip="true">
-					<Item identifier="deep_127x99_virtual_10_m82a1" />
+					<Item identifier="deep_127x99_virtual_10_m82a1" deep_loadoutammo="127x99round_tit" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
 				<Item identifier="deep_talent_coalition_leader_elite" />
@@ -429,6 +447,9 @@
 		</npc>
 
 		<npc identifier="deep_co_blaster_elite" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<ItemSet commonness="0.5">
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="deep_tactical_visor" equip="true" />
@@ -442,10 +463,10 @@
 					<Item identifier="deep_plate_ceramic_6" />
 					<Item identifier="deep_40mmgrenade_he" amount="4" />
 					<Item identifier="antibleeding1" amount="2" />
-					<Item identifier="deep_45acp_virtual_30_mac" amount="4" />
+					<Item identifier="deep_45acp_virtual_30_mac" amount="4" deep_loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="deep_mac10">
-					<Item identifier="deep_45acp_virtual_30_mac" />
+					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				</Item>
 				<Item identifier="deep_fast_helmet_npc" equip="true" />
 				<Item identifier="deep_f1_weapon" equip="true">
@@ -457,6 +478,9 @@
 		</npc>
 
 		<npc identifier="deep_co_hunter_elite" commonness="0" tags="bandit,HideInThermalGoggles" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<ItemSet commonness="100">
 				<!--装备1-->
 				<Item identifier="idcard" equip="true" />
@@ -475,7 +499,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_FAMAS">
-					<Item identifier="deep_556x45_virtual_30_stanag" />
+					<Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round_tit" />
 					<Item identifier="red_sight" />
 				</Item>
 				<!--武器-->
@@ -485,7 +509,7 @@
 				<!--爆破物-->
 
 				<!--弹药-->
-				<Item identifier="deep_556x45_virtual_30_stanag" amount="4" />
+				<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_tit" />
 				<!--弹药-->
 
 				<!--医疗品-->
@@ -523,7 +547,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_arx200">
-					<Item identifier="deep_762x51_virtual_20_kac" />
+					<Item identifier="deep_762x51_virtual_20_kac" deep_loadoutammo="762x51round_tit" />
 					<Item identifier="red_sight" />
 				</Item>
 				<!--武器-->
@@ -533,7 +557,7 @@
 				<!--爆破物-->
 
 				<!--弹药-->
-				<Item identifier="deep_762x51_virtual_20_kac" amount="6" />
+				<Item identifier="deep_762x51_virtual_20_kac" amount="6" deep_loadoutammo="762x51round_tit" />
 				<!--弹药-->
 
 				<!--医疗品-->

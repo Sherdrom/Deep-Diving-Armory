@@ -1,3 +1,6 @@
+-- 已全量迁移至原生 C# 插件 ShotgunReload（由物品 XML <DeepShotgunReload> 驱动），此 Lua 停用。
+do return end
+
 if SERVER then return end
 -- ===== 配置参数 =====
 local RELOAD_CONFIG = {

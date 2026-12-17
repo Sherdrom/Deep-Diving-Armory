@@ -1,3 +1,7 @@
+-- 全部 88 件现存护甲配置已全量迁移至各物品 XML 的 <DeepArmor ... /> 子元素（由原生 C# 插件 DeepArmor 解析）。
+-- 本文件保留作历史参考，不再执行。
+do return end
+
 Deep_Lua.Armors = {
     --陶瓷
     deep_plate_ceramic_4 = {

@@ -1,3 +1,9 @@
+-- 已完整重写为 C# 原生插件（SharedProject/SharedSource/KillNotification/ + ClientProject/ClientSource/KillNotification/）：
+--   - 战术渐变卡片、滑入/弹簧重排/同步淡出动效、武器真实微缩图标与名称、矢量爆头准星、连杀徽章、衰减进度条；
+--   - 兼容单机与多人权威同步（NetworkHeader.KillFeed）及 Mod 设置开关（KillNotification）。
+-- 此文件保留作历史参考，不再执行。
+do return end
+
 if not CLIENT then return end
 
 -- 配置

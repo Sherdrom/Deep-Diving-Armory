@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/AvoidMissionConflicts/ (AvoidMissionConflictsPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- =====================================================================
 -- 避免任务冲突 (Avoid Mission Conflicts) - 桃子科技
 --

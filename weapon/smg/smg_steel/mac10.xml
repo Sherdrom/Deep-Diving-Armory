@@ -187,5 +187,25 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="40" />
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" />
+    </DeepLimbDamageMultiplier>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="held" deep_statskey="smg" deep_blockedbydeepenemy="true">
+        <DeepStat deep_stattype="MaximumHealthMultiplier" deep_value="0.2" />
+        <DeepStat deep_stattype="MovementSpeed" deep_value="0.15" />
+        <DeepStat deep_stattype="FlowResistance" deep_value="1" />
+        <DeepResistance deep_id="stun" deep_multiplier="0.7" deep_source="smg" />
+      </DeepEffect>
+      <DeepEffect deep_source="held" deep_statgroup="deep_Semi" deep_statskey="deep_Semi" deep_condition="firemode=1" deep_interval="0.9">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.3" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.7" />
+      </DeepEffect>
+      <DeepEffect deep_source="held" deep_statskey="deep_upgrade_smg" deep_condition="hosttag=deep_upgrade_tool_steel_tit_confirm" deep_interval="0.25">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.3" />
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.1" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.5" />
+      </DeepEffect>
+    </DeepEquipEffects>
   </Item>
 </Items>

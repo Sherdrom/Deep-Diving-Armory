@@ -1,3 +1,8 @@
+-- Moved to C#: SharedProject/SharedSource/NoInjuryShaking/ (NoInjuryShakingPatch).
+-- The buff list is now the deep_noarmshaking/deep_nolegdeceleration attributes on the affliction XML elements.
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- 止痛药/冷静buff: 免疫受伤瞄准抖动与移动惩罚
 -- 双端运行: GetAimWobble 客户端控制本地瞄准抖动(服务端影响bot瞄准),
 --           CalculateMovementPenalty 服务端权威移动速度(客户端本地模拟同步)
