@@ -31,12 +31,11 @@ public class SlotCompatibilityTests
         // Hooks still registered by active Lua scripts. InitializeItem/GiveJobItems
         // (NpcMagazineLoadoutPatch), Equip (AdjustEquipmentStatPatch) and RespondToAttack
         // (EnemyBattleBehaviorPatch) moved to C#, so their Lua scripts are disabled and no longer dofile'd.
+        // Launch/ApplyWaterForces/Use belonged to missileframework.lua, disabled with its only
+        // consumer (FGM-172 in weapon/explosive/launchers.xml) never loading (absent from filelist.xml).
         var methods = new HashSet<string>
         {
             "Control",
-            "Launch",
-            "ApplyWaterForces",
-            "Use",
             "OnItemLoaded",
             "OnItemContained",
             "OnItemRemoved",
