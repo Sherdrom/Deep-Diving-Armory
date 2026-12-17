@@ -172,15 +172,16 @@ def recompute_elo(manifest, iters: int = 80, k_step: float = 20.0):
 
 
 def g2_decide(g2_net, fused, g_node, obs, act_idx_np, sample=False, env=None, side: int = 0):
-    sp, coop, st, inter, breach = g2_local_features(obs, act_idx_np, env=env, side=side)
+    sp, sp_mask, coop, st, inter, breach = g2_local_features(obs, act_idx_np, env=env, side=side)
     sp_t = torch.as_tensor(sp, dtype=torch.float32)
+    sp_m = torch.as_tensor(sp_mask, dtype=torch.bool)
     co_t = torch.as_tensor(coop, dtype=torch.float32)
     st_t = torch.as_tensor(st, dtype=torch.float32)
     in_t = torch.as_tensor(inter, dtype=torch.float32)
     br_t = torch.as_tensor(breach, dtype=torch.float32)
-    sp_l = torch.stack([
-        g2_net.score_head("space", fused, g_node, sp_t[:, k]) for k in range(sp_t.size(1))
-    ], -1)
+    K = sp_t.size(1)
+    sp_l = g2_net.score_head("space", fused[:, None, :].expand(-1, K, -1),
+                             g_node[:, None, :].expand(-1, K, -1), sp_t).masked_fill(~sp_m, -1e9)
     co_l = g2_net.score_head("cooperation", fused, g_node, co_t)
     st_l = g2_net.score_head("state", fused, g_node, st_t)
     in_l = g2_net.score_head("interaction", fused, g_node, in_t) + 0.25  # matches C# threshold > -0.25
@@ -195,7 +196,7 @@ def g2_decide(g2_net, fused, g_node, obs, act_idx_np, sample=False, env=None, si
             seal=(in_l > 0).float().numpy(),
             breach=(br_l > 0).float().numpy(),
         )
-        return acts, None, (sp_t, co_t, st_t, in_t, br_t)
+        return acts, None, (sp_t, sp_m, co_t, st_t, in_t, br_t)
     d_sp = torch.distributions.Categorical(logits=sp_l)
     d_co = torch.distributions.Bernoulli(logits=co_l)
     d_st = torch.distributions.Bernoulli(logits=st_l)
@@ -205,7 +206,7 @@ def g2_decide(g2_net, fused, g_node, obs, act_idx_np, sample=False, env=None, si
     logp = d_sp.log_prob(a_sp) + d_co.log_prob(a_co) + d_st.log_prob(a_st) + d_in.log_prob(a_in) + d_br.log_prob(a_br)
     sl_np = a_sp.numpy()
     acts = dict(slot=sl_np, cover=(sl_np == 0).astype(np.float32), claim=a_co.numpy(), run=a_st.numpy(), seal=a_in.numpy(), breach=a_br.numpy())
-    return acts, (logp, a_sp, a_co, a_st, a_in, a_br), (sp_t, co_t, st_t, in_t, br_t)
+    return acts, (logp, a_sp, a_co, a_st, a_in, a_br), (sp_t, sp_m, co_t, st_t, in_t, br_t)
 
 
 def combat_decide(combat_net, gru_h, feats_np, legal_np, sample=False):
@@ -520,7 +521,7 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
 
     best_sc = _score_g2(g2_net, val_maps, 16, 68000)
     best_state = deepcopy(g2_net.state_dict())
-    sp_counts = np.zeros(K_SPACE, dtype=np.int64)
+    clr_sum, dd_sum, sp_tot = 0.0, 0.0, 0
     coop_sum, coop_tot = 0, 0
     for r_i in range(1, rounds + 1):
         mp = train_maps[int(rng.integers(len(train_maps)))]
@@ -552,8 +553,11 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
                     g2_net, o0.fused, g0_node, obs0, a0_np, sample=True, env=env, side=0)
                 al_np = env.live.repeat(n0)
                 if al_np.any():
-                    for sl_v in g2_d["slot"][al_np]:
-                        sp_counts[int(sl_v)] += 1
+                    picked_sl = g2_d["slot"][al_np]
+                    picked_rm = a0_np[al_np]
+                    clr_sum += float(mp.pt_clear[picked_rm, picked_sl].sum())
+                    dd_sum += float(mp.pt_door_dist[picked_rm, picked_sl].sum())
+                    sp_tot += int(al_np.sum())
                     coop_sum += int((g2_d["claim"][al_np] > 0.5).sum())
                     coop_tot += int(al_np.sum())
                 if arch == "neural":
@@ -567,19 +571,22 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
                 else:
                     a1_np, g2_a = None, None
                 dr, _ = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a)
-                hist.append((o0.fused, g0_node, feats[0], feats[1], feats[2], feats[3], feats[4],
+                hist.append((o0.fused, g0_node, feats[0], feats[1], feats[2], feats[3], feats[4], feats[5],
                              old_lp, a_sp, a_co, a_st, a_in, a_br, o0.value, alive, torch.as_tensor(dr)))
-        fu, gn_t, fsp, fco, fst, fin, fbr, olp, asp, aco, ast, ain, abr, val, al, rw = map(torch.stack, zip(*hist))
+        fu, gn_t, fsp, fspm, fco, fst, fin, fbr, olp, asp, aco, ast, ain, abr, val, al, rw = map(torch.stack, zip(*hist))
         adv, _ = gae(rw, val, al, 0.996, 0.97)
         mask = al.reshape(-1)
         fu, gn_t = fu.reshape(-1, 64)[mask], gn_t.reshape(-1, 32)[mask]
-        fsp, fco, fst, fin, fbr = (fsp.reshape(-1, K_SPACE, 8)[mask], fco.reshape(-1, 8)[mask],
-                                   fst.reshape(-1, 8)[mask], fin.reshape(-1, 8)[mask], fbr.reshape(-1, 8)[mask])
+        fsp, fspm = fsp.reshape(-1, K_SPACE, 8)[mask], fspm.reshape(-1, K_SPACE)[mask]
+        fco, fst, fin, fbr = (fco.reshape(-1, 8)[mask], fst.reshape(-1, 8)[mask],
+                              fin.reshape(-1, 8)[mask], fbr.reshape(-1, 8)[mask])
         olp, adv = olp.reshape(-1)[mask], adv.reshape(-1)[mask]
         asp, aco, ast, ain, abr = (asp.reshape(-1)[mask], aco.reshape(-1)[mask], ast.reshape(-1)[mask],
                                    ain.reshape(-1)[mask], abr.reshape(-1)[mask])
+        fu_k = fu[:, None, :].expand(-1, K_SPACE, -1)
+        gn_k = gn_t[:, None, :].expand(-1, K_SPACE, -1)
         for _ in range(3):
-            sp_l = torch.stack([g2_net.score_head("space", fu, gn_t, fsp[:, k]) for k in range(K_SPACE)], -1)
+            sp_l = g2_net.score_head("space", fu_k, gn_k, fsp).masked_fill(~fspm, -1e9)
             co_l = g2_net.score_head("cooperation", fu, gn_t, fco)
             st_l = g2_net.score_head("state", fu, gn_t, fst)
             in_l = g2_net.score_head("interaction", fu, gn_t, fin) + 0.25
@@ -605,9 +612,9 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
     g2_net.load_state_dict(best_state)
     old_hold = _score_g2(g2_base, hold_maps, 24, 76000)
     new_hold = _score_g2(g2_net, hold_maps, 24, 76000)
-    sp_tot = max(1, int(sp_counts.sum()))
     g2_stats = dict(
-        spaceDist=[round(float(sp_counts[i]) / sp_tot, 3) for i in range(K_SPACE)],
+        meanClear=round(clr_sum / max(1, sp_tot), 3),
+        meanDoorPx=round(dd_sum / max(1, sp_tot), 1),
         coopRate=round(float(coop_sum) / max(1, coop_tot), 3),
     )
     return g2_net, old_hold, new_hold, g2_stats
@@ -1119,7 +1126,8 @@ def train_generation(args):
             manifest["championG2"] = promoted_g2_name
             manifest["generation"] = max(manifest["generation"], gen)
         g2_info = dict(old=round(g2_old_sc, 4), cand=round(g2_new_sc, 4), promoted=promoted_g2_name,
-                       spaceDist=g2_stats["spaceDist"], coopRate=g2_stats["coopRate"], path=str(cand_g2_path))
+                       meanClear=g2_stats["meanClear"], meanDoorPx=g2_stats["meanDoorPx"],
+                       coopRate=g2_stats["coopRate"], path=str(cand_g2_path))
 
     promoted_tac_name = None
     tac_info = None

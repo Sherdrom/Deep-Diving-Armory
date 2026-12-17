@@ -54,6 +54,43 @@ class Layout:
                 travel[i,j], self.next[i,j] = min(
                     (self.cost[i,k]+travel[k,j],k) for k in self.links[i] if self.hops[k,j]==depth-1)
 
+        # Authentic .sub interior pixel waypoints per room (padded to K_SPACE=12 with pt_valid mask)
+        self.k_space = 12
+        self.pt_xy = np.zeros((n, self.k_space, 2), dtype=np.float32)
+        self.pt_u = np.zeros((n, self.k_space), dtype=np.float32)
+        self.pt_v = np.zeros((n, self.k_space), dtype=np.float32)
+        self.pt_deg = np.zeros((n, self.k_space), dtype=np.float32)
+        self.pt_ihops = np.zeros((n, self.k_space), dtype=np.float32)
+        self.pt_door_dist = np.zeros((n, self.k_space), dtype=np.float32)
+        self.pt_valid = np.zeros((n, self.k_space), dtype=bool)
+        self.pt_count = np.ones(n, dtype=int)
+        for i, rm in enumerate(row["rooms"]):
+            cx, cy = float(self.centers[i, 0]), float(self.centers[i, 1])
+            rw, rh = max(1.0, float(self.widths[i])), max(1.0, float(self.heights[i]))
+            raw_pts = rm.get("points") or [[float(self.xy[i, 0]), float(self.xy[i, 1]), 1, 0, 120.0]]
+            raw_pts = raw_pts[:self.k_space]
+            self.pt_count[i] = len(raw_pts)
+            for k, pt in enumerate(raw_pts):
+                px, py, deg, ih, dd = float(pt[0]), float(pt[1]), float(pt[2]), float(pt[3]), float(pt[4])
+                self.pt_xy[i, k, 0] = px
+                self.pt_xy[i, k, 1] = py
+                self.pt_u[i, k] = np.clip(2.0 * (px - cx) / rw, -1.0, 1.0)
+                self.pt_v[i, k] = np.clip(2.0 * (py - cy) / rh, -1.0, 1.0)
+                self.pt_deg[i, k] = min(1.0, deg / 4.0)
+                self.pt_ihops[i, k] = ih
+                self.pt_door_dist[i, k] = dd
+                self.pt_valid[i, k] = True
+            # Fill unused padded slots with slot 0 coordinates so indexing never produces NaNs
+            for k in range(len(raw_pts), self.k_space):
+                self.pt_xy[i, k] = self.pt_xy[i, 0]
+        self.pt_abs_u = np.abs(self.pt_u)
+        self.pt_abs_v = np.abs(self.pt_v)
+        self.pt_clear = (1.0 - np.maximum(self.pt_abs_u, self.pt_abs_v)).astype(np.float32)
+        if "wpHops" in row:
+            self.wp_hops = np.asarray(row["wpHops"], dtype=np.float32)
+        else:
+            self.wp_hops = (self.hops * 3.0).astype(np.float32)
+
     def routes_without(self, passages):
         """One removed undirected edge per layout copy. -1 means no route.
         Only the movement referee may consult this table, after an attempted crossing.
