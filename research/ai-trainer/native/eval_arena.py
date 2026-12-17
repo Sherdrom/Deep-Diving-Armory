@@ -17,7 +17,8 @@ ARENA_MAPS = ('deep_close_combat_4', 'deep_close_combat_3', 'deep_meet_on_the_ba
 LARGE_MAP_FRAMES = {'deep_meet_on_the_battleground': 10800}
 TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'doubleStack', 'doorCloses', 'hitTurns',
            'buddyDown', 'sensoryEvades', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeStaggers',
-           'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts')
+           'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts',
+           'combatDec', 'combatFrag', 'combatSmoke', 'combatCover', 'neuralBreach')
 
 
 def compile_arena_probe(tmp):
@@ -88,7 +89,7 @@ def prepare_arena(work, dll, jobs, weight_files):
     rewritten = []
     for j in jobs:
         j2 = dict(j)
-        for k in ('team0G1', 'team0Cmd', 'team0G2', 'team0Tactics', 'team1G1', 'team1SectorG1', 'team1Cmd', 'team1G2', 'team1Tactics'):
+        for k in ('team0G1', 'team0Cmd', 'team0G2', 'team0Combat', 'team0Tactics', 'team1G1', 'team1SectorG1', 'team1Cmd', 'team1G2', 'team1Combat', 'team1Tactics'):
             if j2.get(k) in staged:
                 j2[k] = staged[j2[k]]
         rewritten.append(j2)
@@ -200,9 +201,11 @@ def main():
     p.add_argument('--team0-g1', type=Path, default=None)
     p.add_argument('--team0-cmd', type=Path, default=None)
     p.add_argument('--team0-g2', type=Path, default=None)
+    p.add_argument('--team0-combat', type=Path, default=None)
     p.add_argument('--team0-tactics', type=Path, default=None)
     p.add_argument('--team1-g1', type=Path, default=None)
     p.add_argument('--team1-g2', type=Path, default=None)
+    p.add_argument('--team1-combat', type=Path, default=None)
     p.add_argument('--team1-tactics', type=Path, default=None)
     p.add_argument('--out', type=Path, default=HERE.parent / 'runs/arena_5v5.json')
     p.add_argument('--traj-out', type=Path, default=HERE.parent / 'runs/arena_5v5_trajectories.jsonl')
@@ -210,8 +213,8 @@ def main():
 
     dll = MOD / DLL
     check(dll.is_file(), 'missing production Server DLL')
-    weight_files = dict(t0_g1=args.team0_g1, t0_cmd=args.team0_cmd, t0_g2=args.team0_g2, t0_tac=args.team0_tactics,
-                        t1_g1=args.team1_g1, t1_g2=args.team1_g2, t1_tac=args.team1_tactics)
+    weight_files = dict(t0_g1=args.team0_g1, t0_cmd=args.team0_cmd, t0_g2=args.team0_g2, t0_cmb=args.team0_combat, t0_tac=args.team0_tactics,
+                        t1_g1=args.team1_g1, t1_g2=args.team1_g2, t1_cmb=args.team1_combat, t1_tac=args.team1_tactics)
 
     arms = ['mirror', 'vs-rule'] if args.mode == 'both' else [args.mode]
     jobs = []
@@ -229,9 +232,11 @@ def main():
                     team0G1='t0_g1' if args.team0_g1 else None,
                     team0Cmd='t0_cmd' if args.team0_cmd else None,
                     team0G2='t0_g2' if args.team0_g2 else None,
+                    team0Combat='t0_cmb' if args.team0_combat else None,
                     team0Tactics='t0_tac' if args.team0_tactics else None,
                     team1G1='t1_g1' if (args.team1_g1 and arm == 'mirror') else None,
                     team1G2='t1_g2' if (args.team1_g2 and arm == 'mirror') else None,
+                    team1Combat='t1_cmb' if (args.team1_combat and arm == 'mirror') else None,
                     team1Tactics='t1_tac' if args.team1_tactics else None,
                     maxFrames=max(args.max_frames, LARGE_MAP_FRAMES.get(name, args.max_frames)), recordTraj=not args.no_traj,
                 ))
@@ -259,8 +264,8 @@ def main():
     for arm in arms:
         s = summary[arm]
         print(f"{arm:8s} | t0={s['team0Wins']}/{s['games']} t1={s['team1Wins']}/{s['games']} to={s['timeouts']} | avg={s['meanSeconds']:.1f}s | alive={s['meanAlive0']:.2f}:{s['meanAlive1']:.2f} | inf=({s['inf0']},{s['inf1']}) | cmd0={s['cmd0']} | safetyYield={s['safetyYield']}")
-        print('   team0:', ' '.join(f'{k}={s["tactics0"][k]}' for k in ('ordDelivered', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeFlees', 'doorCloses', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts', 'coverDucks', 'selfHeals')))
-        print('   team1:', ' '.join(f'{k}={s["tactics1"][k]}' for k in ('ordDelivered', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeFlees', 'doorCloses', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts', 'coverDucks', 'selfHeals')))
+        print('   team0:', ' '.join(f'{k}={s["tactics0"][k]}' for k in ('ordDelivered', 'combatDec', 'combatFrag', 'combatSmoke', 'combatCover', 'neuralBreach', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'grenadeFlees', 'coverDucks', 'selfHeals')))
+        print('   team1:', ' '.join(f'{k}={s["tactics1"][k]}' for k in ('ordDelivered', 'combatDec', 'combatFrag', 'combatSmoke', 'combatCover', 'neuralBreach', 'doubleStack', 'sniperOverwatch', 'suppressShots', 'grenadeFlees', 'coverDucks', 'selfHeals')))
     if not args.no_traj:
         print(f"Trajectories saved: {len(trajs)} episodes -> {args.traj_out}")
 

@@ -6,6 +6,7 @@ namespace DDA.EnemyAI;
 
 internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, int tier)
 {
+    private static readonly Identifier HighPenTag = "deep_high_penetration".ToIdentifier();
     private enum AimKind { None, Route, Window, Heat }
     private AimKind kind;
     private GuardBarrier surface;
@@ -38,27 +39,44 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
         ai.AutoFaceMovement = true;
     }
 
-    internal bool Window(Character enemy, double now, float dt)
+    internal bool Window(Character enemy, double now, float dt, GuardNeuralBrain? brain = null)
     {
         Vector2 point = enemy.AnimController.MainLimb.WorldPosition;
         if (enemy.Submarine != actor.Submarine || !GuardBarrier.Trace(actor,point,out var hit) || !hit.Breakable) return false;
+        bool fragileWall = hit.Entity is Structure w && w.MaxHealth <= 150f;
+        if (brain != null)
+        {
+            double ammo = GuardCombatTactics.AmmoRatio(actor);
+            if (!brain.ShouldBreachDoor(ammo, fragileWall ? 1.0 : 0.65, aggressivePursuit: true)) return false;
+            GuardSystem.Counters(actor).NeuralBreaches++;
+        }
         return Aim(hit,AimKind.Window,hit.Point,enemy,now,dt);
     }
 
-    internal bool TryHeat(double now, float dt)
+    internal bool TryHeat(double now, float dt, GuardCombatAction neuralAction = GuardCombatAction.None)
     {
+        if (!GuardCombatPolicy.ShouldNeuralWallbang(neuralAction)) return false;
         if (!Heat.TryLocate(actor,now,HelmetRange,Scope,out var cell)) return false;
-        if (!GuardBarrier.Trace(actor,cell,out var hit) || !hit.Breakable || GuardBarrier.Trace(actor,cell,out _,hit.Entity)) return false;
-        return Aim(hit,AimKind.Heat,cell,null,now,dt);
+        if (!GuardBarrier.TraceLayers(actor,cell,out var hit,out int layers,maxLayers:3)) return false;
+        return Aim(hit,AimKind.Heat,cell,null,now,dt,layers);
     }
 
     internal bool Route(Vector2 destination, double now, float dt, bool aggressivePursuit = false,
-        GuardTacticalRole role = GuardTacticalRole.Assault)
+        GuardTacticalRole role = GuardTacticalRole.Assault, GuardNeuralBrain? brain = null)
     {
         if (actor.CurrentHull is not { } room || Hull.FindHull(destination,room) is not { } goal || goal == room ||
             ai.SteeringManager is not IndoorsSteeringManager steering || now < retryAfter) return false;
         if (GuardBarrier.Trace(actor,destination,out var wall) && wall.Breakable && wall.Interior(actor) &&
-            GuardSenses.CanInspect(actor,wall.Point)) return Aim(wall,AimKind.Route,wall.Point,null,now,dt);
+            GuardSenses.CanInspect(actor,wall.Point))
+        {
+            bool fragileWall = wall.Entity is Structure sw && sw.MaxHealth <= 150f;
+            float ammo = (float)GuardCombatTactics.AmmoRatio(actor);
+            if (brain == null || (ammo > 0.25f && brain.ShouldBreachDoor(ammo, fragileWall ? 0.95 : 0.55, aggressivePursuit)))
+            {
+                if (brain != null) GuardSystem.Counters(actor).NeuralBreaches++;
+                return Aim(wall,AimKind.Route,wall.Point,null,now,dt);
+            }
+        }
         foreach (var gap in room.ConnectedGaps)
         {
             if (gap.ConnectedDoor is not { IsOpen: false, IsBroken: false } door || door.Item.Removed) continue;
@@ -73,8 +91,12 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
             }
             if (other == null) continue;
             bool hazardBeyond = other.WaterPercentage >= 35f || other.FireCount > 0 || other.LethalPressure > 0f;
-            bool forceBreach = GuardCombatPolicy.AggressiveDoorBreach(tier, role, aggressivePursuit, other == goal,
-                hazardBeyond, (float)GuardCombatTactics.AmmoRatio(actor), door.Stuck);
+            float ammoRatio = (float)GuardCombatTactics.AmmoRatio(actor);
+            bool forceBreach = brain != null && !hazardBeyond && ammoRatio > 0.25f && (aggressivePursuit || door.Stuck > 1f) && other == goal
+                ? brain.ShouldBreachDoor(ammoRatio, Math.Min(1.0, door.Stuck / 50.0 + (aggressivePursuit ? 0.5 : 0.0)), aggressivePursuit)
+                : GuardCombatPolicy.AggressiveDoorBreach(tier, role, aggressivePursuit, other == goal,
+                    hazardBeyond, ammoRatio, door.Stuck);
+            if (forceBreach && brain != null && steering.CanAccessDoor(door)) GuardSystem.Counters(actor).NeuralBreaches++;
             if ((steering.CanAccessDoor(door) && !forceBreach) ||
                 !GuardSenses.CanInspect(actor, door.Item.WorldPosition)) continue;
             var hit = new GuardBarrier(door.Item,-1,door.Item.WorldPosition);
@@ -96,7 +118,7 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
         return weapon is SwitchableRangedWeapon switchable ? switchable.FindProjectile() : weapon?.FindProjectile();
     }
 
-    private static bool CanUse(Projectile? round, GuardBarrier hit, bool thermal)
+    private static bool CanUse(Projectile? round, GuardBarrier hit, bool thermal, int wallLayers = 1)
     {
         if (round?.Attack == null || round.Item.Condition <= 0) return false;
         if (round.Item.ParentInventory is ItemInventory { Container: VirtualizedMagazine mag })
@@ -107,14 +129,14 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
         }
         bool canHitSurface = hit.Entity is Structure || hit.Entity is Item door && (door.Prefab.DamagedByProjectiles || round.DamageDoors);
         if (!thermal) return canHitSurface && (hit.Entity is Structure ? round.Attack.StructureDamage : round.Attack.ItemDamage) > 0;
-        return round.Hitscan && round.MaxTargetsToHit > 1 && round.MaxStructuresToHit != 1 &&
-            round.Attack.Penetration >= .89999f && canHitSurface;
+        return canHitSurface && GuardCombatPolicy.CanWallPierce(round.Hitscan, round.Item.HasTag(HighPenTag),
+            round.MaxTargetsToHit, round.MaxStructuresToHit, wallLayers);
     }
 
-    private bool Aim(GuardBarrier hit, AimKind next, Vector2 point, Character? seen, double now, float dt)
+    private bool Aim(GuardBarrier hit, AimKind next, Vector2 point, Character? seen, double now, float dt, int wallLayers = 1)
     {
         if (now < retryAfter || actor.BothHandsDisabled || actor.Submarine == null) return false;
-        bool Suitable(Item item) => item.Condition > 0 && item.OwnInventory != null && CanUse(Round(item),hit,next == AimKind.Heat);
+        bool Suitable(Item item) => item.Condition > 0 && item.OwnInventory != null && CanUse(Round(item),hit,next == AimKind.Heat,wallLayers);
         var gun = actor.HeldItems.FirstOrDefault(Suitable) ??
             (next == AimKind.Heat ? null : actor.Inventory.AllItems.FirstOrDefault(Suitable));
         if (gun == null) return false;

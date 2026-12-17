@@ -4,6 +4,8 @@ namespace DDA.EnemyAI;
 
 internal enum GuardTacticalRole { Assault, Sniper, Heavy, Grenadier, Medic }
 
+internal enum GuardCombatAction { None = -1, ShootHold = 0, ShootPush = 1, ShootRetreatCover = 2, ThrowFrag = 3, ThrowSmoke = 4, Suppress = 5 }
+
 // Fairness-clamped, evolvable CQB combat micro-tactics parameters (never bypasses sensory/reaction rules).
 internal sealed class GuardTacticsConfig
 {
@@ -191,8 +193,46 @@ internal static class GuardCombatPolicy
         return differentRoom || clustered ? MathF.Max(basePriority, 950f) : basePriority;
     }
 
+    // Hard safety mask for CombatHead: prevents physically impossible or self-destructive actions.
+    internal static bool IsFragSafe(float dist, bool hasFrag, bool allyNearTarget, bool closeObstacle, bool grenadeReady,
+        GuardTacticsConfig? cfg = null)
+    {
+        var c = cfg ?? GuardTacticsConfig.Default;
+        return hasFrag && grenadeReady && !allyNearTarget && !closeObstacle &&
+            dist >= c.GrenadeMinSafeDist && dist <= c.GrenadeMaxThrowDist;
+    }
+
+    internal static bool IsSmokeSafe(float dist, bool hasSmoke, bool closeObstacle, bool smokeReady,
+        GuardTacticsConfig? cfg = null)
+    {
+        var c = cfg ?? GuardTacticsConfig.Default;
+        return hasSmoke && smokeReady && !closeObstacle && dist >= 160f && dist <= c.GrenadeMaxThrowDist;
+    }
+
+    internal static float AdjustGrenadePriorityForNeural(GuardCombatAction action, float basePriority, bool isSmoke,
+        bool hasLoadedFirearm)
+    {
+        if (basePriority <= 0f) return 0f;
+        if (isSmoke) return action == GuardCombatAction.ThrowSmoke ? MathF.Max(basePriority, 2000f) : 0f;
+        if (action == GuardCombatAction.ThrowFrag) return MathF.Max(basePriority, 950f);
+        return hasLoadedFirearm ? 0f : basePriority;
+    }
+
     // Players can crouch-walk (forward or backward), but cannot crouch-sprint.
     internal static bool ShouldStandUpFromCrouch(bool wantsSprint) => wantsSprint;
+
+    // Exact DDA wall-piercing physics check: requires deep_high_penetration hitscan round and respects 1..3 layer cap.
+    internal static bool CanWallPierce(bool hitscan, bool hasHighPenTag, int maxTargetsToHit, int maxStructuresToHit, int wallLayers)
+    {
+        if (!hitscan || !hasHighPenTag || wallLayers < 1 || wallLayers > 3) return false;
+        if (maxTargetsToHit <= 1 || maxStructuresToHit == 1) return false;
+        int maxByTargets = maxTargetsToHit - 1;
+        int maxByStructures = maxStructuresToHit > 0 ? maxStructuresToHit : 3;
+        return wallLayers <= Math.Min(3, Math.Min(maxByTargets, maxByStructures));
+    }
+
+    internal static bool ShouldNeuralWallbang(GuardCombatAction action) =>
+        action is GuardCombatAction.None or GuardCombatAction.ShootHold or GuardCombatAction.ShootPush or GuardCombatAction.Suppress;
 
     internal static bool AllowLethalGrenadeFire(float dist) => dist >= GrenadeAbortFireDist;
 
@@ -258,6 +298,15 @@ internal struct GuardCombatCover
         Active = false;
         inReloadCover = false;
         coverUntil = double.NegativeInfinity;
+    }
+
+    internal bool TriggerNeural(double now, bool hasCoverRoute)
+    {
+        if (!hasCoverRoute || Active || now < nextLowHpCoverAt) return Active;
+        Active = true;
+        coverUntil = now + 1.8;
+        nextLowHpCoverAt = now + 5.0;
+        return true;
     }
 
     internal bool Update(double now, bool reloadingDry, float healthRatio, bool heavyBleed, bool hasCoverRoute,

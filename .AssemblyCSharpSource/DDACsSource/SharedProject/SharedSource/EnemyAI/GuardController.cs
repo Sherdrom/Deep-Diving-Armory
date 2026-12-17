@@ -38,11 +38,13 @@ internal sealed class GuardController
     private Vector2 fleePoint, coverPoint;
     private Submarine? fleeSub, coverSub;
     private Hull? previousHull;
-    private double fleeUntil, nextWeaponCheck, coverActiveUntil = double.NegativeInfinity, lastHitTurnAt = double.NegativeInfinity, lastDamagedAt = double.NegativeInfinity;
+    private double fleeUntil, nextWeaponCheck, nextCombatEval, coverActiveUntil = double.NegativeInfinity, lastHitTurnAt = double.NegativeInfinity, lastDamagedAt = double.NegativeInfinity;
+    private GuardCombatAction neuralCombatAction = GuardCombatAction.None;
     private float lastVitality = float.NaN;
     private GuardCombatCover cover;
     private GuardTacticalRole role;
     internal GuardTacticalRole TacticalRole => role;
+    internal GuardCombatAction NeuralCombatAction => neuralCombatAction;
     internal double LastDamagedAt => lastDamagedAt;
     internal bool HasThermalOptics => thermalRange > 0f;
     internal bool IsDoubleStackCrouching => doubleStackCrouching;
@@ -457,7 +459,8 @@ internal sealed class GuardController
                 ? Hull.FindHull(clue.World, guard.CurrentHull) : null;
             Breach!.HelmetRange = GuardSenses.PrepareOptics(guard, Cue != CueKind.None && now - clueTime < 5.5, focus);
             Breach.Scope = GuardOptics.HeldScope(guard,powered:true,previousAim);
-            if (Visible != null && Action is GuardAction.Aim or GuardAction.Engage && Breach!.Window(Visible,now,deltaTime))
+            if (Visible != null && Action is GuardAction.Aim or GuardAction.Engage &&
+                Breach!.Window(Visible,now,deltaTime,Duty?.Route?.Brain))
                 return false;
         }
         if (!obstacles || Visible != null || Duty == null || Action is not (GuardAction.Investigate or GuardAction.Patrol))
@@ -495,7 +498,11 @@ internal sealed class GuardController
             }
             if (now < holdUntil) { ai.SteeringManager.Reset(); return false; }
             if (TrySuppress(here,deltaTime)) return false;
-            if (obstacles && Breach!.TryHeat(now,deltaTime)) return false;
+            if (obstacles)
+            {
+                EvaluateCombatHead(allowThermal: thermalRange > 0f && Cue != CueKind.None && now - clueTime < 4.0);
+                if (Breach!.TryHeat(now,deltaTime,neuralCombatAction)) return false;
+            }
             if (GuardCombatPolicy.ShouldHeal(Policy.Tier,now,nextTreatment,false,
                 guard.Vitality / Math.Max(guard.MaxVitality,1),guard.Bleeding, GuardSystem.Tactics(guard)))
             {
@@ -594,7 +601,7 @@ internal sealed class GuardController
             if (Policy.Tier >= 8 && Action != GuardAction.Return && TryEntry(destination,deltaTime)) return false;
             bool aggressivePursuit = (Cue == CueKind.LastSeen && now - lostAt < 4.0) || bloodRushActive;
             if (obstacles && Duty != null && Action is GuardAction.Patrol or GuardAction.Investigate &&
-                Breach!.Route(destination,now,deltaTime,aggressivePursuit,role)) return false;
+                Breach!.Route(destination,now,deltaTime,aggressivePursuit,role,Duty.Route?.Brain)) return false;
             Breach?.Cancel();
             if (Duty != null || Station?.Destination != null) { ai.AutoFaceMovement = true; }
             Submarine? targetSub = Action switch
@@ -732,6 +739,8 @@ internal sealed class GuardController
     {
         if (Policy.Tier < 6 || Cue != CueKind.LastSeen || guard.Submarine == null || lastLoss.Sub != guard.Submarine ||
             Hull.FindHull(lastLoss.World,here) is not { } room) return false;
+        EvaluateCombatHead();
+        if (neuralCombatAction != GuardCombatAction.None && neuralCombatAction != GuardCombatAction.Suppress) return false;
         bool throughSmoke = GuardSenses.LineInSmoke(guard.WorldPosition, lastLoss.World) ||
             guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f;
         var cfg = GuardSystem.Tactics(guard);
@@ -882,9 +891,100 @@ internal sealed class GuardController
         return Vector2.DistanceSquared(clue.World, guard.WorldPosition) > direction.LengthSquared() &&
             Vector2.Dot(ally.AnimController.Collider.LinearVelocity, direction) > 20;
     }
+    private void EvaluateCombatHead(bool allowThermal = false)
+    {
+        if (!GuardSystem.NeuralEnabledFor(guard) || Policy.Tier < 6 ||
+            GuardSystem.GetCombatModel(guard) is not { } combatModel)
+        {
+            neuralCombatAction = GuardCombatAction.None;
+            return;
+        }
+        bool vis = Visible != null;
+        bool freshLoss = !vis && ((Cue == CueKind.LastSeen && now - lostAt < 3.0) || allowThermal);
+        if (!vis && !freshLoss)
+        {
+            neuralCombatAction = GuardCombatAction.None;
+            return;
+        }
+        if (now < nextCombatEval && neuralCombatAction != GuardCombatAction.None) return;
+        nextCombatEval = now + 0.25;
+
+        var cfg = GuardSystem.Tactics(guard);
+        float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
+        double ammoRatio = GuardCombatTactics.AmmoRatio(guard);
+        bool hasGun = GuardCombatTactics.HasOtherLoadedFirearm(guard, null);
+        bool hasFrag = GuardCombatTactics.HasFragGrenade(guard);
+        bool hasSmoke = GuardCombatTactics.HasSmokeGrenade(guard);
+        bool underFire = GuardCombatTactics.IsUnderDirectFire(guard, Visible, now, lastDamagedAt);
+        Vector2 targetPos = vis ? Visible!.WorldPosition : (allowThermal ? clue.World : lastLoss.World);
+        float dist = Vector2.Distance(guard.WorldPosition, targetPos);
+        Hull? targetHull = vis ? Visible!.CurrentHull : (guard.Submarine == (allowThermal ? clue.Sub : lastLoss.Sub) ? Hull.FindHull(targetPos, guard.CurrentHull) : null);
+        bool diffRoom = guard.CurrentHull != null && targetHull != null && guard.CurrentHull != targetHull;
+        bool clustered = vis && GuardCombatTactics.IsEnemyClustered(Visible!);
+        float enemyHp = vis ? Visible!.Vitality / MathF.Max(1f, Visible!.MaxVitality) : 0.5f;
+        bool inSmoke = GuardSenses.LineInSmoke(guard.WorldPosition, targetPos) ||
+            guard.CharacterHealth.GetAfflictionStrengthByIdentifier(SmokeId) > 0.05f;
+        int nearbyAllies = GuardCombatTactics.CountNearbyAllies(guard);
+
+        bool allyNear = vis && GuardCombatTactics.HasAllyNearTarget(guard, Visible!);
+        bool closeObs = vis && GuardCombatTactics.HasCloseObstacle(guard, Visible!);
+        bool fragReady = targetHull == null || GuardSystem.GrenadeReady(guard, targetHull);
+        bool smokeReady = targetHull == null || GuardSystem.SmokeReady(guard, targetHull);
+
+        Span<double> feats = stackalloc double[18];
+        feats[0] = Math.Clamp(hpRatio, 0, 1);
+        feats[1] = Math.Clamp(ammoRatio, 0, 1);
+        feats[2] = hasGun ? 1 : 0;
+        feats[3] = hasFrag ? 1 : 0;
+        feats[4] = hasSmoke ? 1 : 0;
+        feats[5] = thermalRange > 0f ? 1 : 0;
+        feats[6] = role == GuardTacticalRole.Assault ? 1 : 0;
+        feats[7] = role == GuardTacticalRole.Sniper ? 1 : 0;
+        feats[8] = role == GuardTacticalRole.Heavy ? 1 : 0;
+        feats[9] = role == GuardTacticalRole.Grenadier ? 1 : 0;
+        feats[10] = underFire ? 1 : 0;
+        feats[11] = Math.Clamp(dist / 1000.0, 0, 1);
+        feats[12] = diffRoom ? 1 : 0;
+        feats[13] = clustered ? 1 : 0;
+        feats[14] = Math.Clamp(enemyHp, 0, 1);
+        feats[15] = inSmoke ? 1 : 0;
+        feats[16] = Math.Min(1.0, nearbyAllies / 4.0);
+        feats[17] = vis ? 1 : 0;
+
+        Span<bool> legal = stackalloc bool[6];
+        legal[0] = vis;
+        legal[1] = vis && hasGun;
+        legal[2] = guard.CurrentHull != null;
+        legal[3] = vis && GuardCombatPolicy.IsFragSafe(dist, hasFrag, allyNear, closeObs, fragReady, cfg);
+        legal[4] = vis && GuardCombatPolicy.IsSmokeSafe(dist, hasSmoke, closeObs, smokeReady, cfg);
+        legal[5] = !vis && ammoRatio > 0.25 && (allowThermal || (targetHull != null &&
+            GuardCombatTactics.ClearLine(guard, lastLoss.World, targetHull, false)));
+        if (!legal[0] && !legal[1] && !legal[2] && !legal[3] && !legal[4] && !legal[5]) legal[0] = true;
+
+        var brain = Duty?.Route?.Brain;
+        ReadOnlySpan<double> hidden = brain != null ? brain.HiddenState : ReadOnlySpan<double>.Empty;
+        uint seed = unchecked((uint)(guard.ID * 397 + (int)(now * 4)));
+        int picked = combatModel.Choose(hidden, feats, legal, GuardCombatPolicy.DecisionTemperature(Policy.Tier), seed);
+        var prev = neuralCombatAction;
+        neuralCombatAction = picked >= 0 ? (GuardCombatAction)picked : GuardCombatAction.None;
+        if (neuralCombatAction != GuardCombatAction.None)
+        {
+            ref var c = ref GuardSystem.Counters(guard);
+            c.CombatDecisions++;
+            if (neuralCombatAction == GuardCombatAction.ThrowFrag) c.CombatFrags++;
+            else if (neuralCombatAction == GuardCombatAction.ThrowSmoke) c.CombatSmokes++;
+            else if (neuralCombatAction == GuardCombatAction.ShootRetreatCover) c.CombatCovers++;
+            if (combat != null && prev != neuralCombatAction &&
+                (prev is GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke ||
+                 neuralCombatAction is GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke))
+                GuardCombatTactics.TriggerWeaponReeval(combat);
+        }
+    }
+
     private void UpdateCombatTactics()
     {
-        if (Visible == null) { cover.Clear(); return; }
+        if (Visible == null) { cover.Clear(); neuralCombatAction = GuardCombatAction.None; return; }
+        EvaluateCombatHead();
         if (combat != null && now >= nextWeaponCheck)
         {
             nextWeaponCheck = now + 0.20;
@@ -898,7 +998,9 @@ internal sealed class GuardController
         bool dry = GuardCombatTactics.IsReloadingDry(guard, combat?.Weapon);
         float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
         bool wasCover = cover.Active;
-        if (cover.Update(now, dry, hpRatio, guard.Bleeding >= cfg.HeavyBleedThreshold, guard.CurrentHull != null, cfg))
+        bool neuralCover = neuralCombatAction == GuardCombatAction.ShootRetreatCover &&
+            cover.TriggerNeural(now, guard.CurrentHull != null);
+        if (neuralCover || cover.Update(now, dry, hpRatio, guard.Bleeding >= cfg.HeavyBleedThreshold, guard.CurrentHull != null, cfg))
         {
             if (!wasCover)
             {
@@ -1089,7 +1191,18 @@ internal sealed class GuardController
         if (GuardCombatTactics.IsGrenadeWeapon(weapon))
         {
             bool hasGun = GuardCombatTactics.HasOtherLoadedFirearm(guard, weapon);
-            if (hasGun && (IsSniper || GuardCombatTactics.IsUnderDirectFire(guard, Visible, now, lastDamagedAt)))
+            if (neuralCombatAction != GuardCombatAction.None)
+            {
+                bool wantThis = GuardCombatTactics.IsSmokeGrenade(weapon)
+                    ? neuralCombatAction == GuardCombatAction.ThrowSmoke
+                    : (neuralCombatAction == GuardCombatAction.ThrowFrag || !hasGun);
+                if (!wantThis)
+                {
+                    if (combat != null) GuardCombatTactics.TriggerWeaponReeval(combat);
+                    return false;
+                }
+            }
+            else if (hasGun && (IsSniper || GuardCombatTactics.IsUnderDirectFire(guard, Visible, now, lastDamagedAt)))
             {
                 if (combat != null) GuardCombatTactics.TriggerWeaponReeval(combat);
                 return false;

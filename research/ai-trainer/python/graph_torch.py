@@ -6,14 +6,14 @@ from typing import NamedTuple
 import torch
 from torch import nn
 
-SCHEMA = "patrol-graph/3"
-ORIGIN = "synthetic-navigation/3"
+SCHEMA = "patrol-graph/4"
+ORIGIN = "synthetic-navigation/4"
 NODES = ("ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree "
          "here goal clue width height distance water fire breach combatHeat").split()
 SCENE = "ongoing timeLeft elapsed gap progressKnown progress pathKnown blocked final interval clueKnown clueAge duration confirmed covered issued".split()
-EXTRA = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy waterSafe".split()
+EXTRA = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy isGrenadier isMedic isAssault waterSafe".split()
 H = 64
-SIZES = dict(encoder1=(80, 128), encoder2=(128, 64), graphContext=(64, 16),
+SIZES = dict(encoder1=(83, 128), encoder2=(128, 64), graphContext=(64, 16),
              neighbor1=(68, 32), neighbor2=(64, 32),
              update=(128, 64), reset=(128, 64), proposal=(128, 64),
              fusion=(160, 64), actor=(116, 32), score=(32, 1),
@@ -43,7 +43,8 @@ def pools(x, features):
     return (weights @ features).flatten(1)
 
 
-def extra_inputs(x, legal, vitality, oxygen, ammo=None, sniper=None, heavy=None, water_safe=None):
+def extra_inputs(x, legal, vitality, oxygen, ammo=None, sniper=None, heavy=None,
+                 grenadier=None, medic=None, assault=None, water_safe=None):
     """legal is the new-rank domain *before* keep/removal/same-boat masking.
     Pass normalized personal measurements (NaN = not observed).
     """
@@ -61,8 +62,11 @@ def extra_inputs(x, legal, vitality, oxygen, ammo=None, sniper=None, heavy=None,
     a = o if ammo is None else ammo.to(x.dtype).clamp(0, 1)
     sn = z if sniper is None else sniper.to(x.dtype).clamp(0, 1)
     hv = z if heavy is None else heavy.to(x.dtype).clamp(0, 1)
+    gr = z if grenadier is None else grenadier.to(x.dtype).clamp(0, 1)
+    md = z if medic is None else medic.to(x.dtype).clamp(0, 1)
+    aslt = ((sn < 0.5) & (hv < 0.5) & (gr < 0.5) & (md < 0.5)).to(x.dtype) if assault is None else assault.to(x.dtype).clamp(0, 1)
     ws = z if water_safe is None else water_safe.to(x.dtype).clamp(0, 1)
-    return torch.stack((*values, count.to(x.dtype) / 64, fresh, a, sn, hv, ws), 1).to(x.dtype)
+    return torch.stack((*values, count.to(x.dtype) / 64, fresh, a, sn, hv, gr, md, aslt, ws), 1).to(x.dtype)
 
 
 def choose(scores, legal, mask, keep=None):
@@ -147,10 +151,29 @@ class Policy(nn.Module):
 
     @classmethod
     def load_or_expand(cls, raw):
-        """Load patrol-graph/3 directly, or zero-pad new feature columns from patrol-graph/2."""
+        """Load patrol-graph/4 directly, or zero-pad new role columns from patrol-graph/3 or /2."""
         obj = json.loads(raw)
         if obj.get("schema") == SCHEMA:
             return cls.restore(raw)
+        if obj.get("schema") == "patrol-graph/3":
+            with torch.random.fork_rng(devices=[]):
+                net = cls()
+            with torch.no_grad():
+                for key, (inputs, outputs) in SIZES.items():
+                    m = torch.tensor(obj["layers"][key], dtype=torch.float64)
+                    layer = getattr(net, key)
+                    layer.bias.copy_(m[:, -1])
+                    w_old = m[:, :-1]
+                    if w_old.shape == (outputs, inputs):
+                        layer.weight.copy_(w_old)
+                    elif key == "encoder1":
+                        # Old extra: [0..8] then [9]=waterSafe (col 79). New extra inserts 3 role cols at 79..81, waterSafe -> 82.
+                        layer.weight.zero_()
+                        layer.weight[:, 0:79].copy_(w_old[:, 0:79])
+                        layer.weight[:, 82:83].copy_(w_old[:, 79:80])
+                    else:
+                        raise ValueError(f"unexpected shape mismatch on {key}")
+            return net
         if obj.get("schema") != "patrol-graph/2":
             raise ValueError(f"unsupported graph schema: {obj.get('schema')}")
         with torch.random.fork_rng(devices=[]):
@@ -320,4 +343,62 @@ class ModuleHeads(nn.Module):
                 hl.bias.copy_(hm[:, -1])
                 sl.weight.copy_(sm[:, :-1])
                 sl.bias.copy_(sm[:, -1])
+        return net
+
+
+COMBAT_SCHEMA = "combat-head/1"
+COMBAT_FEATURES = (
+    "hpRatio ammoRatio hasLoadedGun hasFrag hasSmoke hasThermal "
+    "roleAssault roleSniper roleHeavy roleGrenadier "
+    "underFire distNorm differentRoom enemyClustered enemyHpRatio "
+    "inSmoke allyCountNorm targetVisible"
+).split()
+COMBAT_ACTIONS = ["shoot_hold", "shoot_push", "shoot_retreat_cover", "throw_frag", "throw_smoke", "suppress"]
+
+
+class CombatHead(nn.Module):
+    """6-action active-combat & fresh-loss micro-tactics head (82 -> 32 -> 6) fusing GRU(64) + 18 combat features."""
+    def __init__(self):
+        super().__init__()
+        self.hidden = nn.Linear(82, 32, dtype=torch.float64)
+        self.logits = nn.Linear(32, 6, dtype=torch.float64)
+        with torch.no_grad():
+            nn.init.xavier_uniform_(self.hidden.weight, gain=0.5)
+            nn.init.zeros_(self.hidden.bias)
+            nn.init.zeros_(self.logits.weight)
+            self.logits.bias.copy_(torch.tensor([0.4, 0.0, -0.1, -0.3, -0.4, 0.0], dtype=torch.float64))
+
+    def forward(self, gru_hidden, features):
+        x = torch.cat((gru_hidden, features), -1)
+        return self.logits(torch.tanh(self.hidden(x)))
+
+    def export(self):
+        layers = {}
+        for key in ("hidden", "logits"):
+            layer = getattr(self, key)
+            m = torch.cat((layer.weight, layer.bias[:, None]), 1).detach()
+            if not (m.abs() <= 32).all():
+                raise ValueError(key)
+            layers[key] = m.tolist()
+        return canonical(dict(schema=COMBAT_SCHEMA, features=COMBAT_FEATURES,
+                              actions=COMBAT_ACTIONS, layers=layers))
+
+    @classmethod
+    def restore(cls, raw):
+        obj = json.loads(raw)
+        if (obj.get("schema") != COMBAT_SCHEMA or obj.get("features") != COMBAT_FEATURES
+                or obj.get("actions") != COMBAT_ACTIONS or set(obj.get("layers", ())) != {"hidden", "logits"}):
+            raise ValueError("combat head ABI")
+        with torch.random.fork_rng(devices=[]):
+            net = cls()
+        with torch.no_grad():
+            for key, (ins, outs) in (("hidden", (82, 32)), ("logits", (32, 6))):
+                m = torch.tensor(obj["layers"][key], dtype=torch.float64)
+                if m.shape != (outs, ins + 1) or not (m.abs() <= 32).all():
+                    raise ValueError(key)
+                layer = getattr(net, key)
+                layer.weight.copy_(m[:, :-1])
+                layer.bias.copy_(m[:, -1])
+        if net.export() != raw:
+            raise ValueError("noncanonical combat head")
         return net

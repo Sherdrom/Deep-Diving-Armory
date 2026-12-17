@@ -196,6 +196,19 @@ if (GuardCombatPolicy.AdjustGrenadePriority(800, 180, false, false, false, false
     !GuardCombatPolicy.SmokeReady(20, 8) || GuardCombatPolicy.SmokeReady(19.9, 8) ||
     !GuardCombatPolicy.ShouldStandUpFromCrouch(true) ||
     GuardCombatPolicy.ShouldStandUpFromCrouch(false) ||
+    // Wall-piercing physics (deep_high_penetration tag + hitscan + 1..3 layers cap) & neural wallbang gating.
+    GuardCombatPolicy.CanWallPierce(true, false, 2, 0, 1) ||
+    GuardCombatPolicy.CanWallPierce(true, true, 1, 0, 1) ||
+    GuardCombatPolicy.CanWallPierce(false, true, 2, 0, 1) ||
+    GuardCombatPolicy.CanWallPierce(true, true, 2, 1, 1) ||
+    !GuardCombatPolicy.CanWallPierce(true, true, 2, 0, 1) ||
+    GuardCombatPolicy.CanWallPierce(true, true, 2, 0, 2) ||
+    !GuardCombatPolicy.CanWallPierce(true, true, 3, 0, 2) ||
+    GuardCombatPolicy.CanWallPierce(true, true, 3, 0, 3) ||
+    !GuardCombatPolicy.CanWallPierce(true, true, 10, 0, 3) ||
+    GuardCombatPolicy.CanWallPierce(true, true, 10, 0, 4) ||
+    !GuardCombatPolicy.ShouldNeuralWallbang(GuardCombatAction.Suppress) ||
+    GuardCombatPolicy.ShouldNeuralWallbang(GuardCombatAction.ShootRetreatCover) ||
     GuardCombatPolicy.AllowLethalGrenadeFire(199) || !GuardCombatPolicy.AllowLethalGrenadeFire(200))
     throw new Exception("Grenade throw window / anti-self-blast / fair crouch checks failed.");
 if (GuardCombatPolicy.AdjustFirearmPriority(100, false, true) >= 20 ||

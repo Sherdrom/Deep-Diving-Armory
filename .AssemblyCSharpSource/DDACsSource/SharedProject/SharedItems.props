@@ -12,6 +12,7 @@
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/g2_model.json" LogicalName="DDA.GuardModuleWeights" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/sector_g1_model.json" LogicalName="DDA.GuardSectorGraphWeights" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/sector_cmd.json" LogicalName="DDA.GuardSectorCommandWeights" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/combat_model.json" LogicalName="DDA.GuardCombatWeights" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)SharedSource/EnemyAI/Weights/tactics.json" LogicalName="DDA.GuardTacticsConfig" />
   </ItemGroup>
   <Target Name="ReadGameVersion" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="ResolveReferences">

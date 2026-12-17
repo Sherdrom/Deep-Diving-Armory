@@ -176,6 +176,12 @@ static class ArenaProbe
         Command($"weights {team} g2 {g2}", "DDAWEIGHTS ok");
     }
 
+    static void ApplyCombat(string team, string cmb)
+    {
+        if (string.IsNullOrEmpty(cmb)) return;
+        Command($"weights {team} combat {cmb}", "DDAWEIGHTS ok");
+    }
+
     static void ApplyTactics(string team, string tac)
     {
         if (string.IsNullOrEmpty(tac)) return;
@@ -207,6 +213,8 @@ static class ArenaProbe
         ApplyWeights("team1", "sector", OptString(job, "team1SectorG1"), OptString(job, "team1Cmd"));
         ApplyG2("team0", OptString(job, "team0G2"));
         ApplyG2("team1", OptString(job, "team1G2"));
+        ApplyCombat("team0", OptString(job, "team0Combat"));
+        ApplyCombat("team1", OptString(job, "team1Combat"));
         ApplyTactics("team0", OptString(job, "team0Tactics"));
         ApplyTactics("team1", OptString(job, "team1Tactics"));
 

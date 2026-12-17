@@ -193,9 +193,13 @@ internal sealed class GuardNeuralBrain
         extra[4] = Math.Min(1, count / 64d);
         extra[5] = freshClaim ? 1 : 0;
         extra[6] = GuardCombatTactics.AmmoRatio(actor);
-        extra[7] = GuardSystem.IsSniper(actor) ? 1 : 0;
-        extra[8] = GuardSystem.IsHeavy(actor) ? 1 : 0;
-        extra[9] = GuardCombatTactics.IsWaterSafe(actor) ? 1 : 0;
+        var tactRole = GuardSystem.RoleOf(actor);
+        extra[7] = tactRole == GuardTacticalRole.Sniper ? 1 : 0;
+        extra[8] = tactRole == GuardTacticalRole.Heavy ? 1 : 0;
+        extra[9] = tactRole == GuardTacticalRole.Grenadier ? 1 : 0;
+        extra[10] = tactRole == GuardTacticalRole.Medic ? 1 : 0;
+        extra[11] = tactRole == GuardTacticalRole.Assault ? 1 : 0;
+        extra[12] = GuardCombatTactics.IsWaterSafe(actor) ? 1 : 0;
 
         model.Forward(state, map.Links);
         GuardSystem.Counters(actor).Inferences++;
@@ -253,6 +257,19 @@ internal sealed class GuardNeuralBrain
             Math.Clamp(dxNorm, 0, 1), Math.Clamp(threatOrHazard, 0, 1), 1, Math.Clamp(progress, -1, 1)]);
         return score > -0.25;
     }
+
+    // Reuse G2 interaction head (slot 3, up=-1 distinguishes offensive breach from defensive door close).
+    internal bool ShouldBreachDoor(double ammoRatio, double stuckOrPursuit, bool aggressivePursuit)
+    {
+        if (task < 0) return aggressivePursuit;
+        var health = state.Extra;
+        if (health[1] != 1 || health[3] != 1) return aggressivePursuit;
+        double score = model.Score(3, state, task, [health[0], 1, health[2], 1,
+            Math.Clamp(ammoRatio, 0, 1), Math.Clamp(stuckOrPursuit, 0, 1), -1, aggressivePursuit ? 1 : 0]);
+        return score > -0.15;
+    }
+
+    internal ReadOnlySpan<double> HiddenState => state.Hidden;
 
     // Cache only authored topology. Live waypoints are checked on each walk.
     internal sealed class PointMap

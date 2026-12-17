@@ -9,8 +9,8 @@
   },
   "slot": "dda.patrol.intent_graph/1",
   "eventSchema": "intent-graph/1",
-  "modelSchema": "patrol-graph/3",
-  "origin": "synthetic-navigation/3",
+  "modelSchema": "patrol-graph/4",
+  "origin": "synthetic-navigation/4",
   "nodes": [
     "ownAge",
     "ownKnown",
@@ -59,6 +59,9 @@
     "ammoRatio",
     "isSniper",
     "isHeavy",
+    "isGrenadier",
+    "isMedic",
+    "isAssault",
     "waterSafe"
   ],
   "inputs": [
@@ -74,7 +77,7 @@
   "matrix": "rows_output_columns_input_then_bias",
   "layers": {
     "encoder1": [
-      80,
+      83,
       128,
       "tanh"
     ],
@@ -185,5 +188,5 @@
     "liveOptimizer": false,
     "policy": "deterministic_argmax"
   },
-  "parameters": 64914
+  "parameters": 65298
 }

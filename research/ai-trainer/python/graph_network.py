@@ -9,16 +9,16 @@ NODES = ("ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degr
          "here goal clue width height distance water fire breach combatHeat").split()
 SCENE = ("ongoing timeLeft elapsed gap progressKnown progress pathKnown blocked final interval "
          "clueKnown clueAge duration confirmed covered issued").split()
-EXTRA = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy waterSafe".split()
+EXTRA = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy isGrenadier isMedic isAssault waterSafe".split()
 # Kept separate from the producer's architecture loader and tensor declarations.
 SHAPES = {
-    "encoder1": [80,128,"tanh"], "encoder2": [128,64,"tanh"], "graphContext": [64,16,"tanh"],
+    "encoder1": [83,128,"tanh"], "encoder2": [128,64,"tanh"], "graphContext": [64,16,"tanh"],
     "neighbor1": [68,32,"tanh"], "neighbor2": [64,32,"tanh"],
     "update": [128,64,"sigmoid"], "reset": [128,64,"sigmoid"], "proposal": [128,64,"tanh"],
     "fusion": [160,64,"tanh"], "actor": [116,32,"tanh"], "score": [32,1,"linear"],
     "critic": [64,32,"tanh"], "value": [32,1,"linear"],
 }
-SIZE = 64914
+SIZE = 65298
 ZERO = [0.0]*64
 
 
@@ -58,8 +58,8 @@ def match(actual, expected, label, tol=2e-11):
 
 
 def check_spec(spec):
-    expected = dict(schema="dda.intent-architecture/1", modelSchema="patrol-graph/3",
-                    origin="synthetic-navigation/3", nodes=NODES, scene=SCENE, extra=EXTRA,
+    expected = dict(schema="dda.intent-architecture/1", modelSchema="patrol-graph/4",
+                    origin="synthetic-navigation/4", nodes=NODES, scene=SCENE, extra=EXTRA,
                     slot="dda.patrol.intent_graph/1", eventSchema="intent-graph/1",
                     inputs=["scene","hereX","regionMeanX","goalX","extra"], layers=SHAPES,
                     region="here_or_inverseHops_positive", aggregate="self_then_mean_neighbors_or_zero",
@@ -77,7 +77,7 @@ def model(raw, pin):
     require(sha256(raw).hexdigest() == pin, "model digest")
     m = strict(raw)
     require(set(m) == {"schema","origin","nodes","scene","extra","layers"} and
-            m["schema"] == "patrol-graph/3" and m["origin"] == "synthetic-navigation/3", "model ABI")
+            m["schema"] == "patrol-graph/4" and m["origin"] == "synthetic-navigation/4", "model ABI")
     require((m["nodes"],m["scene"],m["extra"]) == (NODES,SCENE,EXTRA), "model columns")
     w = m["layers"]
     require(set(w) == set(SHAPES), "layers")
@@ -158,6 +158,9 @@ def forward(w, o, old):
                          max(0., min(1., float(o.get("ammoRatio", 1.)))),
                          max(0., min(1., float(o.get("isSniper", 0.)))),
                          max(0., min(1., float(o.get("isHeavy", 0.)))),
+                         max(0., min(1., float(o.get("isGrenadier", 0.)))),
+                         max(0., min(1., float(o.get("isMedic", 0.)))),
+                         max(0., min(1., float(o.get("isAssault", 1. if not o.get("isSniper", 0.) and not o.get("isHeavy", 0.) and not o.get("isGrenadier", 0.) and not o.get("isMedic", 0.) else 0.)))),
                          max(0., min(1., float(o.get("waterSafe", 0.))))]
     def block(rows, width):
         return rows[at]+mean([rows[i] for i in reg],width)+(rows[goal] if goal is not None else [0.]*width)

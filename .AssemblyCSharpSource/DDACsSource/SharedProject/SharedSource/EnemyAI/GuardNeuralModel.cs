@@ -7,8 +7,113 @@ internal sealed class GuardNeuralModel
 {
     private static readonly Lazy<GuardNeuralModel?> cached = new(() => LoadEmbedded("DDA.GuardGraphWeights", "DDA.GuardModuleWeights", null));
     private static readonly Lazy<GuardNeuralModel?> sectorCached = new(() => LoadEmbedded("DDA.GuardSectorGraphWeights", "DDA.GuardModuleWeights", "DDA.GuardSectorCommandWeights"));
+    private static readonly Lazy<CombatModel?> combatCached = new(LoadEmbeddedCombat);
     internal static GuardNeuralModel? Instance => cached.Value;
     internal static GuardNeuralModel? SectorInstance => sectorCached.Value;
+    internal static CombatModel? CombatInstance => combatCached.Value;
+
+    private static CombatModel? LoadEmbeddedCombat()
+    {
+        try
+        {
+            using var s = typeof(GuardNeuralModel).Assembly.GetManifestResourceStream("DDA.GuardCombatWeights");
+            return TryLoadCombat(s);
+        }
+        catch (Exception) { return null; }
+    }
+
+    internal static CombatModel? LoadCombatFromFile(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return CombatInstance;
+        try
+        {
+            using var s = System.IO.File.OpenRead(path);
+            return TryLoadCombat(s);
+        }
+        catch (Exception) { return null; }
+    }
+
+    internal static CombatModel? TryLoadCombat(System.IO.Stream? stream)
+    {
+        if (stream == null) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(stream);
+            return new CombatModel(doc.RootElement);
+        }
+        catch (Exception) { return null; }
+    }
+
+    internal sealed class CombatModel
+    {
+        private readonly Layer hidden, logits;
+
+        internal CombatModel(JsonElement root)
+        {
+            static void CheckCols(JsonElement parent, string name, string expected)
+            {
+                var cols = parent.GetProperty(name);
+                var fields = expected.Split(' ');
+                if (cols.GetArrayLength() != fields.Length) throw new JsonException(name);
+                int idx = 0;
+                foreach (var c in cols.EnumerateArray())
+                    if (c.GetString() != fields[idx++]) throw new JsonException(name);
+            }
+            if (root.GetProperty("schema").GetString() != "combat-head/1") throw new JsonException("combat schema");
+            CheckCols(root, "features", "hpRatio ammoRatio hasLoadedGun hasFrag hasSmoke hasThermal roleAssault roleSniper roleHeavy roleGrenadier underFire distNorm differentRoom enemyClustered enemyHpRatio inSmoke allyCountNorm targetVisible");
+            CheckCols(root, "actions", "shoot_hold shoot_push shoot_retreat_cover throw_frag throw_smoke suppress");
+            var l = root.GetProperty("layers");
+            hidden = new(l, "hidden", 82, 32);
+            logits = new(l, "logits", 32, 6);
+        }
+
+        internal void Logits(ReadOnlySpan<double> gruHidden, ReadOnlySpan<double> features, Span<double> output)
+        {
+            Span<double> input = stackalloc double[82];
+            Span<double> h = stackalloc double[32];
+            if (gruHidden.Length == 64) gruHidden.CopyTo(input);
+            else input[..64].Clear();
+            features[..18].CopyTo(input[64..]);
+            hidden.Run(input, h);
+            logits.LinearVec(h, output);
+        }
+
+        internal int Choose(ReadOnlySpan<double> gruHidden, ReadOnlySpan<double> features, ReadOnlySpan<bool> legal,
+            double temperature, uint seed)
+        {
+            Span<double> raw = stackalloc double[6];
+            Logits(gruHidden, features, raw);
+            int best = -1;
+            double maxL = double.NegativeInfinity;
+            for (int i = 0; i < 6; i++)
+            {
+                if (!legal[i]) continue;
+                if (best < 0 || raw[i] > maxL) { best = i; maxL = raw[i]; }
+            }
+            if (best < 0 || temperature <= 1e-6) return best;
+            double sum = 0;
+            Span<double> probs = stackalloc double[6];
+            for (int i = 0; i < 6; i++)
+            {
+                if (!legal[i]) { probs[i] = 0; continue; }
+                double w = Math.Exp(Math.Clamp((raw[i] - maxL) / temperature, -20, 0));
+                probs[i] = w;
+                sum += w;
+            }
+            if (!(sum > 0)) return best;
+            uint h = seed * 2654435761u;
+            h ^= h >> 16;
+            double draw = (h / (double)uint.MaxValue) * sum;
+            double acc = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                if (!legal[i]) continue;
+                acc += probs[i];
+                if (draw <= acc) return i;
+            }
+            return best;
+        }
+    }
 
     private static GuardNeuralModel? LoadEmbedded(string graphName, string moduleName, string? commandName)
     {
@@ -125,15 +230,15 @@ internal sealed class GuardNeuralModel
             foreach (var column in columns.EnumerateArray())
                 if (column.GetString() != fields[index++]) throw new JsonException(name);
         }
-        if (graph.GetProperty("schema").GetString() != "patrol-graph/3" ||
-            graph.GetProperty("origin").GetString() != "synthetic-navigation/3" ||
+        if (graph.GetProperty("schema").GetString() != "patrol-graph/4" ||
+            graph.GetProperty("origin").GetString() != "synthetic-navigation/4" ||
             modules.GetProperty("schema").GetString() != "patrol-modules/1" ||
             modules.GetProperty("origin").GetString() != "synthetic-modules/1") throw new JsonException();
         Columns(graph, "nodes", "ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree here goal clue width height distance water fire breach combatHeat");
         Columns(graph, "scene", "ongoing timeLeft elapsed gap progressKnown progress pathKnown blocked final interval clueKnown clueAge duration confirmed covered issued");
-        Columns(graph, "extra", "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy waterSafe");
+        Columns(graph, "extra", "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy isGrenadier isMedic isAssault waterSafe");
         var p = graph.GetProperty("layers");
-        encoder1 = new(p, "encoder1", 80, 128);
+        encoder1 = new(p, "encoder1", 83, 128);
         encoder2 = new(p, "encoder2", 128, 64);
         graphContext = new(p, "graphContext", 64, 16);
         neighbor1 = new(p, "neighbor1", 68, 32);
@@ -170,7 +275,7 @@ internal sealed class GuardNeuralModel
 
     internal sealed class Scratch
     {
-        internal readonly double[] Scene = new double[16], Extra = new double[10],
+        internal readonly double[] Scene = new double[16], Extra = new double[13],
             Hidden = new double[64], Fused = new double[64];
         internal double[] X = [], ContextNodes = [], First = [], G = [], Scores = [];
         internal int[] Region = [];
@@ -237,7 +342,7 @@ internal sealed class GuardNeuralModel
         s.Scene.CopyTo(input);
         Pool(s.X, 18, here, goal, region, input[16..]);
         s.Extra.CopyTo(input[70..]);
-        encoder1.Run(input[..80], intermediate);
+        encoder1.Run(input[..83], intermediate);
         encoder2.Run(intermediate, enc);
         graphContext.Run(enc, intermediate);
         for (int i = 0; i < n; i++)

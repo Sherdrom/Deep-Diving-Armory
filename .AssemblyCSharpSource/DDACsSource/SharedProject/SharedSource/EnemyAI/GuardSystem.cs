@@ -73,12 +73,14 @@ internal static class GuardSystem
         internal long SniperOverwatch, SuppressShots, AntiStacks, GrenadeStaggers, FlashBreaches, SyncBreaches, SelfHeals, Scavenges;
         internal long DoubleStackCrouches, DoorCloses, HitTurns, BuddyDownAlerts, SensoryEvades;
         internal long HazardSeals, BloodRushes, LastStands, Callouts;
+        internal long CombatDecisions, CombatFrags, CombatSmokes, CombatCovers, NeuralBreaches;
     }
     internal static NeuralCounters Neural;
     private static readonly NeuralCounters[] teamCounters = new NeuralCounters[2];
     private static readonly bool[] teamNeural = [true, true];
     private static readonly GuardNeuralModel?[] teamHuntOverride = new GuardNeuralModel?[2];
     private static readonly GuardNeuralModel?[] teamSectorOverride = new GuardNeuralModel?[2];
+    private static readonly GuardNeuralModel.CombatModel?[] teamCombatOverride = new GuardNeuralModel.CombatModel?[2];
     private static readonly string?[] teamHuntPath = new string?[2];
     private static readonly string?[] teamSectorPath = new string?[2];
     private static readonly string?[] teamSectorCmdPath = new string?[2];
@@ -88,7 +90,11 @@ internal static class GuardSystem
     private static int TeamSlot(Character c) => c.TeamID == CharacterTeamType.Team1 ? 1 : 0;
     internal static ref NeuralCounters Counters(Character c) => ref teamCounters[TeamSlot(c)];
     internal static GuardTacticsConfig Tactics(Character c) => teamTacticsOverride[TeamSlot(c)] ?? GuardTacticsConfig.Default;
+    internal static GuardNeuralModel.CombatModel? GetCombatModel(Character c) =>
+        teamCombatOverride[TeamSlot(c)] ?? GuardNeuralModel.CombatInstance;
     internal static int TierOf(Character c) => guards.TryGetValue(c, out var g) ? g.Policy.Tier : Tier(c);
+    internal static GuardTacticalRole RoleOf(Character c) =>
+        guards.TryGetValue(c, out var g) ? g.TacticalRole : GuardCombatTactics.Role(c);
     internal static bool IsManagedTeam(Character c) => !c.IsOnPlayerTeam || (SparringMode && c.IsBot && c.TeamID == CharacterTeamType.Team1);
     internal static bool IsHostile(Character observer, Character target) =>
         SparringMode ? (observer.TeamID != target.TeamID && target.TeamID != CharacterTeamType.FriendlyNPC)
@@ -122,6 +128,9 @@ internal static class GuardSystem
             BuddyDownAlerts = a.BuddyDownAlerts + b.BuddyDownAlerts, SensoryEvades = a.SensoryEvades + b.SensoryEvades,
             HazardSeals = a.HazardSeals + b.HazardSeals, BloodRushes = a.BloodRushes + b.BloodRushes,
             LastStands = a.LastStands + b.LastStands, Callouts = a.Callouts + b.Callouts,
+            CombatDecisions = a.CombatDecisions + b.CombatDecisions, CombatFrags = a.CombatFrags + b.CombatFrags,
+            CombatSmokes = a.CombatSmokes + b.CombatSmokes, CombatCovers = a.CombatCovers + b.CombatCovers,
+            NeuralBreaches = a.NeuralBreaches + b.NeuralBreaches,
         };
     }
     private static readonly List<StationDuty> idleOrdinaryScratch = new();
@@ -1114,7 +1123,9 @@ internal static class GuardSystem
             string weights = huntM == null ? "fallback-v6" : (filterTeam >= 0 && teamHuntOverride[filterTeam] != null ? "override" : "loaded");
             string sectorWeights = secM == null ? "fallback-rule" :
                 (secM.HasCommand ? (filterTeam >= 0 && teamSectorOverride[filterTeam] != null ? "override+cmd" : "loaded+cmd") : "loaded");
-            Reply($"DDANEURAL mode={(modeOn ? "on" : "off")} weights={weights} sector={sectorWeights}" +
+            var combM = filterTeam < 0 ? GuardNeuralModel.CombatInstance : (teamCombatOverride[filterTeam] ?? GuardNeuralModel.CombatInstance);
+            string combatWeights = combM == null ? "rule" : (filterTeam >= 0 && teamCombatOverride[filterTeam] != null ? "override" : "loaded");
+            Reply($"DDANEURAL mode={(modeOn ? "on" : "off")} weights={weights} sector={sectorWeights} combat={combatWeights}" +
                 $" active={active} sectorActive={sectorActive} inferences={c.Inferences}" +
                 $" preUrgentSkipped={c.SafetySkips} sameFrameSafetyYield={c.SameFrameSafetyYield}" +
                 $" blockedReplans={c.BlockedReplans} reachedRoom={c.ReachedRoom} reachedPoint={c.ReachedPoint}" +
@@ -1122,7 +1133,8 @@ internal static class GuardSystem
                 $" doubleStack={c.DoubleStackCrouches} doorCloses={c.DoorCloses} hitTurns={c.HitTurns} buddyDown={c.BuddyDownAlerts} sensoryEvades={c.SensoryEvades}" +
                 $" sniperOverwatch={c.SniperOverwatch} suppressShots={c.SuppressShots} antiStacks={c.AntiStacks} grenadeStaggers={c.GrenadeStaggers}" +
                 $" flashBreaches={c.FlashBreaches} syncBreaches={c.SyncBreaches} selfHeals={c.SelfHeals} scavenges={c.Scavenges}" +
-                $" hazardSeals={c.HazardSeals} bloodRushes={c.BloodRushes} lastStands={c.LastStands} callouts={c.Callouts}");
+                $" hazardSeals={c.HazardSeals} bloodRushes={c.BloodRushes} lastStands={c.LastStands} callouts={c.Callouts}" +
+                $" combatDec={c.CombatDecisions} combatFrag={c.CombatFrags} combatSmoke={c.CombatSmokes} combatCover={c.CombatCovers} neuralBreach={c.NeuralBreaches}");
             return;
         }
 #if SERVER
@@ -1136,12 +1148,22 @@ internal static class GuardSystem
         {
             teamHuntOverride[0] = teamHuntOverride[1] = null;
             teamSectorOverride[0] = teamSectorOverride[1] = null;
+            teamCombatOverride[0] = teamCombatOverride[1] = null;
             teamHuntPath[0] = teamHuntPath[1] = null;
             teamSectorPath[0] = teamSectorPath[1] = null;
             teamSectorCmdPath[0] = teamSectorCmdPath[1] = null;
             teamG2Path[0] = teamG2Path[1] = null;
             foreach (var g in guards.Values) g.Duty?.ResetNeural();
             DebugConsole.NewMessage("DDAWEIGHTS reset");
+            return;
+        }
+        if (args is ["weights", "team0" or "team1", "combat", var combatPath] && GameMain.Server is { ConnectedClients.Count: 0 })
+        {
+            int slot = args[1] == "team1" ? 1 : 0;
+            var loaded = GuardNeuralModel.LoadCombatFromFile(combatPath);
+            if (loaded == null) { DebugConsole.NewMessage("DDAWEIGHTS error"); return; }
+            teamCombatOverride[slot] = loaded;
+            DebugConsole.NewMessage($"DDAWEIGHTS ok team={slot} kind=combat");
             return;
         }
         if (args is ["weights", "team0" or "team1", "g2", var g2Path] && GameMain.Server is { ConnectedClients.Count: 0 })

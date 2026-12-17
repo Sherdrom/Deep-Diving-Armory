@@ -108,6 +108,46 @@ internal static class GuardCombatTactics
         activeWeapon.GetComponent<RangedWeapon>() != null &&
         !HasLoadedRound(activeWeapon) && !HasOtherLoadedFirearm(guard, activeWeapon);
 
+    internal static bool HasFragGrenade(Character guard)
+    {
+        var inv = guard.Inventory;
+        if (inv == null) return false;
+        int cap = inv.Capacity;
+        for (int i = 0; i < cap; i++)
+        {
+            var item = inv.GetItemAt(i);
+            if (item != null && !item.Removed && item.Condition > 0 && IsLethalGrenade(item)) return true;
+        }
+        return false;
+    }
+
+    internal static bool HasSmokeGrenade(Character guard)
+    {
+        var inv = guard.Inventory;
+        if (inv == null) return false;
+        int cap = inv.Capacity;
+        for (int i = 0; i < cap; i++)
+        {
+            var item = inv.GetItemAt(i);
+            if (item != null && !item.Removed && item.Condition > 0 && IsSmokeGrenade(item)) return true;
+        }
+        return false;
+    }
+
+    internal static int CountNearbyAllies(Character guard)
+    {
+        int count = 0;
+        var list = Character.CharacterList;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var c = list[i];
+            if (c == guard || c.Removed || c.IsDead || c.IsIncapacitated || !c.IsHuman) continue;
+            if (!GuardSystem.SameSquad(guard, c) || c.Submarine != guard.Submarine) continue;
+            if (Vector2.DistanceSquared(c.WorldPosition, guard.WorldPosition) < 700f * 700f) count++;
+        }
+        return count;
+    }
+
     internal static bool IsUnderDirectFire(Character guard, Character? enemy, double now, double lastDamagedAt)
     {
         if (now - lastDamagedAt < 2.5) return true;
@@ -122,15 +162,24 @@ internal static class GuardCombatTactics
     internal static bool ShouldReevaluateWeapon(Character guard, Item? activeWeapon, Character? enemy, GuardController? ctrl = null)
     {
         if (activeWeapon == null || activeWeapon.Removed || enemy == null || enemy.Removed) return false;
+        var neuralAct = ctrl?.NeuralCombatAction ?? GuardCombatAction.None;
         if (IsGrenadeWeapon(activeWeapon))
         {
             float dist = Vector2.Distance(guard.WorldPosition, enemy.WorldPosition);
             bool smoke = IsSmokeGrenade(activeWeapon);
             bool allyNear = !smoke && HasAllyNearTarget(guard, enemy);
             bool blocked = HasCloseObstacle(guard, enemy);
+            bool hasGun = HasOtherLoadedFirearm(guard, activeWeapon);
+            if (neuralAct != GuardCombatAction.None)
+            {
+                bool safe = smoke
+                    ? GuardCombatPolicy.IsSmokeSafe(dist, true, blocked, true, GuardSystem.Tactics(guard))
+                    : GuardCombatPolicy.IsFragSafe(dist, true, allyNear, blocked, true, GuardSystem.Tactics(guard));
+                if (!safe) return true;
+                return GuardCombatPolicy.AdjustGrenadePriorityForNeural(neuralAct, 800f, smoke, hasGun) <= 0f;
+            }
             bool diffRoom = guard.CurrentHull != null && enemy.CurrentHull != null && guard.CurrentHull != enemy.CurrentHull;
             bool clustered = !smoke && IsEnemyClustered(enemy);
-            bool hasGun = HasOtherLoadedFirearm(guard, activeWeapon);
             var role = ctrl?.TacticalRole ?? Role(guard);
             bool underFire = ctrl != null && IsUnderDirectFire(guard, enemy, ctrl.Clock, ctrl.LastDamagedAt);
             float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
@@ -139,6 +188,8 @@ internal static class GuardCombatTactics
             return GuardCombatPolicy.AdjustGrenadePriority(800f, dist, smoke, allyNear, blocked, diffRoom, clustered,
                 GuardSystem.Tactics(guard), hasGun, role, underFire, coverOrLow, hasThermal) <= 0f;
         }
+        if (neuralAct is GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke)
+            return true;
         if (activeWeapon.GetComponent<RangedWeapon>() != null &&
             !HasLoadedRound(activeWeapon) && HasOtherLoadedFirearm(guard, activeWeapon))
             return true;
@@ -155,16 +206,26 @@ internal static class GuardCombatTactics
             bool smoke = IsSmokeGrenade(item);
             bool allyNear = !smoke && HasAllyNearTarget(guard, enemy);
             bool blocked = HasCloseObstacle(guard, enemy);
+            bool hasGun = HasOtherLoadedFirearm(guard, item);
+            var cfg = GuardSystem.Tactics(guard);
+            var neuralAct = ctrl?.NeuralCombatAction ?? GuardCombatAction.None;
+            if (neuralAct != GuardCombatAction.None)
+            {
+                bool safe = smoke
+                    ? GuardCombatPolicy.IsSmokeSafe(dist, true, blocked, true, cfg)
+                    : GuardCombatPolicy.IsFragSafe(dist, true, allyNear, blocked, true, cfg);
+                if (!safe) return 0f;
+                return GuardCombatPolicy.AdjustGrenadePriorityForNeural(neuralAct, basePriority, smoke, hasGun);
+            }
             bool diffRoom = guard.CurrentHull != null && enemy.CurrentHull != null && guard.CurrentHull != enemy.CurrentHull;
             bool clustered = !smoke && IsEnemyClustered(enemy);
-            bool hasGun = HasOtherLoadedFirearm(guard, item);
             var role = ctrl?.TacticalRole ?? Role(guard);
             bool underFire = ctrl != null && IsUnderDirectFire(guard, enemy, ctrl.Clock, ctrl.LastDamagedAt);
             float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
             bool coverOrLow = (ctrl?.IsTakingCover ?? false) || hpRatio < 0.55f;
             bool hasThermal = ctrl?.HasThermalOptics ?? false;
             return GuardCombatPolicy.AdjustGrenadePriority(basePriority, dist, smoke, allyNear, blocked, diffRoom, clustered,
-                GuardSystem.Tactics(guard), hasGun, role, underFire, coverOrLow, hasThermal);
+                cfg, hasGun, role, underFire, coverOrLow, hasThermal);
         }
         if (weapon is RangedWeapon)
         {
@@ -175,7 +236,7 @@ internal static class GuardCombatTactics
         return basePriority;
     }
 
-    private static bool HasAllyNearTarget(Character guard, Character enemy)
+    internal static bool HasAllyNearTarget(Character guard, Character enemy)
     {
         const float r2 = GuardCombatPolicy.GrenadeAllyClearDist * GuardCombatPolicy.GrenadeAllyClearDist;
         Vector2 targetPos = enemy.WorldPosition;
@@ -190,7 +251,7 @@ internal static class GuardCombatTactics
         return false;
     }
 
-    private static bool IsEnemyClustered(Character enemy)
+    internal static bool IsEnemyClustered(Character enemy)
     {
         const float r2 = GuardCombatPolicy.GrenadeMinSafeDist * GuardCombatPolicy.GrenadeMinSafeDist;
         Vector2 targetPos = enemy.WorldPosition;
@@ -204,7 +265,7 @@ internal static class GuardCombatTactics
         return false;
     }
 
-    private static bool HasCloseObstacle(Character guard, Character enemy)
+    internal static bool HasCloseObstacle(Character guard, Character enemy)
     {
         if (guard.Submarine == null || guard.Submarine != enemy.Submarine) return false;
         if (!GuardBarrier.Trace(guard, enemy.AnimController.MainLimb.WorldPosition, out var hit)) return false;

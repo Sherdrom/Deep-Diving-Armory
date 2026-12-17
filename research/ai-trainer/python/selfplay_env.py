@@ -92,7 +92,9 @@ def g2_local_features(obs, act_idx: np.ndarray):
     haz = np.maximum(np.maximum(node[:, 14], node[:, 15]), node[:, 16])
     inter = np.stack([e[:, 0], np.ones(B, np.float32), e[:, 2], np.ones(B, np.float32),
                       np.full(B, 0.35, np.float32), np.maximum(haz, node[:, 17]), np.ones(B, np.float32), s[:, 5]], -1)
-    return sp, coop.astype(np.float32), state.astype(np.float32), inter.astype(np.float32)
+    breach = np.stack([e[:, 0], np.ones(B, np.float32), e[:, 2], np.ones(B, np.float32),
+                       e[:, 6], np.maximum(s[:, 7], 0.5 * s[:, 13]), np.full(B, -1.0, np.float32), s[:, 13]], -1)
+    return sp, coop.astype(np.float32), state.astype(np.float32), inter.astype(np.float32), breach.astype(np.float32)
 
 
 def load_arena_cal():
@@ -125,6 +127,7 @@ class Arena5v5:
         self.g2_claim = np.ones((2, batch), np.float32)
         self.g2_cover = np.zeros((2, batch), np.float32)
         self.g2_seal = np.ones((2, batch), np.float32)
+        self.g2_breach = np.ones((2, batch), np.float32)
         self.rng = r = np.random.default_rng(seed)
         self.cal = json.loads((DATA / "calibration.json").read_bytes())
         self.acal = load_arena_cal()
@@ -213,6 +216,26 @@ class Arena5v5:
             self.alive[side, :, :cnt] = True
         self.hp = self.max_hp.copy()
         self.ammo = np.ones((2, batch, self.m))
+        # Per-unit throwable inventory + 1.0s throw-cook hard-CC state (for CombatHead PPO)
+        frag_tbl = np.array([1, 0, 1, 3, 1], dtype=int)
+        smoke_tbl = np.array([1, 1, 0, 2, 1], dtype=int)
+        self.frags = np.zeros((2, batch, self.m), dtype=int)
+        self.smokes = np.zeros((2, batch, self.m), dtype=int)
+        for side, cnt in ((0, self.n0), (1, self.n1)):
+            rids = self.roles[side][:cnt]
+            self.frags[side, :, :cnt] = frag_tbl[rids][None, :]
+            self.smokes[side, :, :cnt] = smoke_tbl[rids][None, :]
+        self.throw_stun = np.zeros((2, batch, self.m), dtype=np.float32)
+        self.pend_frag_t = np.zeros((2, batch, self.m), dtype=np.float32)
+        self.pend_frag_rm = np.full((2, batch, self.m), -1, dtype=int)
+        self.pend_smoke_t = np.zeros((2, batch, self.m), dtype=np.float32)
+        self.pend_smoke_rm = np.full((2, batch, self.m), -1, dtype=int)
+        self.frag_cd = np.full((2, batch, n), -99.0)
+        self.smoke_cd = np.full((2, batch, n), -99.0)
+        self.last_dmg_t = np.full((2, batch, self.m), -99.0)
+        self.last_seen_t = np.full((2, batch, self.m), -99.0)
+        self.combat_act = np.zeros((2, batch, self.m), dtype=int)
+        self.has_combat_head = [False, False]
 
         # Dynamic hazards [B, N] + Smoke clouds [B, N] (seconds remaining)
         self.water = np.zeros((batch, n))
@@ -357,7 +380,10 @@ class Arena5v5:
                       self.hp[side, ep_idx, slot_idx] / np.maximum(1e-6, self.max_hp[side, ep_idx, slot_idx]), 0.0)
         ammo = self.ammo[side, ep_idx, slot_idx]
         is_sniper = (role_ids == 1).astype(np.float32)
-        is_heavy = ((role_ids == 2) | (role_ids == 3)).astype(np.float32)
+        is_heavy = (role_ids == 2).astype(np.float32)
+        is_gren = (role_ids == 3).astype(np.float32)
+        is_medic = (role_ids == 4).astype(np.float32)
+        is_assault = (role_ids == 0).astype(np.float32)
         water_safe = self.water_safe[side, ep_idx, slot_idx]
 
         B = len(rows)
@@ -401,7 +427,7 @@ class Arena5v5:
         s[:, 13] = (clue >= 0) & self.confirmed[side, ep_idx]
 
         fresh = (x[:, :, 4] < 1.0) & (legal | (x[:, :, 8] == 1.0))
-        extra = np.ones((B, 10), dtype=np.float32)
+        extra = np.ones((B, 13), dtype=np.float32)
         extra[:, 0] = np.clip(hp, 0.0, 1.0)
         extra[:, 2] = 1.0
         extra[:, 4] = legal.sum(1) / 64.0
@@ -409,7 +435,10 @@ class Arena5v5:
         extra[:, 6] = np.clip(ammo, 0.0, 1.0)
         extra[:, 7] = is_sniper
         extra[:, 8] = is_heavy
-        extra[:, 9] = water_safe
+        extra[:, 9] = is_gren
+        extra[:, 10] = is_medic
+        extra[:, 11] = is_assault
+        extra[:, 12] = water_safe
 
         mask = legal & (x[:, :, 9] == 0)
         if sector_mode:
@@ -424,6 +453,81 @@ class Arena5v5:
 
     def observe_attacker(self):
         return self._build_obs(1)
+
+    def combat_features(self, side: int):
+        """Build 18-dim CombatHead features + 6-bit safety mask + active mask matching GuardController.EvaluateCombatHead."""
+        m, now = self.map, self.t * DT
+        k = self.n0 if side == 0 else self.n1
+        opp = 1 - side
+        ko = self.n1 if side == 0 else self.n0
+        B_tot = k * self.b
+        feats = np.zeros((B_tot, 18), dtype=np.float32)
+        legal = np.zeros((B_tot, 6), dtype=bool)
+        active = np.zeros(B_tot, dtype=bool)
+        tac = self.tac[side]
+
+        for b_i in np.flatnonzero(self.live):
+            opp_rooms = {}
+            for v in range(ko):
+                if self.alive[opp, b_i, v]:
+                    opp_rooms.setdefault(int(self.at[opp, b_i, v]), []).append(v)
+            if not opp_rooms:
+                continue
+            own_rooms = {}
+            for u in range(k):
+                if self.alive[side, b_i, u]:
+                    own_rooms.setdefault(int(self.at[side, b_i, u]), []).append(u)
+            for u in range(k):
+                if not self.alive[side, b_i, u]:
+                    continue
+                rm = int(self.at[side, b_i, u])
+                # Find nearest enemy room within 1 hop (same room or adjacent doorway contact)
+                best_rm, best_h = -1, 99
+                for orm in opp_rooms:
+                    h = int(m.hops[rm, orm])
+                    if h < best_h:
+                        best_h, best_rm = h, orm
+                vis = best_h == 0 or (best_h == 1 and (m.wide[rm] or m.wide[best_rm]))
+                fresh_loss = (not vis) and (now - self.last_seen_t[side, b_i, u] < 3.0) and best_h <= 1
+                if not vis and not fresh_loss:
+                    continue
+                row = b_i * k + u
+                active[row] = True
+                rid = int(self.roles[side][u])
+                hp_r = float(np.clip(self.hp[side, b_i, u] / max(1e-6, self.max_hp[side, b_i, u]), 0.0, 1.0))
+                ammo_r = float(np.clip(self.ammo[side, b_i, u], 0.0, 1.0))
+                has_gun = ammo_r > 0.08
+                has_frag = self.frags[side, b_i, u] > 0
+                has_smoke = self.smokes[side, b_i, u] > 0
+                has_th = bool(self.has_thermal[side, b_i, u])
+                e_list = opp_rooms[best_rm]
+                diff_rm = best_rm != rm
+                # Representative distance: same room ~ 280..520px, adjacent room ~ 480..800px
+                dist = 320.0 if (not diff_rm and not m.wide[rm]) else (460.0 if not diff_rm else 620.0)
+                under_fire = (now - self.last_dmg_t[side, b_i, u] < 2.5) or (not diff_rm and len(e_list) >= 1)
+                clustered = len(e_list) >= 2
+                e_hp = min(self.hp[opp, b_i, v] / max(1e-6, self.max_hp[opp, b_i, v]) for v in e_list)
+                in_smoke = self.smoke[b_i, rm] > 0.1 or self.smoke[b_i, best_rm] > 0.1
+                allies_here = len(own_rooms.get(rm, [])) - 1
+                ally_near_tgt = (best_rm in own_rooms) and (len(own_rooms[best_rm]) > (1 if best_rm == rm else 0))
+                frag_ready = (now - self.frag_cd[side, b_i, best_rm]) >= 4.0
+                smoke_ready = (now - self.smoke_cd[side, b_i, best_rm]) >= 12.0
+
+                feats[row] = (
+                    hp_r, ammo_r, float(has_gun), float(has_frag), float(has_smoke), float(has_th),
+                    float(rid == 0), float(rid == 1), float(rid == 2), float(rid == 3),
+                    float(under_fire), min(1.0, dist / 1000.0), float(diff_rm), float(clustered),
+                    float(np.clip(e_hp, 0.0, 1.0)), float(in_smoke), min(1.0, allies_here / 4.0), float(vis),
+                )
+                legal[row, 0] = vis
+                legal[row, 1] = vis and has_gun
+                legal[row, 2] = True
+                legal[row, 3] = vis and has_frag and frag_ready and (not ally_near_tgt) and (dist >= tac["grenadeMinSafeDist"]) and (dist <= tac["grenadeMaxThrowDist"])
+                legal[row, 4] = vis and has_smoke and smoke_ready and (dist >= 160.0) and (dist <= tac["grenadeMaxThrowDist"])
+                legal[row, 5] = (not vis) and (ammo_r > 0.25)
+                if not legal[row].any():
+                    legal[row, 0] = True
+        return feats, legal, active
 
     def defender_cmd_features(self, leader_action):
         m, now = self.map, self.t * DT
@@ -656,12 +760,14 @@ class Arena5v5:
             hit_static = active & (((old == la) & (nxt == lb)) | ((old == lb) & (nxt == la)))
             da, db = self.dyn_lock_a, self.dyn_lock_b
             hit_dyn = active & (self.dyn_lock_t > 0) & (((old == da) & (nxt == db)) | ((old == db) & (nxt == da)))
-            # Aggressive pursuit door breach: Leader/Heavy/Grenadier with >35% ammo shoot through dynamic doors faster
+            # Neural G2 breach decision (or role default) for dynamic closed/welded doors
             rid = int(self.roles[side][u])
-            can_breach = (rid in (0, 2, 3)) & (self.ammo[side, :, u] > 0.35)
+            want_breach = self.g2_breach[side] > 0.5
+            can_breach = (self.ammo[side, :, u] > 0.35) & (want_breach | (rid in (2, 3)))
             breaching = hit_dyn & can_breach
             if breaching.any():
                 self.dyn_lock_t = np.where(breaching, np.maximum(0.0, self.dyn_lock_t - 1.5 * DT), self.dyn_lock_t)
+                self.ammo[side, :, u] = np.where(breaching, np.maximum(0.05, self.ammo[side, :, u] - 0.03), self.ammo[side, :, u])
                 if side == 0:
                     self.metrics["breaches0"] += int(breaching.sum())
             hit_lock = hit_static | (hit_dyn & (self.dyn_lock_t > 0))
@@ -702,16 +808,32 @@ class Arena5v5:
                 out[key] = arr.reshape(self.b, k).mean(axis=1)
         return out
 
-    def step(self, def_action, def_cmd, atk_action=None, g2_def=None, g2_atk=None):
+    def step(self, def_action, def_cmd, atk_action=None, g2_def=None, g2_atk=None, combat_def=None, combat_atk=None):
         """Advance one 1.5s neural decision tick (3 x 0.5s substeps). Returns (def_r[n0*B], atk_r[n1*B])."""
         m, r, now = self.map, self.rng, self.t * DT
         tick_active = self.live.copy()
         if g2_def is not None:
             agg = self._agg_g2(g2_def, self.n0)
             self.g2_cover[0], self.g2_claim[0], self.g2_run[0], self.g2_seal[0] = agg["cover"], agg["claim"], agg["run"], agg["seal"]
+            if "breach" in agg:
+                self.g2_breach[0] = agg["breach"]
         if g2_atk is not None:
             agg = self._agg_g2(g2_atk, self.n1)
             self.g2_cover[1], self.g2_claim[1], self.g2_run[1], self.g2_seal[1] = agg["cover"], agg["claim"], agg["run"], agg["seal"]
+            if "breach" in agg:
+                self.g2_breach[1] = agg["breach"]
+        if combat_def is not None:
+            self.combat_act[0, :, :self.n0] = combat_def.reshape(self.b, self.n0)
+            self.has_combat_head[0] = True
+        else:
+            self.combat_act[0, :, :self.n0] = 0
+            self.has_combat_head[0] = False
+        if combat_atk is not None:
+            self.combat_act[1, :, :self.n1] = combat_atk.reshape(self.b, self.n1)
+            self.has_combat_head[1] = True
+        else:
+            self.combat_act[1, :, :self.n1] = 0
+            self.has_combat_head[1] = False
 
         # Normalize def_action to [B, n0] (supports both full-roster [n0*B] and legacy leader-only [B])
         if len(def_action) == self.b:
@@ -850,10 +972,39 @@ class Arena5v5:
                     if hg.any():
                         claim[ep_hg * k + v, self.goal[side, hg, u]] = end
 
-        # Resolve variable-size combined-arms combat, Crossfire, Bottleneck, Smoke/Thermal, Door Seal, Overwatch
+        # Resolve variable-size combined-arms combat, Crossfire, Bottleneck, Smoke/Thermal, Door Seal, Overwatch, CombatHead
         self.heat = np.maximum(0.0, self.heat - DT / 8.0)
         self.smoke = np.maximum(0.0, self.smoke - DT)
         self.dyn_lock_t = np.maximum(0.0, self.dyn_lock_t - DT)
+        self.throw_stun = np.maximum(0.0, self.throw_stun - DT)
+        # Resolve pending throws after 1.0s cook (thrower must survive the 1s animation lock!)
+        for side_i, k_i in ((0, self.n0), (1, self.n1)):
+            opp_i = 1 - side_i
+            ko_i = self.n1 if side_i == 0 else self.n0
+            for u_i in range(k_i):
+                pf = self.pend_frag_t[side_i, :, u_i] > 0
+                if pf.any():
+                    self.pend_frag_t[side_i, pf, u_i] = np.maximum(0.0, self.pend_frag_t[side_i, pf, u_i] - DT)
+                    det = pf & (self.pend_frag_t[side_i, :, u_i] <= 1e-6) & self.alive[side_i, :, u_i] & active
+                    for b_j in np.flatnonzero(det):
+                        trm = int(self.pend_frag_rm[side_i, b_j, u_i])
+                        if trm >= 0:
+                            tgts = [v for v in range(ko_i) if self.alive[opp_i, b_j, v] and int(self.at[opp_i, b_j, v]) == trm]
+                            if tgts:
+                                splash = 0.22 * (1.0 + 0.18 * min(3, len(tgts) - 1))
+                                for v in tgts:
+                                    self.hp[opp_i, b_j, v] -= splash * float(r.uniform(0.80, 1.20))
+                                self.heat[b_j, trm] = 1.0
+                        self.pend_frag_rm[side_i, b_j, u_i] = -1
+                ps = self.pend_smoke_t[side_i, :, u_i] > 0
+                if ps.any():
+                    self.pend_smoke_t[side_i, ps, u_i] = np.maximum(0.0, self.pend_smoke_t[side_i, ps, u_i] - DT)
+                    det_s = ps & (self.pend_smoke_t[side_i, :, u_i] <= 1e-6) & self.alive[side_i, :, u_i] & active
+                    for b_j in np.flatnonzero(det_s):
+                        trm = int(self.pend_smoke_rm[side_i, b_j, u_i])
+                        if trm >= 0:
+                            self.smoke[b_j, trm] = max(self.smoke[b_j, trm], 10.0)
+                        self.pend_smoke_rm[side_i, b_j, u_i] = -1
         base_dmg = 0.14 * DT
         ow_cross0 = np.zeros(self.b)
         ow_cross1 = np.zeros(self.b)
@@ -887,6 +1038,45 @@ class Arena5v5:
             engaged0 = [False] * self.n0
             engaged1 = [False] * self.n1
 
+            # Trigger CombatHead cross-room throws & suppression before room fire exchange
+            for side_i, rooms_s, rooms_o, k_i, eng_s in (
+                (0, rooms0, rooms1, self.n0, engaged0),
+                (1, rooms1, rooms0, self.n1, engaged1),
+            ):
+                if not self.has_combat_head[side_i] or not rooms_o:
+                    continue
+                opp_i = 1 - side_i
+                for rm_s, us in rooms_s.items():
+                    best_orm, best_h = -1, 99
+                    for orm in rooms_o:
+                        h = int(m.hops[rm_s, orm])
+                        if h < best_h:
+                            best_h, best_orm = h, orm
+                    if best_h > 1:
+                        continue
+                    for u in us:
+                        act_u = int(self.combat_act[side_i, b_i, u])
+                        if act_u == 3 and self.frags[side_i, b_i, u] > 0 and self.throw_stun[side_i, b_i, u] <= 0 and (end - self.frag_cd[side_i, b_i, best_orm]) >= 4.0:
+                            self.frags[side_i, b_i, u] -= 1
+                            self.throw_stun[side_i, b_i, u] = 1.0
+                            self.pend_frag_t[side_i, b_i, u] = 1.0
+                            self.pend_frag_rm[side_i, b_i, u] = best_orm
+                            self.frag_cd[side_i, b_i, best_orm] = end
+                            eng_s[u] = True
+                        elif act_u == 4 and self.smokes[side_i, b_i, u] > 0 and self.throw_stun[side_i, b_i, u] <= 0 and (end - self.smoke_cd[side_i, b_i, best_orm]) >= 12.0:
+                            self.smokes[side_i, b_i, u] -= 1
+                            self.throw_stun[side_i, b_i, u] = 1.0
+                            self.pend_smoke_t[side_i, b_i, u] = 1.0
+                            self.pend_smoke_rm[side_i, b_i, u] = best_orm
+                            self.smoke_cd[side_i, b_i, best_orm] = end
+                            eng_s[u] = True
+                        elif act_u == 5 and best_h == 1 and self.ammo[side_i, b_i, u] > 0.25 and (end - self.last_seen_t[side_i, b_i, u] < 3.0):
+                            self.ammo[side_i, b_i, u] = max(0.05, self.ammo[side_i, b_i, u] - 0.025)
+                            v_tgt = rooms_o[best_orm][0]
+                            self.hp[opp_i, b_i, v_tgt] -= 0.045 * float(r.uniform(0.7, 1.3))
+                            self.stall[opp_i, b_i, v_tgt] = max(self.stall[opp_i, b_i, v_tgt], 0.35)
+                            eng_s[u] = True
+
             for rm in set(rooms0) & set(rooms1):
                 u0s, u1s = rooms0[rm], rooms1[rm]
                 self.heat[b_i, rm] = 1.0
@@ -899,13 +1089,34 @@ class Arena5v5:
                 cf1 = 1.22 if len(entries1) >= 2 else (0.82 if len(u1s) >= 4 and len(m.links[rm]) <= 2 else 1.0)
                 if len(entries0) >= 2:
                     crossfire0[b_i] = 1.0
-                # Smoke + Thermal optics asymmetry
+                # Smoke + Thermal optics asymmetry + CombatHead 1.0s throw-cook stun / push / cover modifiers
                 smoked = self.smoke[b_i, rm] > 0.1
                 def _u_mult(side_i, u_i):
+                    if self.throw_stun[side_i, b_i, u_i] > 0.0:
+                        return 0.0  # 1.0s throw-cook hard-CC: cannot fire gun!
                     m_u = 0.65 if self.ammo[side_i, b_i, u_i] < 0.25 else 1.0
                     if smoked:
-                        m_u *= 1.15 if self.has_thermal[side_i, b_i, u_i] else 0.72
+                        m_u *= 1.15 if self.has_thermal[side_i, b_i, u_i] else 0.70
+                    if self.has_combat_head[side_i]:
+                        ca = int(self.combat_act[side_i, b_i, u_i])
+                        if ca == 0 and int(self.roles[side_i][u_i]) == 1:
+                            m_u *= 1.08  # Sniper steady aim bonus on Shoot_Hold
+                        elif ca == 1:
+                            m_u *= 1.14  # Shoot_Push aggressive DPS
+                        elif ca == 2:
+                            m_u *= 0.65  # Shoot_RetreatCover reduced output
                     return m_u
+                def _u_vuln(side_i, u_i):
+                    v_u = 1.0
+                    if self.throw_stun[side_i, b_i, u_i] > 0.0:
+                        v_u *= 1.38  # Exposed during 1.0s throw-cook hard-CC!
+                    elif self.has_combat_head[side_i]:
+                        ca = int(self.combat_act[side_i, b_i, u_i])
+                        if ca == 1:
+                            v_u *= 1.12  # Shoot_Push takes more fire
+                        elif ca == 2:
+                            v_u *= (0.68 if smoked else 0.72)  # Shoot_RetreatCover mitigation
+                    return v_u
                 pwr0 = sum(self.dps[0, b_i, u] * _u_mult(0, u) for u in u0s) * sup_bonus0 * cf0 * room_mult
                 pwr1 = sum(self.dps[1, b_i, u] * _u_mult(1, u) for u in u1s) * sup_bonus1 * cf1 * room_mult
                 if len(u0s) >= 2:
@@ -962,16 +1173,28 @@ class Arena5v5:
                     pwr1 *= 0.92
                     if self.g2_seal[1, b_i] > 0.5 and self.dyn_lock_t[b_i] <= 0.1 and m.links[rm]:
                         self.dyn_lock_a[b_i], self.dyn_lock_b[b_i], self.dyn_lock_t[b_i] = rm, int(m.links[rm][0]), 2.5
-                # Grenadiers occasionally pop smoke into contested wide rooms
-                if (g0_here or g1_here) and m.wide[rm] and self.smoke[b_i, rm] < 0.5 and r.random() < 0.08:
-                    self.smoke[b_i, rm] = 10.0
-                self.hp[1, b_i, t1] -= base_dmg * pwr0 * in_mit1 * float(r.uniform(0.75, 1.25))
-                self.hp[0, b_i, t0] -= base_dmg * pwr1 * in_mit0 * float(r.uniform(0.75, 1.25))
+                # Grenadiers occasionally pop smoke only when CombatHead is not controlling throws
+                if not (self.has_combat_head[0] or self.has_combat_head[1]):
+                    if (g0_here or g1_here) and m.wide[rm] and self.smoke[b_i, rm] < 0.5 and r.random() < 0.08:
+                        self.smoke[b_i, rm] = 10.0
+                # Stunned/cooking units get focused first (punishes reckless throws under fire!)
+                t1 = min(u1s, key=lambda j: (0 if self.throw_stun[1, b_i, j] > 0 else 1, self.hp[1, b_i, j]))
+                t0 = min(u0s, key=lambda j: (0 if self.throw_stun[0, b_i, j] > 0 else 1, self.hp[0, b_i, j]))
+                d_to_1 = base_dmg * pwr0 * in_mit1 * _u_vuln(1, t1) * float(r.uniform(0.75, 1.25))
+                d_to_0 = base_dmg * pwr1 * in_mit0 * _u_vuln(0, t0) * float(r.uniform(0.75, 1.25))
+                self.hp[1, b_i, t1] -= d_to_1
+                self.hp[0, b_i, t0] -= d_to_0
+                if d_to_1 > 0.002:
+                    self.last_dmg_t[1, b_i, t1] = end
+                if d_to_0 > 0.002:
+                    self.last_dmg_t[0, b_i, t0] = end
                 for u in u0s:
                     engaged0[u] = True
+                    self.last_seen_t[0, b_i, u] = end
                     self.ammo[0, b_i, u] = max(0.05, self.ammo[0, b_i, u] - self.ammo_burn[0, u])
                 for u in u1s:
                     engaged1[u] = True
+                    self.last_seen_t[1, b_i, u] = end
                     self.ammo[1, b_i, u] = max(0.05, self.ammo[1, b_i, u] - self.ammo_burn[1, u])
 
             if self.atk_archetype == "grenade_siege" and gren1:

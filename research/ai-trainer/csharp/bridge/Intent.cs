@@ -254,7 +254,7 @@ internal sealed partial class IntentMemory
 internal sealed class GraphModel
 {
     internal const int Width = 64;
-    private const string Extra = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy waterSafe";
+    private const string Extra = "vitality vitalityKnown oxygen oxygenKnown legalCount anyFreshClaim ammoRatio isSniper isHeavy isGrenadier isMedic isAssault waterSafe";
     private const string Nodes = "ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree here goal clue width height distance water fire breach combatHeat";
     private const string Scene = "ongoing timeLeft elapsed gap progressKnown progress pathKnown blocked final interval clueKnown clueAge duration confirmed covered issued";
 
@@ -293,8 +293,8 @@ internal sealed class GraphModel
         using var doc = JsonDocument.Parse(bytes);
         var root = doc.RootElement;
         Wire.Fields(root,"schema","nodes","scene","origin","extra","layers");
-        Wire.Require(root.GetProperty("schema").GetString()=="patrol-graph/3" &&
-            root.GetProperty("origin").GetString()=="synthetic-navigation/3" &&
+        Wire.Require(root.GetProperty("schema").GetString()=="patrol-graph/4" &&
+            root.GetProperty("origin").GetString()=="synthetic-navigation/4" &&
             root.GetProperty("nodes").EnumerateArray().Select(x=>x.GetString()).SequenceEqual(Nodes.Split(' ')) &&
             root.GetProperty("scene").EnumerateArray().Select(x=>x.GetString()).SequenceEqual(Scene.Split(' ')) &&
             root.GetProperty("extra").EnumerateArray().Select(x=>x.GetString()).SequenceEqual(Extra.Split(' ')),
@@ -302,7 +302,7 @@ internal sealed class GraphModel
         var p = root.GetProperty("layers");
         Wire.Fields(p,"encoder1","encoder2","graphContext","neighbor1","neighbor2","update","reset",
                     "proposal","fusion","actor","score","critic","value");
-        encoder1 = new(p,"encoder1",80,128);
+        encoder1 = new(p,"encoder1",83,128);
         encoder2 = new(p,"encoder2",128,64);
         graphContext = new(p,"graphContext",64,16);
         neighbor1 = new(p,"neighbor1",68,32);
@@ -349,7 +349,7 @@ internal sealed class GraphModel
             links.All(row=>row.All(id=>(uint)id<n) && row.Length==row.Distinct().Count()) &&
             x.All(row=>row.Length==18 && row.All(v=>v is >=0 and <=1)) &&
             x.All(row=>row[8] is 0 or 1 && row[9] is 0 or 1) &&
-            extra.Length==10 && extra.All(v=>v is >=0 and <=1) &&
+            extra.Length==13 && extra.All(v=>v is >=0 and <=1) &&
             scene.Length==16 && scene.All(v=>Math.Abs(v)<=1) &&
             previous.Length==Width && previous.All(v=>Math.Abs(v)<=1),"graph input");
         int[] region = Enumerable.Range(0,n).Where(i=>x[i][6]>0 || x[i][8]>0).ToArray();

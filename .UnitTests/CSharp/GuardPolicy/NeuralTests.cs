@@ -134,6 +134,27 @@ internal static class NeuralTests
         Console.WriteLine($"Sector G1 + CommandHead v2 ({links.Length} nodes, {repeats} passes): {(double)secAlloc / repeats:F3} B/pass ({secAlloc} B total), err={sectorErr:R}, sum={cmdCheck}.");
         if (secAlloc != 0) throw new Exception($"Sector inference allocated {secAlloc} B.");
 
+        // CombatHead (6-action active combat micro-tactics) zero-allocation & action-mask verification.
+        var combatBytes = Resource("DDA.GuardCombatWeights");
+        var combatModel = GuardNeuralModel.CombatInstance ?? throw new Exception("Embedded combat head failed to load.");
+        if (GuardNeuralModel.TryLoadCombat(new MemoryStream(combatBytes, 0, 20)) != null)
+            throw new Exception("Invalid combat head weights must fail cleanly.");
+        var cFeats = new double[18];
+        for (int j = 0; j < cFeats.Length; j++) cFeats[j] = (j % 4) * 0.25;
+        var cLegal = new bool[] { true, true, true, false, false, false };
+        int combatSum = 0;
+        for (int i = 0; i < 64; i++) combatSum += combatModel.Choose(s.Hidden, cFeats, cLegal, 0.0, (uint)i);
+        long cBefore = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < repeats; i++)
+        {
+            int act = combatModel.Choose(s.Hidden, cFeats, cLegal, 0.35, (uint)i);
+            if (act < 0 || act > 2) throw new Exception($"CombatHead violated safety action mask: {act}");
+            combatSum += act;
+        }
+        long cAlloc = GC.GetAllocatedBytesForCurrentThread() - cBefore;
+        Console.WriteLine($"CombatHead v1 ({repeats} passes): {(double)cAlloc / repeats:F3} B/pass ({cAlloc} B total), sum={combatSum}.");
+        if (cAlloc != 0) throw new Exception($"CombatHead inference allocated {cAlloc} B.");
+
         // Hot-reload file loader verification (used by dedicated self-play arena).
         string tmpG1 = Path.Combine(Path.GetTempPath(), $"dda_test_g1_{Guid.NewGuid():N}.json");
         string tmpCmd = Path.Combine(Path.GetTempPath(), $"dda_test_cmd_{Guid.NewGuid():N}.json");

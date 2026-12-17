@@ -1,13 +1,13 @@
 {
   "schema": "guard-tactics/1",
-  "grenadeMinSafeDist": 273.5182,
-  "grenadeMaxThrowDist": 774.0702,
-  "lowHealthRatio": 0.4841,
-  "heavyBleedThreshold": 16.0273,
-  "reloadCoverDuration": 3.265,
-  "doubleStackMaxDist": 271.6806,
-  "suppressWindow": 1.7425,
+  "grenadeMinSafeDist": 287.5841,
+  "grenadeMaxThrowDist": 753.4455,
+  "lowHealthRatio": 0.4836,
+  "heavyBleedThreshold": 15.492,
+  "reloadCoverDuration": 3.5337,
+  "doubleStackMaxDist": 276.1406,
+  "suppressWindow": 1.7782,
   "bloodRushHpRatio": 0.55,
-  "bloodRushSelfMinHp": 0.4603,
-  "healHpThreshold": 0.6953
+  "bloodRushSelfMinHp": 0.456,
+  "healHpThreshold": 0.75
 }

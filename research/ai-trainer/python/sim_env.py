@@ -330,7 +330,7 @@ class Batch:
         s[:,12] = np.minimum(1,self.duration)
         s[:,13],s[:,14] = self.confirmed, self.covered
         fresh = (x[:,:,4]<1) & (legal | (x[:,:,8]==1))
-        extra = np.ones((len(rows),10))
+        extra = np.ones((len(rows),13))
         extra[:,0] = np.clip(self.vitality/self.maximum,0,1)
         extra[:,2] = np.clip(self.oxygen/100,0,1)
         extra[:,4] = legal.sum(1)/64
@@ -338,7 +338,10 @@ class Batch:
         extra[:,6] = np.clip(self.ammo,0,1)
         extra[:,7] = self.is_sniper
         extra[:,8] = self.is_heavy
-        extra[:,9] = self.water_safe
+        extra[:,9] = 0.0
+        extra[:,10] = 0.0
+        extra[:,11] = ((self.is_sniper < 0.5) & (self.is_heavy < 0.5)).astype(float)
+        extra[:,12] = self.water_safe
         # During final in-room lease, all new targets are masked (only keep is legal, matching GuardNeuralBrain).
         mask = legal & (x[:,:,9]==0) & ~final[:,None]
         if self.mode=="hunt":
@@ -364,7 +367,9 @@ class Batch:
                     mask=mask[i,legal].tolist(), vitality=float(self.vitality[i]),
                     maximum=self.maximum, oxygen=self.oxygen,
                     ammoRatio=float(self.ammo[i]), isSniper=float(self.is_sniper[i]),
-                    isHeavy=float(self.is_heavy[i]), waterSafe=float(self.water_safe[i]))
+                    isHeavy=float(self.is_heavy[i]), isGrenadier=0.0, isMedic=0.0,
+                    isAssault=float(1.0 if self.is_sniper[i] < 0.5 and self.is_heavy[i] < 0.5 else 0.0),
+                    waterSafe=float(self.water_safe[i]))
 
     def _opponent(self, start):
         m,r,p = self.map, self.rng, self.prey

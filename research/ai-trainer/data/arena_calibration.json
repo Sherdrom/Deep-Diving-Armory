@@ -1,41 +1,41 @@
 {
   "episodes": 12,
-  "decisiveRate": 0.3333,
-  "team0WinRate": 0.1667,
-  "team1WinRate": 0.1667,
-  "meanSeconds": 128.06,
+  "decisiveRate": 0.4167,
+  "team0WinRate": 0.4167,
+  "team1WinRate": 0.0,
+  "meanSeconds": 109.42,
   "roles": {
     "Assault": {
       "units": 48,
-      "survivalRate": 0.4583,
-      "hopsPerSec": 0.1472,
-      "engageFrac": 0.5435,
+      "survivalRate": 0.4167,
+      "hopsPerSec": 0.1746,
+      "engageFrac": 0.5942,
       "hpDrainPerEngSec": 0.04,
       "ammoBurnPerEngSec": 0.01
     },
     "Sniper": {
       "units": 24,
-      "survivalRate": 0.5,
-      "hopsPerSec": 0.0905,
-      "engageFrac": 0.1925,
+      "survivalRate": 0.4583,
+      "hopsPerSec": 0.0771,
+      "engageFrac": 0.315,
       "hpDrainPerEngSec": 0.04,
-      "ammoBurnPerEngSec": 0.01
+      "ammoBurnPerEngSec": 0.0115
     },
     "Heavy": {
       "units": 24,
-      "survivalRate": 0.5,
-      "hopsPerSec": 0.1197,
-      "engageFrac": 0.4617,
+      "survivalRate": 0.625,
+      "hopsPerSec": 0.125,
+      "engageFrac": 0.5954,
       "hpDrainPerEngSec": 0.04,
       "ammoBurnPerEngSec": 0.01
     },
     "Grenadier": {
       "units": 24,
-      "survivalRate": 0.4167,
-      "hopsPerSec": 0.1553,
-      "engageFrac": 0.4484,
+      "survivalRate": 0.2917,
+      "hopsPerSec": 0.201,
+      "engageFrac": 0.4531,
       "hpDrainPerEngSec": 0.04,
-      "ammoBurnPerEngSec": 0.0246
+      "ammoBurnPerEngSec": 0.0293
     },
     "Medic": {
       "units": 0,
@@ -47,15 +47,15 @@
     }
   },
   "topology": {
-    "horizMoves": 637,
-    "vertMoves": 705,
-    "verticalSpeedRatio": 0.9491,
-    "wideHpDrainPerEngSec": 0.0189,
-    "narrowHpDrainPerEngSec": 0.0134,
-    "narrowDmgMult": 0.8308,
-    "chokeHpDrainPerEngSec": 0.0155,
-    "hubHpDrainPerEngSec": 0.0197,
-    "hubDmgMult": 1.2696
+    "horizMoves": 693,
+    "vertMoves": 634,
+    "verticalSpeedRatio": 1.0146,
+    "wideHpDrainPerEngSec": 0.0192,
+    "narrowHpDrainPerEngSec": 0.0122,
+    "narrowDmgMult": 0.8019,
+    "chokeHpDrainPerEngSec": 0.0159,
+    "hubHpDrainPerEngSec": 0.0195,
+    "hubDmgMult": 1.2111
   },
-  "totalCalibratedEpisodes": 360
+  "totalCalibratedEpisodes": 408
 }
