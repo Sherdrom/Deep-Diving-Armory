@@ -169,12 +169,9 @@ internal sealed class HunterPatrol
     private Submarine? sub;
     private int room = -1, destination = -1, received, broadcasts, lastRoom = -1, lastDest = -1;
     private double deadline, nextBroadcast;
-    private bool initialSurvey = true, lastAlert;
+    private bool initialSurvey = true;
     private double surveyUntil;
     private int surveys;
-    private double DeadlineSpan(bool alert) => alert || GuardSystem.SparringMode
-        ? 6.0
-        : 9.5 + (actor.ID * 37 % 17) * 0.35;
     internal bool CanPlan => room >= 0 && (!sector || Brain != null);
     internal GuardNeuralBrain? Brain { get; private set; }
     internal Hull? CurrentGoalHull => destination >= 0 && map != null ? map.Rooms[destination] : null;
@@ -241,7 +238,7 @@ internal sealed class HunterPatrol
             }
         }
         if (Brain != null && !Brain.Observe(here, destination, now, here != room)) destination = -1;
-        if (here != room && destination >= 0) deadline = now + DeadlineSpan(lastAlert);
+        if (here != room && destination >= 0) deadline = now + 6;
         room = here;
         memory!.Arrive(room,now);
     }
@@ -264,18 +261,17 @@ internal sealed class HunterPatrol
     internal Hull? Choose(double now, int clue, GuardObservation observation, StationDuty? station = null)
     {
         if (room < 0) return null;
-        lastAlert = clue >= 0 || (observation.Cue != CueKind.None && observation.CueAge < 8);
         if (Brain != null)
         {
             destination = Brain.Choose(room, destination, memory!, now, deadline, clue, observation, station);
-            if (Brain.Started) deadline = now + DeadlineSpan(lastAlert);
+            if (Brain.Started) deadline = now + 6;
             return destination < 0 ? null : map!.Rooms[destination];
         }
         if (destination >= 0 && (destination != room || survey && !AtWaypoint()) && now < deadline)
             return map!.Rooms[destination];
         if (destination >= 0 && now >= deadline) memory!.Visit(destination,now);
         destination = memory!.Choose(room,map!.Links,map.Distance,now,actor.ID,weights);
-        deadline = now + DeadlineSpan(lastAlert);
+        deadline = now + 6;
         return destination < 0 ? null : map.Rooms[destination];
     }
 

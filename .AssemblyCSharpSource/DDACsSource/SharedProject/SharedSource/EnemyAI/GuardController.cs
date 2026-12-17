@@ -52,10 +52,11 @@ internal sealed class GuardController
     internal bool IsHeavy => Policy.Tier >= 6 && role is GuardTacticalRole.Heavy or GuardTacticalRole.Grenadier;
     internal string RoleName => role.ToString();
     private bool IsAlert => GuardSystem.SparringMode || Visible != null || bloodRushActive ||
-        (Cue != CueKind.None && now - clueTime < 12.0) || now - lostAt < 12.0 || now - lastDamagedAt < 12.0 ||
-        (Station != null && GameMain.GameSession != null && GameMain.GameSession.RoundDuration - Station.LastAlertAt < 12.0);
+        fleeingGrenade || evadingSensory || Duty?.IsHunter == true || Station?.Busy == true ||
+        (Cue != CueKind.None && now - clueTime < 15.0) || now - lostAt < 15.0 || now - lastDamagedAt < 15.0 ||
+        (Station != null && GameMain.GameSession != null && GameMain.GameSession.RoundDuration - Station.LastAlertAt < 15.0);
     internal bool WantsSprint => IsTakingCover || fleeingGrenade || evadingSensory || bloodRushActive ||
-        (Action == GuardAction.Patrol && (Station?.RunInTransit == true || (IsAlert && Duty?.Route?.RunInTransit == true)));
+        (Action == GuardAction.Patrol && (Duty?.Route?.RunInTransit == true || Station?.RunInTransit == true));
     internal Hull? CurrentGoalHull => Station?.Destination ?? Duty?.Route?.CurrentGoalHull;
     internal int CurrentDirective => Duty?.Route?.Directive ?? -1;
     internal Item? SpecialUse { get; private set; }
@@ -213,6 +214,7 @@ internal sealed class GuardController
         // held, powered scope may contribute the observation from our previous survey input.
         var previousAim = surveyWeapon ?? Breach?.AimedWeapon;
         surveyWeapon = null;
+        if (Visible == null && Cue != CueKind.None && now - clueTime >= 15.0) Cue = CueKind.None;
         if (Duty == null && Station?.Busy != true && Cue == CueKind.None && Visible == null) { post = GuardPlace.At(guard.Submarine, guard.WorldPosition); }
         // Check the tracked contact every tick, including ticks between wider scans.
         if (Visible != null && (!GuardSystem.IsHostile(guard, Visible) || ai.IsFriendly(Visible) || !GuardSenses.CanSee(guard, Visible)))
@@ -327,6 +329,7 @@ internal sealed class GuardController
                 if (!GuardSenses.CanSee(guard, c))
                 {
                     if (distance < nearestHeat && c.Enabled && !c.Params.HideInThermalGoggles &&
+                        GuardSystem.IsHostile(guard, c) && !ai.IsFriendly(c) &&
                         (distance < helmetRange * helmetRange || scope.Covers(guard,c.WorldPosition - guard.WorldPosition)))
                     {
                         heat = c;
@@ -402,10 +405,17 @@ internal sealed class GuardController
         bool Emergency() => environmentalEmergency || manager.CurrentObjective is AIObjectiveFindSafety safety &&
             safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
         bool preUrgent = Trial == null && Duty != null && Emergency();
+        bool peacefulIdle = Trial == null && !IsAlert;
         if (Trial != null)
         {
             next = Trial.Decide(observation, next, Policy.RecentLosses, Vector2.Distance(guard.WorldPosition, clue.World),
                 Vector2.Distance(guard.WorldPosition, post.World), Vector2.Distance(clue.World, post.World), lastMotion);
+        }
+        else if (peacefulIdle)
+        {
+            // Pure peaceful outpost state: yield to vanilla AIObjectiveIdle so NPCs walk/idle naturally;
+            // any hostile sight, sound, thermal, radio report, damage or commander order wakes neural AI on frame 0.
+            next = GuardAction.Guard;
         }
         else if (Duty != null)
         {
@@ -425,7 +435,7 @@ internal sealed class GuardController
         if (urgent && Trial == null && Duty?.Route?.Brain is { Started: true })
             GuardSystem.Counters(guard).SameFrameSafetyYield++;
         bool neuralSector = Duty?.Route?.Brain is { IsSector: true };
-        if (Trial == null && Station?.Step(observation,next,clue,urgent,neuralSector,
+        if (Trial == null && !peacefulIdle && Station?.Step(observation,next,clue,urgent,neuralSector,
             neuralSector ? Duty!.Route!.Directive : -1, neuralSector ? Duty!.Route!.CurrentGoalHull : null) is { } order) next = order;
         if (Trial == null)
             Duty?.Route?.Broadcast(!urgent && next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&

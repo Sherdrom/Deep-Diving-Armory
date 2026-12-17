@@ -833,8 +833,7 @@ internal static class GuardSystem
         }
     }
 
-    // Let the normal idle objective request the game's run gait during patrol transit.
-    // HumanAIController still applies ForceWalk, CanRun, equipment and movement constraints.
+    // Let the normal idle objective request the game's run gait during alert patrol transit.
     [HarmonyPatch(typeof(AIObjective), nameof(AIObjective.ForceRun), MethodType.Getter)]
     private static class PatrolGait
     {
