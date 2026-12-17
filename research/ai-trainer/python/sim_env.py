@@ -24,8 +24,10 @@ class Layout:
         self.ids, self.links = row["ids"], row["links"]
         self.n = n = len(self.ids)
         self.xy = np.array([r.get("target", r["center"]) for r in row["rooms"]])
+        self.centers = np.array([r["center"] for r in row["rooms"]], float)
         self.size = np.minimum(1, [[r["width"]/2000,r["height"]/500] for r in row["rooms"]])
         self.widths = np.array([r["width"] for r in row["rooms"]], float)
+        self.heights = np.array([r["height"] for r in row["rooms"]], float)
         self.wide = self.widths >= 550.0
         self.passages = np.array([(e["a"],e["b"]) for e in row["edges"]])
         self.adj = np.zeros((n,n))
