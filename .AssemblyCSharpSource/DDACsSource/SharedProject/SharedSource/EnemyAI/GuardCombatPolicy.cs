@@ -111,11 +111,29 @@ internal static class GuardCombatPolicy
 
     internal static double DecisionTemperature(int tier) => tier >= 8 ? 0.0 : tier >= 6 ? 0.35 : 0.90;
     internal static double DecisionCadence(int tier) => tier >= 8 ? 0.20 : tier >= 6 ? 0.55 : 1.20;
+    internal static int AdaptiveSectorRadius(int roomCount, int baseRadius = 3) =>
+        roomCount > 0 && roomCount < 14 ? Math.Min(baseRadius, 2) : baseRadius;
+    internal static bool HotspotCapped(int closerOrEngaging, int squadAlive, int cap = 5) =>
+        squadAlive > cap && closerOrEngaging >= cap;
+    internal static bool AggressiveDoorBreach(int tier, GuardTacticalRole role, bool pursuing, bool targetRoom,
+        bool hazardBeyond, float ammoRatio, float stuck)
+    {
+        if (hazardBeyond || ammoRatio <= 0.25f) return false;
+        if (stuck > 1f) return true;
+        return pursuing && targetRoom && ammoRatio > 0.35f &&
+            (tier >= 8 || role is GuardTacticalRole.Heavy or GuardTacticalRole.Grenadier);
+    }
 
     internal static bool Suppress(int tier, bool visible, CueKind cue, double lossAge, double burstAge,
-        int rounds, int capacity, bool clear, GuardTacticsConfig? cfg = null) => tier >= 6 && !visible && cue == CueKind.LastSeen &&
-        lossAge is >= 0 && lossAge < (cfg ?? GuardTacticsConfig.Default).SuppressWindow &&
-        burstAge < 0.6 && capacity > 0 && rounds > capacity * 0.3f && clear;
+        int rounds, int capacity, bool clear, GuardTacticsConfig? cfg = null, bool throughSmoke = false)
+    {
+        double baseWin = (cfg ?? GuardTacticsConfig.Default).SuppressWindow;
+        double maxLoss = throughSmoke ? Math.Max(baseWin, 2.5) : baseWin;
+        double maxBurst = throughSmoke ? 1.8 : 0.6;
+        return tier >= 6 && !visible && cue == CueKind.LastSeen &&
+            lossAge is >= 0 && lossAge < maxLoss &&
+            burstAge < maxBurst && capacity > 0 && rounds > capacity * 0.3f && clear;
+    }
 
     // Keep 2-man fire concentration against normal firearms; spread on 3+ clumping or 2+ facing shotgun/AoE threats.
     internal static float SpacingOffset(int tier, float x, float other, int dir, bool later, bool stacked,

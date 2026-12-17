@@ -65,14 +65,37 @@ internal static class GuardSenses
         bool smoke = guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f ||
                      target.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f;
         Item? head = guard.Inventory.GetItemInLimbSlot(InvSlotType.Head);
-        float range = smoke ? 140f : HasActiveNightVision(head) ? 2100f : VisibleRange(target);
-        if (!smoke && d2 > range * range) range = Math.Max(range,GuardOptics.FlashlightRangeAt(target));
+        bool crossesSmoke = d2 > 140 * 140 && CrossesSmoke(guard.WorldPosition, delta, d2);
+        bool thermalPierces = (smoke || crossesSmoke) && !target.Params.HideInThermalGoggles &&
+            ThermalSeeThroughSmoke(guard, head, delta, d2);
+        float range = thermalPierces ? 2100f : smoke ? 140f : HasActiveNightVision(head) ? 2100f : VisibleRange(target);
+        if (!smoke && !thermalPierces && d2 > range * range) range = Math.Max(range,GuardOptics.FlashlightRangeAt(target));
         if (d2 > range * range) { return false; }
         if (!InView(guard,head,delta,d2)) { return false; }
-        if (d2 > 140 * 140 && CrossesSmoke(guard.WorldPosition, delta, d2)) { return false; }
+        if (crossesSmoke && !thermalPierces) { return false; }
         // Use the current sight ray. Character.CanSeeTarget caches answers across a closing door.
         return ISpatialEntity.CheckVisibility(target.AnimController.MainLimb,
             guard.AnimController.GetLimb(LimbType.Head) ?? guard.AnimController.MainLimb, seeThroughWindows: true);
+    }
+
+    internal static bool LineInSmoke(Vector2 from, Vector2 to)
+    {
+        Vector2 delta = to - from;
+        float d2 = delta.LengthSquared();
+        return d2 > 1f && CrossesSmoke(from, delta, d2);
+    }
+
+    private static bool ThermalSeeThroughSmoke(Character guard, Item? head, Vector2 delta, float d2)
+    {
+        if (head != null && !head.Removed && head.Condition > 0)
+        {
+            var helmet = optics.GetValue(head.Prefab, p => new HelmetOptics(p));
+            if (helmet.ThermalRange > 0f && d2 <= helmet.ThermalRange * helmet.ThermalRange &&
+                head.GetComponent<CustomInterface>()?.customInterfaceElementList is { Count: 1 } controls && controls[0].State)
+                return true;
+        }
+        var scope = GuardOptics.HeldScope(guard, powered: true);
+        return scope.Range > 0f && d2 <= scope.Range * scope.Range && scope.Covers(guard, delta);
     }
 
     private static bool InView(Character guard, Item? head, Vector2 delta, float d2)
@@ -305,7 +328,9 @@ internal static class GuardSenses
         var hold = opticsHold.GetOrCreateValue(guard);
         float rangeHere = VisibleRange(guard);
         bool darkHere = rangeHere < 800f;
-        bool inSmoke = guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f;
+        bool inSmoke = guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f ||
+            TryGetNearestSmoke(guard, out _) ||
+            (focusHull != null && LineInSmoke(guard.WorldPosition, focusHull.WorldPosition));
         bool darkContext = darkHere || (investigate && ((focusHull != null && VisibleRangeHull(focusHull) < 800f) || HasDarkAdjacentHull(guard.CurrentHull)));
         float thermal = 0f;
         bool nvgOn = false;

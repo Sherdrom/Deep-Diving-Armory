@@ -593,9 +593,46 @@ internal static class GuardSystem
         squadPeakAlive[key] = peakCount;
         if (bloodRush.TryGetValue(key, out var r) && GameMain.GameSession.RoundDuration < r.Until)
         {
-            rushActive = true;
-            rushTarget = r.Target;
+            // Limit blood-rush to the nearest 3 eligible non-sniper guards so large outposts do not dogpile.
+            float selfD2 = Vector2.DistanceSquared(guard.WorldPosition, r.Target.World);
+            int closerRushers = 0;
+            foreach (var (peer, pg) in guards)
+            {
+                if (peer == guard || peer.Removed || peer.IsDead || peer.IsIncapacitated ||
+                    peer.Submarine != sub || !SameSquad(guard, peer) || pg.IsSniper) continue;
+                float d2 = Vector2.DistanceSquared(peer.WorldPosition, r.Target.World);
+                if (d2 < selfD2 || (d2 == selfD2 && peer.ID < guard.ID)) closerRushers++;
+            }
+            if (closerRushers < 3)
+            {
+                rushActive = true;
+                rushTarget = r.Target;
+            }
         }
+    }
+
+    internal static bool IsHotspotSaturated(Character guard, Hull? hotspot, int cap = 5)
+    {
+        if (SparringMode || hotspot == null || guard.CurrentHull == hotspot || guard.Submarine is not { } sub ||
+            hotspot.Submarine != sub) return false;
+        if (guards.TryGetValue(guard, out var self) && self.Visible != null) return false;
+        float selfD2 = Vector2.DistanceSquared(guard.WorldPosition, hotspot.WorldPosition);
+        int squadAlive = 0, closerOrEngaging = 0;
+        foreach (var (peer, pg) in guards)
+        {
+            if (peer.Removed || peer.IsDead || peer.IsIncapacitated || peer.Submarine != sub || !SameSquad(guard, peer)) continue;
+            squadAlive++;
+            if (peer == guard) continue;
+            bool inHotspot = peer.CurrentHull == hotspot || pg.CurrentGoalHull == hotspot ||
+                (pg.Visible != null && pg.Visible.CurrentHull == hotspot);
+            if (inHotspot) { closerOrEngaging++; continue; }
+            if (pg.Cue != CueKind.None && pg.Action is GuardAction.Aim or GuardAction.Engage or GuardAction.Investigate or GuardAction.Patrol)
+            {
+                float d2 = Vector2.DistanceSquared(peer.WorldPosition, hotspot.WorldPosition);
+                if (d2 < selfD2 || (d2 == selfD2 && peer.ID < guard.ID)) closerOrEngaging++;
+            }
+        }
+        return GuardCombatPolicy.HotspotCapped(closerOrEngaging, squadAlive, cap);
     }
 
     internal static bool GrenadeReady(Character actor, Hull room) =>

@@ -257,6 +257,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             {
                 if (!peer.IsIdleOrdinary || peer.Actor.CurrentHull is not { } room || room.Submarine != target.Submarine) continue;
                 if (directive != 3 && room == target) continue;
+                if (directive is 1 or 2 && GuardSystem.IsHotspotSaturated(peer.Actor, target)) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, target.WorldPosition);
                 if (directive == 1 && GuardSystem.IsSniper(peer.Actor)) d += 1e10f;
                 if (directive == 3 && GuardSystem.IsSniper(peer.Actor)) d -= 1e10f;

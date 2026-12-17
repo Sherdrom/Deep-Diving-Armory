@@ -97,7 +97,9 @@ internal sealed class GuardController
     private void UpdateRegisteredCombat(AIObjectiveManager manager, GuardAction next)
     {
         bool hazard = Visible != null && NeedsSafety();
-        if (Visible == null || next is not (GuardAction.Aim or GuardAction.Engage) || hazard || fleeingGrenade)
+        bool activeCombat = next is GuardAction.Aim or GuardAction.Engage ||
+            (next == GuardAction.Notice && HoldingInstantWeapon());
+        if (Visible == null || !activeCombat || hazard || fleeingGrenade)
         {
             ReleaseCombat();
             environmentalEmergency = hazard;
@@ -545,7 +547,8 @@ internal sealed class GuardController
             // Retain native idle/patrol and life-support behavior, never its combat target selection.
             return manager.CurrentObjective is AIObjectiveIdle or AIObjectiveFindSafety;
         }
-        if (Action is GuardAction.Aim or GuardAction.Engage && Visible != null)
+        if (Visible != null && (Action is GuardAction.Aim or GuardAction.Engage ||
+            (Action == GuardAction.Notice && HoldingInstantWeapon())))
         {
             if (registerCombat)
             {
@@ -571,11 +574,20 @@ internal sealed class GuardController
             GuardAction.Patrol => Station?.WaypointPosition ?? Duty!.Destination,
             _ => clue.World
         };
+        if (Action == GuardAction.Investigate && clue.Sub == guard.Submarine &&
+            Hull.FindHull(clue.World, guard.CurrentHull) is { } invRoom &&
+            GuardSystem.IsHotspotSaturated(guard, invRoom))
+        {
+            Breach?.Cancel();
+            HoldSight(clue.World);
+            return false;
+        }
         if (Action is GuardAction.Return or GuardAction.Investigate or GuardAction.Patrol)
         {
             if (Policy.Tier >= 8 && Action != GuardAction.Return && TryEntry(destination,deltaTime)) return false;
+            bool aggressivePursuit = (Cue == CueKind.LastSeen && now - lostAt < 4.0) || bloodRushActive;
             if (obstacles && Duty != null && Action is GuardAction.Patrol or GuardAction.Investigate &&
-                Breach!.Route(destination,now,deltaTime)) return false;
+                Breach!.Route(destination,now,deltaTime,aggressivePursuit,role)) return false;
             Breach?.Cancel();
             if (Duty != null || Station?.Destination != null) { ai.AutoFaceMovement = true; }
             Submarine? targetSub = Action switch
@@ -709,18 +721,32 @@ internal sealed class GuardController
 
     private bool TrySuppress(Hull here, float dt)
     {
-        if (Policy.Tier < 6 || Cue != CueKind.LastSeen || now - lostAt >= 1.2 || now - burstAt >= .6 ||
-            guard.Submarine == null || lastLoss.Sub != guard.Submarine ||
+        if (Policy.Tier < 6 || Cue != CueKind.LastSeen || guard.Submarine == null || lastLoss.Sub != guard.Submarine ||
             Hull.FindHull(lastLoss.World,here) is not { } room) return false;
+        bool throughSmoke = GuardSenses.LineInSmoke(guard.WorldPosition, lastLoss.World) ||
+            guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f;
+        var cfg = GuardSystem.Tactics(guard);
+        double maxLoss = throughSmoke ? Math.Max(cfg.SuppressWindow, 2.5) : cfg.SuppressWindow;
+        double maxBurst = throughSmoke ? 1.8 : 0.6;
+        if (now - lostAt >= maxLoss || now - burstAt >= maxBurst) return false;
         for (int i = 0; i < 2; i++)
         {
             if (GuardCombatTactics.Hand(guard,i) is not { } gun) continue;
             int rounds = GuardCombatTactics.Ammunition(gun,out int capacity);
             if (!GuardCombatPolicy.Suppress(Policy.Tier,Visible != null,Cue,now-lostAt,now-burstAt,rounds,capacity,
-                rounds > 0 && GuardCombatTactics.ClearLine(guard,lastLoss.World,room,false), GuardSystem.Tactics(guard))) continue;
+                rounds > 0 && GuardCombatTactics.ClearLine(guard,lastLoss.World,room,false), cfg, throughSmoke)) continue;
             burstAt = Math.Min(burstAt,now);
             Breach?.Cancel();
-            UseAt(gun,lastLoss.World,dt);
+            Vector2 aimPoint = lastLoss.World;
+            if (throughSmoke)
+            {
+                // Coarse blind-fire bursts toward the last seen point through smoke; never tracks subsequent movement.
+                int pulse = (int)((now - burstAt) / 0.32);
+                if (pulse % 2 != 0) { HoldSight(aimPoint); return true; }
+                float jitter = ((guard.ID * 31 + pulse * 17) % 7 - 3) * 12f;
+                aimPoint += new Vector2(jitter, jitter * 0.5f);
+            }
+            UseAt(gun,aimPoint,dt);
             return true;
         }
         return false;
@@ -1026,9 +1052,13 @@ internal sealed class GuardController
         Stagger();
         return false;
     }
+    private bool HoldingInstantWeapon() =>
+        GuardSystem.IsInstantWeapon(GuardCombatTactics.Hand(guard, 0)) ||
+        GuardSystem.IsInstantWeapon(GuardCombatTactics.Hand(guard, 1));
     internal bool CanFire => CanFireWeapon(null);
     internal bool CanFireWeapon(Item? weapon) => !environmentalEmergency && !fleeingGrenade &&
-        (Action == GuardAction.Engage || (Action == GuardAction.Aim && GuardSystem.IsInstantWeapon(weapon))) &&
+        (Action == GuardAction.Engage ||
+            (Action is GuardAction.Notice or GuardAction.Aim && GuardSystem.IsInstantWeapon(weapon))) &&
         Visible != null && GuardSystem.IsHostile(guard, Visible) && !ai.IsFriendly(Visible) && GuardSenses.CanSee(guard, Visible) &&
         (!GuardCombatTactics.IsLethalGrenade(weapon) ||
             GuardCombatPolicy.AllowLethalGrenadeFire(Vector2.Distance(guard.WorldPosition, Visible.WorldPosition)) &&

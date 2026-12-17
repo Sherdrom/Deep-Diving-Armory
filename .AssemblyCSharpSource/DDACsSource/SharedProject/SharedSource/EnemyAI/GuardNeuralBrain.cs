@@ -34,7 +34,8 @@ internal sealed class GuardNeuralBrain
         this.map = map;
         this.model = model;
         this.sectorHome = sectorHome;
-        this.sectorRadius = sectorRadius;
+        this.sectorRadius = GuardSystem.SparringMode ? sectorRadius
+            : GuardCombatPolicy.AdaptiveSectorRadius(map.Rooms.Length, sectorRadius);
         state.Reserve(map.Rooms.Length);
         legal = new bool[map.Rooms.Length];
         sectorLegal = new bool[map.Rooms.Length];
@@ -120,6 +121,7 @@ internal sealed class GuardNeuralBrain
         bool keep = task >= 0 && task == destination && now < deadline;
         bool confirmedClue = clue >= 0 && (observation.Cue is CueKind.Report or CueKind.LastSeen ||
             observation.CueDuration - observation.CueAge >= 0.15);
+        bool hotspotSaturated = clue >= 0 && GuardSystem.IsHotspotSaturated(actor, map.Rooms[clue]);
         int count = 0;
         bool anySectorLegal = false;
         double gap = 0;
@@ -135,7 +137,9 @@ internal sealed class GuardNeuralBrain
             if (sectorHome >= 0)
             {
                 int homeHops = HopsBetween(sectorHome, i);
-                bool inZone = homeHops <= sectorRadius || (i == clue && confirmedClue && homeHops <= sectorRadius + 1);
+                bool inZone = homeHops <= sectorRadius ||
+                    (!hotspotSaturated && i == clue && confirmedClue && homeHops <= sectorRadius + 1);
+                if (hotspotSaturated && i == clue) inZone = false;
                 sectorLegal[i] = ok && inZone;
                 if (sectorLegal[i]) anySectorLegal = true;
             }

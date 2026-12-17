@@ -238,13 +238,13 @@ Require(GuardCombatPolicy.ShouldSealHazardDoor(true, 50f, 0, false) &&
     !GuardCombatPolicy.ShouldSealHazardDoor(false, 80f, 2, true) &&
     !GuardCombatPolicy.ShouldSealHazardDoor(true, 30f, 0, false), "Hazard containment door seal checks");
 Require(GuardCombatPolicy.ShouldBloodRush(true, 1f, 0f, false) &&
-    GuardCombatPolicy.ShouldBloodRush(false, 0.44f, 0f, false) &&
+    GuardCombatPolicy.ShouldBloodRush(false, tac.BloodRushHpRatio - 0.01f, 0f, false) &&
     GuardCombatPolicy.ShouldBloodRush(false, 0.8f, 20f, false) &&
     GuardCombatPolicy.ShouldBloodRush(false, 0.9f, 0f, true) &&
     !GuardCombatPolicy.ShouldBloodRush(false, 0.8f, 10f, false), "Blood-rush trigger checks");
 Require(GuardCombatPolicy.CanParticipateBloodRush(false, 0.7f, 0.5f, false, false) &&
     !GuardCombatPolicy.CanParticipateBloodRush(true, 1f, 1f, false, false) &&
-    !GuardCombatPolicy.CanParticipateBloodRush(false, 0.5f, 1f, false, false) &&
+    !GuardCombatPolicy.CanParticipateBloodRush(false, tac.BloodRushSelfMinHp - 0.05f, 1f, false, false) &&
     !GuardCombatPolicy.CanParticipateBloodRush(false, 1f, 0.2f, false, false) &&
     !GuardCombatPolicy.CanParticipateBloodRush(false, 1f, 1f, true, false), "Blood-rush participant eligibility checks");
 Require(GuardCombatPolicy.IsLastStand(2, 5, 1f) &&
@@ -309,23 +309,38 @@ static void CheckP2()
     Require(GuardCombatPolicy.Overwatch(1,550) && GuardCombatPolicy.Overwatch(2,810) &&
         !GuardCombatPolicy.Overwatch(0,800) && !GuardCombatPolicy.Overwatch(3,900) &&
         !GuardCombatPolicy.Overwatch(1,549), "Overwatch adjacency and corridor width");
+    double supWin = GuardTacticsConfig.Default.SuppressWindow;
+    float healEdge = GuardTacticsConfig.Default.HealHpThreshold;
     for (int tier = 3; tier <= 9; tier++)
     {
-        Require(GuardCombatPolicy.Suppress(tier,false,CueKind.LastSeen,1.19,.59,10,30,true) == (tier >= 6),
+        Require(GuardCombatPolicy.Suppress(tier,false,CueKind.LastSeen,supWin - 0.01,.59,10,30,true) == (tier >= 6),
             "Suppression tier");
         Require(GuardCombatPolicy.SpacingOffset(tier,300,369,1,true,false,0,900) == (tier >= 6 ? -140 : 0),
             "Spacing tier");
-        Require(GuardCombatPolicy.ShouldHeal(tier,6,6,false,.64f,0) == (tier >= 6), "Treatment tier");
+        Require(GuardCombatPolicy.ShouldHeal(tier,6,6,false,healEdge - 0.01f,0) == (tier >= 6), "Treatment tier");
         Require(GuardCombatPolicy.ClearRoom(tier,219,true,true,true,true) == (tier >= 8), "Entry tier");
         Require(GuardCombatPolicy.WaitForEntry(tier,179,true,false,1.49,false) == (tier >= 8), "Sync tier");
     }
     Require(!GuardCombatPolicy.Suppress(6,true,CueKind.LastSeen,.1,.1,20,30,true) &&
         !GuardCombatPolicy.Suppress(7,false,CueKind.Report,.1,.1,20,30,true) &&
-        !GuardCombatPolicy.Suppress(8,false,CueKind.LastSeen,1.2,.1,20,30,true) &&
+        !GuardCombatPolicy.Suppress(8,false,CueKind.LastSeen,supWin + 0.01,.1,20,30,true) &&
         !GuardCombatPolicy.Suppress(8,false,CueKind.LastSeen,.8,.6,20,30,true) &&
+        GuardCombatPolicy.Suppress(8,false,CueKind.LastSeen,2.2,1.5,20,30,true,throughSmoke:true) &&
+        !GuardCombatPolicy.Suppress(8,false,CueKind.LastSeen,2.6,1.5,20,30,true,throughSmoke:true) &&
         !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,9,30,true) &&
         !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,0,0,true) &&
-        !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,20,30,false), "Suppression cutoffs, ammo and visibility");
+        !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,20,30,false), "Suppression cutoffs, smoke blind-fire, ammo and visibility");
+    Require(GuardCombatPolicy.AggressiveDoorBreach(8,GuardTacticalRole.Assault,true,true,false,0.6f,0f) &&
+        GuardCombatPolicy.AggressiveDoorBreach(7,GuardTacticalRole.Heavy,true,true,false,0.6f,0f) &&
+        !GuardCombatPolicy.AggressiveDoorBreach(7,GuardTacticalRole.Assault,true,true,false,0.6f,0f) &&
+        !GuardCombatPolicy.AggressiveDoorBreach(9,GuardTacticalRole.Assault,false,true,false,0.6f,0f) &&
+        !GuardCombatPolicy.AggressiveDoorBreach(9,GuardTacticalRole.Assault,true,true,true,0.6f,0f) &&
+        GuardCombatPolicy.AggressiveDoorBreach(6,GuardTacticalRole.Assault,false,false,false,0.5f,10f), "Aggressive pursuit door breach & welded door");
+    Require(GuardCombatPolicy.AdaptiveSectorRadius(10) == 2 &&
+        GuardCombatPolicy.AdaptiveSectorRadius(14) == 3 &&
+        GuardCombatPolicy.HotspotCapped(5,12) &&
+        !GuardCombatPolicy.HotspotCapped(4,12) &&
+        !GuardCombatPolicy.HotspotCapped(5,5), "Small-map adaptive sector & engagement cap");
     Require(GuardCombatPolicy.SpacingOffset(6,300,250,-1,true,false,0,420) == 120 &&
         GuardCombatPolicy.SpacingOffset(7,300,300,1,false,false,0,900) == 0 &&
         GuardCombatPolicy.SpacingOffset(7,300,300,1,true,false,0,900) == -140 &&
@@ -350,7 +365,6 @@ static void CheckP2()
         !GuardCombatPolicy.WaitForEntry(8,140,true,true,0,false) &&
         !GuardCombatPolicy.WaitForEntry(8,140,true,false,1.5,false) &&
         !GuardCombatPolicy.WaitForEntry(8,140,true,false,.1,true), "Sync release on arrival, timeout or interruption");
-    float healEdge = GuardTacticsConfig.Default.HealHpThreshold;
     Require(GuardCombatPolicy.ShouldHeal(6,6,6,false,healEdge,15) &&
         !GuardCombatPolicy.ShouldHeal(6,6,6,false,healEdge,14.99f) &&
         GuardCombatPolicy.ShouldHeal(6,6,6,false,healEdge - 0.05f,0) &&

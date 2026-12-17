@@ -52,7 +52,8 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
         return Aim(hit,AimKind.Heat,cell,null,now,dt);
     }
 
-    internal bool Route(Vector2 destination, double now, float dt)
+    internal bool Route(Vector2 destination, double now, float dt, bool aggressivePursuit = false,
+        GuardTacticalRole role = GuardTacticalRole.Assault)
     {
         if (actor.CurrentHull is not { } room || Hull.FindHull(destination,room) is not { } goal || goal == room ||
             ai.SteeringManager is not IndoorsSteeringManager steering || now < retryAfter) return false;
@@ -60,9 +61,22 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
             GuardSenses.CanInspect(actor,wall.Point)) return Aim(wall,AimKind.Route,wall.Point,null,now,dt);
         foreach (var gap in room.ConnectedGaps)
         {
-            if (gap.ConnectedDoor is not { IsOpen: false, IsBroken: false } door || door.Item.Removed ||
-                !gap.linkedTo.OfType<Hull>().Any(h => h != room && HunterPatrol.LeadsTo(room,h,goal)) ||
-                steering.CanAccessDoor(door) || !GuardSenses.CanInspect(actor,door.Item.WorldPosition)) continue;
+            if (gap.ConnectedDoor is not { IsOpen: false, IsBroken: false } door || door.Item.Removed) continue;
+            Hull? other = null;
+            for (int j = 0; j < gap.linkedTo.Count; j++)
+            {
+                if (gap.linkedTo[j] is Hull h && h != room && HunterPatrol.LeadsTo(room, h, goal))
+                {
+                    other = h;
+                    break;
+                }
+            }
+            if (other == null) continue;
+            bool hazardBeyond = other.WaterPercentage >= 35f || other.FireCount > 0 || other.LethalPressure > 0f;
+            bool forceBreach = GuardCombatPolicy.AggressiveDoorBreach(tier, role, aggressivePursuit, other == goal,
+                hazardBeyond, (float)GuardCombatTactics.AmmoRatio(actor), door.Stuck);
+            if ((steering.CanAccessDoor(door) && !forceBreach) ||
+                !GuardSenses.CanInspect(actor, door.Item.WorldPosition)) continue;
             var hit = new GuardBarrier(door.Item,-1,door.Item.WorldPosition);
             if (!hit.Breakable || !ISpatialEntity.CheckVisibility(door.Item,actor.AnimController.GetLimb(LimbType.Head) ??
                 actor.AnimController.MainLimb,seeThroughWindows:false)) continue;

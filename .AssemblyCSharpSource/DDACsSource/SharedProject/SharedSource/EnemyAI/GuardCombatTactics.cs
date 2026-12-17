@@ -461,8 +461,9 @@ internal static class GuardCombatTactics
         actor.SetInput(InputType.Aim,false,true);
         gun.SecondaryUse(dt,actor);
         var line = point - gun.WorldPosition;
+        float tol = IsGrenadeWeapon(gun) ? .86f : .97f;
         return gun.body != null && line.LengthSquared() > 1 &&
-            Vector2.Dot(VectorExtensions.Forward(gun.body.TransformedRotation),line) > .97f * line.Length();
+            Vector2.Dot(VectorExtensions.Forward(gun.body.TransformedRotation),line) > tol * line.Length();
     }
 
     internal static int Ammunition(Item gun, out int capacity)
