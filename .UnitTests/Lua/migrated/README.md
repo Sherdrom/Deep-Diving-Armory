@@ -18,3 +18,4 @@ re-enabled.
 | `AdjustEquipmentSpawnSync.test.lua` | `Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua` | `SharedSource/AdjustEquipmentStat/` |
 | `AdjustEquipmentStatvalue.test.lua` | `Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue.lua` | `SharedSource/AdjustEquipmentStat/` |
 | `EnemyBattleBehavior.test.lua` | `Lua/Scripts/PeachTechnology/EnemyBattleBehavior.lua` | `SharedSource/EnemyBattleBehavior/` |
+| `MissileFramework.test.lua` | `Lua/Scripts/AliceTechnology/missileframework.lua` | none (disabled, not migrated; only consumer `deep_fgm172a/b` lives in `weapon/explosive/launchers.xml`, which is absent from `filelist.xml`, so the prefab never loaded and the SACLOS framework never guided anything) |

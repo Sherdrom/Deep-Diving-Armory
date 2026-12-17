@@ -28,11 +28,12 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/HelpFunctions.lua")--Help 
 
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/deployables.lua")--Deployables
 
---dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/Airburst.lua")--Airburst stuff, work both side
+dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/Airburst.lua")--Airburst stuff, work both side
 
 if SERVER or not Game.IsMultiplayer then
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/missileconfigs.lua")--Missile configs, will load before missileframework
-    dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/missileframework.lua")--Missile Main, will be override if Framework is already exist
+    --SACLOS导弹制导(消费者FGM-172定义在weapon/explosive/launchers.xml,该文件未列入filelist.xml,prefab从未加载,框架空转,故停用)
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/missileconfigs.lua")--Missile configs, will load before missileframework
+    --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/missileframework.lua")--Missile Main, will be override if Framework is already exist
     dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/LockFix.lua")--Locked Item Fixer
     --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/RefreshTool.lua")--Item Refresh Tool
 end
