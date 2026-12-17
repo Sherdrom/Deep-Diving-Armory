@@ -238,7 +238,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                 if (d < closest) { closest = d; best = peer; }
             }
             if (best == null) return;
-            best.AssignTactical(this, home, 0, now + 10);
+            best.AssignTactical(this, home, 0, now + 9.0 + (best.Actor.ID % 7) * 0.35);
             GuardSystem.Counters(Actor).CmdHold++;
             return;
         }
@@ -264,7 +264,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                 if (d < closest) { closest = d; best = peer; }
             }
             if (best == null) break;
-            best.AssignTactical(this, target, directive, now + 10);
+            best.AssignTactical(this, target, directive, now + 9.0 + (best.Actor.ID % 7) * 0.35);
             sent++;
         }
         if (sent > 0)

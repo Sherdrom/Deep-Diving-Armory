@@ -169,6 +169,7 @@ internal sealed class HunterPatrol
     private Submarine? sub;
     private int room = -1, destination = -1, received, broadcasts, lastRoom = -1, lastDest = -1;
     private double deadline, nextBroadcast;
+    private double DeadlineSpan => 5.4 + (actor.ID * 37 % 11) * 0.18;
     private bool initialSurvey = true;
     private double surveyUntil;
     private int surveys;
@@ -238,7 +239,7 @@ internal sealed class HunterPatrol
             }
         }
         if (Brain != null && !Brain.Observe(here, destination, now, here != room)) destination = -1;
-        if (here != room && destination >= 0) deadline = now + 6;
+        if (here != room && destination >= 0) deadline = now + DeadlineSpan;
         room = here;
         memory!.Arrive(room,now);
     }
@@ -264,14 +265,14 @@ internal sealed class HunterPatrol
         if (Brain != null)
         {
             destination = Brain.Choose(room, destination, memory!, now, deadline, clue, observation, station);
-            if (Brain.Started) deadline = now + 6;
+            if (Brain.Started) deadline = now + DeadlineSpan;
             return destination < 0 ? null : map!.Rooms[destination];
         }
         if (destination >= 0 && (destination != room || survey && !AtWaypoint()) && now < deadline)
             return map!.Rooms[destination];
         if (destination >= 0 && now >= deadline) memory!.Visit(destination,now);
         destination = memory!.Choose(room,map!.Links,map.Distance,now,actor.ID,weights);
-        deadline = now + 6;
+        deadline = now + DeadlineSpan;
         return destination < 0 ? null : map.Rooms[destination];
     }
 
