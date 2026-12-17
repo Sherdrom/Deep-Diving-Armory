@@ -234,8 +234,18 @@ class Arena5v5:
         self.smoke_cd = np.full((2, batch, n), -99.0)
         self.last_dmg_t = np.full((2, batch, self.m), -99.0)
         self.last_seen_t = np.full((2, batch, self.m), -99.0)
+        self.suppressed_t = np.zeros((2, batch, self.m), dtype=np.float32)
+        self.high_pen_layers = np.zeros((2, batch, self.m), dtype=int)
+        for side, cnt in ((0, self.n0), (1, self.n1)):
+            rids = self.roles[side][:cnt]
+            for u in range(cnt):
+                cap = 3 if rids[u] == 1 else (2 if rids[u] == 2 else (1 if rids[u] == 0 else 0))
+                if cap > 0:
+                    self.high_pen_layers[side, :, u] = np.where(self.has_thermal[side, :, u], cap, 0)
         self.combat_act = np.zeros((2, batch, self.m), dtype=int)
         self.has_combat_head = [False, False]
+        self.cmd_hold_t = np.zeros(batch, dtype=np.float32)
+        self.cmd_probe_u = np.full(batch, -1, dtype=int)
 
         # Dynamic hazards [B, N] + Smoke clouds [B, N] (seconds remaining)
         self.water = np.zeros((batch, n))
@@ -270,6 +280,18 @@ class Arena5v5:
         self.dyn_lock_a = np.full(batch, -1, int)
         self.dyn_lock_b = np.full(batch, -1, int)
         self.dyn_lock_t = np.zeros(batch)
+        # Transparent low-durability glass/window walls (~18% of non-vertical passages)
+        self.trans_wall = np.zeros((batch, n, n), dtype=bool)
+        if len(layout.passages) > 0:
+            horiz_p = [e for e in layout.passages if not layout.vertical[int(e[0]), int(e[1])]]
+            if horiz_p:
+                hp_arr = np.asarray(horiz_p, dtype=int)
+                pick_m = r.random((batch, len(hp_arr))) < 0.18
+                bs, es = np.nonzero(pick_m)
+                if len(bs) > 0:
+                    a_e, b_e = hp_arr[es, 0], hp_arr[es, 1]
+                    self.trans_wall[bs, a_e, b_e] = True
+                    self.trans_wall[bs, b_e, a_e] = True
         # Pre-assign player replay timelines if atk_archetype == "player_replay" and recordings exist
         self.ep_replay = None
         if atk_archetype == "player_replay" and self.replays:
@@ -487,9 +509,11 @@ class Arena5v5:
                     h = int(m.hops[rm, orm])
                     if h < best_h:
                         best_h, best_rm = h, orm
-                vis = best_h == 0 or (best_h == 1 and (m.wide[rm] or m.wide[best_rm]))
+                vis = best_h == 0 or (best_h == 1 and (m.wide[rm] or m.wide[best_rm] or self.trans_wall[b_i, rm, best_rm]))
+                hp_layers = int(self.high_pen_layers[side, b_i, u])
+                th_wall = (not vis) and bool(self.has_thermal[side, b_i, u]) and (1 <= best_h <= hp_layers)
                 fresh_loss = (not vis) and (now - self.last_seen_t[side, b_i, u] < 3.0) and best_h <= 1
-                if not vis and not fresh_loss:
+                if not vis and not fresh_loss and not th_wall:
                     continue
                 row = b_i * k + u
                 active[row] = True
@@ -503,7 +527,7 @@ class Arena5v5:
                 e_list = opp_rooms[best_rm]
                 diff_rm = best_rm != rm
                 # Representative distance: same room ~ 280..520px, adjacent room ~ 480..800px
-                dist = 320.0 if (not diff_rm and not m.wide[rm]) else (460.0 if not diff_rm else 620.0)
+                dist = 320.0 if (not diff_rm and not m.wide[rm]) else (460.0 if not diff_rm else min(980.0, 480.0 + 180.0 * best_h))
                 under_fire = (now - self.last_dmg_t[side, b_i, u] < 2.5) or (not diff_rm and len(e_list) >= 1)
                 clustered = len(e_list) >= 2
                 e_hp = min(self.hp[opp, b_i, v] / max(1e-6, self.max_hp[opp, b_i, v]) for v in e_list)
@@ -519,12 +543,12 @@ class Arena5v5:
                     float(under_fire), min(1.0, dist / 1000.0), float(diff_rm), float(clustered),
                     float(np.clip(e_hp, 0.0, 1.0)), float(in_smoke), min(1.0, allies_here / 4.0), float(vis),
                 )
-                legal[row, 0] = vis
-                legal[row, 1] = vis and has_gun
+                legal[row, 0] = vis or th_wall
+                legal[row, 1] = (vis or th_wall) and has_gun
                 legal[row, 2] = True
                 legal[row, 3] = vis and has_frag and frag_ready and (not ally_near_tgt) and (dist >= tac["grenadeMinSafeDist"]) and (dist <= tac["grenadeMaxThrowDist"])
                 legal[row, 4] = vis and has_smoke and smoke_ready and (dist >= 160.0) and (dist <= tac["grenadeMaxThrowDist"])
-                legal[row, 5] = (not vis) and (ammo_r > 0.25)
+                legal[row, 5] = ((not vis) or in_smoke) and (ammo_r > 0.25)
                 if not legal[row].any():
                     legal[row, 0] = True
         return feats, legal, active
@@ -770,7 +794,19 @@ class Arena5v5:
                 self.ammo[side, :, u] = np.where(breaching, np.maximum(0.05, self.ammo[side, :, u] - 0.03), self.ammo[side, :, u])
                 if side == 0:
                     self.metrics["breaches0"] += int(breaching.sum())
-            hit_lock = hit_static | (hit_dyn & (self.dyn_lock_t > 0))
+            # Transparent low-durability wall: G2 breach smashes straight through; otherwise brief slow/detour
+            hit_trans = active & self.trans_wall[self.ep, old, nxt]
+            if hit_trans.any():
+                br_t = hit_trans & can_breach
+                if br_t.any():
+                    bs_t = np.flatnonzero(br_t)
+                    self.trans_wall[bs_t, old[bs_t], nxt[bs_t]] = False
+                    self.trans_wall[bs_t, nxt[bs_t], old[bs_t]] = False
+                    self.ammo[side, bs_t, u] = np.maximum(0.05, self.ammo[side, bs_t, u] - 0.015)
+                    if side == 0:
+                        self.metrics["breaches0"] += int(len(bs_t))
+                hit_trans = hit_trans & (~br_t)
+            hit_lock = hit_static | (hit_dyn & (self.dyn_lock_t > 0)) | hit_trans
             w = self.water[self.ep, old]
             f = self.fire[self.ep, old]
             br = self.breach[self.ep, old]
@@ -780,7 +816,8 @@ class Arena5v5:
             topo_mult = np.where(vert_edge, self.vert_spd_ratio, 1.0)
             stalled = self.stall[side, :, u] > 0
             self.stall[side, :, u] = np.maximum(0.0, self.stall[side, :, u] - DT)
-            sprint_boost = 1.0 + 0.18 * self.g2_run[side]
+            probe_boost = np.where((side == 0) & (self.cmd_probe_u == u), 1.15, 1.0)
+            sprint_boost = (1.0 + 0.18 * self.g2_run[side]) * probe_boost
             budget = self.speed[side, :, u] * sprint_boost * topo_mult * DT * r.uniform(0.80, 1.20, self.b) * slow * active * (~stalled) * (~hit_lock)
             same = self.seg[side, :, u] == nxt
             prog = np.where(same, self.travel[side, :, u], -self.travel[side, :, u]) + budget
@@ -866,6 +903,7 @@ class Arena5v5:
                 continue
             tgt = int(self.clue[0, b_i]) if self.clue[0, b_i] >= 0 else int(leader_act[b_i])
             if d == 0:
+                self.cmd_hold_t[b_i] = 2.5
                 away = [u for u in idle if self.at[0, b_i, u] != self.core[b_i]]
                 if away:
                     u = min(away, key=lambda j: int(m.hops[self.at[0, b_i, j], self.core[b_i]]))
@@ -877,6 +915,7 @@ class Arena5v5:
                 self.goal[0, b_i, u] = tgt
                 self.watch[0, b_i, u] = -1
                 self.until[0, b_i, u] = now + 9.0
+                self.cmd_probe_u[b_i] = u
             elif d == 2:
                 for u in idle[:2]:
                     if int(self.roles[0][u]) == 1:
@@ -977,6 +1016,8 @@ class Arena5v5:
         self.smoke = np.maximum(0.0, self.smoke - DT)
         self.dyn_lock_t = np.maximum(0.0, self.dyn_lock_t - DT)
         self.throw_stun = np.maximum(0.0, self.throw_stun - DT)
+        self.suppressed_t = np.maximum(0.0, self.suppressed_t - DT)
+        self.cmd_hold_t = np.maximum(0.0, self.cmd_hold_t - DT)
         # Resolve pending throws after 1.0s cook (thrower must survive the 1s animation lock!)
         for side_i, k_i in ((0, self.n0), (1, self.n1)):
             opp_i = 1 - side_i
@@ -1052,29 +1093,41 @@ class Arena5v5:
                         h = int(m.hops[rm_s, orm])
                         if h < best_h:
                             best_h, best_orm = h, orm
-                    if best_h > 1:
+                    if best_h > 3:
                         continue
                     for u in us:
                         act_u = int(self.combat_act[side_i, b_i, u])
-                        if act_u == 3 and self.frags[side_i, b_i, u] > 0 and self.throw_stun[side_i, b_i, u] <= 0 and (end - self.frag_cd[side_i, b_i, best_orm]) >= 4.0:
+                        if best_h <= 1 and act_u == 3 and self.frags[side_i, b_i, u] > 0 and self.throw_stun[side_i, b_i, u] <= 0 and (end - self.frag_cd[side_i, b_i, best_orm]) >= 4.0:
                             self.frags[side_i, b_i, u] -= 1
                             self.throw_stun[side_i, b_i, u] = 1.0
                             self.pend_frag_t[side_i, b_i, u] = 1.0
                             self.pend_frag_rm[side_i, b_i, u] = best_orm
                             self.frag_cd[side_i, b_i, best_orm] = end
                             eng_s[u] = True
-                        elif act_u == 4 and self.smokes[side_i, b_i, u] > 0 and self.throw_stun[side_i, b_i, u] <= 0 and (end - self.smoke_cd[side_i, b_i, best_orm]) >= 12.0:
+                        elif best_h <= 1 and act_u == 4 and self.smokes[side_i, b_i, u] > 0 and self.throw_stun[side_i, b_i, u] <= 0 and (end - self.smoke_cd[side_i, b_i, best_orm]) >= 12.0:
                             self.smokes[side_i, b_i, u] -= 1
                             self.throw_stun[side_i, b_i, u] = 1.0
                             self.pend_smoke_t[side_i, b_i, u] = 1.0
                             self.pend_smoke_rm[side_i, b_i, u] = best_orm
                             self.smoke_cd[side_i, b_i, best_orm] = end
                             eng_s[u] = True
-                        elif act_u == 5 and best_h == 1 and self.ammo[side_i, b_i, u] > 0.25 and (end - self.last_seen_t[side_i, b_i, u] < 3.0):
+                        elif best_h <= 1 and act_u == 5 and self.ammo[side_i, b_i, u] > 0.25 and ((end - self.last_seen_t[side_i, b_i, u] < 3.0) or self.smoke[b_i, rm_s] > 0.1 or self.smoke[b_i, best_orm] > 0.1):
+                            # Doorway / smoke blind-fire suppression: pins enemies & cuts their accuracy
                             self.ammo[side_i, b_i, u] = max(0.05, self.ammo[side_i, b_i, u] - 0.025)
                             v_tgt = rooms_o[best_orm][0]
                             self.hp[opp_i, b_i, v_tgt] -= 0.045 * float(r.uniform(0.7, 1.3))
-                            self.stall[opp_i, b_i, v_tgt] = max(self.stall[opp_i, b_i, v_tgt], 0.35)
+                            for v_o in rooms_o[best_orm]:
+                                self.stall[opp_i, b_i, v_o] = max(self.stall[opp_i, b_i, v_o], 0.55)
+                                self.suppressed_t[opp_i, b_i, v_o] = max(self.suppressed_t[opp_i, b_i, v_o], 1.8)
+                            eng_s[u] = True
+                        elif 1 <= best_h <= int(self.high_pen_layers[side_i, b_i, u]) and act_u in (0, 1, 5) and self.has_thermal[side_i, b_i, u] and self.ammo[side_i, b_i, u] > 0.15:
+                            # 1-3 layer high-penetration thermal wallbang (matches GuardCombatPolicy.ShouldNeuralWallbang)
+                            self.ammo[side_i, b_i, u] = max(0.05, self.ammo[side_i, b_i, u] - 0.025)
+                            v_tgt = rooms_o[best_orm][0]
+                            self.hp[opp_i, b_i, v_tgt] -= (0.085 / best_h) * float(r.uniform(0.75, 1.25))
+                            self.stall[opp_i, b_i, v_tgt] = max(self.stall[opp_i, b_i, v_tgt], 0.40)
+                            self.suppressed_t[opp_i, b_i, v_tgt] = max(self.suppressed_t[opp_i, b_i, v_tgt], 1.5)
+                            self.heat[b_i, best_orm] = max(self.heat[b_i, best_orm], 0.8)
                             eng_s[u] = True
 
             for rm in set(rooms0) & set(rooms1):
@@ -1096,7 +1149,9 @@ class Arena5v5:
                         return 0.0  # 1.0s throw-cook hard-CC: cannot fire gun!
                     m_u = 0.65 if self.ammo[side_i, b_i, u_i] < 0.25 else 1.0
                     if smoked:
-                        m_u *= 1.15 if self.has_thermal[side_i, b_i, u_i] else 0.70
+                        m_u *= 1.15 if self.has_thermal[side_i, b_i, u_i] else 0.55
+                    if self.suppressed_t[side_i, b_i, u_i] > 0.0:
+                        m_u *= 0.78
                     if self.has_combat_head[side_i]:
                         ca = int(self.combat_act[side_i, b_i, u_i])
                         if ca == 0 and int(self.roles[side_i][u_i]) == 1:
@@ -1131,17 +1186,21 @@ class Arena5v5:
                     in_mit0 *= 1.18  # Single-choke airlock dogpile eats extra splash/crossfire
                 if len(u1s) >= 4 and len(m.links[rm]) <= 2:
                     in_mit1 *= 1.18
+                if self.cmd_hold_t[b_i] > 0.0 and rm == int(self.core[b_i]):
+                    in_mit0 *= 0.85  # HoldCover anchored core defense posture
 
                 for su in snipers0:
                     if self.alive[0, b_i, su] and 1 <= m.hops[self.at[0, b_i, su], rm] <= 2 and m.wide[self.at[0, b_i, su]]:
-                        pwr0 += 0.65
-                        ow_cross0[b_i] = 1.0
-                        engaged0[su] = True
+                        if (not smoked) or self.has_thermal[0, b_i, su]:
+                            pwr0 += 0.65
+                            ow_cross0[b_i] = 1.0
+                            engaged0[su] = True
                 for su in snipers1:
                     if self.alive[1, b_i, su] and 1 <= m.hops[self.at[1, b_i, su], rm] <= 2 and m.wide[self.at[1, b_i, su]]:
-                        pwr1 += 0.65
-                        ow_cross1[b_i] = 1.0
-                        engaged1[su] = True
+                        if (not smoked) or self.has_thermal[1, b_i, su]:
+                            pwr1 += 0.65
+                            ow_cross1[b_i] = 1.0
+                            engaged1[su] = True
 
                 g0_here = [u for u in u0s if u in gren0]
                 if g0_here and len(u1s) >= 2:

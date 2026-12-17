@@ -130,12 +130,12 @@ def deploy_champions(manifest: dict):
 def main():
     p = argparse.ArgumentParser(description="Closed-loop self-play evolution orchestrator (Stage 3)")
     p.add_argument("--generations", type=int, default=1)
-    p.add_argument("--rounds", type=int, default=36)
+    p.add_argument("--rounds", type=int, default=32)
     p.add_argument("--warmup", type=int, default=4)
     p.add_argument("--batch", type=int, default=48)
     p.add_argument("--lr", type=float, default=3.5e-4)
-    p.add_argument("--anchor", type=float, default=0.20)
-    p.add_argument("--max-regression", type=float, default=0.03)
+    p.add_argument("--anchor", type=float, default=0.12)
+    p.add_argument("--max-regression", type=float, default=0.05)
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--seed", type=int, default=5301)
@@ -149,6 +149,7 @@ def main():
     for step in range(args.generations):
         manifest_before = ensure_league()
         prev_def = manifest_before["championDef"]
+        prev_def_cmd = next(d for d in manifest_before["defenders"] if d["id"] == prev_def)["cmd"]
         prev_atk = manifest_before["championAtk"]
         prev_g2 = manifest_before["championG2"]
         prev_tac = manifest_before["championTactics"]
@@ -165,8 +166,8 @@ def main():
         manifest_after = ensure_league()
 
         promoted_any = bool(sim_report["promotedDef"] or sim_report["promotedAtk"] or
-                            sim_report.get("promotedG2") or sim_report.get("promotedTactics") or
-                            sim_report.get("promotedCombat"))
+                            sim_report.get("promotedCmd") or sim_report.get("promotedG2") or
+                            sim_report.get("promotedTactics") or sim_report.get("promotedCombat"))
         server_gate = None
         rolled_back = False
 
@@ -175,6 +176,7 @@ def main():
             if not server_gate["passed"] and promoted_any:
                 print(f"[Evolve Gen {gen}] Live server gate FAILED — rolling back champions to {prev_def} / {prev_atk} / {prev_g2} / {prev_cmb} / {prev_tac}!", flush=True)
                 manifest_after["championDef"] = prev_def
+                next(d for d in manifest_after["defenders"] if d["id"] == prev_def)["cmd"] = prev_def_cmd
                 manifest_after["championAtk"] = prev_atk
                 manifest_after["championG2"] = prev_g2
                 manifest_after["championCombat"] = prev_cmb
