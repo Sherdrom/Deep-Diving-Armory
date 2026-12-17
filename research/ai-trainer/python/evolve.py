@@ -116,7 +116,7 @@ def main():
     p.add_argument("--warmup", type=int, default=4)
     p.add_argument("--batch", type=int, default=48)
     p.add_argument("--lr", type=float, default=3.5e-4)
-    p.add_argument("--anchor", type=float, default=0.6)
+    p.add_argument("--anchor", type=float, default=0.20)
     p.add_argument("--max-regression", type=float, default=0.03)
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--workers", type=int, default=4)

@@ -127,7 +127,24 @@ internal static class GuardSenses
         guard.Inventory.GetItemInLimbSlot(InvSlotType.LeftHand)?.HasTag(tag) == true;
 
     private static readonly Dictionary<Item, float> smokeClouds = new();
-    internal static void Smoke(Item item, float effectRange) => smokeClouds[item] = effectRange * 0.5f;
+    internal static void Smoke(Item item, float effectRange)
+    {
+        bool fresh = !smokeClouds.ContainsKey(item);
+        smokeClouds[item] = effectRange * 0.5f;
+        if (fresh && GuardReplayRecorder.Enabled && item.CurrentHull is { } h)
+        {
+            // Attribute fresh smoke cloud to nearest alive player in the same/adjacent room if any.
+            Character? closest = null;
+            float bestD2 = 900f * 900f;
+            foreach (var c in Character.CharacterList)
+            {
+                if (c.Removed || c.IsDead || !c.IsOnPlayerTeam || c.IsBot || c.Submarine != h.Submarine) continue;
+                float d2 = Vector2.DistanceSquared(c.WorldPosition, item.WorldPosition);
+                if (d2 < bestD2) { bestD2 = d2; closest = c; }
+            }
+            if (closest != null) GuardReplayRecorder.RecordPlayerAction(closest, h, "smoke");
+        }
+    }
     internal static void PruneSmoke()
     {
         foreach (var (item, _) in smokeClouds)

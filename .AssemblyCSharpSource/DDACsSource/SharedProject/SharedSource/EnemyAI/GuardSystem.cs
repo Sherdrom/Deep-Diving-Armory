@@ -11,7 +11,7 @@ internal static class GuardSystem
     internal static bool ScannerEnabled(Item item) => equipment.TryGetValue(item,out var state) && state.Scanner;
     internal static bool HasOpenMask(Item? item) => item != null && equipment.TryGetValue(item, out var s) && s.OpenMask;
     private static readonly ConditionalWeakTable<StatusEffect, object> observedEffects = new();
-    private const string Usage = "ddaai [ID] | record | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | neural [on|off|status] | duty ID | combat [auto|registered|private] | breach ID on|off | optics observer subject | raidstate IDs";
+    private const string Usage = "ddaai [ID] | record | replay [on|off|status|save] | samples ID [offset] | steps ID | trial ID [off|rule|search|hold|return|net WEIGHTS] | duties | neural [on|off|status] | duty ID | combat [auto|registered|private] | breach ID on|off | optics observer subject | raidstate IDs";
     private static readonly DebugConsole.Command command = CreateCommand();
 #if SERVER
     private static Barotrauma.Networking.Client? replyClient;
@@ -173,6 +173,7 @@ internal static class GuardSystem
         teamTacticsOverride[0] = teamTacticsOverride[1] = null;
         SparringMode = false;
         equipment.Clear();
+        GuardReplayRecorder.ClearRound();
         GuardSenses.Clear();
         activeGrenades.Clear();
         reportedDown.Clear();
@@ -245,6 +246,7 @@ internal static class GuardSystem
             GuardSenses.PruneSmoke();
             nextPrune = GameMain.GameSession.RoundDuration + 1;
         }
+        if (GuardReplayRecorder.Enabled) GuardReplayRecorder.Tick(GameMain.GameSession.RoundDuration);
         if (guards.Count > 0)
         {
             GuardSenses.SampleSteps();
@@ -332,7 +334,10 @@ internal static class GuardSystem
     internal static void Emit(Character? source, Vector2 position, Hull? hull, CueKind kind, float range)
     {
         if (kind == CueKind.Gunshot && hull != null && GameMain.GameSession != null)
+        {
             MarkCombatHeat(hull, GameMain.GameSession.RoundDuration);
+            GuardReplayRecorder.RecordPlayerAction(source, hull, "gunshot");
+        }
         foreach (var (listener, guard) in guards)
         {
             if (listener == source || listener.Removed || !listener.IsBot || listener.IsIncapacitated || !IsManagedTeam(listener)) { continue; }
@@ -779,8 +784,13 @@ internal static class GuardSystem
     [HarmonyPatch(typeof(Door), "ToggleState")]
     private static class DoorThrashGuard
     {
-        private static bool Prefix(Door __instance, Character user) =>
-            user == null || !ShouldBlockDoorClose(user, __instance);
+        private static bool Prefix(Door __instance, Character user)
+        {
+            if (user != null && ShouldBlockDoorClose(user, __instance)) return false;
+            if (Authority && user != null)
+                GuardReplayRecorder.RecordPlayerAction(user, user.CurrentHull, __instance.IsOpen ? "door_close" : "door_open");
+            return true;
+        }
     }
 
     // Observe attempts without changing their results, including failed native ladder interactions.
@@ -1007,6 +1017,19 @@ internal static class GuardSystem
     private static void Inspect(string[] args)
     {
         ushort id = 0;
+        if (args is ["replay"] or ["replay", "on" or "off" or "status" or "save"])
+        {
+            if (!Authority) { Reply("DDAREPLAY server only"); return; }
+            string verb = args.Length == 2 ? args[1] : "status";
+            Reply(verb switch
+            {
+                "on" => GuardReplayRecorder.SetEnabled(true),
+                "off" => GuardReplayRecorder.SetEnabled(false),
+                "save" => "DDAREPLAY " + GuardReplayRecorder.Flush(),
+                _ => GuardReplayRecorder.Status()
+            });
+            return;
+        }
         if (args is ["neural"] or ["neural", "on" or "off" or "status"] or ["neural", "team0" or "team1", "on" or "off" or "status"])
         {
             if (!Authority) { Reply("DDANEURAL server only"); return; }

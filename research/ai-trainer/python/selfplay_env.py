@@ -12,10 +12,32 @@ DT = 0.5
 SUBSTEPS = 3
 DECISION_DT = DT * SUBSTEPS  # 1.5s neural decision cadence matching sim_env.py & GuardDutyController.cs
 HORIZON = int(120 / DT)      # 240 substeps = 80 neural decisions = 120s
-HUMAN_ARCHETYPES = ("rush_breach", "stealth_flank", "grenade_siege", "sniper_poke")
+BASE_ARCHETYPES = ("rush_breach", "stealth_flank", "grenade_siege", "sniper_poke")
+VETERAN_ARCHETYPES = ("airlock_bait", "weld_flank", "smoke_kite", "hull_breach_backdoor")
+HUMAN_ARCHETYPES = BASE_ARCHETYPES + VETERAN_ARCHETYPES
+REPLAY_DIR = DATA / "player_replays"
 # Role IDs: 0=Leader, 1=Sniper, 2=Heavy, 3=Grenadier, 4=Soldier
 ROLE_NAMES = ("Leader", "Sniper", "Heavy", "Grenadier", "Soldier")
 ROLE_CYCLE = (0, 1, 2, 3, 4, 4, 2, 1)
+
+
+def load_player_replays(replay_dir=REPLAY_DIR) -> list[dict]:
+    """Load optional real-player raid recordings (.jsonl) exported by C# `ddaai replay`."""
+    if not replay_dir.is_dir():
+        return []
+    replays = []
+    for p in sorted(replay_dir.glob("*.jsonl")):
+        try:
+            for ln in p.read_text().splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                rec = json.loads(ln)
+                if rec.get("events"):
+                    replays.append(rec)
+        except Exception:
+            continue
+    return replays
 
 # Exact same fairness-clamped bounds as C# GuardTacticsConfig (Weights/tactics.json).
 TACTICS_BOUNDS = dict(
@@ -90,13 +112,14 @@ class Arena5v5:
 
     def __init__(self, layout: Layout, batch: int, seed: int, atk_archetype: str = "neural",
                  tactics0: dict | None = None, tactics1: dict | None = None,
-                 n0: int = 5, n1: int = 5):
+                 n0: int = 5, n1: int = 5, replays: list[dict] | None = None):
         self.map = layout
         self.b = batch
         self.n0 = int(n0)
         self.n1 = int(n1)
         self.m = max(self.n0, self.n1)
         self.atk_archetype = atk_archetype
+        self.replays = replays if replays is not None else []
         self.tac = (clamp_tactics(tactics0 or DEFAULT_TACTICS), clamp_tactics(tactics1 or DEFAULT_TACTICS))
         self.g2_run = np.zeros((2, batch), np.float32)
         self.g2_claim = np.ones((2, batch), np.float32)
@@ -105,6 +128,10 @@ class Arena5v5:
         self.rng = r = np.random.default_rng(seed)
         self.cal = json.loads((DATA / "calibration.json").read_bytes())
         self.acal = load_arena_cal()
+        topo = self.acal.get("topology", {})
+        self.vert_spd_ratio = float(np.clip(topo.get("verticalSpeedRatio", 0.90), 0.55, 1.05))
+        self.narrow_dmg_mult = float(np.clip(topo.get("narrowDmgMult", 0.92), 0.80, 1.35))
+        self.hub_dmg_mult = float(np.clip(topo.get("hubDmgMult", 1.18), 0.85, 1.40))
         n = layout.n
         self.n = n
         self.ep = np.arange(batch)
@@ -123,12 +150,18 @@ class Arena5v5:
         self.core = r.integers(n, size=batch)
         d_core = layout.hops[self.core]
         far_cut = np.minimum(d_core.max(1), max(2, min(5, n // 5)))
-        self.entry = (r.random(d_core.shape) + (d_core >= far_cut[:, None]) * 2.0).argmax(1)
+        if atk_archetype == "hull_breach_backdoor":
+            # Backdoor hull breachers prefer low-degree exterior/leaf rooms far from core.
+            deg_bonus = (np.array([len(layout.links[i]) for i in range(n)]) <= 2).astype(float) * 1.5
+            self.entry = (r.random(d_core.shape) + (d_core >= far_cut[:, None]) * 2.0 + deg_bonus[None, :]).argmax(1)
+        else:
+            self.entry = (r.random(d_core.shape) + (d_core >= far_cut[:, None]) * 2.0).argmax(1)
 
         # Per-team variable-size unit state: shape [2, B, m]
         self.at = np.zeros((2, batch, self.m), int)
         self.at[0] = self.core[:, None]
         self.at[1] = self.entry[:, None]
+        self.prev_room = self.at.copy()
         self.seg = self.at.copy()
         self.goal = np.full((2, batch, self.m), -1, int)
         self.watch = np.full((2, batch, self.m), -1, int)
@@ -159,6 +192,7 @@ class Arena5v5:
         self.speed = np.zeros((2, batch, self.m))
         self.ammo_burn = np.zeros((2, self.m))
         self.water_safe = np.zeros((2, batch, self.m))
+        self.has_thermal = np.zeros((2, batch, self.m), bool)
         self.alive = np.zeros((2, batch, self.m), bool)
         base_spd = self.cal["signedSpeed"]["mean"]
         for side, cnt in ((0, self.n0), (1, self.n1)):
@@ -170,17 +204,22 @@ class Arena5v5:
             for u in range(cnt):
                 if rids[u] == 0:
                     self.water_safe[side, :, u] = (r.random(batch) < 0.45).astype(float)
+                    self.has_thermal[side, :, u] = r.random(batch) < 0.65
+                elif rids[u] == 1:
+                    self.has_thermal[side, :, u] = r.random(batch) < 0.55
                 elif rids[u] == 2:
                     self.water_safe[side, :, u] = (r.random(batch) < 0.55).astype(float)
+                    self.has_thermal[side, :, u] = r.random(batch) < 0.35
             self.alive[side, :, :cnt] = True
         self.hp = self.max_hp.copy()
         self.ammo = np.ones((2, batch, self.m))
 
-        # Dynamic hazards [B, N]
+        # Dynamic hazards [B, N] + Smoke clouds [B, N] (seconds remaining)
         self.water = np.zeros((batch, n))
         self.fire = np.zeros((batch, n))
         self.breach = np.zeros((batch, n))
         self.heat = np.zeros((batch, n))
+        self.smoke = np.zeros((batch, n))
         has_haz = r.random(batch) < 0.50
         for b_i in np.flatnonzero(has_haz):
             k = int(r.integers(1, min(3, max(2, n // 5)) + 1))
@@ -195,12 +234,24 @@ class Arena5v5:
                     self.fire[b_i, rm] = val
                 else:
                     self.breach[b_i, rm] = val
+        if atk_archetype == "hull_breach_backdoor":
+            # Backdoor entry floods/breaches the perimeter entry room slightly.
+            self.water[self.ep, self.entry] = np.maximum(self.water[self.ep, self.entry], 0.45)
+            self.breach[self.ep, self.entry] = np.maximum(self.breach[self.ep, self.entry], 0.55)
 
-        # Locked doors (25% of episodes have 1 locked edge)
+        # Static locked doors (25%) + Dynamic closed/welded door per episode (door control & aggressive breach)
         self.locked = np.full((batch, 2), -1, int)
         has_lock = r.random(batch) < 0.25
         if has_lock.any() and len(layout.passages) > 0:
             self.locked[has_lock] = layout.passages[r.integers(len(layout.passages), size=int(has_lock.sum()))]
+        self.dyn_lock_a = np.full(batch, -1, int)
+        self.dyn_lock_b = np.full(batch, -1, int)
+        self.dyn_lock_t = np.zeros(batch)
+        # Pre-assign player replay timelines if atk_archetype == "player_replay" and recordings exist
+        self.ep_replay = None
+        if atk_archetype == "player_replay" and self.replays:
+            self.ep_replay = [self.replays[int(r.integers(len(self.replays)))] for _ in range(batch)]
+            self._id_to_idx = {int(hid): idx for idx, hid in enumerate(layout.ids)}
 
         # Full-roster independent neural memory tables: [n0*B, N] and [n1*B, N]
         self.own0 = np.full((self.n0 * batch, n), -np.inf)
@@ -240,7 +291,7 @@ class Arena5v5:
             defAlive=0.0, atkAlive=0.0,
             cmdHold=0, cmdPush=0, cmdConverge=0, cmdOverwatch=0,
             owCross0=0.0, owCross1=0.0, haz0=0.0, haz1=0.0,
-            flank0=0.0, flank1=0.0,
+            flank0=0.0, flank1=0.0, crossfire0=0.0, breaches0=0,
         )
         self._sense_both()
 
@@ -249,11 +300,13 @@ class Arena5v5:
         counts = (self.n0, self.n1)
         for side in (0, 1):
             opp = 1 - side
-            stealth = (opp == 1 and self.atk_archetype == "stealth_flank")
+            stealth = (opp == 1 and self.atk_archetype in ("stealth_flank", "hull_breach_backdoor"))
             best_d = np.full(self.b, 99, int)
             best_room = np.full(self.b, -1, int)
+            best_thermal = np.zeros(self.b, bool)
             for u in range(counts[side]):
                 u_alive = self.alive[side, :, u]
+                u_th = self.has_thermal[side, :, u]
                 for v in range(counts[opp]):
                     v_alive = self.alive[opp, :, v]
                     both = u_alive & v_alive
@@ -261,10 +314,13 @@ class Arena5v5:
                     better = d < best_d
                     best_d = np.where(better, d, best_d)
                     best_room = np.where(better, self.at[opp, :, v], best_room)
+                    best_thermal = np.where(better, u_th, best_thermal | ((d == best_d) & u_th))
             sprint_noise = 0.10 * self.g2_run[opp]
-            p_hear = np.where(best_d == 0, 1.0,
-                     np.where(best_d == 1, np.clip((0.22 if stealth else 0.48) + sprint_noise, 0.0, 0.95),
-                     np.where(best_d == 2, 0.04 if stealth else 0.14, 0.0)))
+            in_smoke = np.where(best_room >= 0, self.smoke[self.ep, np.maximum(0, best_room)] > 0.1, False)
+            smoke_penalty = np.where(in_smoke & ~best_thermal, 0.45, 1.0)
+            p_hear = np.where(best_d == 0, np.where(in_smoke & ~best_thermal, 0.55, 1.0),
+                     np.where(best_d == 1, np.clip((0.22 if stealth else 0.48) + sprint_noise, 0.0, 0.95) * smoke_penalty,
+                     np.where(best_d == 2, (0.04 if stealth else 0.14) * smoke_penalty, 0.0)))
             heard = (r.random(self.b) < p_hear) & (best_room >= 0)
             same = heard & (self.clue[side] == best_room) & ((now - self.clue_at[side]) < 4.0)
             fresh_new = heard & ~same
@@ -424,8 +480,40 @@ class Arena5v5:
         cands = [j for j in range(self.n) if 1 <= d_t[j] <= 2 and haz[j] < 0.25]
         return min(cands, key=lambda j: (int(d_t[j]), int(m.hops[cur, j]))) if cands else int(fallback)
 
+    def _replay_goal(self, b_i: int, now: float, fallback: int) -> int:
+        rec = self.ep_replay[b_i]
+        evs = rec.get("events", [])
+        if not evs:
+            return fallback
+        # Find latest room event at or before `now`
+        chosen = None
+        for ev in evs:
+            if float(ev.get("t", 0.0)) <= now:
+                chosen = ev
+            else:
+                break
+        if chosen is None:
+            return int(self.entry[b_i])
+        hid = int(chosen.get("hull", 0))
+        if hid in self._id_to_idx:
+            rm = self._id_to_idx[hid]
+        else:
+            # Cross-map topology transfer: map recorded progress ratio along entry -> core hops
+            prog = float(chosen.get("progress", 0.5))
+            d_e = self.map.hops[self.entry[b_i]]
+            d_c = self.map.hops[self.core[b_i]]
+            span = max(1, int(d_e[self.core[b_i]]))
+            want_e = int(round(prog * span))
+            rm = int(np.argmin(np.abs(d_e - want_e) * 2 + d_c * 0.25))
+        if chosen.get("kind") == "smoke":
+            self.smoke[b_i, rm] = max(self.smoke[b_i, rm], 12.0)
+        elif chosen.get("kind") == "door_close" and self.map.links[rm]:
+            nb = int(self.map.links[rm][0])
+            self.dyn_lock_a[b_i], self.dyn_lock_b[b_i], self.dyn_lock_t[b_i] = rm, nb, 4.5
+        return rm
+
     def _human_attacker_goals(self, now):
-        """Generate goals for 4 human-like player archetypes across n1 attackers."""
+        """Generate goals for 8 human-like player archetypes (4 classic + 4 veteran CQB) or real player replays."""
         m = self.map
         arch = self.atk_archetype
         for b_i in np.flatnonzero(self.live):
@@ -433,6 +521,93 @@ class Arena5v5:
             adj = [j for j in m.links[tgt]]
             sniper_slots = [u for u in range(self.n0) if self.roles[0][u] == 1 and self.alive[0, b_i, u]]
             sniper_room = int(self.at[0, b_i, sniper_slots[0]]) if sniper_slots else tgt
+
+            if arch == "player_replay" and self.ep_replay is not None:
+                r_rm = self._replay_goal(b_i, now, tgt)
+                for u in range(self.n1):
+                    if not self.alive[1, b_i, u]:
+                        continue
+                    rid = int(self.roles[1][u])
+                    if rid == 1:
+                        p = self._pick_overwatch(b_i, r_rm, int(self.at[1, b_i, u]))
+                        self.goal[1, b_i, u] = p if p >= 0 else r_rm
+                    else:
+                        self.goal[1, b_i, u] = r_rm
+                continue
+
+            if arch == "airlock_bait":
+                # Probe 1 hop outside entry, fire/bait defenders, then fall back to entry choke if >=2 defenders approach
+                near_defs = sum(1 for u in range(self.n0) if self.alive[0, b_i, u] and m.hops[self.at[0, b_i, u], self.entry[b_i]] <= 1)
+                e_adj = [j for j in m.links[self.entry[b_i]]]
+                bait_rm = min(e_adj, key=lambda j: int(m.hops[j, tgt])) if e_adj else int(self.entry[b_i])
+                retreat = (near_defs >= 2) and (int(now / 6.0) % 2 == 1)
+                for u in range(self.n1):
+                    if not self.alive[1, b_i, u]:
+                        continue
+                    rid = int(self.roles[1][u])
+                    if retreat:
+                        self.goal[1, b_i, u] = int(self.entry[b_i])
+                    elif rid == 1:
+                        p = self._pick_overwatch(b_i, bait_rm, int(self.at[1, b_i, u]))
+                        self.goal[1, b_i, u] = p if p >= 0 else int(self.entry[b_i])
+                    elif now < 55.0:
+                        self.goal[1, b_i, u] = bait_rm if rid in (0, 3) else int(self.entry[b_i])
+                    else:
+                        self.goal[1, b_i, u] = tgt
+                continue
+
+            if arch == "weld_flank":
+                # Weld a door facing pursuers and reroute around a secondary path to flank core/sniper
+                if self.dyn_lock_t[b_i] <= 0.1 and adj:
+                    lead_at = int(self.at[1, b_i, 0])
+                    if lead_at != tgt and m.hops[lead_at, tgt] <= 2 and m.links[lead_at]:
+                        block_nb = min(m.links[lead_at], key=lambda j: int(m.hops[j, tgt]))
+                        self.dyn_lock_a[b_i], self.dyn_lock_b[b_i], self.dyn_lock_t[b_i] = lead_at, int(block_nb), 6.5
+                flank_rm = adj[-1] if len(adj) >= 2 else sniper_room
+                for u in range(self.n1):
+                    if not self.alive[1, b_i, u]:
+                        continue
+                    rid = int(self.roles[1][u])
+                    if rid == 1:
+                        p = self._pick_overwatch(b_i, tgt, int(self.at[1, b_i, u]))
+                        self.goal[1, b_i, u] = p if p >= 0 else tgt
+                    elif rid in (0, 3):
+                        self.goal[1, b_i, u] = flank_rm if now < 70.0 else tgt
+                    else:
+                        self.goal[1, b_i, u] = sniper_room if now < 60.0 else tgt
+                continue
+
+            if arch == "smoke_kite":
+                # Pop smoke into target room, push through, kite back to entry/safe room when HP < 55% to heal
+                if self.smoke[b_i, tgt] < 1.0 and any(self.alive[1, b_i, u] and m.hops[self.at[1, b_i, u], tgt] <= 1 for u in range(self.n1)):
+                    self.smoke[b_i, tgt] = 12.0
+                for u in range(self.n1):
+                    if not self.alive[1, b_i, u]:
+                        continue
+                    hp_rat = self.hp[1, b_i, u] / max(1e-6, self.max_hp[1, b_i, u])
+                    if hp_rat < 0.55:
+                        self.goal[1, b_i, u] = int(self.entry[b_i])
+                    elif int(self.roles[1][u]) == 1:
+                        p = self._pick_overwatch(b_i, tgt, int(self.at[1, b_i, u]))
+                        self.goal[1, b_i, u] = p if p >= 0 else tgt
+                    else:
+                        self.goal[1, b_i, u] = tgt
+                continue
+
+            if arch == "hull_breach_backdoor":
+                # Backdoor breach from perimeter: split toward sniper + core from opposite flanks
+                for u in range(self.n1):
+                    if not self.alive[1, b_i, u]:
+                        continue
+                    rid = int(self.roles[1][u])
+                    if rid in (0, 2):
+                        self.goal[1, b_i, u] = tgt
+                    elif rid == 3 and adj:
+                        self.goal[1, b_i, u] = adj[u % len(adj)]
+                    else:
+                        self.goal[1, b_i, u] = sniper_room
+                continue
+
             for u in range(self.n1):
                 if not self.alive[1, b_i, u]:
                     continue
@@ -478,22 +653,36 @@ class Arena5v5:
             g = np.maximum(0, self.goal[side, :, u])
             nxt = np.where(active, m.next[old, g], old)
             la, lb = self.locked[:, 0], self.locked[:, 1]
-            hit_lock = active & (((old == la) & (nxt == lb)) | ((old == lb) & (nxt == la)))
+            hit_static = active & (((old == la) & (nxt == lb)) | ((old == lb) & (nxt == la)))
+            da, db = self.dyn_lock_a, self.dyn_lock_b
+            hit_dyn = active & (self.dyn_lock_t > 0) & (((old == da) & (nxt == db)) | ((old == db) & (nxt == da)))
+            # Aggressive pursuit door breach: Leader/Heavy/Grenadier with >35% ammo shoot through dynamic doors faster
+            rid = int(self.roles[side][u])
+            can_breach = (rid in (0, 2, 3)) & (self.ammo[side, :, u] > 0.35)
+            breaching = hit_dyn & can_breach
+            if breaching.any():
+                self.dyn_lock_t = np.where(breaching, np.maximum(0.0, self.dyn_lock_t - 1.5 * DT), self.dyn_lock_t)
+                if side == 0:
+                    self.metrics["breaches0"] += int(breaching.sum())
+            hit_lock = hit_static | (hit_dyn & (self.dyn_lock_t > 0))
             w = self.water[self.ep, old]
             f = self.fire[self.ep, old]
             br = self.breach[self.ep, old]
             slow = np.where((f > 0.25) | (br > 0.25), 0.70,
                    np.where((w > 0.25) & (self.water_safe[side, :, u] < 0.5), 0.62, 1.0))
+            vert_edge = m.vertical[old, nxt]
+            topo_mult = np.where(vert_edge, self.vert_spd_ratio, 1.0)
             stalled = self.stall[side, :, u] > 0
             self.stall[side, :, u] = np.maximum(0.0, self.stall[side, :, u] - DT)
             sprint_boost = 1.0 + 0.18 * self.g2_run[side]
-            budget = self.speed[side, :, u] * sprint_boost * DT * r.uniform(0.80, 1.20, self.b) * slow * active * (~stalled) * (~hit_lock)
+            budget = self.speed[side, :, u] * sprint_boost * topo_mult * DT * r.uniform(0.80, 1.20, self.b) * slow * active * (~stalled) * (~hit_lock)
             same = self.seg[side, :, u] == nxt
             prog = np.where(same, self.travel[side, :, u], -self.travel[side, :, u]) + budget
             self.seg[side, :, u] = np.where(~active, old, np.where(prog < 0, self.seg[side, :, u], nxt))
             self.travel[side, :, u] = np.where(~active, 0.0, np.abs(prog))
             arr = active & (self.travel[side, :, u] >= m.cost[old, self.seg[side, :, u]])
             vert = arr & m.vertical[old, self.seg[side, :, u]]
+            self.prev_room[side, :, u] = np.where(arr, old, self.prev_room[side, :, u])
             self.at[side, :, u] = np.where(arr, self.seg[side, :, u], old)
             self.travel[side, :, u] = np.where(arr, 0.0, self.travel[side, :, u])
             self.stall[side, :, u] = np.where(vert, np.maximum(self.stall[side, :, u], 1.0),
@@ -661,13 +850,16 @@ class Arena5v5:
                     if hg.any():
                         claim[ep_hg * k + v, self.goal[side, hg, u]] = end
 
-        # Resolve variable-size combined-arms combat, Sniper Overwatch, Grenadier splash, self-heal, hazards
+        # Resolve variable-size combined-arms combat, Crossfire, Bottleneck, Smoke/Thermal, Door Seal, Overwatch
         self.heat = np.maximum(0.0, self.heat - DT / 8.0)
+        self.smoke = np.maximum(0.0, self.smoke - DT)
+        self.dyn_lock_t = np.maximum(0.0, self.dyn_lock_t - DT)
         base_dmg = 0.14 * DT
         ow_cross0 = np.zeros(self.b)
         ow_cross1 = np.zeros(self.b)
         flank0 = np.zeros(self.b)
         flank1 = np.zeros(self.b)
+        crossfire0 = np.zeros(self.b)
 
         t0_cfg, t1_cfg = self.tac
         ds_mult0 = 1.10 + 0.08 * ((t0_cfg["doubleStackMaxDist"] - 180.0) / 120.0)
@@ -698,8 +890,24 @@ class Arena5v5:
             for rm in set(rooms0) & set(rooms1):
                 u0s, u1s = rooms0[rm], rooms1[rm]
                 self.heat[b_i, rm] = 1.0
-                pwr0 = sum(self.dps[0, b_i, u] * (0.65 if self.ammo[0, b_i, u] < 0.25 else 1.0) for u in u0s) * sup_bonus0
-                pwr1 = sum(self.dps[1, b_i, u] * (0.65 if self.ammo[1, b_i, u] < 0.25 else 1.0) for u in u1s) * sup_bonus1
+                # Topology-calibrated room lethality (wide vs narrow, choke vs multi-door hub)
+                room_mult = (1.0 if m.wide[rm] else self.narrow_dmg_mult) * (self.hub_dmg_mult if len(m.links[rm]) >= 3 else 1.0)
+                # Multi-door crossfire bonus vs single-door dogpile congestion penalty
+                entries0 = {int(self.prev_room[0, b_i, u]) for u in u0s if int(self.prev_room[0, b_i, u]) != rm}
+                entries1 = {int(self.prev_room[1, b_i, u]) for u in u1s if int(self.prev_room[1, b_i, u]) != rm}
+                cf0 = 1.22 if len(entries0) >= 2 else (0.82 if len(u0s) >= 4 and len(m.links[rm]) <= 2 else 1.0)
+                cf1 = 1.22 if len(entries1) >= 2 else (0.82 if len(u1s) >= 4 and len(m.links[rm]) <= 2 else 1.0)
+                if len(entries0) >= 2:
+                    crossfire0[b_i] = 1.0
+                # Smoke + Thermal optics asymmetry
+                smoked = self.smoke[b_i, rm] > 0.1
+                def _u_mult(side_i, u_i):
+                    m_u = 0.65 if self.ammo[side_i, b_i, u_i] < 0.25 else 1.0
+                    if smoked:
+                        m_u *= 1.15 if self.has_thermal[side_i, b_i, u_i] else 0.72
+                    return m_u
+                pwr0 = sum(self.dps[0, b_i, u] * _u_mult(0, u) for u in u0s) * sup_bonus0 * cf0 * room_mult
+                pwr1 = sum(self.dps[1, b_i, u] * _u_mult(1, u) for u in u1s) * sup_bonus1 * cf1 * room_mult
                 if len(u0s) >= 2:
                     pwr0 *= ds_mult0
                 if len(u1s) >= 2:
@@ -708,6 +916,10 @@ class Arena5v5:
                 pwr1 *= (0.96 + 0.10 * float(self.g2_cover[1, b_i]))
                 in_mit0 = 0.90 + 0.14 * float(self.g2_cover[0, b_i])
                 in_mit1 = 0.90 + 0.14 * float(self.g2_cover[1, b_i])
+                if len(u0s) >= 4 and len(m.links[rm]) <= 2:
+                    in_mit0 *= 1.18  # Single-choke airlock dogpile eats extra splash/crossfire
+                if len(u1s) >= 4 and len(m.links[rm]) <= 2:
+                    in_mit1 *= 1.18
 
                 for su in snipers0:
                     if self.alive[0, b_i, su] and 1 <= m.hops[self.at[0, b_i, su], rm] <= 2 and m.wide[self.at[0, b_i, su]]:
@@ -742,9 +954,17 @@ class Arena5v5:
                 if t0_rat < t0_cfg["lowHealthRatio"]:
                     in_mit0 *= (0.86 if self.g2_seal[0, b_i] > 0.5 else 0.93)
                     pwr0 *= 0.92
+                    # G2 interaction head door-close on retreat buys time by closing a door behind
+                    if self.g2_seal[0, b_i] > 0.5 and self.dyn_lock_t[b_i] <= 0.1 and m.links[rm]:
+                        self.dyn_lock_a[b_i], self.dyn_lock_b[b_i], self.dyn_lock_t[b_i] = rm, int(m.links[rm][0]), 2.5
                 if t1_rat < t1_cfg["lowHealthRatio"]:
                     in_mit1 *= (0.86 if self.g2_seal[1, b_i] > 0.5 else 0.93)
                     pwr1 *= 0.92
+                    if self.g2_seal[1, b_i] > 0.5 and self.dyn_lock_t[b_i] <= 0.1 and m.links[rm]:
+                        self.dyn_lock_a[b_i], self.dyn_lock_b[b_i], self.dyn_lock_t[b_i] = rm, int(m.links[rm][0]), 2.5
+                # Grenadiers occasionally pop smoke into contested wide rooms
+                if (g0_here or g1_here) and m.wide[rm] and self.smoke[b_i, rm] < 0.5 and r.random() < 0.08:
+                    self.smoke[b_i, rm] = 10.0
                 self.hp[1, b_i, t1] -= base_dmg * pwr0 * in_mit1 * float(r.uniform(0.75, 1.25))
                 self.hp[0, b_i, t0] -= base_dmg * pwr1 * in_mit0 * float(r.uniform(0.75, 1.25))
                 for u in u0s:
@@ -840,6 +1060,7 @@ class Arena5v5:
         self.metrics["haz1"] += float(haz_team[1][active].sum())
         self.metrics["flank0"] += float(flank0[active].sum())
         self.metrics["flank1"] += float(flank1[active].sum())
+        self.metrics["crossfire0"] += float(crossfire0[active].sum())
         if not self.live.any():
             self.metrics["defWins"] = int((self.winner == 1).sum())
             self.metrics["atkWins"] = int((self.winner == -1).sum())

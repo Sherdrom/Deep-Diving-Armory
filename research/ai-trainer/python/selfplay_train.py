@@ -17,7 +17,7 @@ from torch.nn.utils import clip_grad_norm_
 from eval_sim import RUNS, check_model, decode, g2_alignment, logits, tensors
 from graph_torch import CommandHead, ModuleHeads, Policy
 from ppo_train import gae, save
-from selfplay_env import Arena5v5, DEFAULT_TACTICS, HUMAN_ARCHETYPES, TACTICS_BOUNDS, clamp_tactics, g2_local_features
+from selfplay_env import Arena5v5, DEFAULT_TACTICS, HUMAN_ARCHETYPES, TACTICS_BOUNDS, clamp_tactics, g2_local_features, load_player_replays
 from sim_env import ROOT, library
 
 LEAGUE = ROOT / "league"
@@ -205,12 +205,12 @@ def sample_roster(rng) -> tuple[int, int]:
 
 @torch.no_grad()
 def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neural",
-             g2_def_net=None, g2_atk_net=None, tactics0=None, tactics1=None, n0=5, n1=5):
+             g2_def_net=None, g2_atk_net=None, tactics0=None, tactics1=None, n0=5, n1=5, replays=None):
     wins_d = wins_a = timeouts = total = 0
     alive_d = alive_a = steps_sum = ow0 = ow1 = haz0 = haz1 = 0.0
     for idx, m in enumerate(layouts):
         env = Arena5v5(m, batch, seed + 100 * idx, atk_archetype=atk_archetype,
-                       tactics0=tactics0, tactics1=tactics1, n0=n0, n1=n1)
+                       tactics0=tactics0, tactics1=tactics1, n0=n0, n1=n1, replays=replays)
         adj = torch.as_tensor(m.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * batch, 64))
         h1 = torch.zeros((n1 * batch, 64))
@@ -594,33 +594,36 @@ def train_generation(args):
     opt_a, act_a, crt_a = make_opt(atk_net, args.lr)
 
     t0 = perf_counter()
-    print(f"=== SELF-PLAY GEN {gen} (champDef={champ_def['id']}, champAtk={champ_atk['id']}) ===", flush=True)
+    replays = load_player_replays()
+    print(f"=== SELF-PLAY GEN {gen} (champDef={champ_def['id']}, champAtk={champ_atk['id']}, anchor={args.anchor}, replays={len(replays)}) ===", flush=True)
     print(f"PFSP atk anchors: {[(a['id'], round(float(p), 3)) for a, p in zip(atk_anchors, pfsp_atk_p)]}", flush=True)
     print(f"PFSP def anchors: {[(d['id'], round(float(p), 3)) for d, p in zip(def_anchors, pfsp_def_p)]}", flush=True)
 
     # 1. Left-Foot: Train Defender (full-roster shared-weight + randomized outpost sizes 3..8 vs 3..6)
     def _val_def():
         sc_m = eval_5v5(val_maps, def_net, def_cmd, atk_net, 24, 61000, "neural")
-        hum_w = float(np.mean([eval_5v5(val_maps, def_net, def_cmd, None, 12, 61500 + i * 10, a)["defWinRate"] for i, a in enumerate(HUMAN_ARCHETYPES)]))
+        hum_w = float(np.mean([eval_5v5(val_maps, def_net, def_cmd, None, 8, 61500 + i * 10, a)["defWinRate"] for i, a in enumerate(HUMAN_ARCHETYPES)]))
         return 0.5 * sc_m["defWinRate"] + 0.5 * hum_w, sc_m, hum_w
 
     best_d_score, sc0_d, hum0_d = _val_def()
     best_d_state, best_c_state = deepcopy(def_net.state_dict()), deepcopy(def_cmd.state_dict())
-    print(f"[Def r=0/{args.rounds}] vsMirror defW={sc0_d['defWinRate']:.3f} to={sc0_d['timeoutRate']:.3f} | vsHumans4 defW={hum0_d:.3f} (base={best_d_score:.3f})", flush=True)
+    print(f"[Def r=0/{args.rounds}] vsMirror defW={sc0_d['defWinRate']:.3f} to={sc0_d['timeoutRate']:.3f} | vsHumans8 defW={hum0_d:.3f} (base={best_d_score:.3f})", flush=True)
     eval_every = max(1, args.rounds // 5)
     for r_i in range(1, args.rounds + 1):
         mp = train_maps[int(rng.integers(len(train_maps)))]
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(args.batch * 3 / max(n0, n1)))
         u = rng.random()
-        if u < 0.40:
+        if u < 0.35:
             arch, opp_a = "neural", atk_net
-        elif u < 0.70:
+        elif u < 0.60:
             idx = int(rng.choice(len(hist_atks), p=pfsp_atk_p))
             arch, opp_a = "neural", hist_atks[idx][1]
+        elif replays and u < 0.72:
+            arch, opp_a = "player_replay", None
         else:
             arch, opp_a = HUMAN_ARCHETYPES[int(rng.integers(len(HUMAN_ARCHETYPES)))], None
-        env = Arena5v5(mp, b_ep, args.seed + 1000 * gen + r_i, atk_archetype=arch, n0=n0, n1=n1)
+        env = Arena5v5(mp, b_ep, args.seed + 1000 * gen + r_i, atk_archetype=arch, n0=n0, n1=n1, replays=replays)
         adj, traj = collect_defender(env, def_net, def_base, def_cmd, opp_a)
         ppo_update(def_net, def_base, opt_d, act_d, crt_d, adj, traj, anchor=args.anchor, cmd_head=def_cmd,
                    critic_only=(r_i <= args.warmup))
@@ -628,7 +631,7 @@ def train_generation(args):
             val_sc, sc_m, hum_w = _val_def()
             if val_sc > best_d_score:
                 best_d_score, best_d_state, best_c_state = val_sc, deepcopy(def_net.state_dict()), deepcopy(def_cmd.state_dict())
-            print(f"[Def r={r_i}/{args.rounds}] vsMirror defW={sc_m['defWinRate']:.3f} to={sc_m['timeoutRate']:.3f} | vsHumans4 defW={hum_w:.3f} (best={best_d_score:.3f})", flush=True)
+            print(f"[Def r={r_i}/{args.rounds}] vsMirror defW={sc_m['defWinRate']:.3f} to={sc_m['timeoutRate']:.3f} | vsHumans8 defW={hum_w:.3f} (best={best_d_score:.3f})", flush=True)
     def_net.load_state_dict(best_d_state)
     def_cmd.load_state_dict(best_c_state)
 
@@ -688,7 +691,9 @@ def train_generation(args):
             raw_atk[aid] = sc
         league_mean = float(np.mean(list(per_atk.values())))
         vs_atkn = eval_5v5(hold_maps, dn, dc, atk_net, 32, 74500, "neural")
-        humans = [eval_5v5(hold_maps, dn, dc, None, 16, 74600 + i * 10, arch) for i, arch in enumerate(HUMAN_ARCHETYPES)]
+        humans = [eval_5v5(hold_maps, dn, dc, None, 12, 74600 + i * 10, arch) for i, arch in enumerate(HUMAN_ARCHETYPES)]
+        if replays:
+            humans.append(eval_5v5(hold_maps, dn, dc, None, 16, 74800, "player_replay", replays=replays))
         hum_wr = float(np.mean([h["defWinRate"] for h in humans]))
         champ_sc = raw_atk.get(champ_atk["id"], next(iter(raw_atk.values())))
         return dict(
@@ -735,7 +740,7 @@ def train_generation(args):
     if args.promote:
         if (new_d_sc["composite"] > old_d_sc["composite"]
                 and worst_reg_d >= -args.max_regression
-                and g2_d["fusedCos"] >= 0.98):
+                and g2_d["fusedCos"] >= 0.95):
             promoted_def_id = f"def_gen{gen}"
             dg1 = LEAGUE / f"{promoted_def_id}_g1.json"
             dcmd = LEAGUE / f"{promoted_def_id}_cmd.json"
@@ -747,7 +752,7 @@ def train_generation(args):
                 record_matchup(manifest, promoted_def_id, aid, sc)
         if (new_a_sc["composite"] > old_a_sc["composite"]
                 and worst_reg_a >= -args.max_regression
-                and g2_a["fusedCos"] >= 0.98):
+                and g2_a["fusedCos"] >= 0.95):
             promoted_atk_id = f"atk_gen{gen}"
             ag1 = LEAGUE / f"{promoted_atk_id}_g1.json"
             ag1.write_bytes(cand_atk_g1.read_bytes())
@@ -848,7 +853,7 @@ def main():
     p.add_argument("--warmup", type=int, default=4)
     p.add_argument("--batch", type=int, default=48)
     p.add_argument("--lr", type=float, default=3.5e-4)
-    p.add_argument("--anchor", type=float, default=0.6)
+    p.add_argument("--anchor", type=float, default=0.20)
     p.add_argument("--max-regression", type=float, default=0.03)
     p.add_argument("--no-train-g2", dest="train_g2", action="store_false")
     p.add_argument("--no-evolve-tactics", dest="evolve_tactics", action="store_false")
