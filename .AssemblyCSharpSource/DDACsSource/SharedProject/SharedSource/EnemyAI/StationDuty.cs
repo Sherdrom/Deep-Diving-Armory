@@ -294,7 +294,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         }
         else if (directive == 3)
         {
-            goal = HunterPatrol.DryChoke(Actor, goal, home);
+            var choke = HunterPatrol.DryChoke(Actor, goal, home);
+            goal = GuardSystem.IsHotspotSaturated(Actor, choke) ? home : choke;
         }
         tactical = new(owner, goal, directive, until, watch);
         cachedRoom = null;
@@ -405,8 +406,13 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             if (directive >= 0)
             {
                 Hull? clueHull = fresh && clue.Sub == home.Submarine ? Hull.FindHull(clue.World, here) : null;
-                int effective = directive == 0 && clueHull != null && GuardSystem.IsBloodRushActive(Actor) ? 2 : directive;
-                ApplyDirective(effective, clueHull, neuralGoal, now);
+                // Only dispatch wartime Converge/Overwatch overrides when an actual threat clue exists (or in sparring arena).
+                // In peaceful idle patrol, let squadmates disperse naturally via their own G1 + radio anti-stacking memory.
+                if (clueHull != null || GuardSystem.SparringMode)
+                {
+                    int effective = directive == 0 && clueHull != null && GuardSystem.IsBloodRushActive(Actor) ? 2 : directive;
+                    ApplyDirective(effective, clueHull, neuralGoal, now);
+                }
             }
             return null;
         }

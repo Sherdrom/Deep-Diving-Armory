@@ -11,7 +11,7 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
     internal readonly GuardPlace Post = GuardPlace.At(actor.Submarine, actor.WorldPosition);
     private readonly Dictionary<Hull, double> visited = new();
     private Hull? destination;
-    private double destinationSince, nextCheck, coveredUntil = -1;
+    private double destinationSince, nextCheck = GuardSystem.SparringMode ? 0 : (actor.ID * 13 % 11) * 0.22, coveredUntil = -1;
     private GuardAction current;
     private CueKind oldCue;
     private int key = -1, decisions;
@@ -51,10 +51,11 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
             nextCheck = 0;
             return assignment;
         }
-        if (o.Time < nextCheck && oldCue == o.Cue && current != GuardAction.Guard &&
-            (current != GuardAction.Patrol || (Route?.Brain != null
-                ? Route.MayThrottle(destination, GameMain.GameSession.RoundDuration)
-                : destination != actor.CurrentHull))) return current;
+        if (o.Time < nextCheck && oldCue == o.Cue &&
+            (current == GuardAction.Guard ? (o.Cue == CueKind.None || o.CueAge >= 4) :
+                (current != GuardAction.Patrol || (Route?.Brain != null
+                    ? Route.MayThrottle(destination, GameMain.GameSession.RoundDuration)
+                    : destination != actor.CurrentHull)))) return current;
         // Offset quiet updates by actor and tier (N8-N9 fast, N6-N7 moderate, N3-N5 slow).
         double baseCadence = Route?.Brain == null ? 0.25 : GuardCombatPolicy.DecisionCadence(GuardSystem.TierOf(actor));
         nextCheck = o.Time + baseCadence + actor.ID % 7 / 60d;

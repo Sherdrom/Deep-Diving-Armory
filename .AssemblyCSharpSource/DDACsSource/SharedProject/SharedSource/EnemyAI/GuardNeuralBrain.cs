@@ -8,7 +8,7 @@ internal sealed class GuardNeuralBrain
     private readonly GuardNeuralModel model;
     private readonly GuardNeuralModel.Scratch state = new();
     private readonly int sectorHome, sectorRadius;
-    private readonly bool[] legal, sectorLegal;
+    private readonly bool[] legal, sectorLegal, quietLegal;
     private readonly double[] retryAfter;
     private readonly int[] queue, hops;
     private readonly HashSet<ushort> attempted = new();
@@ -39,6 +39,7 @@ internal sealed class GuardNeuralBrain
         state.Reserve(map.Rooms.Length);
         legal = new bool[map.Rooms.Length];
         sectorLegal = new bool[map.Rooms.Length];
+        quietLegal = new bool[map.Rooms.Length];
         retryAfter = new double[map.Rooms.Length];
         queue = new int[map.Points.Value.Nodes.Length];
         hops = new int[queue.Length];
@@ -123,7 +124,8 @@ internal sealed class GuardNeuralBrain
             observation.CueDuration - observation.CueAge >= 0.15);
         bool hotspotSaturated = clue >= 0 && GuardSystem.IsHotspotSaturated(actor, map.Rooms[clue]);
         int count = 0;
-        bool anySectorLegal = false;
+        bool anySectorLegal = false, anyQuietLegal = false;
+        bool quietIdle = clue < 0 && observation.Cue == CueKind.None && !GuardSystem.SparringMode;
         double gap = 0;
         bool freshClaim = false;
         for (int i = 0; i < map.Rooms.Length; i++)
@@ -146,6 +148,11 @@ internal sealed class GuardNeuralBrain
             var x = state.Node(i);
             visits.WriteVisits(i, now, x);
             if ((distance > 0 || i == here) && x[5] == 1 && x[4] < 1) freshClaim = true;
+            // In peaceful idle patrol, mask out rooms already occupied or claimed by a squadmate so guards disperse instead of bunching on hubs.
+            bool peerBusy = (x[5] == 1 && x[4] < 1) || (x[3] == 1 && x[2] < 0.25);
+            bool freeOk = quietIdle && (sectorHome >= 0 ? sectorLegal[i] : ok) && !peerBusy;
+            quietLegal[i] = freeOk;
+            if (freeOk) anyQuietLegal = true;
             x[6] = distance > 0 ? 1d / distance : 0;
             x[7] = Math.Min(1, map.Links[i].Length / 5d);
             x[8] = i == here ? 1 : 0;
@@ -204,7 +211,8 @@ internal sealed class GuardNeuralBrain
         model.Forward(state, map.Links);
         GuardSystem.Counters(actor).Inferences++;
         lastTime = now;
-        var activeMask = sectorHome >= 0 && anySectorLegal ? sectorLegal : legal;
+        var activeMask = quietIdle && anyQuietLegal ? quietLegal
+            : (sectorHome >= 0 && anySectorLegal ? sectorLegal : legal);
         int tier = GuardSystem.TierOf(actor);
         int chosen = PatrolRoute.Select(state.Scores, activeMask, retryAfter, keep ? task : -1, now,
             GuardCombatPolicy.DecisionTemperature(tier), actor.ID);
@@ -232,7 +240,7 @@ internal sealed class GuardNeuralBrain
         }
         lastGap = gap;
         var node = state.Node(task);
-        Reserve = model.Score(1, state, task, [node[0], node[2], node[3], node[4], node[5], node[6],
+        Reserve = quietIdle || model.Score(1, state, task, [node[0], node[2], node[3], node[4], node[5], node[6],
             scene[13], scene[14]]) > 0;
         Run = known && extra[3] == 1 && model.Score(2, state, task, [extra[0], 1, extra[2], 1,
             node[13], node[6], scene[7], scene[13]]) > 0;

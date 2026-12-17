@@ -51,8 +51,11 @@ internal sealed class GuardController
     internal bool IsSniper => Policy.Tier >= 6 && role == GuardTacticalRole.Sniper;
     internal bool IsHeavy => Policy.Tier >= 6 && role is GuardTacticalRole.Heavy or GuardTacticalRole.Grenadier;
     internal string RoleName => role.ToString();
+    private bool IsAlert => GuardSystem.SparringMode || Visible != null || bloodRushActive ||
+        (Cue != CueKind.None && now - clueTime < 12.0) || now - lostAt < 12.0 || now - lastDamagedAt < 12.0 ||
+        (Station != null && GameMain.GameSession != null && GameMain.GameSession.RoundDuration - Station.LastAlertAt < 12.0);
     internal bool WantsSprint => IsTakingCover || fleeingGrenade || evadingSensory || bloodRushActive ||
-        (Action == GuardAction.Patrol && (Duty?.Route?.RunInTransit == true || Station?.RunInTransit == true));
+        (Action == GuardAction.Patrol && (Station?.RunInTransit == true || (IsAlert && Duty?.Route?.RunInTransit == true)));
     internal Hull? CurrentGoalHull => Station?.Destination ?? Duty?.Route?.CurrentGoalHull;
     internal int CurrentDirective => Duty?.Route?.Directive ?? -1;
     internal Item? SpecialUse { get; private set; }
