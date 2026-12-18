@@ -11,13 +11,15 @@ namespace AdjustEquipmentStat;
 /// <code>
 /// &lt;DeepEquipEffects&gt;
 ///   &lt;DeepEffect deep_source="weapon" deep_statgroup="deep_plate_debuff" deep_statskey="plate_metal_3"
-///           deep_blockstatgroups="deep_Semi" deep_condition="hastalent=deep_talent_all, crouched" deep_interval="0.9"
-///           deep_blockedbydeepenemy="true"&gt;
+///           deep_blockstatgroups="deep_Semi" deep_condition="team1, crouched" deep_interval="0.9"
+///           deep_blockedbydeepenemy="true" deep_emergencydefibrillation="true"
+///           deep_uniquegroup="captain" deep_uniquepriority="2"&gt;
 ///     &lt;DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" /&gt;
 ///     &lt;DeepFlag deep_name="MoveNormallyWhileDragging" /&gt;
 ///     &lt;DeepTalentMarker deep_name="chip_headshot_detect" /&gt;
 ///     &lt;DeepResistance deep_id="burn" deep_multiplier="0.5" deep_source="chip_x" /&gt;
 ///     &lt;DeepAffliction deep_id="chip_bodyshot_detect" deep_strength="20" /&gt;
+///     &lt;DeepAfflictionModifier deep_id="gunshotwound" deep_addedmultiplier="0.1" /&gt;
 ///   &lt;/DeepEffect&gt;
 /// &lt;/DeepEquipEffects&gt;
 /// </code>
@@ -59,6 +61,18 @@ internal enum EffectConditionKind
     FireMode,
     Projectile,
     HostSlotItem,
+    EnemyWithin,
+    NoEnemyWithin,
+    InWater,
+    HasPermanentStat,
+    EnemyCountAtLeast,
+    Team1,
+}
+
+internal enum EffectTarget
+{
+    Self,
+    Allies,
 }
 
 internal readonly struct ConditionTerm
@@ -116,6 +130,44 @@ internal readonly struct AfflictionDelta
     }
 }
 
+internal readonly struct AfflictionModifierDelta
+{
+    internal readonly Identifier Identifier;
+    internal readonly float AddedMultiplier;
+    internal readonly float DirectMultiplier;
+    internal readonly LimbType[]? TargetLimbs;
+
+    internal AfflictionModifierDelta(Identifier identifier, float addedMultiplier, float directMultiplier = 1f, LimbType[]? targetLimbs = null)
+    {
+        Identifier = identifier;
+        AddedMultiplier = addedMultiplier;
+        DirectMultiplier = directMultiplier;
+        TargetLimbs = targetLimbs;
+    }
+
+    internal bool AppliesToLimb(LimbType limbType)
+    {
+        if (TargetLimbs is null) { return true; }
+        for (int i = 0; i < TargetLimbs.Length; i++)
+        {
+            if (TargetLimbs[i] == limbType) { return true; }
+        }
+        return false;
+    }
+}
+
+internal readonly struct OnHitAfflictionDelta
+{
+    internal readonly Identifier Identifier;
+    internal readonly float Strength;
+
+    internal OnHitAfflictionDelta(Identifier identifier, float strength)
+    {
+        Identifier = identifier;
+        Strength = strength;
+    }
+}
+
 /// <summary>One parsed &lt;DeepEffect&gt;. Immutable once built, so the cache can be swapped atomically.</summary>
 internal sealed class EffectRule
 {
@@ -126,16 +178,31 @@ internal sealed class EffectRule
     internal readonly ConditionTerm[] Conditions;
     internal readonly float Interval;
     internal readonly bool BlockedByDeepEnemy;
+    internal readonly EffectTarget Target;
+    internal readonly float Range;
+    internal readonly float FabricationRefundChance;
+    internal readonly Identifier[] FabricationRefundTags;
     internal readonly StatDelta[] Stats;
     internal readonly AbilityFlags[] Flags;
     internal readonly Identifier[] TalentMarkers;
     internal readonly ResistanceDelta[] Resistances;
     internal readonly AfflictionDelta[] Afflictions;
+    internal readonly AfflictionModifierDelta[] AfflictionModifiers;
+    internal readonly OnHitAfflictionDelta[] OnHitAfflictions;
+    internal readonly bool EmergencyDefibrillation;
+    internal readonly string UniqueGroup;
+    internal readonly float UniquePriority;
 
     internal EffectRule(EffectSource source, string? statGroup, string? statsKey, string[] blockedGroups,
-        ConditionTerm[] conditions, float interval, bool blockedByDeepEnemy,
+        ConditionTerm[] conditions, float interval, bool blockedByDeepEnemy, EffectTarget target, float range,
+        float fabricationRefundChance, Identifier[] fabricationRefundTags,
         StatDelta[] stats, AbilityFlags[] flags, Identifier[] talentMarkers,
-        ResistanceDelta[] resistances, AfflictionDelta[] afflictions)
+        ResistanceDelta[] resistances, AfflictionDelta[] afflictions,
+        AfflictionModifierDelta[]? afflictionModifiers = null,
+        OnHitAfflictionDelta[]? onHitAfflictions = null,
+        bool emergencyDefibrillation = false,
+        string? uniqueGroup = null,
+        float uniquePriority = 0f)
     {
         Source = source;
         StatGroup = statGroup;
@@ -144,14 +211,30 @@ internal sealed class EffectRule
         Conditions = conditions;
         Interval = interval;
         BlockedByDeepEnemy = blockedByDeepEnemy;
+        Target = target;
+        Range = range;
+        FabricationRefundChance = fabricationRefundChance;
+        FabricationRefundTags = fabricationRefundTags;
         Stats = stats;
         Flags = flags;
         TalentMarkers = talentMarkers;
         Resistances = resistances;
         Afflictions = afflictions;
+        AfflictionModifiers = afflictionModifiers ?? Array.Empty<AfflictionModifierDelta>();
+        OnHitAfflictions = onHitAfflictions ?? Array.Empty<OnHitAfflictionDelta>();
+        EmergencyDefibrillation = emergencyDefibrillation;
+        UniqueGroup = uniqueGroup ?? string.Empty;
+        UniquePriority = uniquePriority;
     }
 
+    internal bool HasUniqueGroup => UniqueGroup.Length > 0;
+
     internal bool IsDynamic => Conditions.Length > 0;
+
+    /// <summary>Allies-targeted effects periodically refresh their afflictions on friendly crew in range.</summary>
+    internal bool IsAllyAura => Target == EffectTarget.Allies;
+
+    internal bool IsPeriodic => IsDynamic || IsAllyAura || HasUniqueGroup;
 
     /// <summary>Creates a legacy-affliction copy (unscoped by slot, optionally keeping character conditions).</summary>
     internal EffectRule AsLegacy(bool keepConditions) =>
@@ -163,11 +246,19 @@ internal sealed class EffectRule
             conditions: keepConditions ? Conditions : Array.Empty<ConditionTerm>(),
             interval: Interval,
             blockedByDeepEnemy: BlockedByDeepEnemy,
+            target: Target,
+            range: Range,
+            fabricationRefundChance: FabricationRefundChance,
+            fabricationRefundTags: FabricationRefundTags,
             stats: Stats,
             flags: Flags,
             talentMarkers: TalentMarkers,
             resistances: Resistances,
-            afflictions: Afflictions);
+            afflictions: Afflictions,
+            afflictionModifiers: AfflictionModifiers,
+            onHitAfflictions: OnHitAfflictions,
+            uniqueGroup: HasUniqueGroup ? UniqueGroup : null,
+            uniquePriority: UniquePriority);
 }
 
 /// <summary>
@@ -188,16 +279,27 @@ internal static class AdjustEquipmentStatRules
     private const string ConditionAttribute = "deep_condition";
     private const string IntervalAttribute = "deep_interval";
     private const string BlockedByDeepEnemyAttribute = "deep_blockedbydeepenemy";
+    private const string TargetAttribute = "deep_target";
+    private const string RangeAttribute = "deep_range";
+    private const string FabricationRefundAttribute = "deep_fabricaterefund";
+    private const string FabricationRefundTagsAttribute = "deep_fabricaterefundtags";
+    private const string EmergencyDefibrillationAttribute = "deep_emergencydefibrillation";
+    private const string UniqueGroupAttribute = "deep_uniquegroup";
+    private const string UniquePriorityAttribute = "deep_uniquepriority";
 
     private const float DefaultInterval = 0.5f;
+
+    internal static readonly Identifier EmergencyDefibAfflictionId = new("chip_emergency_defibrillation");
 
     // Swap the whole dictionaries instead of mutating them: readers always see a complete rule set.
     private static Dictionary<uint, EffectRule[]> _rules = new();
     private static Dictionary<Identifier, EffectRule[]> _legacyRules = new();
     private static string _lastSignature = string.Empty;
     private static string _lastInvalidSignature = string.Empty;
+    private static bool _hasUniqueGroupRules;
 
     internal static bool HasAny => _rules.Count > 0;
+    internal static bool HasUniqueGroupRules => _hasUniqueGroupRules;
     internal static bool HasLegacyRules => _legacyRules.Count > 0;
     internal static int LegacyCount => _legacyRules.Count;
 
@@ -270,6 +372,18 @@ internal static class AdjustEquipmentStatRules
 
         _rules = rules;
         _legacyRules = legacyRules;
+        bool hasUniqueGroups = false;
+        foreach (EffectRule[] itemRules in rules.Values)
+        {
+            for (int i = 0; i < itemRules.Length; i++)
+            {
+                if (!itemRules[i].HasUniqueGroup) { continue; }
+                hasUniqueGroups = true;
+                break;
+            }
+            if (hasUniqueGroups) { break; }
+        }
+        _hasUniqueGroupRules = hasUniqueGroups;
         ReportInvalid(invalid);
 
         labels.Sort(StringComparer.Ordinal);
@@ -294,6 +408,81 @@ internal static class AdjustEquipmentStatRules
         string[] blockedGroups = ReadList(element, BlockedGroupsAttribute);
 
         if (!TryReadBool(element, BlockedByDeepEnemyAttribute, out bool blockedByDeepEnemy, out reason)) { return false; }
+        if (!TryReadBool(element, EmergencyDefibrillationAttribute, out bool emergencyDefibrillation, out reason)) { return false; }
+
+        string uniqueGroup = string.Empty;
+        XAttribute? uniqueGroupAttribute = element.GetAttribute(UniqueGroupAttribute);
+        if (uniqueGroupAttribute is not null)
+        {
+            uniqueGroup = uniqueGroupAttribute.Value.Trim();
+            if (uniqueGroup.Length == 0)
+            {
+                reason = $"\"{UniqueGroupAttribute}\" is empty; omit the attribute to disable team exclusivity";
+                return false;
+            }
+        }
+        float uniquePriority = 0f;
+        XAttribute? uniquePriorityAttribute = element.GetAttribute(UniquePriorityAttribute);
+        if (uniquePriorityAttribute is not null)
+        {
+            if (uniqueGroup.Length == 0)
+            {
+                reason = $"\"{UniquePriorityAttribute}\" requires a non-empty \"{UniqueGroupAttribute}\" on the same <DeepEffect>";
+                return false;
+            }
+            if (!float.TryParse(uniquePriorityAttribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out uniquePriority) ||
+                !float.IsFinite(uniquePriority))
+            {
+                reason = $"\"{UniquePriorityAttribute}\" is \"{uniquePriorityAttribute.Value}\", expected a finite number";
+                return false;
+            }
+        }
+        if (emergencyDefibrillation && !AfflictionPrefab.Prefabs.ContainsKey(EmergencyDefibAfflictionId))
+        {
+            if (!contentFinal)
+            {
+                deferred = true;
+                return false;
+            }
+            reason = $"affliction \"{EmergencyDefibAfflictionId}\" does not exist";
+            return false;
+        }
+
+        EffectTarget target = EffectTarget.Self;
+        float range = 0f;
+        string? rawTarget = ReadString(element, TargetAttribute);
+        if (rawTarget is not null)
+        {
+            if (rawTarget.Equals("allies", StringComparison.OrdinalIgnoreCase)) { target = EffectTarget.Allies; }
+            else if (!rawTarget.Equals("self", StringComparison.OrdinalIgnoreCase))
+            {
+                reason = $"\"{TargetAttribute}\" is \"{rawTarget}\", expected self or allies";
+                return false;
+            }
+        }
+        if (target == EffectTarget.Allies)
+        {
+            if (!TryReadFloat(element, RangeAttribute, out range, out reason)) { return false; }
+            if (range <= 0f)
+            {
+                reason = $"\"{RangeAttribute}\" must be positive, got {Format(range)}";
+                return false;
+            }
+        }
+
+        float fabricationRefundChance = 0f;
+        Identifier[] fabricationRefundTags = Array.Empty<Identifier>();
+        XAttribute? refundAttribute = element.GetAttribute(FabricationRefundAttribute);
+        if (refundAttribute is not null)
+        {
+            if (!float.TryParse(refundAttribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out fabricationRefundChance) ||
+                !float.IsFinite(fabricationRefundChance) || fabricationRefundChance < 0f || fabricationRefundChance > 1f)
+            {
+                reason = $"\"{FabricationRefundAttribute}\" is \"{refundAttribute.Value}\", expected a probability between 0 and 1";
+                return false;
+            }
+            fabricationRefundTags = ReadIdentifierList(element, FabricationRefundTagsAttribute, "explosive,grenade");
+        }
 
         float interval = DefaultInterval;
         XAttribute? intervalAttribute = element.GetAttribute(IntervalAttribute);
@@ -319,6 +508,8 @@ internal static class AdjustEquipmentStatRules
         var markers = new List<Identifier>();
         var resistances = new List<ResistanceDelta>();
         var afflictions = new List<AfflictionDelta>();
+        var afflictionModifiers = new List<AfflictionModifierDelta>();
+        var onHitAfflictions = new List<OnHitAfflictionDelta>();
 
         foreach (XElement child in element.Elements())
         {
@@ -348,6 +539,16 @@ internal static class AdjustEquipmentStatRules
                 if (!TryParseAffliction(child, contentFinal, out AfflictionDelta affliction, out reason, out deferred)) { return false; }
                 afflictions.Add(affliction);
             }
+            else if (name.Equals("DeepAfflictionModifier", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryParseAfflictionModifier(child, contentFinal, out AfflictionModifierDelta modifier, out reason, out deferred)) { return false; }
+                afflictionModifiers.Add(modifier);
+            }
+            else if (name.Equals("DeepOnHitAffliction", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryParseOnHitAffliction(child, contentFinal, out OnHitAfflictionDelta onHit, out reason, out deferred)) { return false; }
+                onHitAfflictions.Add(onHit);
+            }
             else
             {
                 reason = $"unknown element <{name}>";
@@ -355,16 +556,34 @@ internal static class AdjustEquipmentStatRules
             }
         }
 
-        if (stats.Count == 0 && flags.Count == 0 && markers.Count == 0 &&
-            resistances.Count == 0 && afflictions.Count == 0)
+        if (target == EffectTarget.Allies)
         {
-            reason = "declares no stat, flag, talentmarker, resistance or affliction";
+            if (stats.Count > 0 || flags.Count > 0 || markers.Count > 0 || resistances.Count > 0 ||
+                afflictionModifiers.Count > 0 || onHitAfflictions.Count > 0 || fabricationRefundChance > 0f ||
+                emergencyDefibrillation)
+            {
+                reason = "\"deep_target=allies\" only supports <DeepAffliction> children";
+                return false;
+            }
+            if (afflictions.Count == 0)
+            {
+                reason = "\"deep_target=allies\" declares no <DeepAffliction>";
+                return false;
+            }
+        }
+        else if (stats.Count == 0 && flags.Count == 0 && markers.Count == 0 &&
+            resistances.Count == 0 && afflictions.Count == 0 && afflictionModifiers.Count == 0 &&
+            onHitAfflictions.Count == 0 && fabricationRefundChance <= 0f && !emergencyDefibrillation)
+        {
+            reason = "declares no stat, flag, talentmarker, resistance, affliction, affliction modifier, on-hit affliction, emergency defibrillation or fabrication refund";
             return false;
         }
 
         rule = new EffectRule(source, statGroup, statsKey, blockedGroups, conditions, interval,
-            blockedByDeepEnemy, stats.ToArray(), flags.ToArray(), markers.ToArray(),
-            resistances.ToArray(), afflictions.ToArray());
+            blockedByDeepEnemy, target, range, fabricationRefundChance, fabricationRefundTags,
+            stats.ToArray(), flags.ToArray(), markers.ToArray(),
+            resistances.ToArray(), afflictions.ToArray(), afflictionModifiers.ToArray(), onHitAfflictions.ToArray(),
+            emergencyDefibrillation, uniqueGroup, uniquePriority);
         return true;
     }
 
@@ -493,6 +712,130 @@ internal static class AdjustEquipmentStatRules
         return true;
     }
 
+    private static bool TryParseAfflictionModifier(XElement element, bool contentFinal, out AfflictionModifierDelta modifier, out string reason, out bool deferred)
+    {
+        modifier = default;
+        reason = string.Empty;
+        deferred = false;
+
+        if (!TryParseIdentifier(element, "deep_id", out Identifier id, out reason)) { return false; }
+        if (!AfflictionPrefab.Prefabs.ContainsKey(id))
+        {
+            if (!contentFinal)
+            {
+                deferred = true;
+                return false;
+            }
+            reason = $"affliction \"{id}\" does not exist";
+            return false;
+        }
+
+        float addedMultiplier = 0f;
+        XAttribute? addedAttribute = element.GetAttribute("deep_addedmultiplier");
+        if (addedAttribute is not null)
+        {
+            if (!float.TryParse(addedAttribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out addedMultiplier) ||
+                !float.IsFinite(addedMultiplier) || !(addedMultiplier > -1f))
+            {
+                reason = $"\"deep_addedmultiplier\" is \"{addedAttribute.Value}\", expected a finite number greater than -1";
+                return false;
+            }
+        }
+
+        float directMultiplier = 1f;
+        XAttribute? directAttribute = element.GetAttribute("deep_multiplier");
+        if (directAttribute is not null)
+        {
+            if (!float.TryParse(directAttribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out directMultiplier) ||
+                !float.IsFinite(directMultiplier) || !(directMultiplier > 0f))
+            {
+                reason = $"\"deep_multiplier\" is \"{directAttribute.Value}\", expected a positive finite number";
+                return false;
+            }
+        }
+        if (addedAttribute is null && directAttribute is null)
+        {
+            reason = "<DeepAfflictionModifier> is missing \"deep_addedmultiplier\" or \"deep_multiplier\"";
+            return false;
+        }
+
+        LimbType[]? targetLimbs = null;
+        XAttribute? limbsAttribute = element.GetAttribute("deep_targetlimbs");
+        if (limbsAttribute is not null)
+        {
+            if (!TryParseTargetLimbs(limbsAttribute.Value, out targetLimbs, out reason)) { return false; }
+        }
+
+        modifier = new AfflictionModifierDelta(id, addedMultiplier, directMultiplier, targetLimbs);
+        return true;
+    }
+
+    private static bool TryParseTargetLimbs(string raw, out LimbType[]? limbs, out string reason)
+    {
+        limbs = null;
+        reason = string.Empty;
+        string[] parts = raw.Split(',');
+        var parsed = new List<LimbType>(parts.Length);
+        for (int i = 0; i < parts.Length; i++)
+        {
+            string token = parts[i].Trim();
+            if (token.Length == 0) { continue; }
+            if (token.Equals("any", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("all", StringComparison.OrdinalIgnoreCase) || token == "*")
+            {
+                return true;
+            }
+            if (!Enum.TryParse(token, true, out LimbType limb) || !Enum.IsDefined(limb) ||
+                limb == LimbType.None || !string.Equals(limb.ToString(), token, StringComparison.OrdinalIgnoreCase))
+            {
+                reason = $"\"deep_targetlimbs\" contains unknown limb \"{token}\"";
+                return false;
+            }
+            if (!parsed.Contains(limb)) { parsed.Add(limb); }
+        }
+        if (parsed.Count == 0)
+        {
+            reason = "\"deep_targetlimbs\" is empty";
+            return false;
+        }
+        limbs = parsed.ToArray();
+        return true;
+    }
+
+    private static bool TryParseOnHitAffliction(XElement element, bool contentFinal, out OnHitAfflictionDelta delta, out string reason, out bool deferred)
+    {
+        delta = default;
+        reason = string.Empty;
+        deferred = false;
+
+        if (!TryParseIdentifier(element, "deep_id", out Identifier id, out reason)) { return false; }
+        if (!AfflictionPrefab.Prefabs.ContainsKey(id))
+        {
+            if (!contentFinal)
+            {
+                deferred = true;
+                return false;
+            }
+            reason = $"affliction \"{id}\" does not exist";
+            return false;
+        }
+
+        float strength = 100f;
+        XAttribute? attribute = element.GetAttribute("deep_strength");
+        if (attribute is not null)
+        {
+            if (!float.TryParse(attribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out strength) ||
+                !float.IsFinite(strength) || !(strength > 0f))
+            {
+                reason = $"\"deep_strength\" is \"{attribute.Value}\", expected a positive finite number";
+                return false;
+            }
+        }
+
+        delta = new OnHitAfflictionDelta(id, strength);
+        return true;
+    }
+
     private static bool TryParseIdentifier(XElement element, string attribute, out Identifier identifier, out string reason)
     {
         identifier = Identifier.Empty;
@@ -558,6 +901,35 @@ internal static class AdjustEquipmentStatRules
             term = new ConditionTerm(EffectConditionKind.Inside);
             return true;
         }
+        if (text.Equals("inwater", StringComparison.OrdinalIgnoreCase))
+        {
+            term = new ConditionTerm(EffectConditionKind.InWater);
+            return true;
+        }
+        if (text.Equals("team1", StringComparison.OrdinalIgnoreCase))
+        {
+            term = new ConditionTerm(EffectConditionKind.Team1);
+            return true;
+        }
+        if (TrySplitString(text, "haspermanentstat=", out string permanentStat))
+        {
+            term = new ConditionTerm(EffectConditionKind.HasPermanentStat, identifier: new Identifier(permanentStat));
+            return true;
+        }
+        if (text.StartsWith("enemycount>=", StringComparison.OrdinalIgnoreCase))
+        {
+            string body = text["enemycount>=".Length..];
+            int at = body.IndexOf('@');
+            if (at > 0 &&
+                int.TryParse(body.AsSpan(0, at).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int needed) &&
+                needed > 0 &&
+                float.TryParse(body.AsSpan(at + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float countRadius) &&
+                float.IsFinite(countRadius) && countRadius > 0f)
+            {
+                term = new ConditionTerm(EffectConditionKind.EnemyCountAtLeast, floatValue: countRadius, intValue: needed);
+                return true;
+            }
+        }
         if (TrySplitFloat(text, "vitalityratio<=", out float ratio))
         {
             term = new ConditionTerm(EffectConditionKind.VitalityRatioAtMost, floatValue: ratio);
@@ -581,6 +953,16 @@ internal static class AdjustEquipmentStatRules
         if (TrySplitFloat(text, "hostcondition<", out float maxCondition))
         {
             term = new ConditionTerm(EffectConditionKind.HostConditionBelow, floatValue: maxCondition);
+            return true;
+        }
+        if (TrySplitFloat(text, "enemywithin=", out float enemyRadius) && enemyRadius > 0f)
+        {
+            term = new ConditionTerm(EffectConditionKind.EnemyWithin, floatValue: enemyRadius);
+            return true;
+        }
+        if (TrySplitFloat(text, "noenemywithin=", out float enemyFreeRadius) && enemyFreeRadius > 0f)
+        {
+            term = new ConditionTerm(EffectConditionKind.NoEnemyWithin, floatValue: enemyFreeRadius);
             return true;
         }
         if (TrySplitInt(text, "firemode=", out int fireMode))
@@ -718,6 +1100,19 @@ internal static class AdjustEquipmentStatRules
         {
             string item = part.Trim();
             if (item.Length > 0) { list.Add(item); }
+        }
+        return list.ToArray();
+    }
+
+    private static Identifier[] ReadIdentifierList(XElement element, string attribute, string defaultValue)
+    {
+        string raw = ReadString(element, attribute) ?? defaultValue;
+        string[] parts = raw.Split(',');
+        var list = new List<Identifier>(parts.Length);
+        foreach (string part in parts)
+        {
+            string item = part.Trim();
+            if (item.Length > 0) { list.Add(new Identifier(item)); }
         }
         return list.ToArray();
     }

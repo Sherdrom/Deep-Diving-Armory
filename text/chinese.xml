@@ -1395,14 +1395,12 @@ MP7采用的4.6×30毫米子弹是以实验性武器HK36突击步枪的4.6×36�
 <talentdescription.deep_shotgun_3>整个木卫二没有比你更会使用霰弹枪的了，使用刚素霰弹枪攻击近距离敌人时，射速加快！</talentdescription.deep_shotgun_3>
 <entityname.deep_doublebarrel>老式双管霰弹枪（钢制霰弹枪）</entityname.deep_doublebarrel>
 <entitydescription.deep_doublebarrel>这把老古董最早可以追溯到19世纪初，而在如今的木卫二，人们依旧在使用这把简单可靠的老伙计
-‖color:gui.red‖（使用该霰弹枪每击杀一名敌人，获得50点经验值）‖end‖
 ‖color:gui.green‖（射击模式：半自动）‖end‖
 （换弹2s）</entitydescription.deep_doublebarrel>
 <entityname.deep_1887>M1887霰弹枪（钢制霰弹枪）</entityname.deep_1887>
 <entitydescription.deep_1887>M1887霰弹枪是为单发杠杆动作设计，能够发射12大威力霰弹。它由铁和木材制成，重约3.6公斤，全长约1.2米。
 该枪可装填五发子弹，使用杠杆动作来装填新一发子弹和弹出已经射击过的弹壳。
 杠杆动作机制在当时代表了极大的创新，尽管在操作速度上不如后来的泵动式或半自动枪械
-‖color:gui.red‖（使用该霰弹枪每击杀一名敌人，获得50点经验值）‖end‖
 ‖color:gui.green‖（射击模式：半自动）‖end‖
 （换弹5s）</entitydescription.deep_1887>
 <entityname.deep_m1_garand>M1加兰德半自动步枪（钢制狙击枪）</entityname.deep_m1_garand>
@@ -1563,13 +1561,11 @@ Kar98k射击精度高，在加装4倍、6倍光学瞄准镜后，可作为一种
 <entitydescription.mg42_design>一张十分稀有的设计图，可制作MG42</entitydescription.mg42_design>
 <entityname.deep_short_doublebarrel>锯短双管霰弹枪（钢制霰弹枪）</entityname.deep_short_doublebarrel>
 <entitydescription.deep_short_doublebarrel>这把简单粗暴的小家伙可以发射12号霰弹，而且你还可以双持！
-‖color:gui.red‖（使用该霰弹枪每击杀一名敌人，获得50点经验值）‖end‖
 ‖color:gui.green‖（射击模式：半自动）‖end‖
 （换弹2s）</entitydescription.deep_short_doublebarrel>
 <entityname.deep_m590>M590霰弹枪（钛制霰弹枪）</entityname.deep_m590>
 <entitydescription.deep_m590>M590在准确性、可靠性和操作性方面表现出色。它能够提供稳定而精准的射击表现，无论是在远距离还是近距离的战斗中
 其泵动式供弹方式使得快速供弹和操作变得更加便捷，确保了连续的火力输出
-‖color:gui.red‖（使用该霰弹枪每击杀一名敌人，获得100点经验值与20马克）‖end‖
 ‖color:gui.green‖（射击模式：泵动）‖end‖
 （换弹4s）</entitydescription.deep_m590>
 <entityname.deep_m870>M870霰弹枪（刚素霰弹枪）</entityname.deep_m870>
@@ -1581,19 +1577,16 @@ Kar98k射击精度高，在加装4倍、6倍光学瞄准镜后，可作为一种
 （换弹4s,+15%移速）</entitydescription.deep_m870>
 <entityname.deep_bosg>BOSG中折式霰弹枪（刚素霰弹枪）</entityname.deep_bosg>
 <entitydescription.deep_bosg>BOSG采用中折结构，容纳2发霰弹，近距离爆发伤害极高，熟练掌握换弹间隔后，该霰弹枪是把极具威胁的武器
-‖color:gui.red‖（使用该霰弹枪每击杀一名敌人，获得100点经验值与20马克）‖end‖
 ‖color:gui.green‖（射击模式：半自动）‖end‖
 （换弹2s）</entitydescription.deep_bosg>
 <entityname.deep_m4_super90>M4 Super90霰弹枪（刚素霰弹枪）</entityname.deep_m4_super90>
 <entitydescription.deep_m4_super90>M4 Super90霰弹枪采用的全新设计功能是被称为“自动调节气动式操作”，它的设计包括两个对称的护罩包覆的两个小型不锈钢制气动活塞，极大提高了枪械的可靠性
 super90可在半自动与泵动之间切换，方便不同射击方式的士兵上手
-‖color:gui.red‖（使用该霰弹枪每击杀一名敌人，获得100点经验值与20马克）‖end‖
 ‖color:gui.green‖（射击模式：半自动）‖end‖
 （换弹4s）</entitydescription.deep_m4_super90>
 <entityname.deep_aa12>AA-12自动霰弹枪（钨刚霰弹枪）</entityname.deep_aa12>
 <entitydescription.deep_aa12>这把大家伙发射12号霰弹，采用开膛待机模式，火力持续久，射速快，并且后坐力还低
 这些特点使得AA-12成为了室内CQB的大杀器
-‖color:gui.red‖（使用该霰弹枪每击杀一名敌人，获得100点经验值与20马克）‖end‖
 ‖color:gui.green‖（射击模式：全自动）‖end‖
 （换弹3s,-20%移速）</entitydescription.deep_aa12>
 <entityname.ak12_blackice>深潜武装AK12墨冰涂料</entityname.ak12_blackice>
@@ -1963,7 +1956,6 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 <entityname.deep_supernova>SUPERNOVA"超新星"消音霰弹枪（钛制霰弹枪）</entityname.deep_supernova>
 <entitydescription.deep_supernova>经过特殊改装的霰弹枪，配备有消音器，弹仓为7发，可以发射12号口径霰弹
 在近距离击倒敌人的同时发出很小的声音
-‖color:gui.red‖（使用该霰弹枪每击杀一名敌人，获得100点经验值与20马克）‖end‖
 ‖color:gui.green‖（射击模式：泵动）‖end‖
 （换弹4s）</entitydescription.deep_supernova>
 <entityname.deep_m79>M79榴弹发射器（钢制榴弹发射器）</entityname.deep_m79>
@@ -2408,7 +2400,7 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 ‖color:gui.red‖按住左键投掷‖end‖</entitydescription.deep_m18_weapon>
 <entityname.deep_stun_grenade>EMP眩晕手雷</entityname.deep_stun_grenade>
 <entitydescription.deep_stun_grenade>非致命型手雷，比常规震撼手雷有更好的控制效果，加入了石墨粉末，附带有emp效果，十分适合用于逮捕敌人
-‖color:gui.green‖卧倒：按住空格卧倒，获得90%眩晕,闪光抗性‖end‖
+‖color:gui.green‖卧倒：按住空格卧倒，可免疫该手雷爆炸眩晕+闪光‖end‖
 （按下E进行温雷）
 （引信2s，投掷距离中，爆炸范围中）</entitydescription.deep_stun_grenade>
 <eventtext.deep_reinforce_end.c1>"不要掉以轻心，还有敌人即将进入哨站，准备接敌！"</eventtext.deep_reinforce_end.c1>
@@ -2595,12 +2587,12 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 （-50%对友军造成的伤害，-20%炮塔电力消耗）</entitydescription.chip_security_2>
 <entityname.chip_captain>"航船与经济管理学"辅助升级</entityname.chip_captain>
 <entitydescription.chip_captain>在木卫二开潜艇并不是件容易的事，这本航船与经济管理学可以助你一臂之力！
-‖color:gui.red‖（只有一人生效，多人佩戴会失效）‖end‖
+‖color:gui.red‖（全队仅一位佩戴者生效，多人佩戴不叠加）‖end‖
 （+100%驾驶等级升级速度，+10%声望获取，任务金钱奖励，经验获取）
 （+1最大任务数量，+3商店特别销售物品，+10%出售物品价格，-10%购买物品价格）</entitydescription.chip_captain>
 <entityname.chip_captain_2>"进赴故土"辅助升级</entityname.chip_captain_2>
 <entitydescription.chip_captain_2>船长作为领导核心，与船员协同作战将提升船员们的战斗力
-‖color:gui.red‖（只有一人生效，多人佩戴会失效）‖end‖
+‖color:gui.red‖（全队仅一位佩戴者生效，多人佩戴不叠加）‖end‖
 （附近的所有船员将获得：10%眩晕抗性与物理伤害抗性，10%移速，+10%经验获取）
 （+200%驾驶等级升级速度，+15%声望获取，任务金钱奖励，经验获取）
 （+2最大任务数量，+6商店特别销售物品，+15%出售物品价格，-15%购买物品价格）</entitydescription.chip_captain_2>

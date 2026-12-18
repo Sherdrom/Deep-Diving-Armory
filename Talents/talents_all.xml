@@ -89,6 +89,7 @@
     </AbilityGroupEffect>-->
 
     <!-- 卧倒（获得90%破片残留抗性） -->
+    <!-- Moved to C#: SharedProject/SharedSource/TalentsTeam1/ (TalentsTeam1Patch).
     <AbilityGroupInterval interval="0.1">
       <Conditions>
         <AbilityConditionRagdolled />
@@ -103,11 +104,11 @@
           </StatusEffects>
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
-    </AbilityGroupInterval>
+    </AbilityGroupInterval>-->
 
 
     <!-- 神经调整-->
-    <!-- 神射手-->
+    <!-- 神射手：已迁入 chip_marksman 的 DeepEquipEffects（enemywithin/noenemywithin 动态条件），不走 talents。
     <AbilityGroupInterval interval="0.9">
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="deep_chip_marksman_1" min="1" />
@@ -118,340 +119,10 @@
         <CharacterAbilityModifyStat stattype="RangedSpreadReduction" value="-0.8" />
         <CharacterAbilityModifyStat stattype="RangedAttackSpeed" value="-0.1" />
       </Abilities>
-    </AbilityGroupInterval>
-    <!-- 突击手-->
-    <AbilityGroupInterval interval="0.5">
-      <Conditions>
-        <AbilityConditionHasPermanentStat statidentifier="deep_commando_1" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="700" targettypes="Enemy" count="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyStat stattype="RangedAttackMultiplier" value="0.2" />
-        <CharacterAbilityModifyStat stattype="RangedSpreadReduction" value="0.5" />
-        <CharacterAbilityModifyStat stattype="RangedAttackSpeed" value="0.1" />
-      </Abilities>
-    </AbilityGroupInterval>
-    <!-- 蛙人训练-->
-    <AbilityGroupInterval interval="0.9">
-      <Conditions>
-        <AbilityConditionHasPermanentStat statidentifier="chip_frogman_1" min="1" />
-        <AbilityConditionInWater />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyStat stattype="RangedAttackMultiplier" value="0.1" />
-        <CharacterAbilityModifyStat stattype="SwimmingSpeed" value="0.3" />
-        <CharacterAbilityModifyStat stattype="FlowResistance" value="0.5" />
-        <CharacterAbilityModifyStat stattype="HoldBreathMultiplier" value="0.5" />
-        <CharacterAbilityModifyResistance resistanceid="stun" multiplier="0.75" />
-      </Abilities>
-    </AbilityGroupInterval>
-    <!-- 重装防御者-->
-    <AbilityGroupInterval interval="0.9">
-      <Conditions>
-        <AbilityConditionHasPermanentStat statidentifier="deep_chip_heavy_defender" min="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffectsToAllies maxdistance="500" requiresalive="true" allowself="true">
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="Character" disabledeltatime="true">
-              <Affliction identifier="chip_heavy_defender_talent" strength="100.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffectsToAllies>
-      </Abilities>
-    </AbilityGroupInterval>
-    <!-- 机枪手-->
-    <!-- 轻机-->
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_light_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyAttackData addeddamagemultiplier="0.08" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_light_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="2" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyAttackData addeddamagemultiplier="0.08" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_light_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="3" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyAttackData addeddamagemultiplier="0.08" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_light_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="4" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyAttackData addeddamagemultiplier="0.08" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_light_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="5" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyAttackData addeddamagemultiplier="0.08" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <!-- 重机-->
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_heavy_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="This" multiplyafflictionsbymaxvitality="true" disableDeltaTime="true">
-              <Affliction identifier="deep_machinegunner_heavy_attack_speed_1" amount="10.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_heavy_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="2" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="This" multiplyafflictionsbymaxvitality="true" disableDeltaTime="true">
-              <Affliction identifier="deep_machinegunner_heavy_attack_speed_2" amount="10.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_heavy_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="3" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="This" multiplyafflictionsbymaxvitality="true" disableDeltaTime="true">
-              <Affliction identifier="deep_machinegunner_heavy_attack_speed_3" amount="10.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_heavy_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="4" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="This" multiplyafflictionsbymaxvitality="true" disableDeltaTime="true">
-              <Affliction identifier="deep_machinegunner_heavy_attack_speed_4" amount="10.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_machinegunner_heavy_detect" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="1000" targettypes="Enemy" count="5" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="This" multiplyafflictionsbymaxvitality="true" disableDeltaTime="true">
-              <Affliction identifier="deep_machinegunner_heavy_attack_speed_5" amount="10.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupEffect>
-    <!-- 爆头抗性-->
-    <AbilityGroupInterval interval="0.5">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_machinegunner_detect" />
-        <AbilityConditionCrouched />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyResistance resistanceid="deep_headshot_deadly" multiplier="0.5" />
-      </Abilities>
-    </AbilityGroupInterval>
-    <!-- 强攻手-->
-    <AbilityGroupInterval interval="0.5">
-      <Conditions>
-        <AbilityConditionHasPermanentStat statidentifier="deep_chip_striker" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="500" targettypes="Enemy" count="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="This" multiplyafflictionsbymaxvitality="true" disableDeltaTime="true">
-              <Affliction identifier="deep_chip_striker_nearby" amount="10.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupInterval>
-    <AbilityGroupInterval interval="0.5">
-      <Conditions>
-        <AbilityConditionHasPermanentStat statidentifier="deep_chip_striker" min="1" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_shotgun_damgage_balance" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="500" targettypes="Enemy" count="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="This" multiplyafflictionsbymaxvitality="true" disableDeltaTime="true">
-              <Affliction identifier="deep_chip_striker_shotgun" amount="10.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupInterval>
-    <!-- 爆破手-->
-    <AbilityGroupEffect abilityeffecttype="OnItemFabricatedIngredients">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_chip_blaster" />
-        <AbilityConditionServerRandom randomChance="0.4" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityRemoveRandomIngredient>
-          <AbilityConditionItem tags="explosive,grenade" />
-        </CharacterAbilityRemoveRandomIngredient>
-      </Abilities>
-    </AbilityGroupEffect>
-
-
-    <!-- 霰弹枪天赋-->
-    <AbilityGroupEffect abilityeffecttype="None">
-      <Abilities>
-        <CharacterAbilityGivePermanentStat statidentifier="token" value="0" setvalue="true" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnRoundEnd">
-      <Abilities>
-        <CharacterAbilityGivePermanentStat statidentifier="token" value="0" setvalue="true" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnUseRangedWeapon">
-      <Conditions>
-        <AbilityConditionItem tags="deep_shotgun" />
-        <AbilityConditionHasPermanentStat statidentifier="token" min="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityGiveExperience amount="50" />
-        <CharacterAbilityGivePermanentStat statidentifier="token" value="-1" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnKillCharacter">
-      <Conditions>
-        <AbilityConditionCharacter targettypes="Enemy" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityGivePermanentStat statidentifier="token" value="1" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <!-- 拿着霰弹枪时-95%伤害 
-    <AbilityGroupInterval interval="0.25">
-      <Conditions>
-        <AbilityConditionHasPermanentStat statidentifier="deep_shotgun_damgage_balance" min="1" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_shotgun_damgage_balance_12shell" min="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyStat stattype="AttackMultiplier" value="-0.95" />
-      </Abilities>
     </AbilityGroupInterval>-->
-    <!-- 拿着霰弹枪附近有敌人时伤害正常 
-    <AbilityGroupInterval interval="0.1">
-      <Conditions>
-        <AbilityConditionHasPermanentStat statidentifier="deep_shotgun_damgage_balance" min="1" />
-        <AbilityConditionHasPermanentStat statidentifier="deep_shotgun_damgage_balance_12shell" min="1" />
-        <AbilityConditionNearbyCharacterCount distance="900" targettypes="Enemy" count="1" requiresalive="true" allowself="false" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyStat stattype="AttackMultiplier" value="0.95" />
-      </Abilities>
-    </AbilityGroupInterval>-->
+    <!-- 突击手 / 蛙人训练 / 重装防御者 / 机枪手 / 强攻手 / 爆破手 已全部迁入对应芯片的 DeepEquipEffects（动态条件、友方光环、制作返还），不走 talents。 -->
 
-
-    <!-- 霰弹枪天赋2-->
-    <AbilityGroupEffect abilityeffecttype="None">
-      <Abilities>
-        <CharacterAbilityGivePermanentStat statidentifier="token_2" value="0" setvalue="true" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnRoundEnd">
-      <Abilities>
-        <CharacterAbilityGivePermanentStat statidentifier="token_2" value="0" setvalue="true" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnUseRangedWeapon">
-      <Conditions>
-        <AbilityConditionItem tags="deep_shotgun" />
-        <AbilityConditionHasPermanentStat statidentifier="token_2" min="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityGiveExperience amount="50" />
-        <CharacterAbilityGiveMoney amount="20" />
-        <CharacterAbilityGivePermanentStat statidentifier="token_2" value="-1" />
-      </Abilities>
-    </AbilityGroupEffect>
-    <AbilityGroupEffect abilityeffecttype="OnKillCharacter">
-      <Conditions>
-        <AbilityConditionCharacter targettypes="Enemy" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityGivePermanentStat statidentifier="token_2" value="1" />
-      </Abilities>
-    </AbilityGroupEffect>
-
-
-    <!-- 霰弹枪天赋3-->
-    <AbilityGroupEffect abilityeffecttype="OnUseRangedWeapon">
-      <Conditions>
-        <AbilityConditionItem tags="deep_shotgun_3" />
-        <AbilityConditionNearbyCharacterCount distance="500" targettypes="Enemy" count="1" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="Character" multiplyafflictionsbymaxvitality="true" disabledeltatime="true">
-              <Affliction identifier="shotgun_3" amount="2.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupEffect>
-
-
-    <!-- 消音器蹲下射击-->
+    <!-- 消音器蹲下射击：已迁入 deep_muffler 等物品的 DeepEquipEffects（<DeepAfflictionModifier> + deep_condition="crouched"），不走 talents。
     <AbilityGroupEffect abilityeffecttype="OnAddDamageAffliction">
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="deep_muffler" min="1" />
@@ -461,9 +132,9 @@
         <CharacterAbilityModifyAffliction afflictionidentifiers="deep_headshot_deadly" addedmultiplier="0.2" />
         <CharacterAbilityModifyAffliction afflictionidentifiers="gunshotwound" addedmultiplier="0.1" />
       </Abilities>
-    </AbilityGroupEffect>
+    </AbilityGroupEffect>-->
 
-    <!--被帽弹头-->
+    <!-- 被帽弹头与碎甲弹头已迁入芯片 XML 的 <DeepAfflictionModifier>（AdjustEquipmentStat 直接乘算），不再走 talents。
     <AbilityGroupEffect abilityeffecttype="OnAttack">
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="chip_headshot_detect" min="1" />
@@ -479,11 +150,6 @@
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
     </AbilityGroupEffect>
-
-
-
-
-    <!--碎甲弹头-->
     <AbilityGroupEffect abilityeffecttype="OnAttack">
       <Conditions>
         <AbilityConditionHasAffliction afflictionidentifier="chip_bodyshot_detect" />
@@ -497,11 +163,11 @@
           </StatusEffects>
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
-    </AbilityGroupEffect>
+    </AbilityGroupEffect>-->
 
 
 
-    <!--紧急除颤-->
+    <!--紧急除颤：已迁入 chip_emergency_defibrillation 的 DeepEquipEffects（deep_emergencydefibrillation），由 AdjustEquipmentStat 直接实现，不走 talents。
     <AbilityGroupInterval interval="0.5" maxtriggercount="1" effectdelay="1">
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="chip_emergency_defibrillation_detect" min="1" />
@@ -516,11 +182,12 @@
           </StatusEffects>
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
-    </AbilityGroupInterval>
+    </AbilityGroupInterval>-->
 
 
 
-    <!-- 进赴故土抗性 -->
+    <!-- 航船与经济管理学 / 进赴故土：已迁入 AssistUpgrading.xml 芯片的 <DeepEquipEffects>，以 deep_uniquegroup="captain" 直接实现，不再走 talents。
+    进赴故土抗性
     <AbilityGroupInterval interval="0.5">
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="chip_captain_2" min="1" />
@@ -535,7 +202,7 @@
         </CharacterAbilityApplyStatusEffectsToAllies>
       </Abilities>
     </AbilityGroupInterval>
-    <!--航船与经济管理学效果-->
+    航船与经济管理学效果
     <AbilityGroupInterval interval="0.5" >
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="chip_captain" min="1" />
@@ -550,7 +217,7 @@
         <CharacterAbilityGivePermanentStat statidentifier="all" stattype="StoreBuyMultiplier" value="0.1" setvalue="true" />
       </Abilities>
     </AbilityGroupInterval>
-    <!--进赴故土效果-->
+    进赴故土效果
     <AbilityGroupInterval interval="0.5" >
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="chip_captain_2" min="1" />
@@ -564,8 +231,9 @@
         <CharacterAbilityGivePermanentStat statidentifier="all" stattype="StoreSellMultiplier" value="0.15" setvalue="true" />
         <CharacterAbilityGivePermanentStat statidentifier="all" stattype="StoreBuyMultiplier" value="0.15" setvalue="true" />
       </Abilities>
-    </AbilityGroupInterval>
-    <!--十星将军效果-->
+    </AbilityGroupInterval>-->
+    <!-- 十星将军：已迁入 Deep Diving Armory Expansion Pack 的 Jobgear/AssistUpgrading/AssistUpgrading.xml 芯片 <DeepEquipEffects>（deep_source="wearable"），直接以临时 DeepStat 实现，不再走 talents。
+    十星将军效果
     <AbilityGroupInterval interval="0.5" >
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="deep_ten_star_general_assist_upgrading" min="1" />
@@ -580,7 +248,7 @@
         <CharacterAbilityGivePermanentStat statidentifier="all" stattype="StoreBuyMultiplier" value="1" setvalue="true" />
         <CharacterAbilityGivePermanentStat statidentifier="all" stattype="ShipyardBuyMultiplier" value="1" setvalue="true" />
       </Abilities>
-    </AbilityGroupInterval>
+    </AbilityGroupInterval>-->
     <!-- 进赴故土只能1人生效 
     <AbilityGroupInterval interval="0.5">
       <Conditions>
@@ -631,19 +299,6 @@
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
     </AbilityGroupInterval>-->
-
-    <!-- 巡回结束时，确保武器耐久为100 -->
-    <AbilityGroupEffect abilityeffecttype="OnRoundEnd">
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="Character" multiplyafflictionsbymaxvitality="true" disabledeltatime="true">
-              <Affliction identifier="deep_gun_condition_100" amount="1.0" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupEffect>
 
     <!-- 巡回结束时，确保合约效果清除 
     <AbilityGroupEffect abilityeffecttype="OnRoundEnd">
@@ -720,16 +375,6 @@
       </Abilities>
     </AbilityGroupInterval>-->
 
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_contract_no_shotgun_detect" />
-        <AbilityConditionAttackData tags="shotgunammo" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyAttackData addeddamagemultiplier="-1.5" />
-      </Abilities>
-    </AbilityGroupEffect>
-
     <!-- 禁用机枪 
     <AbilityGroupInterval interval="5">
       <Conditions>
@@ -794,16 +439,6 @@
       </Abilities>
     </AbilityGroupInterval>-->
 
-    <AbilityGroupEffect abilityeffecttype="OnAttack">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_contract_no_explosive_detect" />
-        <AbilityConditionAttackData tags="grenade" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityModifyAttackData addeddamagemultiplier="-1.5" />
-      </Abilities>
-    </AbilityGroupEffect>
-
     <!-- 轻装上阵 
     <AbilityGroupInterval interval="5">
       <Conditions>
@@ -852,21 +487,25 @@
       </Abilities>
     </AbilityGroupInterval>-->
 
-    <AbilityGroupEffect abilityeffecttype="OnDieToCharacter">
-      <Conditions>
-        <AbilityConditionHasAffliction afflictionidentifier="deep_contract_no_dealth_detect" />
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffectsToAllies allowself="true" requiresalive="false">
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="Character" disabledeltatime="true">
-              <removecharacter />
-              <dropitem />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffectsToAllies>
-      </Abilities>
-    </AbilityGroupEffect>
+    <!-- 最终防线：携带 deep_contract_no_dealth_detect 的持有者在死亡时移除同队存活友方（含载具外的友方）；
+         原天赋块内的 allowself/requiresalive/dropitem 实际不产生对应效果（死者被 GetFriendlyCrew 排除，dropitem 只作用于 Item）。
+         功能已直接在 C# 插件 TalentsTeam1 中实现，这里整块注释停用，避免与天赋双跑。
+        <AbilityGroupEffect abilityeffecttype="OnDieToCharacter">
+          <Conditions>
+            <AbilityConditionHasAffliction afflictionidentifier="deep_contract_no_dealth_detect" />
+          </Conditions>
+          <Abilities>
+            <CharacterAbilityApplyStatusEffectsToAllies allowself="true" requiresalive="false">
+              <StatusEffects>
+                <StatusEffect type="OnAbility" target="Character" disabledeltatime="true">
+                  <removecharacter />
+                  <dropitem />
+                </StatusEffect>
+              </StatusEffects>
+            </CharacterAbilityApplyStatusEffectsToAllies>
+          </Abilities>
+        </AbilityGroupEffect>
+    -->
 
     <!-- 二战老兵 
     <AbilityGroupInterval interval="5">
@@ -916,7 +555,7 @@
       </Abilities>
     </AbilityGroupInterval>-->
 
-    <!-- 束手就擒 -->
+    <!-- 束手就擒：已由 TalentsTeam1 的 C# 直接实现，不走 talents（攻击判定、0.2 秒检查、手铐与止血直算）。
     <AbilityGroupInterval interval="0.2">
       <Conditions>
         <AbilityConditionAboveVitality invert="true" vitalitypercentage="0"/>
@@ -935,7 +574,7 @@
           </StatusEffects>
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
-    </AbilityGroupInterval>
+    </AbilityGroupInterval>-->
 
     <!-- LUA 缺失 -->
 

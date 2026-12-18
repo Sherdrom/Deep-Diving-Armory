@@ -1,5 +1,6 @@
--- Moved to C#: SharedProject/SharedSource/GiveTalents/ (GiveTalentsPatch).
--- Kept as a fallback reference; do not execute twice.
+-- Retired: deep_talent_all is no longer granted (GiveTalentsPatch is no longer installed) and has no
+-- active abilities; weapon effects that used to check it now use the team1 DeepEquipEffects condition.
+-- Kept as a historical reference only; do not execute.
 do return end
 
 if not SERVER and Game.IsMultiplayer then return end

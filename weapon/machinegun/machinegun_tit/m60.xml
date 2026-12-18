@@ -202,7 +202,7 @@
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="80" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="held" deep_statskey="deep_machinegun_crouch" deep_condition="hastalent=deep_talent_all, crouched" deep_blockedbydeepenemy="true">
+      <DeepEffect deep_source="held" deep_statskey="deep_machinegun_crouch" deep_condition="team1, crouched" deep_blockedbydeepenemy="true">
         <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.7" />
       </DeepEffect>
       <DeepEffect deep_source="held" deep_blockedbydeepenemy="true">

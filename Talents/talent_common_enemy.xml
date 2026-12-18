@@ -206,7 +206,7 @@
     </AbilityGroupInterval>
 
 
-    <!--被帽弹头-->
+    <!-- 被帽弹头与碎甲弹头已迁入芯片 XML 的 <DeepAfflictionModifier>（AdjustEquipmentStat 直接乘算），不再走 talents。
     <AbilityGroupEffect abilityeffecttype="OnAttack">
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="chip_headshot_detect" min="1" />
@@ -222,8 +222,6 @@
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
     </AbilityGroupEffect>
-
-    <!--碎甲弹头-->
     <AbilityGroupEffect abilityeffecttype="OnAttack">
       <Conditions>
         <AbilityConditionHasAffliction afflictionidentifier="chip_bodyshot_detect" />
@@ -237,9 +235,9 @@
           </StatusEffects>
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
-    </AbilityGroupEffect>
+    </AbilityGroupEffect>-->
 
-    <!--紧急除颤-->
+    <!--紧急除颤：已迁入 chip_emergency_defibrillation 的 DeepEquipEffects（deep_emergencydefibrillation），由 AdjustEquipmentStat 直接实现，不走 talents。
     <AbilityGroupInterval interval="0.5" maxtriggercount="1" effectdelay="1">
       <Conditions>
         <AbilityConditionHasPermanentStat statidentifier="chip_emergency_defibrillation_detect" min="1" />
@@ -254,7 +252,7 @@
           </StatusEffects>
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
-    </AbilityGroupInterval>
+    </AbilityGroupInterval>-->
 
   </Talent>
 </Talents>

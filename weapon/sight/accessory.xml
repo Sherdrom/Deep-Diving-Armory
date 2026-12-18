@@ -672,8 +672,10 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
+      <!-- Capped bullet: the plugin settles gunshot damage directly by struck limb (no talent or on-hit afflictions). -->
       <DeepEffect deep_source="weapon">
-        <DeepTalentMarker deep_name="chip_headshot_detect" />
+        <DeepAfflictionModifier deep_id="gunshotwound" deep_targetlimbs="Head" deep_multiplier="2" />
+        <DeepAfflictionModifier deep_id="gunshotwound" deep_targetlimbs="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_multiplier="0.5" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -693,8 +695,9 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
+      <!-- Armor-crushing bullet: the plugin settles gunshot damage directly on head hits (no talent or on-hit afflictions). -->
       <DeepEffect deep_source="weapon">
-        <DeepAffliction deep_id="chip_bodyshot_detect" deep_strength="20" />
+        <DeepAfflictionModifier deep_id="gunshotwound" deep_targetlimbs="Head" deep_multiplier="0.2" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -870,6 +873,10 @@
         <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
         <DeepTalentMarker deep_name="deep_muffler" />
       </DeepEffect>
+      <DeepEffect deep_source="weapon" deep_statskey="deep_muffler" deep_condition="crouched" deep_blockedbydeepenemy="true">
+        <DeepAfflictionModifier deep_id="deep_headshot_deadly" deep_addedmultiplier="0.2" />
+        <DeepAfflictionModifier deep_id="gunshotwound" deep_addedmultiplier="0.1" />
+      </DeepEffect>
       <DeepEffect deep_source="weapon">
         <DeepAffliction deep_id="deep_muzzle_long_detect" deep_strength="2" />
         <DeepAffliction deep_id="deep_muzzle_none_detect" deep_strength="2" />
@@ -974,9 +981,7 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepTalentMarker deep_name="chip_emergency_defibrillation_detect" />
-      </DeepEffect>
+      <DeepEffect deep_source="wearable" deep_emergencydefibrillation="true" />
     </DeepEquipEffects>
   </Item>
   <Item name="" identifier="chip_cqb" subcategory="deep_head_chip" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_head_chip" canbepicked="true" description="" cargocontaineridentifier="deep_accessory_container" scale="0.1" impactsoundtag="impact_metal_light" setactive="true">
@@ -994,9 +999,10 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
+      <!-- Indoor combat only: +20% movement speed, 25% stun resistance, +10% damage. -->
+      <DeepEffect deep_source="wearable" deep_condition="inside">
         <DeepStat deep_stattype="MovementSpeed" deep_value="0.2" />
-        <DeepStat deep_stattype="AttackMultiplier" deep_value="0.1" />
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.1" />
         <DeepResistance deep_id="stun" deep_multiplier="0.75" />
       </DeepEffect>
     </DeepEquipEffects>
@@ -1016,8 +1022,13 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepTalentMarker deep_name="chip_frogman_1" />
+      <!-- In water only: +30% swim speed, 50% flow resistance, +50% breath time, 25% stun resistance, +10% damage. -->
+      <DeepEffect deep_source="wearable" deep_condition="inwater">
+        <DeepStat deep_stattype="SwimmingSpeed" deep_value="0.3" />
+        <DeepStat deep_stattype="FlowResistance" deep_value="0.5" />
+        <DeepStat deep_stattype="HoldBreathMultiplier" deep_value="0.5" />
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.1" />
+        <DeepResistance deep_id="stun" deep_multiplier="0.75" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1036,11 +1047,16 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="AttackMultiplier" deep_value="0.5" />
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.5" />
+      <!-- No living enemy within 600 units: +50% damage, -50% spread, -20% fire rate. -->
+      <DeepEffect deep_source="wearable" deep_condition="noenemywithin=600">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.5" />
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="1.0" />
         <DeepStat deep_stattype="RangedAttackSpeed" deep_value="-0.2" />
-        <DeepTalentMarker deep_name="deep_chip_marksman_1" />
+      </DeepEffect>
+      <!-- Living enemy within 600 units: -20% damage, -30% fire rate. -->
+      <DeepEffect deep_source="wearable" deep_condition="enemywithin=600">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="-0.2" />
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="-0.3" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1059,12 +1075,20 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepEquipEffects>
+      <!-- Always active: +20% movement speed, 25% stun and physical damage resistance. -->
       <DeepEffect deep_source="wearable">
         <DeepStat deep_stattype="MovementSpeed" deep_value="0.2" />
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="-0.5" />
-        <DeepTalentMarker deep_name="deep_commando_1" />
         <DeepResistance deep_id="stun" deep_multiplier="0.75" />
         <DeepResistance deep_id="damage" deep_multiplier="0.75" />
+      </DeepEffect>
+      <!-- No living enemy within 700 units: spread +50% (1 / (1 - 1/3) = 1.5). -->
+      <DeepEffect deep_source="wearable" deep_condition="noenemywithin=700">
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="-0.333333" />
+      </DeepEffect>
+      <!-- Living enemy within 700 units: +20% damage, +10% fire rate. -->
+      <DeepEffect deep_source="wearable" deep_condition="enemywithin=700">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.2" />
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1083,10 +1107,14 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepEquipEffects>
+      <!-- Wearer: immune to plate debuffs, -30% damage and -30% fire rate. -->
       <DeepEffect deep_source="wearable" deep_blockstatgroups="deep_plate_debuff">
-        <DeepStat deep_stattype="AttackMultiplier" deep_value="-0.3" />
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="-0.3" />
         <DeepStat deep_stattype="RangedAttackSpeed" deep_value="-0.3" />
-        <DeepTalentMarker deep_name="deep_chip_heavy_defender" />
+      </DeepEffect>
+      <!-- Self and friendly crew within 500 units periodically receive 20% stun, physical and shrapnel residue resistance. -->
+      <DeepEffect deep_source="wearable" deep_target="allies" deep_range="500">
+        <DeepAffliction deep_id="chip_heavy_defender_talent" deep_strength="100" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1105,7 +1133,8 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
+      <!-- +50% explosion damage, +20% explosion radius, and a 40% chance to save one explosive/grenade ingredient when fabricating. -->
+      <DeepEffect deep_source="wearable" deep_fabricaterefund="0.4" deep_fabricaterefundtags="explosive,grenade">
         <DeepStat deep_stattype="ExplosionDamageMultiplier" deep_value="0.5" />
         <DeepStat deep_stattype="ExplosionRadiusMultiplier" deep_value="0.2" />
         <DeepAffliction deep_id="deep_chip_blaster" deep_strength="2" />
@@ -1127,8 +1156,45 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepEquipEffects>
+      <!-- Non-crouched baseline: -20% headshot resistance on Head (deep_machinegunner_detect). -->
       <DeepEffect deep_source="wearable">
         <DeepAffliction deep_id="deep_machinegunner_detect" deep_strength="2" />
+      </DeepEffect>
+      <!-- Crouched: ability multiplier 0.5 turns the -20% baseline into 40% lethal-headshot resistance. -->
+      <DeepEffect deep_source="wearable" deep_condition="crouched">
+        <DeepResistance deep_id="deep_headshot_deadly" deep_multiplier="0.5" deep_source="chip_machinegunner" />
+      </DeepEffect>
+      <!-- Holding a light MG: +8% damage per living enemy within 1000 units, up to +40%. -->
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_light_detect, enemycount&gt;=1@1000">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.08" />
+      </DeepEffect>
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_light_detect, enemycount&gt;=2@1000">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.08" />
+      </DeepEffect>
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_light_detect, enemycount&gt;=3@1000">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.08" />
+      </DeepEffect>
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_light_detect, enemycount&gt;=4@1000">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.08" />
+      </DeepEffect>
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_light_detect, enemycount&gt;=5@1000">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.08" />
+      </DeepEffect>
+      <!-- Holding a heavy MG: +8% fire rate per living enemy within 1000 units, up to +40%. -->
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_heavy_detect, enemycount&gt;=1@1000">
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.08" />
+      </DeepEffect>
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_heavy_detect, enemycount&gt;=2@1000">
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.08" />
+      </DeepEffect>
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_heavy_detect, enemycount&gt;=3@1000">
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.08" />
+      </DeepEffect>
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_heavy_detect, enemycount&gt;=4@1000">
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.08" />
+      </DeepEffect>
+      <DeepEffect deep_source="wearable" deep_condition="haspermanentstat=deep_machinegunner_heavy_detect, enemycount&gt;=5@1000">
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.08" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1147,13 +1213,25 @@
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepEquipEffects>
+      <!-- Passive: +20% walking speed, 25% physical and stun resistance. -->
       <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="-0.3" />
-        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="-0.2" />
         <DeepStat deep_stattype="WalkingSpeed" deep_value="0.2" />
-        <DeepTalentMarker deep_name="deep_chip_striker" />
         <DeepResistance deep_id="damage" deep_multiplier="0.75" />
         <DeepResistance deep_id="stun" deep_multiplier="0.75" />
+      </DeepEffect>
+      <!-- No living enemy within 500 units: spread +30%, fire rate -20%. -->
+      <DeepEffect deep_source="wearable" deep_condition="noenemywithin=500">
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="-0.230769" />
+        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="-0.2" />
+      </DeepEffect>
+      <!-- Living enemy within 500 units: spread -30% (1 / (1 + 3/7) = 0.7) and +10% damage. -->
+      <DeepEffect deep_source="wearable" deep_condition="enemywithin=500">
+        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.428571" />
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.1" />
+      </DeepEffect>
+      <!-- Living enemy within 500 units and holding a shotgun: extra +40% damage. -->
+      <DeepEffect deep_source="wearable" deep_condition="enemywithin=500, haspermanentstat=deep_shotgun_damgage_balance">
+        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.4" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

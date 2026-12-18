@@ -276,9 +276,16 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
+      <!-- Captain team economy: temporary stats while this holder is the unique Team1 captain winner. -->
+      <DeepEffect deep_source="wearable" deep_uniquegroup="captain" deep_uniquepriority="1">
         <DeepStat deep_stattype="HelmSkillGainSpeed" deep_value="1" />
-        <DeepTalentMarker deep_name="chip_captain" />
+        <DeepStat deep_stattype="ReputationGainMultiplier" deep_value="0.1" />
+        <DeepStat deep_stattype="MissionMoneyGainMultiplier" deep_value="0.1" />
+        <DeepStat deep_stattype="ExperienceGainMultiplier" deep_value="0.1" />
+        <DeepStat deep_stattype="ExtraMissionCount" deep_value="1" />
+        <DeepStat deep_stattype="ExtraSpecialSalesCount" deep_value="3" />
+        <DeepStat deep_stattype="StoreSellMultiplier" deep_value="0.1" />
+        <DeepStat deep_stattype="StoreBuyMultiplier" deep_value="0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -299,9 +306,20 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
+      <!-- Same captain group at higher priority: only the winning Team1 chip applies. -->
+      <DeepEffect deep_source="wearable" deep_uniquegroup="captain" deep_uniquepriority="2">
         <DeepStat deep_stattype="HelmSkillGainSpeed" deep_value="2" />
-        <DeepTalentMarker deep_name="chip_captain_2" />
+        <DeepStat deep_stattype="ReputationGainMultiplier" deep_value="0.15" />
+        <DeepStat deep_stattype="MissionMoneyGainMultiplier" deep_value="0.15" />
+        <DeepStat deep_stattype="ExperienceGainMultiplier" deep_value="0.15" />
+        <DeepStat deep_stattype="ExtraMissionCount" deep_value="2" />
+        <DeepStat deep_stattype="ExtraSpecialSalesCount" deep_value="6" />
+        <DeepStat deep_stattype="StoreSellMultiplier" deep_value="0.15" />
+        <DeepStat deep_stattype="StoreBuyMultiplier" deep_value="0.15" />
+      </DeepEffect>
+      <!-- The winning carrier periodically refreshes the ally buff on friendly crew within 600 units, including self. -->
+      <DeepEffect deep_source="wearable" deep_target="allies" deep_range="600" deep_uniquegroup="captain" deep_uniquepriority="2">
+        <DeepAffliction deep_id="chip_captain_2_talent" deep_strength="100" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

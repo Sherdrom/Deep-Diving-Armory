@@ -4,7 +4,7 @@ namespace AdjustEquipmentStat;
 /// Compatibility layer replacing Lua/Scripts/PeachTechnology/AdjustStatvalue/LegacyAfflictions.lua
 /// (plus the optional external DLC fallback for <c>deep_ten_star_general_assist_upgrading</c>).
 ///
-/// All 115 legacy Affliction identifiers derive their <see cref="EffectRule"/>s directly from the
+/// The legacy Affliction identifiers derive their <see cref="EffectRule"/>s directly from the
 /// parsed item XML rules in <see cref="AdjustEquipmentStatRules"/>, keeping a single source of truth
 /// so XML balance updates automatically propagate to old saves and third-party mods.
 /// </summary>
@@ -13,9 +13,9 @@ internal static class AdjustEquipmentStatLegacy
     internal static readonly Identifier TenStarGeneralId = new("deep_ten_star_general_assist_upgrading");
 
     /// <summary>
-    /// Fallback rule for the optional external DLC chip whose prefab is not shipped inside DDA or
-    /// SupporterPack. Only registered when that DLC is loaded and its XML does not already declare
-    /// <c>&lt;DeepEquipEffects&gt;</c>.
+    /// Fallback rule for an external copy of the expansion pack chip whose XML does not declare
+    /// <c>&lt;DeepEquipEffects&gt;</c> yet (e.g. an older workshop/third-party package). Mirrors the
+    /// chip XML: wearable-scoped SkillGainSpeed +10 plus the retired talent's economy stats.
     /// </summary>
     internal static readonly EffectRule TenStarGeneralRule = new(
         source: EffectSource.Wearable,
@@ -25,9 +25,24 @@ internal static class AdjustEquipmentStatLegacy
         conditions: Array.Empty<ConditionTerm>(),
         interval: 0.5f,
         blockedByDeepEnemy: false,
-        stats: [new StatDelta(StatTypes.SkillGainSpeed, 10f)],
+        target: EffectTarget.Self,
+        range: 0f,
+        fabricationRefundChance: 0f,
+        fabricationRefundTags: Array.Empty<Identifier>(),
+        stats:
+        [
+            new StatDelta(StatTypes.SkillGainSpeed, 10f),
+            new StatDelta(StatTypes.ReputationGainMultiplier, 1f),
+            new StatDelta(StatTypes.MissionMoneyGainMultiplier, 1f),
+            new StatDelta(StatTypes.ExperienceGainMultiplier, 1f),
+            new StatDelta(StatTypes.ExtraMissionCount, 10f),
+            new StatDelta(StatTypes.ExtraSpecialSalesCount, 10f),
+            new StatDelta(StatTypes.StoreSellMultiplier, 1f),
+            new StatDelta(StatTypes.StoreBuyMultiplier, 1f),
+            new StatDelta(StatTypes.ShipyardBuyMultiplier, 1f),
+        ],
         flags: Array.Empty<AbilityFlags>(),
-        talentMarkers: [TenStarGeneralId],
+        talentMarkers: Array.Empty<Identifier>(),
         resistances: Array.Empty<ResistanceDelta>(),
         afflictions: Array.Empty<AfflictionDelta>());
 
@@ -39,6 +54,10 @@ internal static class AdjustEquipmentStatLegacy
         conditions: Array.Empty<ConditionTerm>(),
         interval: 0.5f,
         blockedByDeepEnemy: false,
+        target: EffectTarget.Self,
+        range: 0f,
+        fabricationRefundChance: 0f,
+        fabricationRefundTags: Array.Empty<Identifier>(),
         stats: Array.Empty<StatDelta>(),
         flags: Array.Empty<AbilityFlags>(),
         talentMarkers: Array.Empty<Identifier>(),
@@ -77,7 +96,6 @@ internal static class AdjustEquipmentStatLegacy
 
     private static readonly string[] TalentMarkerProfiles =
     {
-        "chip_emergency_defibrillation_detect",
         "chip_frogman_1",
         "deep_chip_heavy_defender",
         "deep_chip_marksman_1",

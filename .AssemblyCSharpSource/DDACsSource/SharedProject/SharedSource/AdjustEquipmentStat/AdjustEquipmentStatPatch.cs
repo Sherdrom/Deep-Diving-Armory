@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Barotrauma.Abilities;
 using Barotrauma.Items.Components;
 
 namespace AdjustEquipmentStat;
@@ -18,7 +19,7 @@ namespace AdjustEquipmentStat;
 ///     source;
 ///   - characters with <c>TeamID == CharacterTeamType.None</c> bypass custom effects and instead
 ///     receive negated native <c>Wearable</c>/<c>Holdable</c> stats for equipped DDA items;
-///   - the 115 legacy Affliction identifiers are intercepted on <c>CharacterHealth.AddLimbAffliction</c>
+///   - the legacy Affliction identifiers are intercepted on <c>CharacterHealth.AddLimbAffliction</c>
 ///     on the authoritative side, synced over the plugin network in multiplayer, and expired after
 ///     1.25 s of inactivity;
 ///   - on the client, equipping a DDA gun or gunsmith item without VCE / GunsmithFramework displays
@@ -36,6 +37,11 @@ internal static class AdjustEquipmentStatPatch
 
     /// <summary>Threshold below which a floating-point stat/affliction delta is treated as unchanged.</summary>
     private const float FloatEpsilon = 1e-6f;
+
+    // Timing copied from the retired emergency defibrillation talent: 0.5 s checks, 1 s sustained unconsciousness, once per round.
+    private const float DefibrillationCheckInterval = 0.5f;
+    private const float DefibrillationDelay = 1f;
+    private const int DefibrillationMaxTriggers = 1;
 
     private const string DdaPackageName = "Deep-Diving-Armory";
     private const string SupporterPackageName = "Deep-Diving-Armory-Supporter-Pack";
@@ -74,6 +80,11 @@ internal static class AdjustEquipmentStatPatch
     private static readonly HashSet<string> StatsKeys = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<Identifier> ExpiredLegacyIds = new();
 
+    private static readonly Dictionary<string, UniqueWinner> UniqueWinners = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<Character> UniqueParticipants = new();
+    private static readonly HashSet<EffectRule> AppliedUniqueRules = new();
+    private static bool _reconcilingUniqueGroups;
+
     private static readonly Dictionary<StatTypes, float> DesiredStats = new();
     private static readonly HashSet<AbilityFlags> DesiredFlags = new();
     private static readonly HashSet<Identifier> DesiredMarkers = new();
@@ -82,6 +93,8 @@ internal static class AdjustEquipmentStatPatch
 
     /// <summary>Re-entrancy guard preventing our own ApplyAffliction calls from tripping the legacy hook.</summary>
     private static bool _applyingInternalAffliction;
+
+    private static PropertyInfo? _fabricationItemsProperty;
 
 #if CLIENT
     private static readonly Dictionary<ushort, Dictionary<Identifier, bool>> PendingLegacySync = new();
@@ -98,6 +111,18 @@ internal static class AdjustEquipmentStatPatch
 
     [NetworkSerialize]
     internal readonly record struct LegacyEffectPacket(ushort CharacterId, string AfflictionId, bool Active) : INetSerializableStruct;
+
+    private readonly struct UniqueWinner
+    {
+        internal readonly Character Character;
+        internal readonly float Priority;
+
+        internal UniqueWinner(Character character, float priority)
+        {
+            Character = character;
+            Priority = priority;
+        }
+    }
 
     private readonly struct ActiveEffect
     {
@@ -118,6 +143,9 @@ internal static class AdjustEquipmentStatPatch
         internal bool Dirty = true;
         internal bool WasDead;
         internal bool HasDynamic;
+        internal bool HasUniqueCandidate;
+        internal float FabricationRefundChance;
+        internal Identifier[] FabricationRefundTags = Array.Empty<Identifier>();
         internal double NextCheck;
         internal double NextLegacyExpiry = double.PositiveInfinity;
 
@@ -127,6 +155,18 @@ internal static class AdjustEquipmentStatPatch
         internal readonly Dictionary<TalentResistanceIdentifier, float> Resistances = new();
         internal readonly Dictionary<Identifier, float> Afflictions = new();
         internal readonly Dictionary<Identifier, double> LegacyDeadlines = new();
+
+        /// <summary>Equipped/legacy rules that declare outgoing affliction modifiers; conditions are evaluated live at hit time.</summary>
+        internal readonly List<ActiveEffect> ModifierCandidates = new();
+
+        /// <summary>Equipped rules that declare on-hit afflictions applied to the victim; conditions evaluated live at hit time.</summary>
+        internal readonly List<ActiveEffect> OnHitCandidates = new();
+
+        /// <summary>Equipped rules that arm the once-per-round emergency defibrillation trigger.</summary>
+        internal readonly List<ActiveEffect> DefibrillatorCandidates = new();
+        internal float DefibrillationCheckTimer;
+        internal float DefibrillationDelayTimer;
+        internal int DefibrillationTriggersUsed;
 
         internal bool IsEmpty =>
             Stats.Count == 0 && Flags.Count == 0 && Markers.Count == 0 &&
@@ -139,6 +179,8 @@ internal static class AdjustEquipmentStatPatch
             Markers.Clear();
             Resistances.Clear();
             Afflictions.Clear();
+            FabricationRefundChance = 0f;
+            FabricationRefundTags = Array.Empty<Identifier>();
         }
     }
 
@@ -187,6 +229,31 @@ internal static class AdjustEquipmentStatPatch
         else
         {
             DebugConsole.ThrowError(LogPrefix + "CharacterHealth.AddLimbAffliction not found; legacy affliction compatibility is disabled.");
+        }
+
+        MethodInfo? checkTalents = AccessTools.DeclaredMethod(typeof(Character), nameof(Character.CheckTalents),
+            [typeof(AbilityEffectType), typeof(AbilityObject)]);
+        if (checkTalents is not null)
+        {
+            harmony.Patch(checkTalents, postfix: new HarmonyMethod(typeof(AdjustEquipmentStatPatch), nameof(OnFabricationIngredientsChecked)));
+        }
+        else
+        {
+            DebugConsole.ThrowError(LogPrefix + "Character.CheckTalents not found; fabrication refunds are disabled.");
+        }
+
+        MethodInfo? limbAddDamage = AccessTools.DeclaredMethod(typeof(Limb), "AddDamage",
+            [typeof(Vector2), typeof(IEnumerable<Affliction>), typeof(bool), typeof(float), typeof(float), typeof(Character)]);
+        if (limbAddDamage is not null)
+        {
+            harmony.Patch(limbAddDamage,
+                prefix: new HarmonyMethod(typeof(AdjustEquipmentStatPatch), nameof(ApplyOutgoingAfflictionModifiers)));
+            harmony.Patch(limbAddDamage,
+                prefix: new HarmonyMethod(typeof(AdjustEquipmentStatPatch), nameof(ApplyOnHitAfflictions)));
+        }
+        else
+        {
+            DebugConsole.ThrowError(LogPrefix + "Limb.AddDamage not found; outgoing affliction modifiers are disabled.");
         }
 
         DebugConsole.NewMessage(LogPrefix + "item <DeepEquipEffects> elements, none-team compensation, and legacy afflictions are active.");
@@ -251,6 +318,10 @@ internal static class AdjustEquipmentStatPatch
     {
         States.Clear();
         ClearScratch();
+        UniqueWinners.Clear();
+        UniqueParticipants.Clear();
+        AppliedUniqueRules.Clear();
+        _reconcilingUniqueGroups = false;
         ExpiredLegacyIds.Clear();
         _applyingInternalAffliction = false;
 #if CLIENT
@@ -348,7 +419,7 @@ internal static class AdjustEquipmentStatPatch
         }
     }
 
-    private static void OnCharacterUpdate(Character __instance)
+    private static void OnCharacterUpdate(Character __instance, float deltaTime)
     {
         if (__instance.Removed || __instance.Inventory is null) { return; }
 
@@ -372,6 +443,14 @@ internal static class AdjustEquipmentStatPatch
                 deadState.WasDead = true;
                 deadState.Dirty = false;
                 deadState.HasDynamic = false;
+                deadState.HasUniqueCandidate = false;
+                deadState.FabricationRefundChance = 0f;
+                deadState.FabricationRefundTags = Array.Empty<Identifier>();
+                deadState.ModifierCandidates.Clear();
+                deadState.OnHitCandidates.Clear();
+                deadState.DefibrillatorCandidates.Clear();
+                deadState.DefibrillationCheckTimer = 0f;
+                deadState.DefibrillationDelayTimer = 0f;
             }
             return;
         }
@@ -409,11 +488,97 @@ internal static class AdjustEquipmentStatPatch
         if (state.Dirty)
         {
             Recompute(__instance, state);
+        }
+        else if (state.HasDynamic && now >= state.NextCheck)
+        {
+            Recompute(__instance, state);
+        }
+        UpdateEmergencyDefibrillation(__instance, state, deltaTime);
+    }
+
+    /// <summary>
+    /// Runs the emergency defibrillation attribute directly on the authoritative side. Checks every 0.5 s;
+    /// a candidate must stay below or at zero vitality ratio for a full second before it fires. The
+    /// trigger is consumed only when it actually applies the affliction, once per character per round,
+    /// and never while the character is already dead. Removing the chip or reviving restarts the delay.
+    /// </summary>
+    private static void UpdateEmergencyDefibrillation(Character character, CharacterState state, float deltaTime)
+    {
+        if (!IsAuthoritative || !character.Enabled) { return; }
+        if (state.DefibrillationTriggersUsed >= DefibrillationMaxTriggers) { return; }
+        if (state.DefibrillatorCandidates.Count == 0)
+        {
+            state.DefibrillationCheckTimer = 0f;
+            state.DefibrillationDelayTimer = 0f;
             return;
         }
-        if (!state.HasDynamic) { return; }
-        if (now < state.NextCheck) { return; }
-        Recompute(__instance, state);
+        if (!(deltaTime > 0f) || !float.IsFinite(deltaTime)) { return; }
+
+        state.DefibrillationCheckTimer += deltaTime;
+        if (state.DefibrillationCheckTimer < DefibrillationCheckInterval) { return; }
+        float elapsed = state.DefibrillationCheckTimer;
+        state.DefibrillationCheckTimer = 0f;
+
+        bool candidateActive = false;
+        for (int i = 0; i < state.DefibrillatorCandidates.Count; i++)
+        {
+            ActiveEffect candidate = state.DefibrillatorCandidates[i];
+            EffectRule rule = candidate.Rule;
+            if (rule.BlockedByDeepEnemy && IsEnemySpecialJob(character)) { continue; }
+            if (rule.IsDynamic && !Evaluate(rule, character, candidate.Host, candidate.Source)) { continue; }
+            candidateActive = true;
+            break;
+        }
+        if (!candidateActive)
+        {
+            state.DefibrillationDelayTimer = 0f;
+            return;
+        }
+
+        float maxVitality = character.MaxVitality;
+        if (!(maxVitality > 0f) || character.Vitality / maxVitality > 0f)
+        {
+            state.DefibrillationDelayTimer = 0f;
+            return;
+        }
+
+        state.DefibrillationDelayTimer += elapsed;
+        if (state.DefibrillationDelayTimer < DefibrillationDelay) { return; }
+        state.DefibrillationDelayTimer = 0f;
+
+        CharacterHealth? health = character.CharacterHealth;
+        if (health is null) { return; }
+        if (ApplyEmergencyDefibrillation(character, health))
+        {
+            state.DefibrillationTriggersUsed++;
+        }
+    }
+
+    private static bool ApplyEmergencyDefibrillation(Character character, CharacterHealth health)
+    {
+        if (!AfflictionPrefab.Prefabs.TryGet(AdjustEquipmentStatRules.EmergencyDefibAfflictionId, out AfflictionPrefab? prefab) || prefab is null)
+        {
+            return false;
+        }
+        float maxVitality = character.MaxVitality;
+        if (!(maxVitality > 0f)) { return false; }
+
+        float before = health.GetAfflictionStrengthByIdentifier(AdjustEquipmentStatRules.EmergencyDefibAfflictionId);
+        // Mirrors the retired talent's multiplyafflictionsbymaxvitality + amount=1.0: AddLimbAffliction scales
+        // incoming strength by 100/MaxVitality, so pre-scaling by MaxVitality/100 lands on the full 1.0 buff.
+        _applyingInternalAffliction = true;
+        try
+        {
+            health.ApplyAffliction(null, new Affliction(prefab, maxVitality / 100f));
+        }
+        finally
+        {
+            _applyingInternalAffliction = false;
+        }
+        // ApplyAffliction returns void and can decline via GodMode, immunity or resistances: only consume the
+        // once-per-round charge if the buff was actually added/increased (or was already at full strength).
+        float after = health.GetAfflictionStrengthByIdentifier(AdjustEquipmentStatRules.EmergencyDefibAfflictionId);
+        return after > before + FloatEpsilon || (after >= prefab.MaxStrength - FloatEpsilon && before >= prefab.MaxStrength - FloatEpsilon);
     }
 
     private static void ExpireLegacyDeadlines(Character character, CharacterState state, double now)
@@ -496,8 +661,102 @@ internal static class AdjustEquipmentStatPatch
 
     private static void Recompute(Character character, CharacterState state)
     {
+        if (!_reconcilingUniqueGroups && AdjustEquipmentStatRules.HasUniqueGroupRules)
+        {
+            _reconcilingUniqueGroups = true;
+            try
+            {
+                ReconcileUniqueGroups(character, state);
+            }
+            finally
+            {
+                _reconcilingUniqueGroups = false;
+                UniqueWinners.Clear();
+                UniqueParticipants.Clear();
+                AppliedUniqueRules.Clear();
+                ClearScratch();
+            }
+            return;
+        }
+        RecomputeCore(character, state);
+    }
+
+    private static bool IsUniqueTeamMember(Character character) =>
+        character is not null && !character.Removed && !character.IsDead &&
+        character.Inventory is not null && character.TeamID == CharacterTeamType.Team1;
+
+    /// <summary>
+    /// Elects one winner per <c>deep_uniquegroup</c> among living Team1 wearers: highest
+    /// <c>deep_uniquepriority</c> wins, ties go to the lowest <c>Character.ID</c>. All existing
+    /// states that participate (or previously applied a unique rule) are recomputed synchronously so
+    /// a demoted holder loses its temporary stats before another holder can keep them.
+    /// </summary>
+    private static void ReconcileUniqueGroups(Character current, CharacterState currentState)
+    {
+        UniqueWinners.Clear();
+        UniqueParticipants.Clear();
+        try
+        {
+            foreach (Character candidate in Character.CharacterList)
+            {
+                if (!IsUniqueTeamMember(candidate)) { continue; }
+                ClearScratch();
+                CollectSources(candidate);
+                for (int i = 0; i < ActiveEffects.Count; i++)
+                {
+                    ActiveEffect active = ActiveEffects[i];
+                    EffectRule rule = active.Rule;
+                    if (!rule.HasUniqueGroup) { continue; }
+                    if (rule.BlockedByDeepEnemy && IsEnemySpecialJob(candidate)) { continue; }
+                    if (rule.IsDynamic && !Evaluate(rule, candidate, active.Host, active.Source)) { continue; }
+                    UniqueParticipants.Add(candidate);
+                    if (!UniqueWinners.TryGetValue(rule.UniqueGroup, out UniqueWinner winner) ||
+                        rule.UniquePriority > winner.Priority ||
+                        (rule.UniquePriority == winner.Priority && candidate.ID < winner.Character.ID))
+                    {
+                        UniqueWinners[rule.UniqueGroup] = new UniqueWinner(candidate, rule.UniquePriority);
+                    }
+                }
+            }
+
+            bool currentProcessed = false;
+            foreach (Character candidate in Character.CharacterList)
+            {
+                if (!States.TryGetValue(candidate, out CharacterState? state)) { continue; }
+                if (!UniqueParticipants.Contains(candidate) && !state.HasUniqueCandidate && !ReferenceEquals(candidate, current))
+                {
+                    continue;
+                }
+                RecomputeCore(candidate, state);
+                if (ReferenceEquals(candidate, current)) { currentProcessed = true; }
+            }
+            if (!currentProcessed) { RecomputeCore(current, currentState); }
+        }
+        finally
+        {
+            UniqueParticipants.Clear();
+            ClearScratch();
+        }
+    }
+
+    private static bool IsUniqueRuleAllowed(Character character, EffectRule rule)
+    {
+        if (character.TeamID != CharacterTeamType.Team1) { return true; }
+        return UniqueWinners.TryGetValue(rule.UniqueGroup, out UniqueWinner winner) &&
+            ReferenceEquals(winner.Character, character) &&
+            rule.UniquePriority == winner.Priority;
+    }
+
+    private static void RecomputeCore(Character character, CharacterState state)
+    {
         state.Dirty = false;
         state.HasDynamic = false;
+        state.HasUniqueCandidate = false;
+        state.FabricationRefundChance = 0f;
+        state.FabricationRefundTags = Array.Empty<Identifier>();
+        state.ModifierCandidates.Clear();
+        state.OnHitCandidates.Clear();
+        state.DefibrillatorCandidates.Clear();
 
         try
         {
@@ -522,6 +781,23 @@ internal static class AdjustEquipmentStatPatch
                 CollectLegacySources(state);
             }
 
+            for (int i = 0; i < ActiveEffects.Count; i++)
+            {
+                if (ActiveEffects[i].Rule.AfflictionModifiers.Length > 0)
+                {
+                    state.ModifierCandidates.Add(ActiveEffects[i]);
+                }
+                if (ActiveEffects[i].Rule.OnHitAfflictions.Length > 0)
+                {
+                    state.OnHitCandidates.Add(ActiveEffects[i]);
+                }
+                if (ActiveEffects[i].Rule.EmergencyDefibrillation &&
+                    !HasCandidateRule(state.DefibrillatorCandidates, ActiveEffects[i].Rule))
+                {
+                    state.DefibrillatorCandidates.Add(ActiveEffects[i]);
+                }
+            }
+
             float nextInterval = float.PositiveInfinity;
             bool isEnemyJob = false;
             bool enemyJobChecked = false;
@@ -543,12 +819,19 @@ internal static class AdjustEquipmentStatPatch
                     if (isEnemyJob) { continue; }
                 }
 
-                if (rule.IsDynamic)
+                if (rule.IsPeriodic)
                 {
                     state.HasDynamic = true;
                     float cadence = MathF.Max(DynamicCheckInterval, rule.Interval);
                     if (cadence < nextInterval) { nextInterval = cadence; }
-                    if (!Evaluate(rule, character, active.Host, active.Source)) { continue; }
+                    if (rule.IsDynamic && !Evaluate(rule, character, active.Host, active.Source)) { continue; }
+                }
+
+                if (rule.HasUniqueGroup)
+                {
+                    state.HasUniqueCandidate = true;
+                    if (!IsUniqueRuleAllowed(character, rule)) { continue; }
+                    if (!AppliedUniqueRules.Add(rule)) { continue; }
                 }
 
                 QualifiedEffects.Add(active);
@@ -566,6 +849,13 @@ internal static class AdjustEquipmentStatPatch
             for (int i = 0; i < QualifiedEffects.Count; i++)
             {
                 EffectRule rule = QualifiedEffects[i].Rule;
+                if (rule.IsAllyAura) { continue; }
+
+                if (rule.FabricationRefundChance > state.FabricationRefundChance)
+                {
+                    state.FabricationRefundChance = rule.FabricationRefundChance;
+                    state.FabricationRefundTags = rule.FabricationRefundTags;
+                }
 
                 if (rule.StatGroup is null || !BlockedGroups.Contains(rule.StatGroup))
                 {
@@ -608,6 +898,7 @@ internal static class AdjustEquipmentStatPatch
 
             // Phase 3: apply only the exact diff against the currently applied state.
             ApplyDiff(character, state);
+            ApplyAllyAuras(character);
         }
         finally
         {
@@ -799,6 +1090,61 @@ internal static class AdjustEquipmentStatPatch
         }
     }
 
+    /// <summary>
+    /// Refreshes the afflictions of active allies-targeted effects on every friendly crew member within range.
+    /// The afflictions decay on their own, so no bookkeeping is needed when the wearer moves, dies or unequips.
+    /// </summary>
+    private static void ApplyAllyAuras(Character wearer)
+    {
+        Vector2 origin = wearer.WorldPosition;
+        for (int i = 0; i < QualifiedEffects.Count; i++)
+        {
+            EffectRule rule = QualifiedEffects[i].Rule;
+            if (!rule.IsAllyAura) { continue; }
+            float rangeSqr = rule.Range * rule.Range;
+            foreach (Character ally in Character.GetFriendlyCrew(wearer))
+            {
+                if (ally.Removed || ally.IsDead || ally.CharacterHealth is null) { continue; }
+                if (Vector2.DistanceSquared(origin, ally.WorldPosition) > rangeSqr) { continue; }
+                for (int a = 0; a < rule.Afflictions.Length; a++)
+                {
+                    AfflictionDelta affliction = rule.Afflictions[a];
+                    ApplyAffliction(ally, ally.CharacterHealth, affliction.Identifier, affliction.Strength);
+                }
+            }
+        }
+    }
+
+    /// <summary>Rolls the XML-declared <c>deep_fabricaterefund</c> chance and removes one matching ingredient.</summary>
+    private static void OnFabricationIngredientsChecked(Character __instance, AbilityEffectType abilityEffectType, AbilityObject abilityObject)
+    {
+        if (abilityEffectType != AbilityEffectType.OnItemFabricatedIngredients) { return; }
+        if (GameMain.NetworkMember is { IsClient: true }) { return; }
+        if (abilityObject is not Fabricator.AbilityFabricationItemIngredients ingredients) { return; }
+        if (!States.TryGetValue(__instance, out CharacterState? state) || state.FabricationRefundChance <= 0f) { return; }
+        if (ingredients.Items is null || ingredients.Items.Count == 0) { return; }
+        if (Rand.Range(0f, 1f, Rand.RandSync.Unsynced) >= state.FabricationRefundChance) { return; }
+
+        List<Item>? candidates = null;
+        Identifier[] tags = state.FabricationRefundTags;
+        for (int i = 0; i < ingredients.Items.Count; i++)
+        {
+            Item item = ingredients.Items[i];
+            if (item is null || item.Removed) { continue; }
+            for (int t = 0; t < tags.Length; t++)
+            {
+                if (item.HasTag(tags[t]))
+                {
+                    candidates ??= new List<Item>();
+                    candidates.Add(item);
+                    break;
+                }
+            }
+        }
+        if (candidates is null || candidates.Count == 0) { return; }
+        ingredients.Items.Remove(candidates[Rand.Range(0, candidates.Count, Rand.RandSync.Unsynced)]);
+    }
+
     private static void Revert(Character character, CharacterState state)
     {
         foreach (KeyValuePair<StatTypes, float> stat in state.Stats)
@@ -938,9 +1284,150 @@ internal static class AdjustEquipmentStatPatch
             case EffectConditionKind.HostSlotItem:
                 Item? slotItem = host?.OwnInventory?.GetItemAt(term.IntValue);
                 return slotItem is not null && !slotItem.Removed && slotItem.Prefab.Identifier == term.Identifier;
+            case EffectConditionKind.EnemyWithin:
+                return HasLivingEnemyWithin(character, term.FloatValue);
+            case EffectConditionKind.NoEnemyWithin:
+                return !HasLivingEnemyWithin(character, term.FloatValue);
+            case EffectConditionKind.InWater:
+                return character.InWater;
+            case EffectConditionKind.HasPermanentStat:
+                return character.Info is { } info &&
+                    info.GetSavedStatValue(StatTypes.None, term.Identifier) >= 1f;
+            case EffectConditionKind.EnemyCountAtLeast:
+                return CountLivingEnemiesWithin(character, term.FloatValue, term.IntValue) >= term.IntValue;
+            case EffectConditionKind.Team1:
+                return character.TeamID == CharacterTeamType.Team1;
             default:
                 return true;
         }
+    }
+
+    private static bool HasLivingEnemyWithin(Character character, float radius) =>
+        CountLivingEnemiesWithin(character, radius, required: 1) >= 1;
+
+    /// <summary>
+    /// Scales damage afflictions declared by &lt;DeepAfflictionModifier&gt; on the attacker's equipped
+    /// effects: strength becomes Strength * (1 + sum AddedMultiplier) * product(DirectMultiplier)
+    /// for modifiers whose limb filter includes the struck limb. Direct multipliers are settled
+    /// here without applying any temporary affliction to the victim.
+    /// </summary>
+    private static void ApplyOutgoingAfflictionModifiers(Limb __instance, ref IEnumerable<Affliction> afflictions, Character? attacker)
+    {
+        if (attacker is null || attacker.IsDead || attacker.Removed) { return; }
+        if (afflictions is null) { return; }
+        if (!States.TryGetValue(attacker, out CharacterState? state) || state.ModifierCandidates.Count == 0) { return; }
+
+        List<EffectRule>? activeRules = null;
+        for (int i = 0; i < state.ModifierCandidates.Count; i++)
+        {
+            ActiveEffect candidate = state.ModifierCandidates[i];
+            EffectRule rule = candidate.Rule;
+            if (rule.BlockedByDeepEnemy && IsEnemySpecialJob(attacker)) { continue; }
+            if (rule.IsDynamic && !Evaluate(rule, attacker, candidate.Host, candidate.Source)) { continue; }
+            if (rule.StatsKey is not null && activeRules is not null)
+            {
+                bool duplicate = false;
+                for (int r = 0; r < activeRules.Count; r++)
+                {
+                    if (activeRules[r].StatsKey == rule.StatsKey) { duplicate = true; break; }
+                }
+                if (duplicate) { continue; }
+            }
+            activeRules ??= new List<EffectRule>(2);
+            activeRules.Add(rule);
+        }
+        if (activeRules is null) { return; }
+
+        var scaled = new List<Affliction>();
+        bool changed = false;
+        LimbType limbType = __instance.type;
+        foreach (Affliction affliction in afflictions)
+        {
+            float added = 0f;
+            float direct = 1f;
+            Identifier id = affliction.Identifier;
+            for (int r = 0; r < activeRules.Count; r++)
+            {
+                AfflictionModifierDelta[] modifiers = activeRules[r].AfflictionModifiers;
+                for (int m = 0; m < modifiers.Length; m++)
+                {
+                    AfflictionModifierDelta modifier = modifiers[m];
+                    if (modifier.Identifier != id || !modifier.AppliesToLimb(limbType)) { continue; }
+                    added += modifier.AddedMultiplier;
+                    direct *= modifier.DirectMultiplier;
+                }
+            }
+            if (added == 0f && direct == 1f)
+            {
+                scaled.Add(affliction);
+                continue;
+            }
+            changed = true;
+            var replacement = new Affliction(affliction.Prefab, affliction.Strength * (1f + added) * direct);
+            replacement.CopyProperties(affliction);
+            replacement.Source = affliction.Source;
+            scaled.Add(replacement);
+        }
+        if (changed) { afflictions = scaled; }
+    }
+
+    /// <summary>
+    /// Applies &lt;DeepOnHitAffliction&gt; entries declared by the attacker's equipped effects to the victim
+    /// right before the hit is resolved, so the afflictions can modify this same hit's resistances.
+    /// Mirrors the vanilla "OnAttack" talent blocks that the capped/bodyshot chips used to rely on.
+    /// </summary>
+    private static void ApplyOnHitAfflictions(Limb __instance, Character? attacker)
+    {
+        if (!IsAuthoritative) { return; }
+        if (attacker is null || attacker.IsDead || attacker.Removed) { return; }
+        Character? victim = __instance?.character;
+        if (victim is null || victim.Removed || victim.IsDead) { return; }
+        if (!States.TryGetValue(attacker, out CharacterState? state) || state.OnHitCandidates.Count == 0) { return; }
+        CharacterHealth? health = victim.CharacterHealth;
+        if (health is null) { return; }
+
+        _applyingInternalAffliction = true;
+        try
+        {
+            for (int i = 0; i < state.OnHitCandidates.Count; i++)
+            {
+                ActiveEffect candidate = state.OnHitCandidates[i];
+                EffectRule rule = candidate.Rule;
+                if (rule.BlockedByDeepEnemy && IsEnemySpecialJob(attacker)) { continue; }
+                if (rule.IsDynamic && !Evaluate(rule, attacker, candidate.Host, candidate.Source)) { continue; }
+                OnHitAfflictionDelta[] onHit = rule.OnHitAfflictions;
+                for (int a = 0; a < onHit.Length; a++)
+                {
+                    if (!AfflictionPrefab.Prefabs.TryGet(onHit[a].Identifier, out AfflictionPrefab? prefab) || prefab is null) { continue; }
+                    health.ApplyAffliction(null, new Affliction(prefab, onHit[a].Strength), allowStacking: false);
+                }
+            }
+        }
+        finally
+        {
+            _applyingInternalAffliction = false;
+        }
+    }
+
+    /// <summary>
+    /// Counts living hostile creatures within radius world units on the same submarine, stopping once
+    /// <paramref name="required"/> is reached. Corpses (IsDead), removed characters, friendlies and self are ignored.
+    /// </summary>
+    private static int CountLivingEnemiesWithin(Character character, float radius, int required)
+    {
+        int count = 0;
+        float radiusSqr = radius * radius;
+        Vector2 origin = character.WorldPosition;
+        foreach (Character other in Character.CharacterList)
+        {
+            if (other == character || other.IsDead || other.Removed) { continue; }
+            if (other.Submarine != character.Submarine) { continue; }
+            if (Vector2.DistanceSquared(origin, other.WorldPosition) > radiusSqr) { continue; }
+            if (HumanAIController.IsFriendly(character, other)) { continue; }
+            count++;
+            if (count >= required) { break; }
+        }
+        return count;
     }
 
     private static bool MatchesRangedWeaponIntProperty(Item host, Identifier propertyId, int expected)
@@ -1035,11 +1522,21 @@ internal static class AdjustEquipmentStatPatch
     }
 #endif
 
+    private static bool HasCandidateRule(List<ActiveEffect> candidates, EffectRule rule)
+    {
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (ReferenceEquals(candidates[i].Rule, rule)) { return true; }
+        }
+        return false;
+    }
+
     private static void ClearScratch()
     {
         SeenItems.Clear();
         ActiveEffects.Clear();
         QualifiedEffects.Clear();
+        AppliedUniqueRules.Clear();
         BlockedGroups.Clear();
         StatsKeys.Clear();
         DesiredStats.Clear();

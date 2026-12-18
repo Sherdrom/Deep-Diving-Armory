@@ -43,7 +43,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("ChipBodyshotPenetration", "[ChipBodyshotPenetration] ", () => ChipBodyshotPenetration.ChipBodyshotPenetrationPatch.Install(harmony));
         ModuleMonitor.Install("HeadShotMultiplier", "[HeadShotMultiplier] ", () => HeadShotMultiplier.HeadShotMultiplierPatch.Install(harmony));
         ModuleMonitor.Install("LimbDamageMultiplier", "[LimbDamageMultiplier] ", () => LimbDamageMultiplier.LimbDamageMultiplierPatch.Install(harmony));
-        ModuleMonitor.Install("GiveTalents", "[GiveTalents] ", () => GiveTalents.GiveTalentsPatch.Install(harmony));
+        // GiveTalents disabled: deep_talent_all has no active abilities and weapon effects gate on the team1 DeepEquipEffects condition.
         ModuleMonitor.Install("GateBeaconStation", "[GateBeaconStation] ", () => GateBeaconStation.GateBeaconStationPatch.Install(harmony));
         ModuleMonitor.Install("NpcMagazineLoadout", "[NpcMagazineLoadout] ", () => NpcMagazineLoadout.NpcMagazineLoadoutPatch.Install(harmony));
         ModuleMonitor.Install("NoInjuryShaking", "[NoInjuryShaking] ", () => NoInjuryShaking.NoInjuryShakingPatch.Install(harmony));
@@ -81,6 +81,8 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("BlockOutpostClaim", "[BlockOutpostClaim] ", () => BlockOutpostClaim.BlockOutpostClaimPatch.Install(harmony));
         // Ported from Lua/Scripts/AliceTechnology/CorpseRemover.lua (the Lua side is disabled).
         ModuleMonitor.Install("CorpseRemover", "[CorpseRemover] ", () => CorpseRemover.CorpseRemoverPatch.Install(harmony));
+        ModuleMonitor.Install("TalentsTeam1", "[TalentsTeam1] ", () => TalentsTeam1.TalentsTeam1Patch.Install(harmony));
+        ModuleMonitor.Install("StunGrenadeRagdoll", "[StunGrenadeRagdoll] ", () => StunGrenadeRagdoll.StunGrenadeRagdollPatch.Install(harmony));
         // WreckEnemyPatrol polls a 1 s report tick, like the Lua think hook it replaces.
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(WreckEnemyPatrol.WreckEnemyPatrolPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(ClaymoreAutoArm.ClaymoreAutoArmPatch.Update);
@@ -128,7 +130,6 @@ public sealed class Plugin : IBarotraumaPlugin
         patches.PatchAll();
         // 内容（重新）加载完成后重建 deep_onlyaffectcharacter/deep_onlyaffectlimbs 规则缓存。
         AfflictionRestriction.AfflictionRestrictionRules.Warm();
-        GiveTalents.GiveTalentsPatch.Warm();
         // Rebuild the deep_nocollisionholdable item cache (also covers content hot reloads).
         NoCollisionHoldable.NoCollisionHoldableRules.Warm();
         ResistanceLimit.ResistanceLimitRules.Warm();
@@ -169,6 +170,8 @@ public sealed class Plugin : IBarotraumaPlugin
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
         DeepArmor.DeepArmorRules.Warm();
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
+        // Rebuild the deep_ragdollseconds/deep_flashseconds explosion rule table.
+        StunGrenadeRagdoll.StunGrenadeRagdollRules.Warm();
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
@@ -225,6 +228,7 @@ public sealed class Plugin : IBarotraumaPlugin
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
         DeepArmor.DeepArmorRules.Warm(contentFinal: true);
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
+        StunGrenadeRagdoll.StunGrenadeRagdollRules.Warm();
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();

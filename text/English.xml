@@ -4224,12 +4224,12 @@ The Separatists are the future of Europa!"
 (-50% Damage dealt to friendly targets, -20% Turret Power Consumption)</entitydescription.chip_security_2>
 <entityname.chip_captain>"Navigation and Economic Management" Auxiliary Upgrade</entityname.chip_captain>
 <entitydescription.chip_captain>Operating a submarine on Europa is no easy task. This Navigation and Economic Management textbook can lend you a hand!
-‖color:gui.red‖(Only effective for one person; disabled if multiple wearers)‖end‖
+‖color:gui.red‖(Only one wearer per team is effective; multiple wearers do not stack)‖end‖
 (+100% Helm Skill Gain Speed, +10% Reputation Gain, Mission Money Reward, Experience Gain)
 (+1 Max Mission Count, +3 Special Sale Items in Store, +10% Sell Price, -10% Buy Price)</entitydescription.chip_captain>
 <entityname.chip_captain_2>"Journey to the Homeland" Auxiliary Upgrade</entityname.chip_captain_2>
 <entitydescription.chip_captain_2>As the leadership core, the captain's coordinated combat with the crew enhances their combat effectiveness.
-‖color:gui.red‖(Only effective for one person; disabled if multiple wearers)‖end‖
+‖color:gui.red‖(Only one wearer per team is effective; multiple wearers do not stack)‖end‖
 (All nearby crew members gain: 10% Stun &amp; Physical Damage Resistance, 10% Movement Speed, +10% Experience Gain)
 (+200% Helm Skill Gain Speed, +15% Reputation Gain, Mission Money Reward, Experience Gain)
 (+2 Max Mission Count, +6 Special Sale Items in Store, +15% Sell Price, -15% Buy Price)</entitydescription.chip_captain_2>

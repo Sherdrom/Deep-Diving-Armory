@@ -1,6 +1,10 @@
 namespace GiveTalents;
 
 /// <summary>
+/// Retired (no longer installed from <c>Plugin.Init</c>): <c>deep_talent_all</c> has no active
+/// abilities, and the weapon effects that used to gate on it now use the <c>team1</c> DeepEquipEffects
+/// condition. Kept as historical reference only.
+///
 /// Grants the shared <c>deep_talent_all</c> talent to team-1 characters equipping a weapon from this
 /// package or its supporter pack. Ported from Lua/Scripts/PeachTechnology/GiveTalents.lua.
 ///
