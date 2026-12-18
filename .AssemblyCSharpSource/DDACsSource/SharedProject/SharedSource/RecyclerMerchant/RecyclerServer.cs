@@ -16,6 +16,8 @@ internal static class RecyclerServer
         public float Capacity;
         // 物品品质等级（0-3，0 为普通品质）。
         public int Quality;
+        // WeaponModify 改装等级，取出或送回船上时还原。
+        public int WeaponModifyLevel;
         // Gunsmith 武器配置状态（框架自己的配件选择 JSON），没有 GunsmithData 组件时为空。
         public string GunsmithState = string.Empty;
         // 武器子容器槽位里的配件（瞄准镜/握把/枪口等），主容器槽位（弹匣）不记录。
@@ -39,6 +41,7 @@ internal static class RecyclerServer
         public int Count;
         public int UnitPrice;
         public int Quality;
+        public int WeaponModifyLevel;
         public float ConditionSum;
         public float Condition;
         // 空字符串 = 敌人装备池；否则为玩家装备池的玩家名称。
@@ -799,7 +802,8 @@ internal static class RecyclerServer
             Condition = conditionOverride ?? item.Condition,
             Percent = percentOverride ?? item.ConditionPercentage,
             Capacity = item.MaxCondition,
-            Quality = item.Quality
+            Quality = item.Quality,
+            WeaponModifyLevel = item.GetComponent<WeaponModifyMod.WeaponModify>()?.WeaponModifyLevel ?? 0
         };
         CaptureGunsmithState(item, entry);
         return entry;
@@ -1018,7 +1022,8 @@ internal static class RecyclerServer
         for (int i = 0; i < row.Source.Count && matched.Count < amount; i++)
         {
             if (row.Source[i].PrefabId.Equals(row.PrefabId, StringComparison.OrdinalIgnoreCase) &&
-                row.Source[i].Quality == row.Quality)
+                row.Source[i].Quality == row.Quality &&
+                row.Source[i].WeaponModifyLevel == row.WeaponModifyLevel)
             {
                 matched.Add(i);
             }
@@ -1067,7 +1072,8 @@ internal static class RecyclerServer
         for (int i = 0; i < row.Source.Count && matched.Count < amount; i++)
         {
             if (row.Source[i].PrefabId.Equals(row.PrefabId, StringComparison.OrdinalIgnoreCase) &&
-                row.Source[i].Quality == row.Quality)
+                row.Source[i].Quality == row.Quality &&
+                row.Source[i].WeaponModifyLevel == row.WeaponModifyLevel)
             {
                 matched.Add(i);
             }
@@ -1129,7 +1135,8 @@ internal static class RecyclerServer
             for (int i = 0; i < row.Source.Count && matched.Count < amount; i++)
             {
                 if (row.Source[i].PrefabId.Equals(row.PrefabId, StringComparison.OrdinalIgnoreCase) &&
-                    row.Source[i].Quality == row.Quality)
+                    row.Source[i].Quality == row.Quality &&
+                row.Source[i].WeaponModifyLevel == row.WeaponModifyLevel)
                 {
                     matched.Add(i);
                 }
@@ -1379,6 +1386,10 @@ internal static class RecyclerServer
         {
             item.Quality = entry.Quality;
         }
+        if (entry.WeaponModifyLevel != 0 && item.GetComponent<WeaponModifyMod.WeaponModify>() is { } weaponModify)
+        {
+            weaponModify.WeaponModifyLevel = entry.WeaponModifyLevel;
+        }
         // 按记录的百分比还原，抵消品质/系数造成的 MaxCondition 差异，保证与列表显示一致。
         if (entry.Percent > 0f && item.MaxCondition > 0f)
         {
@@ -1533,8 +1544,8 @@ internal static class RecyclerServer
         Dictionary<string, Row> byKey = new Dictionary<string, Row>(StringComparer.OrdinalIgnoreCase);
         foreach (StoredEntry entry in source)
         {
-            // 同一 prefab 的不同品质分开成行：取出时可还原品质，价格/耐久也按行独立显示。
-            string key = entry.PrefabId + "\u0001" + entry.Quality;
+            // 同一 prefab 的不同品质或改装等级分开成行：取出时可原样还原，价格/耐久也按行独立显示。
+            string key = entry.PrefabId + "\u0001" + entry.Quality + "\u0001" + entry.WeaponModifyLevel;
             if (!byKey.TryGetValue(key, out Row? row))
             {
                 if (!ItemPrefab.Prefabs.TryGet(entry.PrefabId.ToIdentifier(), out ItemPrefab prefab)) { continue; }
@@ -1542,6 +1553,7 @@ internal static class RecyclerServer
                 {
                     PrefabId = entry.PrefabId,
                     Quality = entry.Quality,
+                    WeaponModifyLevel = entry.WeaponModifyLevel,
                     // 玩家装备禁止贩卖：单价固定为 0。
                     UnitPrice = owner.Length == 0 ? GetSellPrice(prefab) : 0,
                     Owner = owner,
@@ -1596,6 +1608,7 @@ internal static class RecyclerServer
             UnitPrices = rows.Select(r => r.UnitPrice).ToArray(),
             Conditions = rows.Select(r => r.Condition).ToArray(),
             Qualities = rows.Select(r => r.Quality).ToArray(),
+            WeaponModifyLevels = rows.Select(r => r.WeaponModifyLevel).ToArray(),
             Owners = rows.Select(r => r.Owner).ToArray(),
             Truncated = truncated
         };

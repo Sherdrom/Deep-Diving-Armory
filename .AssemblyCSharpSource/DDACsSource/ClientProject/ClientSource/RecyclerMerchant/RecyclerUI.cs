@@ -33,6 +33,8 @@ internal static class RecyclerUI
     private static float[] conditions = Array.Empty<float>();
     // 每行品质等级（0-3，0 不显示品质标签）。
     private static int[] qualities = Array.Empty<int>();
+    // 每行 WeaponModify 改装等级（0 不显示改装标签）。
+    private static int[] weaponModifyLevels = Array.Empty<int>();
     private static RecyclerCategory category = RecyclerCategory.All;
     private static RecyclerSort sortMode = RecyclerSort.None;
     private static string searchText = string.Empty;
@@ -167,6 +169,7 @@ internal static class RecyclerUI
         prices = Array.Empty<int>();
         conditions = Array.Empty<float>();
         qualities = Array.Empty<int>();
+        weaponModifyLevels = Array.Empty<int>();
         category = RecyclerCategory.All;
         sortMode = RecyclerSort.None;
         searchText = string.Empty;
@@ -267,13 +270,14 @@ internal static class RecyclerUI
         DeepDivingArmory.Plugin.Network.Send(NetworkHeader.RecyclerRequest, request);
     }
 
-    /// <summary>购物车键：玩家归属 + 分隔符 + prefabId + 分隔符 + 品质，避免不同玩家/品质的物品互相覆盖。</summary>
+    /// <summary>购物车键：玩家归属 + prefabId + 品质 + 改装等级，避免不同状态的物品互相覆盖。</summary>
     private static string CartKey(int rowIndex)
     {
         string owner = rowIndex >= 0 && rowIndex < owners.Length ? owners[rowIndex] ?? string.Empty : string.Empty;
         string prefabId = rowIndex >= 0 && rowIndex < prefabIds.Length ? prefabIds[rowIndex] ?? string.Empty : string.Empty;
         int quality = rowIndex >= 0 && rowIndex < qualities.Length ? qualities[rowIndex] : 0;
-        return owner + "\u0001" + prefabId + "\u0001" + quality;
+        int weaponModifyLevel = rowIndex >= 0 && rowIndex < weaponModifyLevels.Length ? weaponModifyLevels[rowIndex] : 0;
+        return owner + "\u0001" + prefabId + "\u0001" + quality + "\u0001" + weaponModifyLevel;
     }
 
     /// <summary>状态刷新后清掉已不存在的购物车项，并收敛数量。</summary>
@@ -442,6 +446,7 @@ internal static class RecyclerUI
         prices = message.UnitPrices;
         conditions = message.Conditions ?? Array.Empty<float>();
         qualities = message.Qualities ?? Array.Empty<int>();
+        weaponModifyLevels = message.WeaponModifyLevels ?? Array.Empty<int>();
         owners = message.Owners ?? Array.Empty<string>();
         if (playerMode)
         {
@@ -1118,6 +1123,12 @@ internal static class RecyclerUI
         return StripMarkup(TextManager.GetWithVariable("itemname.quality" + quality, "[itemname]", "").Value);
     }
 
+    private static string GetWeaponModifyText(int level)
+    {
+        if (level == 0) { return string.Empty; }
+        return StripMarkup(TextManager.Get("WeaponModify.level." + level).Fallback("WeaponModify").Value);
+    }
+
     /// <summary>当前界面可见的行：按模式/归属玩家/分类/搜索过滤，未排序。</summary>
     private static List<(int Index, ItemPrefab Prefab, int Count, int Price)> GetVisibleRows()
     {
@@ -1197,6 +1208,11 @@ internal static class RecyclerUI
             // 只显示品质文字（如“（优质）”），不显示颜色标记。
             info += "   " + GetQualityText(quality);
         }
+        int weaponModifyLevel = rowIndex >= 0 && rowIndex < weaponModifyLevels.Length ? weaponModifyLevels[rowIndex] : 0;
+        if (weaponModifyLevel != 0)
+        {
+            info += "   " + GetWeaponModifyText(weaponModifyLevel);
+        }
         float condition = rowIndex >= 0 && rowIndex < conditions.Length ? conditions[rowIndex] : 0f;
         if (prefab.Health > 0f)
         {
@@ -1231,7 +1247,8 @@ internal static class RecyclerUI
         takeDialog = dialog;
 
         int quality = rowIndex < qualities.Length ? qualities[rowIndex] : 0;
-        string itemName = StripMarkup(prefab.Name.Value) + GetQualityText(quality);
+        int weaponModifyLevel = rowIndex < weaponModifyLevels.Length ? weaponModifyLevels[rowIndex] : 0;
+        string itemName = StripMarkup(prefab.Name.Value) + GetQualityText(quality) + GetWeaponModifyText(weaponModifyLevel);
         new GUITextBlock(new RectTransform(new Vector2(0.92f, 0.11f), dialog.RectTransform, Anchor.TopCenter) { RelativeOffset = new Vector2(0f, 0.015f) },
             TextManager.GetWithVariables("deep-recycler.take.header",
                 ("[item]", itemName), ("[count]", maxCount.ToString())),

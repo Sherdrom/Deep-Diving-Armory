@@ -208,6 +208,11 @@
     <Quality>
       <QualityStat stattype="FirepowerMultiplier" value="0.1" />
     </Quality>
+    <WeaponModify>
+      <WeaponModifyStat stattype="FirepowerMultiplier" value="0.30" />
+      <WeaponModifyStat stattype="FiringRateMultiplier" value="0.10" />
+      <WeaponModifyStat stattype="RangedSpreadReduction" value="0.5" />
+    </WeaponModify>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="70" />
     <DeepEquipEffects>
@@ -215,12 +220,6 @@
         <DeepConditional firemode="eq 1" />
         <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.3" />
         <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.7" />
-      </DeepEffect>
-      <DeepEffect deep_source="held" deep_statskey="deep_upgrade_rifle" deep_interval="0.25">
-        <DeepConditional hosttag="deep_upgrade_tool_steel_tit_confirm" />
-        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.3" />
-        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.1" />
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.5" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

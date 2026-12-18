@@ -65,6 +65,8 @@ internal struct RecyclerStateMessage : INetSerializableStruct
     [NetworkSerialize(ArrayMaxSize = 1024)] public float[] Conditions;
     // 每行物品的品质等级（0-3，0 为普通品质，不显示品质标签）。
     [NetworkSerialize(ArrayMaxSize = 1024)] public int[] Qualities;
+    // 每行物品的 WeaponModify 改装等级（0 为未改装）。
+    [NetworkSerialize(ArrayMaxSize = 1024)] public int[] WeaponModifyLevels;
     // 每行所属玩家名称；空字符串表示敌人装备池。
     [NetworkSerialize(ArrayMaxSize = 1024)] public string[] Owners;
     // 服务端因行数超过上限而截断: 客户端提示用搜索/分类缩小范围.

@@ -22,7 +22,8 @@ public sealed class Plugin : IBarotraumaPlugin
             typeof(global::LimbDamageMultiplier.DeepLimbDamageMultiplier), typeof(global::DamageFallOff.DeepDamageFallOffAll),
             typeof(global::AdjustEquipmentStat.DeepEquipEffects), typeof(global::ConditionTransfer.DeepConditionTransfer),
             typeof(global::SpinningBarrels.DeepSpinningBarrels), typeof(global::DeepArmor.DeepArmor),
-            typeof(global::GrenadeReload.DeepGrenadeReload), typeof(global::ShotgunReload.DeepShotgunReload));
+            typeof(global::GrenadeReload.DeepGrenadeReload), typeof(global::ShotgunReload.DeepShotgunReload),
+            typeof(global::WeaponModifyMod.WeaponModify));
         Network.RegisterNetworkHeaders<NetworkHeader>();
         ModuleMonitor.Init(hooks);
         // DLCMobileBase 已停用（暂时用不到）：源码目录在 SharedProject.projitems 中排除编译，恢复时两处一起改。
@@ -83,6 +84,10 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("CorpseRemover", "[CorpseRemover] ", () => CorpseRemover.CorpseRemoverPatch.Install(harmony));
         ModuleMonitor.Install("TalentsTeam1", "[TalentsTeam1] ", () => TalentsTeam1.TalentsTeam1Patch.Install(harmony));
         ModuleMonitor.Install("StunGrenadeRagdoll", "[StunGrenadeRagdoll] ", () => StunGrenadeRagdoll.StunGrenadeRagdollPatch.Install(harmony));
+        ModuleMonitor.Install("WeaponModify", "[WeaponModify] ", () => WeaponModifyMod.WeaponModifyPatches.Install(harmony));
+#if CLIENT
+        global::WeaponModifyMod.WeaponModify.RegisterDiagnostics();
+#endif
         // WreckEnemyPatrol polls a 1 s report tick, like the Lua think hook it replaces.
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(WreckEnemyPatrol.WreckEnemyPatrolPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(ClaymoreAutoArm.ClaymoreAutoArmPatch.Update);
@@ -318,6 +323,7 @@ public sealed class Plugin : IBarotraumaPlugin
         global::DeepArmor.DeepArmorPatch.DisposeGraphics();
         global::GrenadeReload.DeepGrenadeReload.DisposeGraphics();
         global::ShotgunReload.DeepShotgunReload.DisposeGraphics();
+        global::WeaponModifyMod.WeaponModify.UnregisterDiagnostics();
 #endif
         ModuleMonitor.Dispose();
     }

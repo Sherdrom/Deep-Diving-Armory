@@ -19,7 +19,7 @@
     <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
       <GuiFrame relativesize="0.15,0.1" anchor="CenterRight" relativeoffset="0,0.1" style="ItemUI" />
       <Button text="确认升级" connection="signal_out1">
-        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
+        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" WeaponModifylevel="1" >
           <RequiredItems tags="deep_rifle_upgrade_tool_steel_tit" type="Contained" />
         </StatusEffect>
         <StatusEffect type="OnUse" target="This" delay="0.5" setvalue="true">
@@ -51,7 +51,7 @@
     <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
       <GuiFrame relativesize="0.15,0.1" anchor="CenterRight" relativeoffset="0,0.1" style="ItemUI" />
       <Button text="确认升级" connection="signal_out1">
-        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
+        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" WeaponModifylevel="1" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
           <RequiredItems tags="deep_smg_upgrade_tool_steel_tit" type="Contained" />
         </StatusEffect>
         <StatusEffect type="OnUse" target="This" delay="0.5" setvalue="true">
@@ -83,7 +83,7 @@
     <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
       <GuiFrame relativesize="0.15,0.1" anchor="CenterRight" relativeoffset="0,0.1" style="ItemUI" />
       <Button text="确认升级" connection="signal_out1">
-        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
+        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" WeaponModifylevel="1" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
           <RequiredItems tags="deep_pistol_upgrade_tool_steel_tit" type="Contained" />
         </StatusEffect>
         <StatusEffect type="OnUse" target="This" delay="0.5" setvalue="true">
@@ -115,7 +115,7 @@
     <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
       <GuiFrame relativesize="0.15,0.1" anchor="CenterRight" relativeoffset="0,0.1" style="ItemUI" />
       <Button text="确认升级" connection="signal_out1">
-        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
+        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" WeaponModifylevel="1" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
           <RequiredItems tags="deep_sniper_upgrade_tool_steel_tit" type="Contained" />
         </StatusEffect>
         <StatusEffect type="OnUse" target="This" delay="0.5" setvalue="true">
@@ -148,7 +148,7 @@
     <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
       <GuiFrame relativesize="0.15,0.1" anchor="CenterRight" relativeoffset="0,0.1" style="ItemUI" />
       <Button text="确认升级" connection="signal_out1">
-        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
+        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" WeaponModifylevel="1" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
           <RequiredItems tags="deep_shotgun_upgrade_tool_steel_tit" type="Contained" />
         </StatusEffect>
         <StatusEffect type="OnUse" target="This" delay="0.5" setvalue="true">
@@ -180,7 +180,7 @@
     <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
       <GuiFrame relativesize="0.15,0.1" anchor="CenterRight" relativeoffset="0,0.1" style="ItemUI" />
       <Button text="确认升级" connection="signal_out1">
-        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
+        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" WeaponModifylevel="1" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
           <RequiredItems tags="deep_machinegun_upgrade_tool_steel_tit" type="Contained" />
         </StatusEffect>
         <StatusEffect type="OnUse" target="This" delay="0.5" setvalue="true">
@@ -212,7 +212,7 @@
     <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
       <GuiFrame relativesize="0.15,0.1" anchor="CenterRight" relativeoffset="0,0.1" style="ItemUI" />
       <Button text="确认升级" connection="signal_out1">
-        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
+        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" WeaponModifylevel="1" InventoryIconColor="255,255,255,0" tags="deep_upgrade_tool_steel_tit_confirm">
           <RequiredItems tags="deep_gl_upgrade_tool_steel_tit" type="Contained" />
         </StatusEffect>
         <StatusEffect type="OnUse" target="This" delay="0.5" setvalue="true">
@@ -236,7 +236,7 @@
     <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
       <GuiFrame relativesize="0.15,0.1" anchor="CenterRight" relativeoffset="0,0.1" style="ItemUI" />
       <Button text="确认升级" connection="signal_out1">
-        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3">
+        <StatusEffect type="OnUse" target="Contained" delay="0.01" setvalue="true" Qualitylevel="3" WeaponModifylevel="1">
           <RequiredItems tags="deep_upgrade_tool_tun_phy" type="Contained" />
         </StatusEffect>
         <StatusEffect type="OnUse" target="This" delay="0.5" setvalue="true">
