@@ -259,12 +259,12 @@ internal sealed class HunterPatrol
             destination < 0 || destination != room && Brain is { Reserve: false } ? null : map.Rooms[destination],now);
     }
 
-    internal Hull? Choose(double now, int clue, GuardObservation observation, StationDuty? station = null)
+    internal Hull? Choose(double now, int clue, GuardObservation observation, StationDuty? station = null, bool expandedSearch = false)
     {
         if (room < 0) return null;
         if (Brain != null)
         {
-            destination = Brain.Choose(room, destination, memory!, now, deadline, clue, observation, station);
+            destination = Brain.Choose(room, destination, memory!, now, deadline, clue, observation, station, expandedSearch);
             if (Brain.Started) deadline = now + DeadlineSpan;
             return destination < 0 ? null : map!.Rooms[destination];
         }

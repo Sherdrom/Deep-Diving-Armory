@@ -412,6 +412,35 @@ internal static class GuardCombatTactics
         return false;
     }
 
+    internal static bool TryOpenBlockingDoor(Character guard, Hull fromHull, Hull goalHull)
+    {
+        if (fromHull == goalHull || guard.BothHandsDisabled || guard.LockHands) return false;
+        var gaps = fromHull.ConnectedGaps;
+        for (int i = 0; i < gaps.Count; i++)
+        {
+            var gap = gaps[i];
+            if (gap.Removed || !gap.IsRoomToRoom) continue;
+            if (gap.ConnectedDoor is not { IsOpen: false, IsBroken: false } door || door.Item.Removed ||
+                door.IsStuck || door.IsJammed) continue;
+            Hull? other = null;
+            var linked = gap.linkedTo;
+            for (int j = 0; j < linked.Count; j++)
+            {
+                if (linked[j] is Hull h && h != fromHull && HunterPatrol.LeadsTo(fromHull, h, goalHull))
+                {
+                    other = h;
+                    break;
+                }
+            }
+            if (other == null) continue;
+            if (other.WaterPercentage >= 35f || other.FireCount > 0 || other.LethalPressure > 0f) continue;
+            if (!CanOperateDoor(guard, door)) continue;
+            door.TrySetState(open: true, isNetworkMessage: false, sendNetworkMessage: true);
+            return true;
+        }
+        return false;
+    }
+
     internal enum CalloutKind { GrenadeFlee, CoverReload, SniperOverwatch, FlashBreach, BuddyDown, BloodRush, LastStand, HazardSeal }
 
     private static readonly string[] CalloutsZh =

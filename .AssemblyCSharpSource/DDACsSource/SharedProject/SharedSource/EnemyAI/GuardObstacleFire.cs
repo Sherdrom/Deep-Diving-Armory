@@ -92,8 +92,8 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
             if (other == null) continue;
             bool hazardBeyond = other.WaterPercentage >= 35f || other.FireCount > 0 || other.LethalPressure > 0f;
             float ammoRatio = (float)GuardCombatTactics.AmmoRatio(actor);
-            bool forceBreach = brain != null && !hazardBeyond && ammoRatio > 0.25f && (aggressivePursuit || door.Stuck > 1f) && other == goal
-                ? brain.ShouldBreachDoor(ammoRatio, Math.Min(1.0, door.Stuck / 50.0 + (aggressivePursuit ? 0.5 : 0.0)), aggressivePursuit)
+            bool forceBreach = brain != null && !hazardBeyond && ammoRatio > 0.25f && (door.Stuck > 1f || (aggressivePursuit && other == goal))
+                ? brain.ShouldBreachDoor(ammoRatio, Math.Min(1.0, door.Stuck / 50.0 + (aggressivePursuit ? 0.5 : 0.0)), aggressivePursuit || door.Stuck > 1f)
                 : GuardCombatPolicy.AggressiveDoorBreach(tier, role, aggressivePursuit, other == goal,
                     hazardBeyond, ammoRatio, door.Stuck);
             if (forceBreach && brain != null && steering.CanAccessDoor(door)) GuardSystem.Counters(actor).NeuralBreaches++;

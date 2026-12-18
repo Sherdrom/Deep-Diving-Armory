@@ -28,7 +28,9 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     private string lastResult = "none";
     private readonly Dictionary<Hull,double>? roundAttempts = cadence > 0 ? new() : null;
     private readonly Dictionary<Hull,double> probeHistory = new();
-    private double lastEvidence = Now, nextRound;
+    private readonly Dictionary<Hull,double> blockedRooms = new();
+    private double lastEvidence = Now, nextRound, doorNudgeAt;
+    internal bool IsRoomBlocked(Hull room) => blockedRooms.TryGetValue(room, out double until) && Now < until;
     private int roundsIssued, roundsDone, matchedSteps;
     private int routeReports;
     internal bool UsesRouteReports => sweep;
@@ -61,8 +63,16 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             progressPosition = Actor.Position;
             progressAt = Now;
         }
-        else if ((order != null || tactical != null) && Now - progressAt > 3.5)
+        else if ((order != null || tactical != null) && Now - progressAt > 1.5 && Now >= doorNudgeAt &&
+            Actor.CurrentHull is { } curRoom && curRoom != room)
         {
+            doorNudgeAt = Now + 1.5;
+            if (GuardCombatTactics.TryOpenBlockingDoor(Actor, curRoom, room))
+                progressAt = Now - 0.5;
+        }
+        if ((order != null || tactical != null) && Now - progressAt > 3.5)
+        {
+            blockedRooms[room] = Now + 20.0;
             Cancel("blocked");
             return GuardAction.Hold;
         }
@@ -256,6 +266,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             foreach (var peer in idle)
             {
                 if (!peer.IsIdleOrdinary || peer.Actor.CurrentHull is not { } room || room.Submarine != target.Submarine) continue;
+                if (peer.IsRoomBlocked(target)) continue;
                 if (directive != 3 && room == target) continue;
                 if (directive is 1 or 2 && GuardSystem.IsHotspotSaturated(peer.Actor, target)) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, target.WorldPosition);

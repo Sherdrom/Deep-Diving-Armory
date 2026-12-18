@@ -14,6 +14,8 @@ internal sealed class GuardNeuralBrain
     private readonly HashSet<ushort> attempted = new();
     private int task = -1;
     private double startedAt, enteredAt = -1, lastGap, lastTime = -1, interactionAt = -1;
+    private Vector2 stuckAnchor;
+    private double stuckSince = -1, doorNudgeAt;
     private bool? pathOpen;
 
     internal WayPoint? Point { get; private set; }
@@ -52,6 +54,7 @@ internal sealed class GuardNeuralBrain
         Started = Issued = Run = Reserve = false;
         Directive = -1;
         pathOpen = null;
+        stuckSince = -1;
         attempted.Clear();
     }
 
@@ -84,7 +87,36 @@ internal sealed class GuardNeuralBrain
                 else if (now - enteredAt < 2) return true;
             }
         }
-        else if (!Final && map.Distance[here, task] is >= 1 and <= 6) return true;
+        else if (!Final && map.Distance[here, task] is >= 1 and <= 6)
+        {
+            if (Issued)
+            {
+                if (stuckSince < 0 || Vector2.DistanceSquared(actor.WorldPosition, stuckAnchor) >= 30f * 30f)
+                {
+                    stuckAnchor = actor.WorldPosition;
+                    stuckSince = now;
+                }
+                else
+                {
+                    double stalled = now - stuckSince;
+                    if (stalled >= 1.5 && now >= doorNudgeAt)
+                    {
+                        doorNudgeAt = now + 1.5;
+                        if (GuardCombatTactics.TryOpenBlockingDoor(actor, map.Rooms[here], target))
+                            stuckSince = now - 0.5;
+                    }
+                    if (now - stuckSince >= 2.5)
+                    {
+                        retryAfter[task] = now + 20.0;
+                        GuardSystem.Counters(actor).BlockedReplans++;
+                        Cancel();
+                        Replan = true;
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
         Cancel();
         return false;
     }
@@ -119,7 +151,7 @@ internal sealed class GuardNeuralBrain
     }
 
     internal int Choose(int here, int destination, PatrolRoute visits, double now, double deadline,
-        int clue, GuardObservation observation, StationDuty? station = null)
+        int clue, GuardObservation observation, StationDuty? station = null, bool expandedSearch = false)
     {
         Replan = false;
         bool keep = task >= 0 && task == destination && now < deadline;
@@ -141,8 +173,9 @@ internal sealed class GuardNeuralBrain
             if (sectorHome >= 0)
             {
                 int homeHops = HopsBetween(sectorHome, i);
-                bool inZone = homeHops <= sectorRadius ||
-                    (!hotspotSaturated && i == clue && confirmedClue && homeHops <= sectorRadius + 1);
+                int radius = expandedSearch ? sectorRadius + 2 : sectorRadius;
+                bool inZone = homeHops <= radius ||
+                    (!hotspotSaturated && i == clue && confirmedClue && homeHops <= radius + 1);
                 if (hotspotSaturated && i == clue) inZone = false;
                 sectorLegal[i] = ok && inZone;
                 if (sectorLegal[i]) anySectorLegal = true;
@@ -211,7 +244,7 @@ internal sealed class GuardNeuralBrain
         var activeMask = sectorHome >= 0 && anySectorLegal ? sectorLegal : legal;
         int tier = GuardSystem.TierOf(actor);
         int chosen = PatrolRoute.Select(state.Scores, activeMask, retryAfter, keep ? task : -1, now,
-            GuardCombatPolicy.DecisionTemperature(tier), actor.ID);
+            GuardCombatPolicy.DecisionTemperature(tier), actor.ID, visits, clue < 0 ? 1.0 : 0.0);
         if (clue >= 0 && !keep && GuardSystem.IsSniper(actor))
         {
             int perch = HunterPatrol.OverwatchIndex(map, here, clue, activeMask, retryAfter, now);

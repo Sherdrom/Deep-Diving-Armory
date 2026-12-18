@@ -414,3 +414,20 @@ for (int i = 0; i < 10000; i++) CheckP2();
 long bytesP2 = GC.GetAllocatedBytesForCurrentThread() - beforeP2;
 Require(bytesP2 == 0, "P2-A pure rules allocated on hot path");
 Console.WriteLine($"P2-A roles, overwatch, suppression, spacing, stagger, entry, treatment and rearm passed, {bytesP2/10000d:F3} B/pass.");
+
+// Verify blindspot exploration tie-breaker breaks 24s saturation without affecting clue-active scoring or allocating.
+var expRoute = new PatrolRoute(4);
+expRoute.Arrive(0, 10.0);
+expRoute.Arrive(1, 15.0);
+expRoute.Receive(2, -1, 18.0);
+double[] expScores = [0.60, 0.55, 0.40, 0.35];
+bool[] expLegal = [true, true, true, true];
+double[] expRetry = [0, 0, 0, 0];
+Require(PatrolRoute.Select(expScores, expLegal, expRetry, -1, 40.0, 0.0, 7, expRoute, 0.0) == 0, "Clue-active select ignores exploration bonus");
+Require(PatrolRoute.Select(expScores, expLegal, expRetry, -1, 40.0, 0.0, 7, expRoute, 1.0) == 3, "Pure search prefers never-visited blindspot over 25s-saturated hub");
+long beforeExp = GC.GetAllocatedBytesForCurrentThread();
+for (int i = 0; i < 10000; i++)
+    PatrolRoute.Select(expScores, expLegal, expRetry, -1, 40.0, 0.0, 7, expRoute, 1.0);
+long bytesExp = GC.GetAllocatedBytesForCurrentThread() - beforeExp;
+Require(bytesExp == 0, "Exploration bonus select allocated on hot path");
+Console.WriteLine($"Blindspot exploration tie-breaker passed, {bytesExp/10000d:F3} B/pass.");

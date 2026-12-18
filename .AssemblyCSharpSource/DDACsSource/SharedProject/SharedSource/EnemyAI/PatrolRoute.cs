@@ -20,28 +20,45 @@ internal sealed class PatrolRoute(int rooms)
         node[5] = double.IsFinite(reserved[room]) ? 1 : 0;
     }
 
+    // Post-inference blindspot tie-breaker used ONLY when no fresh clue exists (zero weight/ABI change).
+    // Breaks the 24s ownAge saturation loop so unvisited dead-end rooms get swept instead of A<->B<->C cycling.
+    internal double ExplorationBonus(int room, double now)
+    {
+        bool selfVisited = double.IsFinite(arrivals[room]);
+        bool peerVisited = double.IsFinite(peer[room]);
+        if (!selfVisited && !peerVisited) return 0.45;
+        double latest = Math.Max(arrivals[room], peer[room]);
+        double stale = now - latest;
+        if (!selfVisited || stale >= 45.0) return 0.28;
+        if (stale >= 30.0) return 0.15;
+        return 0.0;
+    }
+
     // Keep wins ties. Prefer unblocked routes, or retry the oldest failure if all are blocked.
     // When temperature > 0 (e.g. N6-N7 tier gradient), sample deterministically via stackalloc softmax.
     internal static int Select(ReadOnlySpan<double> scores, ReadOnlySpan<bool> legal,
-        ReadOnlySpan<double> retryAfter, int keep, double now, double temperature = 0.0, int salt = 0)
+        ReadOnlySpan<double> retryAfter, int keep, double now, double temperature = 0.0, int salt = 0,
+        PatrolRoute? explore = null, double exploreScale = 0.0)
     {
+        bool useExplore = explore != null && exploreScale > 0.0;
         int best = keep;
         double earliest = keep < 0 ? double.PositiveInfinity : Math.Max(now, retryAfter[keep]);
-        double maxScore = keep < 0 ? double.NegativeInfinity : scores[keep];
+        double maxScore = keep < 0 ? double.NegativeInfinity : scores[keep] + (useExplore ? explore!.ExplorationBonus(keep, now) * exploreScale : 0.0);
         for (int i = 0; i < legal.Length; i++)
         {
             if (!legal[i]) continue;
             double retry = Math.Max(now, retryAfter[i]);
+            double sc = scores[i] + (useExplore ? explore!.ExplorationBonus(i, now) * exploreScale : 0.0);
             if (retry < earliest)
             {
                 earliest = retry;
                 best = i;
-                maxScore = scores[i];
+                maxScore = sc;
             }
-            else if (retry == earliest && (best < 0 || scores[i] > maxScore))
+            else if (retry == earliest && (best < 0 || sc > maxScore))
             {
                 best = i;
-                maxScore = scores[i];
+                maxScore = sc;
             }
         }
         if (temperature <= 0.0 || best < 0) return best;
@@ -51,7 +68,8 @@ internal sealed class PatrolRoute(int rooms)
         {
             if (!legal[i] && i != keep) continue;
             if (Math.Max(now, retryAfter[i]) != earliest) continue;
-            sum += Math.Exp(Math.Clamp((scores[i] - maxScore) / temperature, -30.0, 0.0));
+            double sc = scores[i] + (useExplore ? explore!.ExplorationBonus(i, now) * exploreScale : 0.0);
+            sum += Math.Exp(Math.Clamp((sc - maxScore) / temperature, -30.0, 0.0));
             eligibleCount++;
         }
         if (eligibleCount <= 1 || sum <= 0.0) return best;
@@ -64,7 +82,8 @@ internal sealed class PatrolRoute(int rooms)
         {
             if (!legal[i] && i != keep) continue;
             if (Math.Max(now, retryAfter[i]) != earliest) continue;
-            acc += Math.Exp(Math.Clamp((scores[i] - maxScore) / temperature, -30.0, 0.0));
+            double sc = scores[i] + (useExplore ? explore!.ExplorationBonus(i, now) * exploreScale : 0.0);
+            acc += Math.Exp(Math.Clamp((sc - maxScore) / temperature, -30.0, 0.0));
             if (acc >= draw) return i;
         }
         return best;

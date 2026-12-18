@@ -31,7 +31,8 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         current = GuardAction.Guard;
     }
 
-    internal GuardAction Decide(GuardObservation o, GuardAction rule, GuardPlace clue, int losses, StationDuty? station = null)
+    internal GuardAction Decide(GuardObservation o, GuardAction rule, GuardPlace clue, int losses,
+        StationDuty? station = null, bool expandedSearch = false)
     {
         // New contact and native awareness/weapon timers always have priority.
         if (Route?.Brain != null && actor.IsIncapacitated)
@@ -78,7 +79,7 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         if (Route is { CanPlan: true })
         {
             if (Route.Brain?.Final != true && Route.Survey(GameMain.GameSession.RoundDuration)) return current = GuardAction.Search;
-            destination = Route.Choose(GameMain.GameSession.RoundDuration, graphClue, o, station);
+            destination = Route.Choose(GameMain.GameSession.RoundDuration, graphClue, o, station, expandedSearch);
             return current = destination == null ? GuardAction.Search : GuardAction.Patrol;
         }
         if (destination == null || destination == room || destination.Removed || destination.Submarine != room.Submarine || o.Time - destinationSince > 5)

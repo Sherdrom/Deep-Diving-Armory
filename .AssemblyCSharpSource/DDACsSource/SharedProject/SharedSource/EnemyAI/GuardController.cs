@@ -38,7 +38,7 @@ internal sealed class GuardController
     private Vector2 fleePoint, coverPoint;
     private Submarine? fleeSub, coverSub;
     private Hull? previousHull;
-    private double fleeUntil, nextWeaponCheck, nextCombatEval, coverActiveUntil = double.NegativeInfinity, lastHitTurnAt = double.NegativeInfinity, lastDamagedAt = double.NegativeInfinity;
+    private double fleeUntil, nextWeaponCheck, nextCombatEval, coverActiveUntil = double.NegativeInfinity, lastHitTurnAt = double.NegativeInfinity, lastDamagedAt = double.NegativeInfinity, lastCombatAt = double.NegativeInfinity;
     private GuardCombatAction neuralCombatAction = GuardCombatAction.None;
     private float lastVitality = float.NaN;
     private GuardCombatCover cover;
@@ -51,9 +51,11 @@ internal sealed class GuardController
     internal bool IsSniper => Policy.Tier >= 6 && role == GuardTacticalRole.Sniper;
     internal bool IsHeavy => Policy.Tier >= 6 && role is GuardTacticalRole.Heavy or GuardTacticalRole.Grenadier;
     internal string RoleName => role.ToString();
+    private bool PostCombatSweep => now - lastCombatAt < 45.0;
     private bool IsAlert => GuardSystem.SparringMode || Visible != null || bloodRushActive ||
         fleeingGrenade || evadingSensory || Duty?.IsHunter == true || Station?.Busy == true ||
-        (Cue != CueKind.None && now - clueTime < 15.0) || now - lostAt < 15.0 || now - lastDamagedAt < 15.0 ||
+        PostCombatSweep ||
+        (Cue != CueKind.None && now - clueTime < 15.0) ||
         (Station != null && GameMain.GameSession != null && GameMain.GameSession.RoundDuration - Station.LastAlertAt < 15.0);
     internal bool WantsSprint => IsTakingCover || fleeingGrenade || evadingSensory || bloodRushActive ||
         (Action == GuardAction.Patrol && (Duty?.Route?.RunInTransit == true || Station?.RunInTransit == true));
@@ -244,7 +246,9 @@ internal sealed class GuardController
             }
             previousHull = curHull;
         }
-        if (!float.IsNaN(lastVitality) && guard.Vitality < lastVitality - 0.5f) lastDamagedAt = now;
+        // Ignore slow bleed/poison ticks (<3.5/frame) so post-fight bleeding never locks out peaceful return.
+        if (!float.IsNaN(lastVitality) && guard.Vitality < lastVitality - 3.5f)
+            lastDamagedAt = lastCombatAt = now;
         if (!float.IsNaN(lastVitality) && guard.Vitality < lastVitality - 2f && Visible == null && now >= lastHitTurnAt + 0.6 &&
             guard.LastAttacker is { Removed: false } attacker && attacker != guard && GuardSystem.IsHostile(guard, attacker) && !ai.IsFriendly(attacker))
         {
@@ -374,6 +378,7 @@ internal sealed class GuardController
         }
         if (Visible != null)
         {
+            lastCombatAt = now;
             lostAt = double.NegativeInfinity;
             loot = null;
             waitingAt = null;
@@ -413,8 +418,13 @@ internal sealed class GuardController
         }
         else if (peacefulIdle)
         {
-            // Pure peaceful outpost state: yield to vanilla AIObjectiveIdle so NPCs walk/idle naturally;
-            // any hostile sight, sound, thermal, radio report, damage or commander order wakes neural AI on frame 0.
+            // Pure peaceful outpost state: yield to vanilla non-combat AI so NPCs heal/walk/idle naturally;
+            // any hostile sight, sound, thermal, radio report, hit or commander order wakes neural AI on frame 0.
+            Breach?.Cancel();
+            perch = null;
+            ai.AutoFaceMovement = true;
+            guard.ClearInput(InputType.Aim);
+            guard.ClearInput(InputType.Shoot);
             next = GuardAction.Guard;
         }
         else if (Duty != null)
@@ -426,7 +436,8 @@ internal sealed class GuardController
                 if (Duty.Route?.Brain != null) GuardSystem.Counters(guard).SafetySkips++;
             }
             else if (!(Station is { Role: StationRole.Ordinary, Busy: true }))
-                next = Duty.Decide(observation, next, clue, Policy.RecentLosses, Station);
+                next = Duty.Decide(observation, next, clue, Policy.RecentLosses, Station,
+                    expandedSearch: PostCombatSweep && Cue == CueKind.None);
         }
         bool registerCombat = GuardSystem.RegisterCombat(this);
         if (registerCombat) UpdateRegisteredCombat(manager,next);
@@ -560,19 +571,14 @@ internal sealed class GuardController
                     Seek(buddyHull.WorldPosition);
                     return false;
                 }
-                if (!GuardSystem.SparringMode)
-                {
-                    ai.SteeringManager.Reset();
-                    return false;
-                }
             }
         }
         if (Action == GuardAction.Guard)
         {
             Cue = CueKind.None;
             doubleStackCrouching = false;
-            // Retain native idle/patrol and life-support behavior, never its combat target selection.
-            return manager.CurrentObjective is AIObjectiveIdle or AIObjectiveFindSafety;
+            // Retain all native non-combat behavior (idle, heal, rescue, safety), never native combat targeting.
+            return manager.CurrentObjective is not AIObjectiveCombat;
         }
         if (Visible != null && (Action is GuardAction.Aim or GuardAction.Engage ||
             (Action == GuardAction.Notice && HoldingInstantWeapon())))
