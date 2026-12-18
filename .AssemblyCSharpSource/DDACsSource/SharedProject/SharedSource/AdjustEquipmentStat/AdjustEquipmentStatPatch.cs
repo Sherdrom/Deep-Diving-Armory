@@ -80,6 +80,12 @@ internal static class AdjustEquipmentStatPatch
     private static readonly HashSet<string> StatsKeys = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<Identifier> ExpiredLegacyIds = new();
 
+    // Per-recompute cache of the last CountLivingEnemiesWithin query (cleared in ClearScratch so it
+    // never keeps a Character rooted between ticks).
+    private static Character? EnemyScanCharacter;
+    private static float EnemyScanRadius;
+    private static int EnemyScanCount;
+
     private static readonly Dictionary<string, UniqueWinner> UniqueWinners = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<Character> UniqueParticipants = new();
     private static readonly HashSet<EffectRule> AppliedUniqueRules = new();
@@ -141,6 +147,7 @@ internal static class AdjustEquipmentStatPatch
     private sealed class CharacterState
     {
         internal bool Dirty = true;
+        internal bool SourcesDirty = true;
         internal bool WasDead;
         internal bool HasDynamic;
         internal bool HasUniqueCandidate;
@@ -167,6 +174,10 @@ internal static class AdjustEquipmentStatPatch
         internal float DefibrillationCheckTimer;
         internal float DefibrillationDelayTimer;
         internal int DefibrillationTriggersUsed;
+
+        /// <summary>Last CollectSources output; reused by periodic dynamic ticks until equipment changes.</summary>
+        internal readonly List<ActiveEffect> CachedEffects = new();
+        internal int CachedRulesVersion = -1;
 
         internal bool IsEmpty =>
             Stats.Count == 0 && Flags.Count == 0 && Markers.Count == 0 &&
@@ -442,10 +453,12 @@ internal static class AdjustEquipmentStatPatch
                 }
                 deadState.WasDead = true;
                 deadState.Dirty = false;
+                deadState.SourcesDirty = true;
                 deadState.HasDynamic = false;
                 deadState.HasUniqueCandidate = false;
                 deadState.FabricationRefundChance = 0f;
                 deadState.FabricationRefundTags = Array.Empty<Identifier>();
+                deadState.CachedEffects.Clear();
                 deadState.ModifierCandidates.Clear();
                 deadState.OnHitCandidates.Clear();
                 deadState.DefibrillatorCandidates.Clear();
@@ -625,7 +638,9 @@ internal static class AdjustEquipmentStatPatch
     private static void MarkDirty(Character? character)
     {
         if (character is null || character.Removed || character.Inventory is null) { return; }
-        States.GetOrCreateValue(character).Dirty = true;
+        CharacterState state = States.GetOrCreateValue(character);
+        state.Dirty = true;
+        state.SourcesDirty = true;
     }
 
     /// <summary>Walks parent inventories until a character owns the chain.</summary>
@@ -700,11 +715,32 @@ internal static class AdjustEquipmentStatPatch
             foreach (Character candidate in Character.CharacterList)
             {
                 if (!IsUniqueTeamMember(candidate)) { continue; }
-                ClearScratch();
-                CollectSources(candidate);
-                for (int i = 0; i < ActiveEffects.Count; i++)
+
+                List<ActiveEffect> candidateEffects;
+                if (States.TryGetValue(candidate, out CharacterState? candidateState))
                 {
-                    ActiveEffect active = ActiveEffects[i];
+                    int rulesVersion = AdjustEquipmentStatRules.Version;
+                    if (candidateState.SourcesDirty || candidateState.CachedRulesVersion != rulesVersion)
+                    {
+                        ClearScratch();
+                        CollectSources(candidate);
+                        candidateState.CachedEffects.Clear();
+                        candidateState.CachedEffects.AddRange(ActiveEffects);
+                        candidateState.SourcesDirty = false;
+                        candidateState.CachedRulesVersion = rulesVersion;
+                    }
+                    candidateEffects = candidateState.CachedEffects;
+                }
+                else
+                {
+                    ClearScratch();
+                    CollectSources(candidate);
+                    candidateEffects = ActiveEffects;
+                }
+
+                for (int i = 0; i < candidateEffects.Count; i++)
+                {
+                    ActiveEffect active = candidateEffects[i];
                     EffectRule rule = active.Rule;
                     if (!rule.HasUniqueGroup) { continue; }
                     if (rule.BlockedByDeepEnemy && IsEnemySpecialJob(candidate)) { continue; }
@@ -774,7 +810,19 @@ internal static class AdjustEquipmentStatPatch
 
             if (AdjustEquipmentStatRules.HasAny)
             {
-                CollectSources(character);
+                int rulesVersion = AdjustEquipmentStatRules.Version;
+                if (state.SourcesDirty || state.CachedRulesVersion != rulesVersion)
+                {
+                    CollectSources(character);
+                    state.CachedEffects.Clear();
+                    state.CachedEffects.AddRange(ActiveEffects);
+                    state.SourcesDirty = false;
+                    state.CachedRulesVersion = rulesVersion;
+                }
+                else if (state.CachedEffects.Count > 0)
+                {
+                    ActiveEffects.AddRange(state.CachedEffects);
+                }
             }
             if (state.LegacyDeadlines.Count > 0)
             {
@@ -863,11 +911,16 @@ internal static class AdjustEquipmentStatPatch
                     // contributes its stats, mirroring the Lua reference count.
                     if (rule.StatsKey is null || StatsKeys.Add(rule.StatsKey))
                     {
+                        float stackMultiplier = 1f;
+                        if (rule.HasStackScaling)
+                        {
+                            stackMultiplier = CountLivingEnemiesWithin(character, rule.StackEnemyRadius, rule.MaxStacks);
+                        }
                         for (int s = 0; s < rule.Stats.Length; s++)
                         {
                             StatDelta delta = rule.Stats[s];
                             DesiredStats.TryGetValue(delta.Stat, out float existing);
-                            DesiredStats[delta.Stat] = existing + delta.Value;
+                            DesiredStats[delta.Stat] = existing + delta.Value * stackMultiplier;
                         }
                     }
                 }
@@ -1201,13 +1254,21 @@ internal static class AdjustEquipmentStatPatch
 
             // Accessories only count inside a held weapon; sub-items count inside any worn non-bag
             // equipment (including DeepSlotExpanded chest rigs, goggles and masks).
-            if (slot == InvSlotType.Bag) { continue; }
+            if ((slot & InvSlotType.Bag) != 0) { continue; }
 
             EffectSource context = isHandSlot ? EffectSource.Weapon : EffectSource.Wearable;
-            foreach (Item contained in own.AllItems)
+            // Index over the container slots instead of Inventory.AllItems: the vanilla property is a
+            // yield iterator that allocates a state machine per worn item on every recompute.
+            int ownCapacity = own.Capacity;
+            for (int s = 0; s < ownCapacity; s++)
             {
-                if (contained is null || contained.Removed) { continue; }
-                AddContainedSource(contained, item, context);
+                if (own.GetItemsAt(s) is not IReadOnlyList<Item> slotItems) { continue; }
+                for (int j = 0; j < slotItems.Count; j++)
+                {
+                    Item contained = slotItems[j];
+                    if (contained is null || contained.Removed) { continue; }
+                    AddContainedSource(contained, item, context);
+                }
             }
         }
     }
@@ -1250,19 +1311,34 @@ internal static class AdjustEquipmentStatPatch
         switch (term.Kind)
         {
             case EffectConditionKind.Crouched:
-                return character.AnimController is HumanoidAnimController { Crouching: true };
+            {
+                bool crouched = character.AnimController is HumanoidAnimController { Crouching: true };
+                return term.Negated ? !crouched : crouched;
+            }
             case EffectConditionKind.Inside:
-                return character.CurrentHull is not null;
+            {
+                bool inside = character.CurrentHull is not null;
+                return term.Negated ? !inside : inside;
+            }
             case EffectConditionKind.VitalityAtMost:
-                return character.Vitality <= term.FloatValue;
+                return CompareFloat(character.Vitality, term.FloatValue,
+                    term.Op == ComparisonOp.None ? ComparisonOp.Lte : term.Op);
             case EffectConditionKind.VitalityRatioAtMost:
-                return character.MaxVitality > 0f && character.Vitality / character.MaxVitality <= term.FloatValue;
+                return character.MaxVitality > 0f &&
+                    CompareFloat(character.Vitality / character.MaxVitality, term.FloatValue,
+                        term.Op == ComparisonOp.None ? ComparisonOp.Lte : term.Op);
             case EffectConditionKind.SpeedAtLeast:
-                return host is not null && host.Speed >= term.FloatValue;
+                return host is not null &&
+                    CompareFloat(host.Speed, term.FloatValue,
+                        term.Op == ComparisonOp.None ? ComparisonOp.Gte : term.Op);
             case EffectConditionKind.SpeedBelow:
-                return host is not null && host.Speed < term.FloatValue;
+                return host is not null &&
+                    CompareFloat(host.Speed, term.FloatValue,
+                        term.Op == ComparisonOp.None ? ComparisonOp.Lt : term.Op);
             case EffectConditionKind.HostConditionBelow:
-                return host is not null && host.Condition < term.FloatValue;
+                return host is not null &&
+                    CompareFloat(host.Condition, term.FloatValue,
+                        term.Op == ComparisonOp.None ? ComparisonOp.Lt : term.Op);
             case EffectConditionKind.HasTalent:
                 if (term.Identifiers is null) { return false; }
                 for (int i = 0; i < term.Identifiers.Length; i++)
@@ -1278,9 +1354,15 @@ internal static class AdjustEquipmentStatPatch
             case EffectConditionKind.HostTag:
                 return host is not null && host.HasTag(term.Identifier);
             case EffectConditionKind.FireMode:
-                return host is not null && MatchesRangedWeaponIntProperty(host, FireModePropertyId, term.IntValue);
+                if (host is null) { return false; }
+                return term.Op == ComparisonOp.None
+                    ? MatchesRangedWeaponIntProperty(host, FireModePropertyId, term.IntValue)
+                    : CompareRangedWeaponIntProperty(host, FireModePropertyId, term.Op, term.IntValue);
             case EffectConditionKind.Projectile:
-                return host is not null && MatchesRangedWeaponIntProperty(host, ProjectilePropertyId, term.IntValue);
+                if (host is null) { return false; }
+                return term.Op == ComparisonOp.None
+                    ? MatchesRangedWeaponIntProperty(host, ProjectilePropertyId, term.IntValue)
+                    : CompareRangedWeaponIntProperty(host, ProjectilePropertyId, term.Op, term.IntValue);
             case EffectConditionKind.HostSlotItem:
                 Item? slotItem = host?.OwnInventory?.GetItemAt(term.IntValue);
                 return slotItem is not null && !slotItem.Removed && slotItem.Prefab.Identifier == term.Identifier;
@@ -1289,16 +1371,54 @@ internal static class AdjustEquipmentStatPatch
             case EffectConditionKind.NoEnemyWithin:
                 return !HasLivingEnemyWithin(character, term.FloatValue);
             case EffectConditionKind.InWater:
-                return character.InWater;
+            {
+                bool inWater = character.InWater;
+                return term.Negated ? !inWater : inWater;
+            }
             case EffectConditionKind.HasPermanentStat:
                 return character.Info is { } info &&
                     info.GetSavedStatValue(StatTypes.None, term.Identifier) >= 1f;
             case EffectConditionKind.EnemyCountAtLeast:
-                return CountLivingEnemiesWithin(character, term.FloatValue, term.IntValue) >= term.IntValue;
+                if (term.Op == ComparisonOp.None)
+                {
+                    return CountLivingEnemiesWithin(character, term.FloatValue, term.IntValue) >= term.IntValue;
+                }
+                return CompareInt(CountLivingEnemiesWithin(character, term.FloatValue, int.MaxValue), term.IntValue, term.Op);
             case EffectConditionKind.Team1:
-                return character.TeamID == CharacterTeamType.Team1;
+            {
+                bool team1 = character.TeamID == CharacterTeamType.Team1;
+                return term.Negated ? !team1 : team1;
+            }
             default:
                 return true;
+        }
+    }
+
+    private static bool CompareFloat(float actual, float expected, ComparisonOp op)
+    {
+        switch (op)
+        {
+            case ComparisonOp.Eq: return actual == expected;
+            case ComparisonOp.Ne: return actual != expected;
+            case ComparisonOp.Lt: return actual < expected;
+            case ComparisonOp.Lte: return actual <= expected;
+            case ComparisonOp.Gt: return actual > expected;
+            case ComparisonOp.Gte: return actual >= expected;
+            default: return false;
+        }
+    }
+
+    private static bool CompareInt(int actual, int expected, ComparisonOp op)
+    {
+        switch (op)
+        {
+            case ComparisonOp.Eq: return actual == expected;
+            case ComparisonOp.Ne: return actual != expected;
+            case ComparisonOp.Lt: return actual < expected;
+            case ComparisonOp.Lte: return actual <= expected;
+            case ComparisonOp.Gt: return actual > expected;
+            case ComparisonOp.Gte: return actual >= expected;
+            default: return false;
         }
     }
 
@@ -1415,6 +1535,13 @@ internal static class AdjustEquipmentStatPatch
     /// </summary>
     private static int CountLivingEnemiesWithin(Character character, float radius, int required)
     {
+        // Same recompute frequently evaluates both enemywithin=N and noenemywithin=N (e.g. chip_commando):
+        // reuse the exact result of the previous query for the same character and radius.
+        if (ReferenceEquals(EnemyScanCharacter, character) && EnemyScanRadius == radius)
+        {
+            return EnemyScanCount >= required ? required : EnemyScanCount;
+        }
+
         int count = 0;
         float radiusSqr = radius * radius;
         Vector2 origin = character.WorldPosition;
@@ -1425,29 +1552,45 @@ internal static class AdjustEquipmentStatPatch
             if (Vector2.DistanceSquared(origin, other.WorldPosition) > radiusSqr) { continue; }
             if (HumanAIController.IsFriendly(character, other)) { continue; }
             count++;
-            if (count >= required) { break; }
         }
-        return count;
+
+        EnemyScanCharacter = character;
+        EnemyScanRadius = radius;
+        EnemyScanCount = count;
+        return count >= required ? required : count;
     }
 
     private static bool MatchesRangedWeaponIntProperty(Item host, Identifier propertyId, int expected)
     {
+        return TryGetRangedWeaponIntProperty(host, propertyId, out int actual) && actual == expected;
+    }
+
+    private static bool CompareRangedWeaponIntProperty(Item host, Identifier propertyId, ComparisonOp op, int expected)
+    {
+        return TryGetRangedWeaponIntProperty(host, propertyId, out int actual) && CompareInt(actual, expected, op);
+    }
+
+    private static bool TryGetRangedWeaponIntProperty(Item host, Identifier propertyId, out int value)
+    {
+        value = 0;
         RangedWeapon? weapon = host.GetComponent<RangedWeapon>();
         if (weapon?.SerializableProperties is null) { return false; }
         if (!weapon.SerializableProperties.TryGetValue(propertyId, out SerializableProperty? property)) { return false; }
         object? raw = property.GetValue(weapon);
-        return raw switch
+        switch (raw)
         {
-            int i => i == expected,
-            float f => (int)f == expected,
-            byte b => b == expected,
-            short s => s == expected,
-            long l => l == expected,
-            Enum e => Convert.ToInt32(e) == expected,
-            string str => int.TryParse(str, System.Globalization.NumberStyles.Integer,
-                System.Globalization.CultureInfo.InvariantCulture, out int parsed) && parsed == expected,
-            _ => false,
-        };
+            case int i: value = i; return true;
+            case float f: value = (int)f; return true;
+            case byte b: value = b; return true;
+            case short s: value = s; return true;
+            case long l: value = (int)l; return true;
+            case Enum e: value = Convert.ToInt32(e); return true;
+            case string str:
+                return int.TryParse(str, System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out value);
+            default:
+                return false;
+        }
     }
 
     private static bool IsEnemySpecialJob(Character character)
@@ -1544,5 +1687,8 @@ internal static class AdjustEquipmentStatPatch
         DesiredMarkers.Clear();
         DesiredResistances.Clear();
         DesiredAfflictions.Clear();
+        EnemyScanCharacter = null;
+        EnemyScanRadius = 0f;
+        EnemyScanCount = 0;
     }
 }

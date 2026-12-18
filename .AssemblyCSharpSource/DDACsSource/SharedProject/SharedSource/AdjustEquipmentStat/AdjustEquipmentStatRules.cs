@@ -75,6 +75,17 @@ internal enum EffectTarget
     Allies,
 }
 
+internal enum ComparisonOp
+{
+    None,
+    Eq,
+    Ne,
+    Lt,
+    Lte,
+    Gt,
+    Gte,
+}
+
 internal readonly struct ConditionTerm
 {
     internal readonly EffectConditionKind Kind;
@@ -82,15 +93,20 @@ internal readonly struct ConditionTerm
     internal readonly int IntValue;
     internal readonly Identifier Identifier;
     internal readonly Identifier[]? Identifiers;
+    internal readonly ComparisonOp Op;
+    internal readonly bool Negated;
 
     internal ConditionTerm(EffectConditionKind kind, float floatValue = 0f, int intValue = 0,
-        Identifier identifier = default, Identifier[]? identifiers = null)
+        Identifier identifier = default, Identifier[]? identifiers = null,
+        ComparisonOp op = ComparisonOp.None, bool negated = false)
     {
         Kind = kind;
         FloatValue = floatValue;
         IntValue = intValue;
         Identifier = identifier;
         Identifiers = identifiers;
+        Op = op;
+        Negated = negated;
     }
 }
 
@@ -192,6 +208,9 @@ internal sealed class EffectRule
     internal readonly bool EmergencyDefibrillation;
     internal readonly string UniqueGroup;
     internal readonly float UniquePriority;
+    internal readonly bool HasStackScaling;
+    internal readonly float StackEnemyRadius;
+    internal readonly int MaxStacks;
 
     internal EffectRule(EffectSource source, string? statGroup, string? statsKey, string[] blockedGroups,
         ConditionTerm[] conditions, float interval, bool blockedByDeepEnemy, EffectTarget target, float range,
@@ -202,7 +221,10 @@ internal sealed class EffectRule
         OnHitAfflictionDelta[]? onHitAfflictions = null,
         bool emergencyDefibrillation = false,
         string? uniqueGroup = null,
-        float uniquePriority = 0f)
+        float uniquePriority = 0f,
+        bool hasStackScaling = false,
+        float stackEnemyRadius = 0f,
+        int maxStacks = int.MaxValue)
     {
         Source = source;
         StatGroup = statGroup;
@@ -225,11 +247,14 @@ internal sealed class EffectRule
         EmergencyDefibrillation = emergencyDefibrillation;
         UniqueGroup = uniqueGroup ?? string.Empty;
         UniquePriority = uniquePriority;
+        HasStackScaling = hasStackScaling;
+        StackEnemyRadius = stackEnemyRadius;
+        MaxStacks = maxStacks;
     }
 
     internal bool HasUniqueGroup => UniqueGroup.Length > 0;
 
-    internal bool IsDynamic => Conditions.Length > 0;
+    internal bool IsDynamic => Conditions.Length > 0 || HasStackScaling;
 
     /// <summary>Allies-targeted effects periodically refresh their afflictions on friendly crew in range.</summary>
     internal bool IsAllyAura => Target == EffectTarget.Allies;
@@ -258,7 +283,10 @@ internal sealed class EffectRule
             afflictionModifiers: AfflictionModifiers,
             onHitAfflictions: OnHitAfflictions,
             uniqueGroup: HasUniqueGroup ? UniqueGroup : null,
-            uniquePriority: UniquePriority);
+            uniquePriority: UniquePriority,
+            hasStackScaling: HasStackScaling,
+            stackEnemyRadius: StackEnemyRadius,
+            maxStacks: MaxStacks);
 }
 
 /// <summary>
@@ -286,6 +314,8 @@ internal static class AdjustEquipmentStatRules
     private const string EmergencyDefibrillationAttribute = "deep_emergencydefibrillation";
     private const string UniqueGroupAttribute = "deep_uniquegroup";
     private const string UniquePriorityAttribute = "deep_uniquepriority";
+    private const string StackAttribute = "deep_stacks";
+    private const string MaxStacksAttribute = "deep_maxstacks";
 
     private const float DefaultInterval = 0.5f;
 
@@ -297,9 +327,11 @@ internal static class AdjustEquipmentStatRules
     private static string _lastSignature = string.Empty;
     private static string _lastInvalidSignature = string.Empty;
     private static bool _hasUniqueGroupRules;
+    private static int _version;
 
     internal static bool HasAny => _rules.Count > 0;
     internal static bool HasUniqueGroupRules => _hasUniqueGroupRules;
+    internal static int Version => _version;
     internal static bool HasLegacyRules => _legacyRules.Count > 0;
     internal static int LegacyCount => _legacyRules.Count;
 
@@ -384,6 +416,7 @@ internal static class AdjustEquipmentStatRules
             if (hasUniqueGroups) { break; }
         }
         _hasUniqueGroupRules = hasUniqueGroups;
+        _version++;
         ReportInvalid(invalid);
 
         labels.Sort(StringComparer.Ordinal);
@@ -501,7 +534,34 @@ internal static class AdjustEquipmentStatRules
             }
         }
 
-        if (!TryReadConditions(element, out ConditionTerm[] conditions, out reason)) { return false; }
+        bool hasStackScaling = false;
+        float stackEnemyRadius = 0f;
+        int maxStacks = int.MaxValue;
+        string? stacksRaw = ReadString(element, StackAttribute);
+        if (stacksRaw is not null)
+        {
+            if (!TryParseStacksExpression(stacksRaw, out stackEnemyRadius))
+            {
+                reason = $"\"{StackAttribute}\" is \"{stacksRaw}\", expected \"enemycount@<positive radius>\"";
+                return false;
+            }
+            hasStackScaling = true;
+            string? maxStacksRaw = ReadString(element, MaxStacksAttribute);
+            if (maxStacksRaw is not null &&
+                (!int.TryParse(maxStacksRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out maxStacks) || maxStacks <= 0))
+            {
+                reason = $"\"{MaxStacksAttribute}\" is \"{maxStacksRaw}\", expected a positive integer";
+                return false;
+            }
+        }
+        else if (ReadString(element, MaxStacksAttribute) is not null)
+        {
+            reason = $"\"{MaxStacksAttribute}\" requires \"{StackAttribute}\"";
+            return false;
+        }
+
+        if (!TryReadConditions(element, out ConditionTerm[] legacyConditions, out reason)) { return false; }
+        List<ConditionTerm>? conditionalTerms = null;
 
         var stats = new List<StatDelta>();
         var flags = new List<AbilityFlags>();
@@ -549,6 +609,11 @@ internal static class AdjustEquipmentStatRules
                 if (!TryParseOnHitAffliction(child, contentFinal, out OnHitAfflictionDelta onHit, out reason, out deferred)) { return false; }
                 onHitAfflictions.Add(onHit);
             }
+            else if (name.Equals("DeepConditional", StringComparison.OrdinalIgnoreCase))
+            {
+                conditionalTerms ??= new List<ConditionTerm>(legacyConditions);
+                if (!TryReadConditional(child, conditionalTerms, out reason)) { return false; }
+            }
             else
             {
                 reason = $"unknown element <{name}>";
@@ -560,7 +625,7 @@ internal static class AdjustEquipmentStatRules
         {
             if (stats.Count > 0 || flags.Count > 0 || markers.Count > 0 || resistances.Count > 0 ||
                 afflictionModifiers.Count > 0 || onHitAfflictions.Count > 0 || fabricationRefundChance > 0f ||
-                emergencyDefibrillation)
+                emergencyDefibrillation || hasStackScaling)
             {
                 reason = "\"deep_target=allies\" only supports <DeepAffliction> children";
                 return false;
@@ -579,11 +644,22 @@ internal static class AdjustEquipmentStatRules
             return false;
         }
 
+        if (hasStackScaling &&
+            (flags.Count > 0 || markers.Count > 0 || resistances.Count > 0 || afflictions.Count > 0 ||
+             afflictionModifiers.Count > 0 || onHitAfflictions.Count > 0 || fabricationRefundChance > 0f ||
+             emergencyDefibrillation))
+        {
+            reason = $"\"{StackAttribute}\" only supports <DeepStat> children";
+            return false;
+        }
+
+        ConditionTerm[] conditions = conditionalTerms is null ? legacyConditions : conditionalTerms.ToArray();
         rule = new EffectRule(source, statGroup, statsKey, blockedGroups, conditions, interval,
             blockedByDeepEnemy, target, range, fabricationRefundChance, fabricationRefundTags,
             stats.ToArray(), flags.ToArray(), markers.ToArray(),
             resistances.ToArray(), afflictions.ToArray(), afflictionModifiers.ToArray(), onHitAfflictions.ToArray(),
-            emergencyDefibrillation, uniqueGroup, uniquePriority);
+            emergencyDefibrillation, uniqueGroup, uniquePriority,
+            hasStackScaling, stackEnemyRadius, maxStacks);
         return true;
     }
 
@@ -884,6 +960,257 @@ internal static class AdjustEquipmentStatRules
 
         conditions = terms.ToArray();
         return true;
+    }
+
+    private static bool TryParseStacksExpression(string raw, out float enemyRadius)
+    {
+        enemyRadius = 0f;
+        string text = raw.Trim();
+        int at = text.IndexOf('@');
+        if (at <= 0) { return false; }
+        if (!text[..at].Trim().Equals("enemycount", StringComparison.OrdinalIgnoreCase)) { return false; }
+        return float.TryParse(text[(at + 1)..].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out enemyRadius) &&
+            float.IsFinite(enemyRadius) && enemyRadius > 0f;
+    }
+
+    private static bool TryReadConditional(XElement element, List<ConditionTerm> terms, out string reason)
+    {
+        reason = string.Empty;
+        bool any = false;
+        foreach (XAttribute attribute in element.Attributes())
+        {
+            if (attribute.IsNamespaceDeclaration) { continue; }
+            if (!TryParseConditionalAttribute(attribute.Name.LocalName, attribute.Value, out ConditionTerm term, out reason))
+            {
+                return false;
+            }
+            terms.Add(term);
+            any = true;
+        }
+        if (!any)
+        {
+            reason = "<DeepConditional> declares no condition attribute";
+            return false;
+        }
+        return true;
+    }
+
+    private static bool TryParseConditionalAttribute(string name, string raw, out ConditionTerm term, out string reason)
+    {
+        term = default;
+        reason = string.Empty;
+        string text = raw.Trim();
+
+        if (name.Equals("crouched", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryParseBooleanConditional(EffectConditionKind.Crouched, name, text, out term, out reason);
+        }
+        if (name.Equals("inside", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryParseBooleanConditional(EffectConditionKind.Inside, name, text, out term, out reason);
+        }
+        if (name.Equals("inwater", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryParseBooleanConditional(EffectConditionKind.InWater, name, text, out term, out reason);
+        }
+        if (name.Equals("team1", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryParseBooleanConditional(EffectConditionKind.Team1, name, text, out term, out reason);
+        }
+
+        if (name.Equals("enemywithin", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("noenemywithin", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!TryParseRadiusExpression(text, out float radius))
+            {
+                reason = $"<DeepConditional> \"{name}\" is \"{raw}\", expected \"eq <positive radius>\"";
+                return false;
+            }
+            EffectConditionKind kind = name.Equals("enemywithin", StringComparison.OrdinalIgnoreCase)
+                ? EffectConditionKind.EnemyWithin
+                : EffectConditionKind.NoEnemyWithin;
+            term = new ConditionTerm(kind, floatValue: radius);
+            return true;
+        }
+
+        if (name.Equals("vitality", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("vitalityratio", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("speed", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("hostcondition", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!TryParseComparisonFloat(text, out ComparisonOp op, out float value))
+            {
+                reason = $"<DeepConditional> \"{name}\" is \"{raw}\", expected \"<op> <number>\" (eq, ne, lt, lte, gt, gte)";
+                return false;
+            }
+            EffectConditionKind kind;
+            if (name.Equals("vitality", StringComparison.OrdinalIgnoreCase)) { kind = EffectConditionKind.VitalityAtMost; }
+            else if (name.Equals("vitalityratio", StringComparison.OrdinalIgnoreCase)) { kind = EffectConditionKind.VitalityRatioAtMost; }
+            else if (name.Equals("speed", StringComparison.OrdinalIgnoreCase)) { kind = EffectConditionKind.SpeedAtLeast; }
+            else { kind = EffectConditionKind.HostConditionBelow; }
+            term = new ConditionTerm(kind, floatValue: value, op: op);
+            return true;
+        }
+
+        if (name.Equals("enemycount", StringComparison.OrdinalIgnoreCase))
+        {
+            string[] halves = text.Split('@');
+            if (halves.Length != 2 ||
+                !TryParseComparisonInt(halves[0].Trim(), out ComparisonOp op, out int count) ||
+                count < 0 ||
+                !float.TryParse(halves[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float radius) ||
+                !float.IsFinite(radius) || !(radius > 0f))
+            {
+                reason = $"<DeepConditional> \"enemycount\" is \"{raw}\", expected \"<op> <count> @ <radius>\"";
+                return false;
+            }
+            term = new ConditionTerm(EffectConditionKind.EnemyCountAtLeast, floatValue: radius, intValue: count, op: op);
+            return true;
+        }
+
+        if (name.Equals("firemode", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("projectile", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!TryParseComparisonInt(text, out ComparisonOp op, out int value))
+            {
+                reason = $"<DeepConditional> \"{name}\" is \"{raw}\", expected \"<op> <integer>\" (eq, ne, lt, lte, gt, gte)";
+                return false;
+            }
+            EffectConditionKind kind = name.Equals("firemode", StringComparison.OrdinalIgnoreCase)
+                ? EffectConditionKind.FireMode
+                : EffectConditionKind.Projectile;
+            term = new ConditionTerm(kind, intValue: value, op: op);
+            return true;
+        }
+
+        if (name.Equals("hastalent", StringComparison.OrdinalIgnoreCase))
+        {
+            string[] parts = text.Split('|');
+            var ids = new List<Identifier>(parts.Length);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string id = parts[i].Trim();
+                if (id.Length > 0) { ids.Add(new Identifier(id)); }
+            }
+            if (ids.Count == 0)
+            {
+                reason = $"<DeepConditional> \"hastalent\" is \"{raw}\", expected one or more identifiers separated by '|'";
+                return false;
+            }
+            term = new ConditionTerm(EffectConditionKind.HasTalent, identifiers: ids.ToArray());
+            return true;
+        }
+
+        if (name.Equals("hasaffliction", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("hasitemtag", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("hosttag", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("haspermanentstat", StringComparison.OrdinalIgnoreCase))
+        {
+            if (text.Length == 0)
+            {
+                reason = $"<DeepConditional> \"{name}\" is empty";
+                return false;
+            }
+            EffectConditionKind kind;
+            if (name.Equals("hasaffliction", StringComparison.OrdinalIgnoreCase)) { kind = EffectConditionKind.HasAffliction; }
+            else if (name.Equals("hasitemtag", StringComparison.OrdinalIgnoreCase)) { kind = EffectConditionKind.HasItemTag; }
+            else if (name.Equals("hosttag", StringComparison.OrdinalIgnoreCase)) { kind = EffectConditionKind.HostTag; }
+            else { kind = EffectConditionKind.HasPermanentStat; }
+            term = new ConditionTerm(kind, identifier: new Identifier(text));
+            return true;
+        }
+
+        if (name.StartsWith("hostslot", StringComparison.OrdinalIgnoreCase))
+        {
+            string suffix = name["hostslot".Length..].Trim();
+            if (suffix.Length > 0 && text.Length > 0 &&
+                int.TryParse(suffix, NumberStyles.Integer, CultureInfo.InvariantCulture, out int slotIndex) &&
+                slotIndex >= 0)
+            {
+                term = new ConditionTerm(EffectConditionKind.HostSlotItem, intValue: slotIndex, identifier: new Identifier(text));
+                return true;
+            }
+            reason = $"<DeepConditional> \"{name}\" is \"{raw}\", expected \"hostslot<index>\" with a non-empty item identifier";
+            return false;
+        }
+
+        reason = $"unsupported <DeepConditional> attribute \"{name}\"";
+        return false;
+    }
+
+    private static bool TryParseBooleanConditional(EffectConditionKind kind, string name, string text,
+        out ConditionTerm term, out string reason)
+    {
+        term = default;
+        reason = string.Empty;
+        if (!bool.TryParse(text, out bool expected))
+        {
+            reason = $"<DeepConditional> \"{name}\" is \"{text}\", expected true or false";
+            return false;
+        }
+        term = new ConditionTerm(kind, negated: !expected);
+        return true;
+    }
+
+    private static bool TryParseComparisonFloat(string text, out ComparisonOp op, out float value)
+    {
+        value = 0f;
+        if (!TryParseComparisonOpAndValue(text, out op, out string valueText)) { return false; }
+        return float.TryParse(valueText, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && float.IsFinite(value);
+    }
+
+    private static bool TryParseComparisonInt(string text, out ComparisonOp op, out int value)
+    {
+        value = 0;
+        if (!TryParseComparisonOpAndValue(text, out op, out string valueText)) { return false; }
+        return int.TryParse(valueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+    }
+
+    private static bool TryParseRadiusExpression(string text, out float radius)
+    {
+        radius = 0f;
+        string valueText = text;
+        int sep = FindWhitespace(text);
+        if (sep > 0)
+        {
+            if (!TryParseComparisonOp(text[..sep], out ComparisonOp op) || op != ComparisonOp.Eq) { return false; }
+            valueText = text[(sep + 1)..].Trim();
+        }
+        return float.TryParse(valueText, NumberStyles.Float, CultureInfo.InvariantCulture, out radius) &&
+            float.IsFinite(radius) && radius > 0f;
+    }
+
+    private static bool TryParseComparisonOpAndValue(string text, out ComparisonOp op, out string valueText)
+    {
+        op = ComparisonOp.None;
+        valueText = string.Empty;
+        int sep = FindWhitespace(text);
+        if (sep <= 0) { return false; }
+        if (!TryParseComparisonOp(text[..sep], out op)) { return false; }
+        valueText = text[(sep + 1)..].Trim();
+        return valueText.Length > 0;
+    }
+
+    private static int FindWhitespace(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (char.IsWhiteSpace(text[i])) { return i; }
+        }
+        return -1;
+    }
+
+    private static bool TryParseComparisonOp(string token, out ComparisonOp op)
+    {
+        string trimmed = token.Trim();
+        if (trimmed.Equals("eq", StringComparison.OrdinalIgnoreCase)) { op = ComparisonOp.Eq; return true; }
+        if (trimmed.Equals("ne", StringComparison.OrdinalIgnoreCase) || trimmed == "!=") { op = ComparisonOp.Ne; return true; }
+        if (trimmed.Equals("lt", StringComparison.OrdinalIgnoreCase) || trimmed == "<") { op = ComparisonOp.Lt; return true; }
+        if (trimmed.Equals("lte", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("le", StringComparison.OrdinalIgnoreCase) || trimmed == "<=") { op = ComparisonOp.Lte; return true; }
+        if (trimmed.Equals("gt", StringComparison.OrdinalIgnoreCase) || trimmed == ">") { op = ComparisonOp.Gt; return true; }
+        if (trimmed.Equals("gte", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("ge", StringComparison.OrdinalIgnoreCase) || trimmed == ">=") { op = ComparisonOp.Gte; return true; }
+        op = ComparisonOp.None;
+        return false;
     }
 
     private static bool TryParseConditionTerm(string text, out ConditionTerm term, out string reason)
