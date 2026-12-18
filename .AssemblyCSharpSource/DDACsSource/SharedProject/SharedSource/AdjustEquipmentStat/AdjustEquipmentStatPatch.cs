@@ -78,6 +78,7 @@ internal static class AdjustEquipmentStatPatch
     private static readonly List<ActiveEffect> QualifiedEffects = new();
     private static readonly HashSet<string> BlockedGroups = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> StatsKeys = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<int> RuleIds = new();
     private static readonly List<Identifier> ExpiredLegacyIds = new();
 
     // Per-recompute cache of the last CountLivingEnemiesWithin query (cleared in ClearScratch so it
@@ -882,6 +883,15 @@ internal static class AdjustEquipmentStatPatch
                     if (!AppliedUniqueRules.Add(rule)) { continue; }
                 }
 
+                // Deduplicate identical equipped effects by default; deep_allow_stacking="true" opts out.
+                if (!rule.AllowStacking)
+                {
+                    bool first = rule.StatsKey is not null
+                        ? StatsKeys.Add(rule.StatsKey)
+                        : RuleIds.Add(rule.DedupeId);
+                    if (!first) { continue; }
+                }
+
                 QualifiedEffects.Add(active);
                 for (int g = 0; g < rule.BlockedGroups.Length; g++)
                 {
@@ -907,21 +917,16 @@ internal static class AdjustEquipmentStatPatch
 
                 if (rule.StatGroup is null || !BlockedGroups.Contains(rule.StatGroup))
                 {
-                    // Same deep_statskey means the same original affliction: only the first active source
-                    // contributes its stats, mirroring the Lua reference count.
-                    if (rule.StatsKey is null || StatsKeys.Add(rule.StatsKey))
+                    float stackMultiplier = 1f;
+                    if (rule.HasStackScaling)
                     {
-                        float stackMultiplier = 1f;
-                        if (rule.HasStackScaling)
-                        {
-                            stackMultiplier = CountLivingEnemiesWithin(character, rule.StackEnemyRadius, rule.MaxStacks);
-                        }
-                        for (int s = 0; s < rule.Stats.Length; s++)
-                        {
-                            StatDelta delta = rule.Stats[s];
-                            DesiredStats.TryGetValue(delta.Stat, out float existing);
-                            DesiredStats[delta.Stat] = existing + delta.Value * stackMultiplier;
-                        }
+                        stackMultiplier = CountLivingEnemiesWithin(character, rule.StackEnemyRadius, rule.MaxStacks);
+                    }
+                    for (int s = 0; s < rule.Stats.Length; s++)
+                    {
+                        StatDelta delta = rule.Stats[s];
+                        DesiredStats.TryGetValue(delta.Stat, out float existing);
+                        DesiredStats[delta.Stat] = existing + delta.Value * stackMultiplier;
                     }
                 }
 
@@ -1394,6 +1399,16 @@ internal static class AdjustEquipmentStatPatch
         }
     }
 
+    private static bool SameDedupeKey(EffectRule a, EffectRule b)
+    {
+        if (a.StatsKey is not null || b.StatsKey is not null)
+        {
+            return a.StatsKey is not null && b.StatsKey is not null &&
+                string.Equals(a.StatsKey, b.StatsKey, StringComparison.OrdinalIgnoreCase);
+        }
+        return a.DedupeId == b.DedupeId;
+    }
+
     private static bool CompareFloat(float actual, float expected, ComparisonOp op)
     {
         switch (op)
@@ -1444,12 +1459,12 @@ internal static class AdjustEquipmentStatPatch
             EffectRule rule = candidate.Rule;
             if (rule.BlockedByDeepEnemy && IsEnemySpecialJob(attacker)) { continue; }
             if (rule.IsDynamic && !Evaluate(rule, attacker, candidate.Host, candidate.Source)) { continue; }
-            if (rule.StatsKey is not null && activeRules is not null)
+            if (!rule.AllowStacking && activeRules is not null)
             {
                 bool duplicate = false;
                 for (int r = 0; r < activeRules.Count; r++)
                 {
-                    if (activeRules[r].StatsKey == rule.StatsKey) { duplicate = true; break; }
+                    if (SameDedupeKey(activeRules[r], rule)) { duplicate = true; break; }
                 }
                 if (duplicate) { continue; }
             }
@@ -1509,12 +1524,27 @@ internal static class AdjustEquipmentStatPatch
         _applyingInternalAffliction = true;
         try
         {
+            bool checkDedupe = state.OnHitCandidates.Count > 1;
+            List<EffectRule>? appliedRules = null;
             for (int i = 0; i < state.OnHitCandidates.Count; i++)
             {
                 ActiveEffect candidate = state.OnHitCandidates[i];
                 EffectRule rule = candidate.Rule;
                 if (rule.BlockedByDeepEnemy && IsEnemySpecialJob(attacker)) { continue; }
                 if (rule.IsDynamic && !Evaluate(rule, attacker, candidate.Host, candidate.Source)) { continue; }
+                if (checkDedupe && !rule.AllowStacking)
+                {
+                    bool duplicate = false;
+                    if (appliedRules is not null)
+                    {
+                        for (int r = 0; r < appliedRules.Count; r++)
+                        {
+                            if (SameDedupeKey(appliedRules[r], rule)) { duplicate = true; break; }
+                        }
+                    }
+                    if (duplicate) { continue; }
+                    (appliedRules ??= new List<EffectRule>(2)).Add(rule);
+                }
                 OnHitAfflictionDelta[] onHit = rule.OnHitAfflictions;
                 for (int a = 0; a < onHit.Length; a++)
                 {
@@ -1682,6 +1712,7 @@ internal static class AdjustEquipmentStatPatch
         AppliedUniqueRules.Clear();
         BlockedGroups.Clear();
         StatsKeys.Clear();
+        RuleIds.Clear();
         DesiredStats.Clear();
         DesiredFlags.Clear();
         DesiredMarkers.Clear();

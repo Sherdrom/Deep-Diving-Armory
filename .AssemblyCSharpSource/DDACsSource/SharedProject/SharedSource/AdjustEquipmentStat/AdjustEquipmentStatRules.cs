@@ -211,6 +211,10 @@ internal sealed class EffectRule
     internal readonly bool HasStackScaling;
     internal readonly float StackEnemyRadius;
     internal readonly int MaxStacks;
+    internal readonly bool AllowStacking;
+    internal readonly int DedupeId;
+
+    private static int _nextDedupeId;
 
     internal EffectRule(EffectSource source, string? statGroup, string? statsKey, string[] blockedGroups,
         ConditionTerm[] conditions, float interval, bool blockedByDeepEnemy, EffectTarget target, float range,
@@ -224,7 +228,9 @@ internal sealed class EffectRule
         float uniquePriority = 0f,
         bool hasStackScaling = false,
         float stackEnemyRadius = 0f,
-        int maxStacks = int.MaxValue)
+        int maxStacks = int.MaxValue,
+        bool allowStacking = false,
+        int? dedupeId = null)
     {
         Source = source;
         StatGroup = statGroup;
@@ -250,6 +256,8 @@ internal sealed class EffectRule
         HasStackScaling = hasStackScaling;
         StackEnemyRadius = stackEnemyRadius;
         MaxStacks = maxStacks;
+        AllowStacking = allowStacking;
+        DedupeId = dedupeId ?? System.Threading.Interlocked.Increment(ref _nextDedupeId);
     }
 
     internal bool HasUniqueGroup => UniqueGroup.Length > 0;
@@ -286,7 +294,9 @@ internal sealed class EffectRule
             uniquePriority: UniquePriority,
             hasStackScaling: HasStackScaling,
             stackEnemyRadius: StackEnemyRadius,
-            maxStacks: MaxStacks);
+            maxStacks: MaxStacks,
+            allowStacking: AllowStacking,
+            dedupeId: DedupeId);
 }
 
 /// <summary>
@@ -316,6 +326,7 @@ internal static class AdjustEquipmentStatRules
     private const string UniquePriorityAttribute = "deep_uniquepriority";
     private const string StackAttribute = "deep_stacks";
     private const string MaxStacksAttribute = "deep_maxstacks";
+    private const string AllowStackingAttribute = "deep_allow_stacking";
 
     private const float DefaultInterval = 0.5f;
 
@@ -534,6 +545,8 @@ internal static class AdjustEquipmentStatRules
             }
         }
 
+        if (!TryReadBool(element, AllowStackingAttribute, out bool allowStacking, out reason)) { return false; }
+
         bool hasStackScaling = false;
         float stackEnemyRadius = 0f;
         int maxStacks = int.MaxValue;
@@ -659,7 +672,7 @@ internal static class AdjustEquipmentStatRules
             stats.ToArray(), flags.ToArray(), markers.ToArray(),
             resistances.ToArray(), afflictions.ToArray(), afflictionModifiers.ToArray(), onHitAfflictions.ToArray(),
             emergencyDefibrillation, uniqueGroup, uniquePriority,
-            hasStackScaling, stackEnemyRadius, maxStacks);
+            hasStackScaling, stackEnemyRadius, maxStacks, allowStacking);
         return true;
     }
 

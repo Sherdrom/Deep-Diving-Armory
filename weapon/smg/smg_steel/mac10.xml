@@ -196,7 +196,7 @@
       <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" />
     </DeepLimbDamageMultiplier>
     <DeepEquipEffects>
-      <DeepEffect deep_source="held" deep_statskey="smg" deep_blockedbydeepenemy="true">
+      <DeepEffect deep_source="held" deep_blockedbydeepenemy="true">
         <DeepStat deep_stattype="MaximumHealthMultiplier" deep_value="0.2" />
         <DeepStat deep_stattype="MovementSpeed" deep_value="0.15" />
         <DeepStat deep_stattype="FlowResistance" deep_value="1" />

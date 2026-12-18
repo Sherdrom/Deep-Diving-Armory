@@ -29,7 +29,7 @@
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="deep_sub_hanging_debuff" deep_blockedbydeepenemy="true">
+      <DeepEffect deep_source="weapon" deep_blockedbydeepenemy="true">
         <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
         <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
       </DeepEffect>
@@ -70,7 +70,7 @@
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="deep_sub_hanging_debuff" deep_blockedbydeepenemy="true">
+      <DeepEffect deep_source="weapon" deep_blockedbydeepenemy="true">
         <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
         <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
       </DeepEffect>
@@ -107,7 +107,7 @@
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="deep_sub_hanging_debuff" deep_blockedbydeepenemy="true">
+      <DeepEffect deep_source="weapon" deep_blockedbydeepenemy="true">
         <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
         <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
       </DeepEffect>
@@ -144,7 +144,7 @@
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="deep_sub_hanging_debuff" deep_blockedbydeepenemy="true">
+      <DeepEffect deep_source="weapon" deep_blockedbydeepenemy="true">
         <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
         <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
       </DeepEffect>

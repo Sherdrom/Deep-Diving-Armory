@@ -41,7 +41,7 @@
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="held" deep_statskey="deep_knife_detect_1" deep_blockedbydeepenemy="true">
+      <DeepEffect deep_source="held" deep_blockedbydeepenemy="true">
         <DeepConditional team1="true" />
         <DeepConditional hasaffliction="m18_smoke" />
         <DeepStat deep_stattype="MeleeAttackMultiplier" deep_value="20" />

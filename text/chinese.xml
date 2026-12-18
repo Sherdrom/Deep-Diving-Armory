@@ -4080,11 +4080,6 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
 <WeaponModifystattypenames.FiringRateMultiplier>射速</WeaponModifystattypenames.FiringRateMultiplier>
 <WeaponModifystattypenames.RangedSpreadReduction>精度</WeaponModifystattypenames.RangedSpreadReduction>
 
-
-<SwitchableWeapon.firemode.primary>主武器</SwitchableWeapon.firemode.primary>
-<SwitchableWeapon.firemode.secondary>下挂武器</SwitchableWeapon.firemode.secondary>
-<SwitchableWeapon.firemode.misc>其他</SwitchableWeapon.firemode.misc>
-
 <!--地图文本-->
 <label.oldcontract>#00旧约</label.oldcontract>
 <label.OperationTidehunter>#01猎潮行动</label.OperationTidehunter>
@@ -4094,8 +4089,6 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
 <label.ConfirmContract>确认合约↓</label.ConfirmContract>
 <label.quickmove>突击终端</label.quickmove>
 <label.quickmove_contract_room>快速终端</label.quickmove_contract_room>
-
-
 
 <dda.ammoloader.intake>放置弹药箱/弹药包</dda.ammoloader.intake>
 <dda.ammoloader.stockandsupply>库存[stock]\n弹药箱[supply]</dda.ammoloader.stockandsupply>

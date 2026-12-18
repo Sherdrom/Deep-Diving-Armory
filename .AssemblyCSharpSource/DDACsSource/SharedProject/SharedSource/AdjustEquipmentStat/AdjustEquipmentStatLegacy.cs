@@ -135,7 +135,7 @@ internal static class AdjustEquipmentStatLegacy
         "deep_sub_hanging_debuff",
         "extended_barrel", "flash_hider", "holographic_sight",
         "improved_barrel", "oblique_grips", "red_sight", "smg",
-        "thermalgoggles_sight", "thermalgoggles_sight_6x", "vertical_grip",
+        "thermalgoggles_sight", "thermalgoggles_sight_6x",
         "vertical_grip_short", "vertical_grips_hollow_out",
     };
 
