@@ -249,20 +249,12 @@ namespace MoreInformationDisplay
     }
 
     /// <summary>
-    /// 弹匣属性调整提示：解析 AdjustEquipmentStatvalue-Config/WeaponMagazines.lua（DDA 弹匣数值登记表），
-    /// 悬停弹匣时显示其登记的属性调整——只显示该脚本登记的物品，未登记或仅登记 talentMarkers 的不显示。
-    /// 生效时机与框架一致：弹匣属性仅在主武器手持（weaponSlots）时生效；statsKey 相同的多个弹匣不叠加。
-    /// 配置文件会话内不变，解析结果按物品 identifier 缓存。
+    /// Magazine stat penalties come from the prefab's own DeepEquipEffects rules.
+    /// The legacy WeaponMagazines.lua registry is empty since equipment stats moved to XML.
     /// </summary>
     internal static class MagazineStatAdjustInfo
     {
-        private const string ConfigRelativePath =
-            "Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue-Config/WeaponMagazines.lua";
-
-        private static readonly Dictionary<Identifier, string> cache = new Dictionary<Identifier, string>();
-        private static bool loaded;
-
-        // 常用 StatTypes 中文名（对应 AdjustEquipmentStatvalue-Config.lua 附录A）
+        // Common StatTypes display names (AdjustEquipmentStatvalue-Config.lua appendix A)
         private static readonly Dictionary<string, string> statTypeNames = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["WeaponsSkillBonus"] = "武器技能",
@@ -276,97 +268,46 @@ namespace MoreInformationDisplay
             ["PropulsionSpeed"] = "水中推进速度",
         };
 
-        internal static string Build(Identifier itemIdentifier)
+        internal static string Build(ItemPrefab prefab)
         {
-            EnsureLoaded();
-            return cache.TryGetValue(itemIdentifier, out var text) ? text : "";
-        }
+            var cfg = prefab?.ConfigElement;
+            if (cfg == null || !cfg.Elements().Any(e => NameIs(e, "VirtualizedMagazine"))) return "";
 
-        // 首次调用时扫描已启用模组下的 WeaponMagazines.lua（同 EnsureArmorConfigsLoaded 模式）
-        private static void EnsureLoaded()
-        {
-            if (loaded) return;
-            loaded = true;
-            try
-            {
-                foreach (var package in ContentPackageManager.EnabledPackages.Regular)
-                {
-                    string dir = package.Dir;
-                    if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) continue;
-                    string path = Path.Combine(dir, ConfigRelativePath);
-                    if (!File.Exists(path)) continue;
-                    ParseFile(File.ReadAllText(path));
-                }
-            }
-            catch (Exception e)
-            {
-                DebugConsole.NewMessage($"[MoreInformationDisplay] 解析弹匣属性配置失败: {e.Message}");
-            }
-        }
-
-        // 逐个解析 add({...}, {...}) 配置块；文件结构固定，花括号配对取块，
-        // 仅提取 stats 表（{ statType = "名称", value = 数值 }）；只含 talentMarkers 的块无数值，跳过
-        private static void ParseFile(string content)
-        {
-            if (string.IsNullOrEmpty(content)) return;
-            var ids = new List<string>();
             var stats = new List<(string Type, float Value)>();
-            int pos = 0;
-            while (true)
+            foreach (var effects in cfg.Elements().Where(e => NameIs(e, "DeepEquipEffects")))
             {
-                int addIndex = content.IndexOf("add(", pos, StringComparison.Ordinal);
-                if (addIndex < 0) break;
-                int idsStart = content.IndexOf('{', addIndex + 4);
-                if (idsStart < 0) break;
-                int idsEnd = MatchBrace(content, idsStart);
-                if (idsEnd < 0) break;
-                int cfgStart = content.IndexOf('{', idsEnd);
-                if (cfgStart < 0) break;
-                int cfgEnd = MatchBrace(content, cfgStart);
-                if (cfgEnd < 0) break;
-                pos = cfgEnd;
-
-                ids.Clear();
-                stats.Clear();
-                foreach (Match m in Regex.Matches(content.Substring(idsStart + 1, idsEnd - idsStart - 1), "\"([^\"]*)\""))
+                foreach (var effect in effects.Elements().Where(e => NameIs(e, "DeepEffect")))
                 {
-                    string id = m.Groups[1].Value.Trim();
-                    if (!string.IsNullOrWhiteSpace(id)) ids.Add(id);
-                }
-                if (ids.Count == 0 || !TryExtractStats(content, cfgStart + 1, cfgEnd, stats)) continue;
-                string block = BuildBlock(stats);
-                foreach (string id in ids)
-                {
-                    cache[new Identifier(id)] = block;
+                    if (!AttributeIs(effect, "deep_source", "weapon")) continue;
+                    foreach (var stat in effect.Elements().Where(e => NameIs(e, "DeepStat")))
+                    {
+                        string type = AttributeValue(stat, "deep_stattype").Trim();
+                        if (type.Length == 0) continue;
+                        if (!float.TryParse(AttributeValue(stat, "deep_value"), NumberStyles.Float,
+                                CultureInfo.InvariantCulture, out float value)) continue;
+                        if (!float.IsFinite(value) || value == 0f) continue;
+                        stats.Add((type, value));
+                    }
                 }
             }
+            return stats.Count == 0 ? "" : BuildBlock(stats);
         }
 
-        // 定位 cfg 块内的 stats 表（要求 "stats" 后紧跟 '='，避免误命中 statsKey）
-        private static bool TryExtractStats(string content, int start, int end, List<(string Type, float Value)> stats)
+        private static bool NameIs(XElement element, string name)
+            => string.Equals(element.Name.LocalName, name, StringComparison.OrdinalIgnoreCase);
+
+        private static string AttributeValue(XElement element, string name)
         {
-            int index = start;
-            while (true)
+            foreach (var attribute in element.Attributes())
             {
-                int keyIndex = content.IndexOf("stats", index, StringComparison.Ordinal);
-                if (keyIndex < 0 || keyIndex >= end) return false;
-                int cursor = keyIndex + "stats".Length;
-                while (cursor < end && char.IsWhiteSpace(content[cursor])) cursor++;
-                if (cursor >= end || content[cursor] != '=') { index = keyIndex + 1; continue; }
-                cursor++;
-                while (cursor < end && char.IsWhiteSpace(content[cursor])) cursor++;
-                if (cursor >= end || content[cursor] != '{') { index = keyIndex + 1; continue; }
-                int tableEnd = MatchBrace(content, cursor);
-                if (tableEnd < 0 || tableEnd > end) return false;
-
-                foreach (Match m in Regex.Matches(content.Substring(cursor + 1, tableEnd - cursor - 1),
-                    "\\{\\s*statType\\s*=\\s*\"([^\"]+)\"\\s*,\\s*value\\s*=\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\}"))
-                {
-                    stats.Add((m.Groups[1].Value, float.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)));
-                }
-                return stats.Count > 0;
+                if (string.Equals(attribute.Name.LocalName, name, StringComparison.OrdinalIgnoreCase))
+                    return attribute.Value;
             }
+            return "";
         }
+
+        private static bool AttributeIs(XElement element, string name, string expected)
+            => string.Equals(AttributeValue(element, name).Trim(), expected, StringComparison.OrdinalIgnoreCase);
 
         private static string BuildBlock(List<(string Type, float Value)> stats)
         {
@@ -374,7 +315,6 @@ namespace MoreInformationDisplay
             sb.AppendLine("‖color:gui.orange‖属性调整(主武器手持时生效)：‖color:end‖");
             foreach (var (type, value) in stats)
             {
-                if (value == 0f) continue;
                 string name = statTypeNames.TryGetValue(type, out var mapped) ? mapped : type;
                 string number = FormatValue(type, value);
                 string color = value < 0f ? "gui.red" : "gui.green";
@@ -383,7 +323,7 @@ namespace MoreInformationDisplay
             return sb.ToString().TrimEnd();
         }
 
-        // 技能加成为整数点数；*Speed/*Multiplier 为倍率小数，按百分比显示（-0.05 = -5%）
+        // Skill bonuses are integers; *Speed/*Multiplier are ratios (-0.05 displays as -5%).
         private static string FormatValue(string type, float value)
         {
             bool percent = type.EndsWith("Multiplier", StringComparison.Ordinal)
@@ -391,20 +331,7 @@ namespace MoreInformationDisplay
             if (!percent) return value.ToString("+0;-0;0", CultureInfo.InvariantCulture);
             return (value * 100f).ToString("+0;-0;0", CultureInfo.InvariantCulture) + "%";
         }
-
-        private static int MatchBrace(string text, int openIndex)
-        {
-            int depth = 0;
-            for (int i = openIndex; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (c == '{') depth++;
-                else if (c == '}') { depth--; if (depth == 0) return i; }
-            }
-            return -1;
-        }
     }
-
     /// <summary>
     /// 库存提示框缓存与显示条件同步：
     /// SlotReference 的提示文本构建后被缓存，仅当 TooltipNeedsRefresh 判定需要更新时才重建
@@ -593,8 +520,8 @@ namespace MoreInformationDisplay
                     parts.Add(BuildWifiInfo(wifi));
             }
 
-            // 8. 弹匣属性调整（仅 WeaponMagazines.lua 登记的物品）
-            string statAdjust = MagazineStatAdjustInfo.Build(item.Prefab.Identifier);
+            // 8. 弹匣属性调整（虚拟弹匣的 DeepEquipEffects 声明）
+            string statAdjust = MagazineStatAdjustInfo.Build(item.Prefab);
             if (!string.IsNullOrWhiteSpace(statAdjust)) parts.Add(statAdjust);
 
             string extra = string.Join("\n", parts.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim())).Trim();
@@ -909,8 +836,8 @@ namespace MoreInformationDisplay
                 }
             }
 
-            // 弹匣属性调整（仅 WeaponMagazines.lua 登记的物品，无登记时不显示）
-            string statAdjust = MagazineStatAdjustInfo.Build(prefab.Identifier);
+            // 弹匣属性调整（虚拟弹匣的 DeepEquipEffects 声明，无声明时不显示）
+            string statAdjust = MagazineStatAdjustInfo.Build(prefab);
             if (!string.IsNullOrWhiteSpace(statAdjust)) parts.Add(statAdjust);
 
             foreach (var hint in reloadBoxHints)
