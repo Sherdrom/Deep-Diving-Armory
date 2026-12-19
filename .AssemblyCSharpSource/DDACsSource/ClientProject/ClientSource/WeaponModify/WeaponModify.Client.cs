@@ -4,7 +4,7 @@ namespace WeaponModifyMod;
 
 public sealed partial class WeaponModify
 {
-    private static readonly Color PositiveColor = new(255, 215, 0);
+    internal static readonly Color PositiveColor = new(255, 215, 0);
     private static readonly Color NegativeColor = new(255, 100, 100);
 
     public override void AddTooltipInfo(ref LocalizedString name, ref LocalizedString description)

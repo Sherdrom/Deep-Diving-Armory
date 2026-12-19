@@ -30,6 +30,9 @@ internal static class WeaponModifyPatches
                 postfix: new HarmonyMethod(typeof(WeaponModifyPatches), nameof(GetSpreadPostfix)));
         }
 
+#if CLIENT
+        WeaponModifyBorderPatch.Install(harmony);
+#endif
         DebugConsole.NewMessage(LogPrefix + "weapon modify patches installed.");
     }
 
