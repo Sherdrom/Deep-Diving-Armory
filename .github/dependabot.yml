@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: "nuget"
+    directories:
+      - "/.AssemblyCSharpSource/DDACsSource"
+      - "/.UnitTests/CSharp/*"
+      - "/.UnitTests/CSharp/DeepAmmoLoaderRegression/Native"
+    target-branch: "Dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    groups:
+      barotrauma:
+        patterns:
+          - "Barotrauma.ReferenceAssemblies.*"
+      test-framework:
+        patterns:
+          - "Microsoft.NET.Test.Sdk"
+          - "xunit"
+          - "xunit.*"

@@ -86,6 +86,7 @@ static void RunTests(string[] args)
     Assembly loader = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(ddaDirectory,
         "bin", platform, "Client", "Deep-Diving-ArmoryClient.dll"));
     Type module = loader.GetType("DDA.AmmoLoading.Plugin", true)!;
+    Type bridge = loader.GetType("DeepDivingArmory.VceEvents", true)!;
     const BindingFlags moduleMethods = BindingFlags.Static | BindingFlags.NonPublic;
     try
     {
@@ -95,8 +96,10 @@ static void RunTests(string[] args)
         processor.GetType().GetMethod("Patch", Type.EmptyTypes)!.Invoke(processor, null);
         vce.GetType("VCE_VirtualizedMagazine.ProjectileShootDispatcher", true)!.GetMethod("Init")!.Invoke(null, null);
         var patched = ((IEnumerable)harmonyType.GetMethod("GetPatchedMethods")!.Invoke(harmony, null)!).Cast<MethodBase>().ToArray();
-        Assert(patched.Any(m => m.DeclaringType?.FullName == "VCE_SRW.SwitchableRangedWeapon" && m.Name == "Use"),
-            "VCE did not install the SRW virtual-projectile dispatcher");
+        var srwType = vce.GetType("VCE_SRW.SwitchableRangedWeapon", true)!;
+        bool events = srwType.GetEvent("BeforeUse") != null;
+        Assert(patched.Any(m => m.DeclaringType == srwType && m.Name == "Use") == !events,
+            "SRW should only need a Harmony dispatcher on legacy VCE.");
         var prefix = Activator.CreateInstance(harmonyMethodType, typeof(TestHooks).GetMethod(nameof(TestHooks.SkipRefresh)))!;
         MethodInfo patch = harmonyType.GetMethods().Where(m => m.Name == "Patch" && m.GetParameters()[0].ParameterType == typeof(MethodBase))
             .OrderByDescending(m => m.GetParameters().Length).First();
@@ -110,6 +113,8 @@ static void RunTests(string[] args)
         {
             object prefab = Empty(prefabType);
             Set(prefab, "tags", Tags(tag));
+            Set(prefab, "<ConfigElement>k__BackingField", Activator.CreateInstance(GameType("Barotrauma.ContentXElement"),
+                null, System.Xml.Linq.XElement.Parse("<Item><Projectile /></Item>")));
             cache[Id(id)] = prefab;
         }
         cache[Id("missing")] = null;
@@ -158,8 +163,27 @@ static void RunTests(string[] args)
         Type propertyType = GameType("Barotrauma.SerializableProperty");
         Set(magazine, "<SerializableProperties>k__BackingField",
             propertyType.GetMethod("GetProperties", [typeof(object)])!.Invoke(null, [magazine]));
-        CheckSandboxLoadout(ddaDirectory, magazine, identifierType, containerType, propertyType, Count);
+
+        // NPC and crew loadouts now run in DDA's C# spawn hooks. The old Lua script immediately returns.
+        var loadout = loader.GetType("NpcMagazineLoadout.NpcMagazineLoadoutPatch", true)!;
+        var fill = loadout.GetMethod("FillMagazine", moduleMethods)!;
+        object spawnInventory = Inventory();
+        Set(spawnInventory, "container", magazine);
+        Set(magazineItem, "ownInventory", spawnInventory);
+        string[] Rounds() => ((Array)magazineType.GetProperty("LoadedAmmoIdentifiersArray")!.GetValue(magazine)!)
+            .Cast<object>().Select(id => id.ToString()!).ToArray();
+        fill.Invoke(null, [magazineItem, "556x45round_tit;762x51round_tit;57x28round_tit"]);
+        Assert(Rounds().SequenceEqual(["762x51round_tit", "762x51round_tit"]), "NPC ammo priority or capacity failed");
+        use.Invoke(magazine, [1f, null]);
+        var hints = Activator.CreateInstance(loadout.GetNestedType("AmmoHints", BindingFlags.NonPublic)!)!;
+        ((IList)Field(hints.GetType(), "Ammos").GetValue(hints)!).Add("556x45round");
+        loadout.GetMethod("FillFromHints", moduleMethods)!.Invoke(null, [magazineItem, hints]);
+        Assert(Rounds().SequenceEqual(["762x51round_tit"]), "a delayed sweep must preserve a used magazine");
         magazineType.GetMethod("UnLoadAmmoArray")!.Invoke(magazine, new object?[] { null });
+        fill.Invoke(null, [magazineItem, "762x39round_lead;556x45round;45acpround_lead"]);
+        Assert(Rounds().SequenceEqual(["556x45round", "556x45round"]), "crew ammo priority or capacity failed");
+        magazineType.GetMethod("UnLoadAmmoArray")!.Invoke(magazine, new object?[] { null });
+        Console.WriteLine("PASS: native NPC and crew loads, including partially used magazines.");
         CheckLua(magazine, identifierType);
         Assert(Count() == 1, "Lua ref-list conversion failed to load the real magazine");
         rounds = (IList)NewList(identifierType);
@@ -198,6 +222,8 @@ static void RunTests(string[] args)
         var proxy = Empty(vce.GetType("VCE_VirtualizedMagazine.VirtualizedProjectile", true)!);
         var proxyItem = Empty(itemType);
         Set(proxy, "item", proxyItem);
+        Set(proxyItem, "body", Empty(Field(itemType, "body").FieldType));
+        Set(proxy, "statusEffectLists", Activator.CreateInstance(Field(proxy.GetType(), "statusEffectLists").FieldType));
         Set(proxy, "Launcher", weapon);
         Set(proxyItem, "Prefab", Empty(prefabType));
         Set(proxyItem, "container", magazineItem);
@@ -210,6 +236,9 @@ static void RunTests(string[] args)
         var magazineInventory = Inventory(proxyItem);
         Set(weaponInventory, "container", weaponContainer);
         Set(magazineInventory, "container", magazine);
+        Set(magazineInventory, "Owner", magazineItem);
+        Set(proxyItem, "parentInventory", magazineInventory);
+        componentCache[magazineType] = components;
         Set(magazineItem, "ownInventory", magazineInventory);
         Set(magazine, "Inventory", magazineInventory);
         var remove = itemType.GetMethod("RemoveContained")!;
@@ -222,16 +251,36 @@ static void RunTests(string[] args)
         Set(magazineItem, "condition", (float)Count());
         Assert(find.Invoke(srw, [true]) == proxy, "initial round missing");
         remove.Invoke(weapon, [proxyItem]);
-        Assert(find.Invoke(srw, [true]) == null, "unpatched shot cleanup should reproduce the missing second round");
+        Assert(itemType.GetProperty("Container")!.GetValue(proxyItem) == null,
+            "unpatched shot cleanup should reproduce the lost container");
         Set(proxyItem, "container", magazineItem);
         module.GetMethod("Init", moduleMethods)!.Invoke(null, [harmony, package]);
         module.GetMethod("PatchWeapons", moduleMethods)!.Invoke(null, [harmony]);
         var cleanup = module.GetMethod("RemoveFiredProjectile", BindingFlags.Static | BindingFlags.NonPublic)!;
+        bridge.GetMethod("Register", moduleMethods)!.Invoke(null, null);
+        void CleanupShot()
+        {
+            if (!events) { cleanup.Invoke(null, [weapon, proxyItem]); return; }
+            var handler = (Delegate)srwType.GetField("RemovingProjectile", moduleMethods)!.GetValue(null)!;
+            object?[] arguments = [weapon, proxyItem, false];
+            handler.DynamicInvoke(arguments);
+            if (!(bool)arguments[2]!) { remove.Invoke(weapon, [proxyItem]); }
+        }
         var getInstructions = harmonyType.Assembly.GetType("HarmonyLib.PatchProcessor")!.GetMethods()
             .Single(m => m.Name == "GetCurrentInstructions" && m.GetParameters()[1].ParameterType == typeof(int));
         foreach (var weaponType in new[] { srw.GetType(), srw.GetType().BaseType! })
         {
             var fire = weaponType.GetMethod("Use", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)!;
+            if (events && weaponType == srwType)
+            {
+                var body = srwType.GetMethod("TryFire", BindingFlags.NonPublic | BindingFlags.Instance)!;
+                var code = (IEnumerable)getInstructions.Invoke(null, [body, 0, null])!;
+                var operands = code.Cast<object>().Select(i => i.GetType().GetField("operand")!.GetValue(i)).ToArray();
+                Assert(operands.OfType<MethodInfo>().Any(m => m.Name == "DispatchShoot") &&
+                    operands.OfType<FieldInfo>().Any(f => f.Name == "RemovingProjectile"),
+                    "SRW must dispatch directly and allow DDA to protect the nested projectile.");
+                continue;
+            }
             var il = (IEnumerable)getInstructions.Invoke(null, [fire, int.MaxValue, null])!;
             var calls = il.Cast<object>().Select(i => i.GetType().GetField("operand")!.GetValue(i)).OfType<MethodInfo>().ToArray();
             Assert(calls.Contains(cleanup) && !calls.Contains(remove) && calls.Any(m => m.Name == "DispatchShoot"),
@@ -243,7 +292,8 @@ static void RunTests(string[] args)
             Assert(Count() == remaining && find.Invoke(srw, [true]) == proxy, "SRW lost the loaded projectile");
             Assert(magazineType.GetProperty("TopIdentifier")!.GetValue(magazine)!.ToString() ==
                 (remaining == 2 ? "wrongcaliber" : "allowed"), "mixed magazine fired out of order");
-            cleanup.Invoke(null, [weapon, proxyItem]);
+            CleanupShot();
+            Assert(itemType.GetProperty("Container")!.GetValue(proxyItem) == magazineItem, "SRW lost magazine ownership");
             use.Invoke(magazine, [1f, null]);
         }
         Set(magazineItem, "condition", (float)Count());
@@ -251,13 +301,13 @@ static void RunTests(string[] args)
         var otherPackage = Empty(package.GetType());
         Set(otherPackage, "<Name>k__BackingField", "Renamed Armory");
         Set(file, "ContentPackage", otherPackage);
-        cleanup.Invoke(null, [weapon, proxyItem]);
+        CleanupShot();
         Assert(itemType.GetProperty("Container")!.GetValue(proxyItem) == null, "another package with the same name must retain its own behavior");
         Set(file, "ContentPackage", package);
         Set(proxyItem, "container", magazineItem);
         proxyCache.Remove(proxy.GetType());
         projectileComponents[0] = Empty(proxy.GetType().BaseType!);
-        cleanup.Invoke(null, [weapon, proxyItem]);
+        CleanupShot();
         Assert(itemType.GetProperty("Container")!.GetValue(proxyItem) == null, "ordinary projectiles must still be removed");
         // A remote launch reaches Projectile.Use without a preceding local SwitchableRangedWeapon.Use.
         var consume = loader.GetType("DeepDivingArmory.NoProjectileConsume", true)!;
@@ -295,6 +345,7 @@ static void RunTests(string[] args)
     }
     finally
     {
+        bridge.GetMethod("Dispose", moduleMethods)!.Invoke(null, null);
         module.GetMethod("Dispose", moduleMethods)!.Invoke(null, null);
         harmonyType.GetMethod("UnpatchSelf")!.Invoke(harmony, null);
     }
@@ -364,59 +415,6 @@ static void CheckNetworkImpacts(Assembly game, Assembly fixes, object virtualPro
         itemEvent.SetValue(null, previousEvent);
         client.SetValue(null, previousClient);
     }
-}
-
-[MethodImpl(MethodImplOptions.NoInlining)]
-static void CheckSandboxLoadout(string ddaDirectory, object magazine, Type identifierType, Type containerType,
-    Type propertyType, Func<int> count)
-{
-    // LuaCs exposes the base game types in the sandbox.
-    Assert(!UserData.IsTypeRegistered(magazine.GetType()), "sandbox test requires an unregistered VCE type");
-    UserData.RegisterType(containerType);
-    UserData.RegisterType(propertyType);
-    UserData.RegisterType(identifierType);
-    var script = new Script(CoreModules.Preset_SoftSandbox);
-    script.Globals["Identifier"] = UserData.CreateStatic(identifierType);
-    script.Globals["magazine"] = magazine;
-    script.Globals["roundCount"] = count;
-    script.DoString("""
-        CSActive = false
-        hooks = {}
-        Hook = {
-            HookMethodType = { After = 1 },
-            Patch = function(id, _, _, _, callback) hooks[id] = callback end,
-            Add = function(event, _, callback) hooks[event] = callback end
-        }
-        CharacterTeamType = { Team1 = 1 }
-        Timer = { GetTime = function() return 0 end }
-        local item = { Prefab = { Identifier = "testmag" }, MaxCondition = 2.75,
-            HasTag = function(tag) return tag == "deep_virtualmagazine" end,
-            OwnInventory = { Container = magazine, AllItemsMod = function() end } }
-        setmetatable(item, { __index = function(_, key) if key == "Condition" then return roundCount() end end })
-        function spawn()
-            return { Name = "test", IsHuman = true, IsBot = true, TeamID = 2,
-                Inventory = { AllItemsMod = function(_, previous) if not previous then return item end end } }
-        end
-        """);
-    script.DoString(File.ReadAllText(Path.Combine(ddaDirectory, "Lua/Scripts/PeachTechnology/AmmoFill/NpcMagazineLoadout.lua")));
-    script.DoString("""
-        hooks["NpcMagazineLoadout.QueueOnInitializeItem"](nil,
-            { character = spawn(), humanPrefab = { Identifier = "deep_co_soldier" } })
-        Timer.GetTime = function() return 1 end
-        hooks.think()
-        """);
-    var type = magazine.GetType();
-    string[] Rounds() => ((Array)type.GetProperty("LoadedAmmoIdentifiersArray")!.GetValue(magazine)!)
-        .Cast<object>().Select(id => id.ToString()!).ToArray();
-    Assert(Rounds().SequenceEqual(["762x51round_tit", "762x51round_tit"]), "sandboxed NPC ammo priority or capacity failed");
-    type.GetMethod("Use")!.Invoke(magazine, [1f, null]);
-    script.DoString("""
-        hooks["NpcMagazineLoadout.QueueOnGiveJobItems"]({ Prefab = { Identifier = "securityofficer" } }, { character = spawn() })
-        Timer.GetTime = function() return 2 end
-        hooks.think()
-        """);
-    Assert(Rounds().SequenceEqual(["762x51round_tit", "556x45round"]), "sandboxed crew failed to top up with job ammo");
-    Console.WriteLine("PASS: sandboxed NPC and crew loadouts with the deployed VCE magazine.");
 }
 
 [MethodImpl(MethodImplOptions.NoInlining)]

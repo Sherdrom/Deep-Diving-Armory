@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/BlockContainerInsertion/ (BlockContainerInsertionPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 -- =====================================================================
 -- BlockContainerInsertion.lua (容器准入强制拦截 - 按物品独立配置)
 --
@@ -70,9 +74,7 @@ local BLOCK_RULES = {
 
 local MOD_ID = "BlockContainerInsertion"
 
-local function dbg(...)
-    if DEBUG_MODE then print("[" .. MOD_ID .. "]", ...) end
-end
+local dbg = AfflictionHelper.CreateVarargDebugLogger(MOD_ID, function() return DEBUG_MODE end)
 
 -- ==================== 规则预处理 ====================
 

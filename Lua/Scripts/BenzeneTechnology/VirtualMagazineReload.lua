@@ -1,3 +1,6 @@
+-- Migrated to SharedSource/MagazineReload. Kept as a reference only.
+do return end
+
 if SERVER then return end
 
 local isVirtualMagazine = Deep_Lua.HF.IsVirtualMagazine

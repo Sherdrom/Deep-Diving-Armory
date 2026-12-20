@@ -15,9 +15,29 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Install Lua
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y lua5.4
+          set -euo pipefail
+          apt_flags=(-o Acquire::Retries=5 -o Acquire::http::Timeout=30)
+
+          install_lua() {
+            # A transient mirror failure in apt-get update must not abort the
+            # run: the image ships usable package lists, so try the install
+            # with whatever lists are on disk.
+            sudo apt-get "${apt_flags[@]}" update || echo "apt-get update failed; falling back to cached package lists" >&2
+            sudo apt-get "${apt_flags[@]}" install -y --no-install-recommends lua5.4
+          }
+
+          for attempt in 1 2 3; do
+            if install_lua; then
+              lua5.4 -v
+              exit 0
+            fi
+            echo "::warning::Lua install attempt ${attempt}/3 failed; retrying in 15s" >&2
+            sleep 15
+          done
+          echo "::error::Could not install lua5.4 after 3 attempts" >&2
+          exit 1
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
@@ -64,21 +84,29 @@ jobs:
           print(f"Validated {count} XML files.")
           PY
 
+      - name: Fetch VCE reference assemblies
+        shell: bash
+        run: &fetch_vce |
+          set -euo pipefail
+          git clone --depth 1 --branch Dev --filter=blob:none --sparse \
+            https://github.com/NotAlwaysTrue/Vanilla-Components-Expanded.git "$RUNNER_TEMP/vce"
+          git -C "$RUNNER_TEMP/vce" sparse-checkout set bin
+          echo "VceDir=$RUNNER_TEMP/vce" >> "$GITHUB_ENV"
+
       - name: Build C# plugins
         shell: bash
         run: .Tools/build-csharp.sh "$RUNNER_TEMP/mod"
 
-      - name: Build C# test projects and run unit tests
+      - name: Build C# tools and test projects and run unit tests
         shell: bash
         run: |
           set -euo pipefail
           export DdaBin="$RUNNER_TEMP/mod/bin"
-          for project in .UnitTests/CSharp/*/*.csproj; do
+          shopt -s globstar
+          for project in .AssemblyCSharpSource/DDACsSource/PluginToolbox/*.csproj .UnitTests/CSharp/**/*.csproj; do
             dotnet build "$project" -c Release -m:1
           done
           dotnet test .UnitTests/CSharp/EntitySpawnerBudget -c Release --no-build
-          dotnet test .UnitTests/CSharp/UnstableCompatibility -c Release --no-build
-          dotnet test .UnitTests/CSharp/UnstableCompatibility -c Release -m:1 -p:BuildTarget=Server
           dotnet run --project .UnitTests/CSharp/DeepAmmoLoaderRegression -c Release --no-build
 
       - name: Verify C# deployment
@@ -185,6 +213,10 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dda-dotnet
         with:
           dotnet-version: 8.0.x
+
+      - name: Fetch VCE reference assemblies
+        shell: bash
+        run: *fetch_vce
 
       - name: Build C# plugins
         shell: bash

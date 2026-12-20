@@ -11,8 +11,14 @@ internal static partial class NoProjectileConsume
         HarmonyMethod Patch(string name) => new(typeof(NoProjectileConsume), name);
         var itemOperation = Patch(nameof(AllowItemOperation));
         var removal = Patch(nameof(AllowRemoval));
+        if (AccessTools.Field(typeof(Projectile), "removePending") is { FieldType: var fieldType } && fieldType == typeof(bool))
+        {
+            var removePending = AccessTools.FieldRefAccess<Projectile, bool>("removePending");
+            ClearRemovePending = projectile => removePending(projectile) = false;
+        }
         harmony.Patch(AccessTools.DeclaredMethod(typeof(Item), nameof(Item.Drop),
-            [typeof(Character), typeof(bool), typeof(bool), typeof(bool)]), prefix: Patch(nameof(AllowDrop)));
+            [typeof(Character), typeof(bool), typeof(bool), typeof(bool)]),
+            prefix: Patch(nameof(AllowDrop)), postfix: Patch(nameof(AfterDrop)));
         foreach (var type in new[] { typeof(Entity), typeof(Item) })
         {
             harmony.Patch(AccessTools.DeclaredMethod(type, nameof(Entity.Remove), Type.EmptyTypes), prefix: removal);
@@ -26,11 +32,15 @@ internal static partial class NoProjectileConsume
                 [typeof(Item), typeof(int), typeof(Character), typeof(bool), typeof(bool), typeof(bool)]), prefix: itemOperation);
         }
 
-        harmony.Patch(AccessTools.DeclaredMethod(typeof(SwitchableRangedWeapon), "FindProjectile", [typeof(bool)]),
-            postfix: Patch(nameof(FindRound)));
-        harmony.Patch(AccessTools.DeclaredMethod(typeof(SwitchableRangedWeapon), nameof(SwitchableRangedWeapon.Use),
-            [typeof(float), typeof(Character)]), prefix: Patch(nameof(BeginHandheld)), postfix: Patch(nameof(RestoreHandheld)),
-            finalizer: Patch(nameof(EndHandheld)));
+        if (!VceEvents.Available)
+        {
+            // VCE calls SelectProjectile directly for shots, bypassing the FindProjectile preview wrapper.
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(SwitchableRangedWeapon), "SelectProjectile",
+                [typeof(Item).MakeByRefType(), typeof(bool)]), postfix: Patch(nameof(FindRound)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(SwitchableRangedWeapon), nameof(SwitchableRangedWeapon.Use),
+                [typeof(float), typeof(Character)]), prefix: Patch(nameof(BeginHandheld)), postfix: Patch(nameof(RestoreHandheld)),
+                finalizer: Patch(nameof(EndHandheld)));
+        }
         HarmonyMethod? finishTracer = null;
 #if CLIENT
         finishTracer = Patch(nameof(RestoreTracer));

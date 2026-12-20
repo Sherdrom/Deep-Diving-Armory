@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/CarriedItemSyncThrottle/ (CarriedItemSyncThrottlePatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 --[[
     CarriedItemSyncThrottle.lua
     功能：按刚体状态与调用栈分流优化容器内部物品与携带物品的逐帧刚体同步,

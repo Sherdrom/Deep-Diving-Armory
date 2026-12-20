@@ -90,8 +90,8 @@ namespace MoreInformationDisplay
     /// <summary>
     /// 可安装弹匣提示：从枪械根 ItemContainer 的根级 Containable 声明解析适配弹匣，
     /// 仅显示 Deep-Diving-Armory 模组内定义的弹匣，防止跨模组信息过多。
-    /// 解析口径与游戏源码 RelatedItem 构造一致（items/item/identifiers/tags 属性按序读取，
-    /// identifier 命中与 tag 命中取并集）；候选弹匣必须是容器类物品
+    /// 解析口径与游戏源码 RelatedItem.MatchesItem 一致（items/item/identifiers/tags 属性按序读取，
+    /// excluded* 属性优先排除，identifier 命中与 tag 命中取并集）；候选弹匣必须是容器类物品
     /// （ItemContainer 或 *Magazine 结尾组件），以此过滤发射器的炮弹/保险销/后喷器等附件。
     /// 结果按枪械 identifier 缓存——prefab 数据会话内不变，悬停时零解析开销。
     /// </summary>
@@ -138,41 +138,53 @@ namespace MoreInformationDisplay
             }
             if (containerEl == null) return result;
 
-            var tokens = new HashSet<Identifier>();
+            var seen = new HashSet<Identifier>();
+            // 按 Containable 逐条解析：排除项仅作用于声明它的 Containable（与 RelatedItem 每槽位独立匹配一致），
+            // identifier 命中与 tag 命中取并集，单条 Containable 内 excluded* 优先于命中
             foreach (var containable in containerEl.Elements())
             {
                 if (!containable.Name.LocalName.Equals("Containable", StringComparison.OrdinalIgnoreCase)) continue;
-                foreach (var token in ReadContainableTokens(containable)) tokens.Add(token);
-            }
-            if (tokens.Count == 0) return result;
+                var tokens = ReadContainableTokens(containable).ToList();
+                if (tokens.Count == 0) continue;
+                var excluded = ReadContainableExcludedTokens(containable);
 
-            // identifier 命中与 tag 命中取并集（与 RelatedItem.MatchesItem 一致）；
-            // tag 需全 prefab 扫描，prefab 数据静态且结果整体缓存，开销可忽略
-            var seen = new HashSet<Identifier>();
-            foreach (var token in tokens)
-            {
-                if (ItemPrefab.Prefabs.TryGet(token, out var prefab)) AddCandidate(prefab, seen, result);
-            }
-            foreach (var prefab in ItemPrefab.Prefabs)
-            {
                 foreach (var token in tokens)
                 {
-                    if (prefab.Tags.Contains(token)) { AddCandidate(prefab, seen, result); break; }
+                    if (ItemPrefab.Prefabs.TryGet(token, out var prefab)) AddCandidate(prefab, excluded, seen, result);
+                }
+                // tag 需全 prefab 扫描，prefab 数据静态且结果整体缓存，开销可忽略
+                foreach (var prefab in ItemPrefab.Prefabs)
+                {
+                    foreach (var token in tokens)
+                    {
+                        if (prefab.Tags.Contains(token)) { AddCandidate(prefab, excluded, seen, result); break; }
+                    }
                 }
             }
             return result;
         }
 
-        private static bool AddCandidate(ItemPrefab prefab, HashSet<Identifier> seen, List<ItemPrefab> result)
+        private static bool AddCandidate(ItemPrefab prefab, HashSet<Identifier> excluded, HashSet<Identifier> seen, List<ItemPrefab> result)
         {
-            if (prefab == null || !seen.Add(prefab.Identifier)) return false;
+            if (prefab == null || IsExcluded(prefab, excluded) || !seen.Add(prefab.Identifier)) return false;
             if (!IsDDAOwned(prefab) || !IsMagazinePrefab(prefab)) return false;
             result.Add(prefab);
             return true;
         }
 
-        // Containable 属性优先级与游戏源码 RelatedItem 构造一致；
-        // DDA 枪械根容器未使用 excludedidentifiers/allowvariants 属性，无需解析
+        // 排除判定与 RelatedItem.MatchesItem 一致：identifier 直接命中或 tag 命中任一排除项即排除
+        private static bool IsExcluded(ItemPrefab prefab, HashSet<Identifier> excluded)
+        {
+            if (excluded.Count == 0) return false;
+            if (excluded.Contains(prefab.Identifier)) return true;
+            foreach (var token in excluded)
+            {
+                if (prefab.Tags.Contains(token)) return true;
+            }
+            return false;
+        }
+
+        // Containable 属性优先级与游戏源码 RelatedItem 构造一致
         private static IEnumerable<Identifier> ReadContainableTokens(ContentXElement containable)
         {
             string raw = null;
@@ -189,6 +201,26 @@ namespace MoreInformationDisplay
             }
         }
 
+        // 排除项属性优先级与游戏源码 RelatedItem 构造一致：
+        // excludeditems/excludeditem → excludedidentifiers/excludedtags → excludedidentifier/excludedtag
+        private static HashSet<Identifier> ReadContainableExcludedTokens(ContentXElement containable)
+        {
+            var set = new HashSet<Identifier>();
+            string raw = null;
+            foreach (string attr in new[] { "excludeditems", "excludeditem", "excludedidentifiers", "excludedtags", "excludedidentifier", "excludedtag" })
+            {
+                var a = containable.GetAttribute(attr);
+                if (a != null && !string.IsNullOrWhiteSpace(a.Value)) { raw = a.Value; break; }
+            }
+            if (raw == null) return set;
+            foreach (string part in raw.Split(','))
+            {
+                string id = part.Trim();
+                if (id.Length > 0) set.Add(id.ToIdentifier());
+            }
+            return set;
+        }
+
         // 归属判断：包名精确匹配（filelist.xml 的 name 属性），回退到来源文件路径包含模组目录名
         private static bool IsDDAOwned(ItemPrefab prefab)
         {
@@ -201,7 +233,7 @@ namespace MoreInformationDisplay
         }
 
         // 弹匣判定：物品本体带容器类组件（原版弹匣为 ItemContainer，本模组虚拟弹匣为 VirtualizedMagazine），
-        // "*Magazine" 结尾匹配自定义弹匣组件；ManualMagazineLoading 以 Loading 结尾不会误判
+        // "*Magazine" 结尾匹配自定义弹匣组件；DeepManualMagazineLoading 以 Loading 结尾不会误判
         private static bool IsMagazinePrefab(ItemPrefab prefab)
         {
             var cfg = prefab.ConfigElement;
@@ -217,20 +249,12 @@ namespace MoreInformationDisplay
     }
 
     /// <summary>
-    /// 弹匣属性调整提示：解析 AdjustEquipmentStatvalue-Config/WeaponMagazines.lua（DDA 弹匣数值登记表），
-    /// 悬停弹匣时显示其登记的属性调整——只显示该脚本登记的物品，未登记或仅登记 talentMarkers 的不显示。
-    /// 生效时机与框架一致：弹匣属性仅在主武器手持（weaponSlots）时生效；statsKey 相同的多个弹匣不叠加。
-    /// 配置文件会话内不变，解析结果按物品 identifier 缓存。
+    /// Magazine stat penalties come from the prefab's own DeepEquipEffects rules.
+    /// The legacy WeaponMagazines.lua registry is empty since equipment stats moved to XML.
     /// </summary>
     internal static class MagazineStatAdjustInfo
     {
-        private const string ConfigRelativePath =
-            "Lua/Scripts/PeachTechnology/AdjustStatvalue/AdjustEquipmentStatvalue-Config/WeaponMagazines.lua";
-
-        private static readonly Dictionary<Identifier, string> cache = new Dictionary<Identifier, string>();
-        private static bool loaded;
-
-        // 常用 StatTypes 中文名（对应 AdjustEquipmentStatvalue-Config.lua 附录A）
+        // Common StatTypes display names (AdjustEquipmentStatvalue-Config.lua appendix A)
         private static readonly Dictionary<string, string> statTypeNames = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["WeaponsSkillBonus"] = "武器技能",
@@ -244,97 +268,46 @@ namespace MoreInformationDisplay
             ["PropulsionSpeed"] = "水中推进速度",
         };
 
-        internal static string Build(Identifier itemIdentifier)
+        internal static string Build(ItemPrefab prefab)
         {
-            EnsureLoaded();
-            return cache.TryGetValue(itemIdentifier, out var text) ? text : "";
-        }
+            var cfg = prefab?.ConfigElement;
+            if (cfg == null || !cfg.Elements().Any(e => NameIs(e, "VirtualizedMagazine"))) return "";
 
-        // 首次调用时扫描已启用模组下的 WeaponMagazines.lua（同 EnsureArmorConfigsLoaded 模式）
-        private static void EnsureLoaded()
-        {
-            if (loaded) return;
-            loaded = true;
-            try
-            {
-                foreach (var package in ContentPackageManager.EnabledPackages.Regular)
-                {
-                    string dir = package.Dir;
-                    if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) continue;
-                    string path = Path.Combine(dir, ConfigRelativePath);
-                    if (!File.Exists(path)) continue;
-                    ParseFile(File.ReadAllText(path));
-                }
-            }
-            catch (Exception e)
-            {
-                DebugConsole.NewMessage($"[MoreInformationDisplay] 解析弹匣属性配置失败: {e.Message}");
-            }
-        }
-
-        // 逐个解析 add({...}, {...}) 配置块；文件结构固定，花括号配对取块，
-        // 仅提取 stats 表（{ statType = "名称", value = 数值 }）；只含 talentMarkers 的块无数值，跳过
-        private static void ParseFile(string content)
-        {
-            if (string.IsNullOrEmpty(content)) return;
-            var ids = new List<string>();
             var stats = new List<(string Type, float Value)>();
-            int pos = 0;
-            while (true)
+            foreach (var effects in cfg.Elements().Where(e => NameIs(e, "DeepEquipEffects")))
             {
-                int addIndex = content.IndexOf("add(", pos, StringComparison.Ordinal);
-                if (addIndex < 0) break;
-                int idsStart = content.IndexOf('{', addIndex + 4);
-                if (idsStart < 0) break;
-                int idsEnd = MatchBrace(content, idsStart);
-                if (idsEnd < 0) break;
-                int cfgStart = content.IndexOf('{', idsEnd);
-                if (cfgStart < 0) break;
-                int cfgEnd = MatchBrace(content, cfgStart);
-                if (cfgEnd < 0) break;
-                pos = cfgEnd;
-
-                ids.Clear();
-                stats.Clear();
-                foreach (Match m in Regex.Matches(content.Substring(idsStart + 1, idsEnd - idsStart - 1), "\"([^\"]*)\""))
+                foreach (var effect in effects.Elements().Where(e => NameIs(e, "DeepEffect")))
                 {
-                    string id = m.Groups[1].Value.Trim();
-                    if (!string.IsNullOrWhiteSpace(id)) ids.Add(id);
-                }
-                if (ids.Count == 0 || !TryExtractStats(content, cfgStart + 1, cfgEnd, stats)) continue;
-                string block = BuildBlock(stats);
-                foreach (string id in ids)
-                {
-                    cache[new Identifier(id)] = block;
+                    if (!AttributeIs(effect, "deep_source", "weapon")) continue;
+                    foreach (var stat in effect.Elements().Where(e => NameIs(e, "DeepStat")))
+                    {
+                        string type = AttributeValue(stat, "deep_stattype").Trim();
+                        if (type.Length == 0) continue;
+                        if (!float.TryParse(AttributeValue(stat, "deep_value"), NumberStyles.Float,
+                                CultureInfo.InvariantCulture, out float value)) continue;
+                        if (!float.IsFinite(value) || value == 0f) continue;
+                        stats.Add((type, value));
+                    }
                 }
             }
+            return stats.Count == 0 ? "" : BuildBlock(stats);
         }
 
-        // 定位 cfg 块内的 stats 表（要求 "stats" 后紧跟 '='，避免误命中 statsKey）
-        private static bool TryExtractStats(string content, int start, int end, List<(string Type, float Value)> stats)
+        private static bool NameIs(XElement element, string name)
+            => string.Equals(element.Name.LocalName, name, StringComparison.OrdinalIgnoreCase);
+
+        private static string AttributeValue(XElement element, string name)
         {
-            int index = start;
-            while (true)
+            foreach (var attribute in element.Attributes())
             {
-                int keyIndex = content.IndexOf("stats", index, StringComparison.Ordinal);
-                if (keyIndex < 0 || keyIndex >= end) return false;
-                int cursor = keyIndex + "stats".Length;
-                while (cursor < end && char.IsWhiteSpace(content[cursor])) cursor++;
-                if (cursor >= end || content[cursor] != '=') { index = keyIndex + 1; continue; }
-                cursor++;
-                while (cursor < end && char.IsWhiteSpace(content[cursor])) cursor++;
-                if (cursor >= end || content[cursor] != '{') { index = keyIndex + 1; continue; }
-                int tableEnd = MatchBrace(content, cursor);
-                if (tableEnd < 0 || tableEnd > end) return false;
-
-                foreach (Match m in Regex.Matches(content.Substring(cursor + 1, tableEnd - cursor - 1),
-                    "\\{\\s*statType\\s*=\\s*\"([^\"]+)\"\\s*,\\s*value\\s*=\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\}"))
-                {
-                    stats.Add((m.Groups[1].Value, float.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)));
-                }
-                return stats.Count > 0;
+                if (string.Equals(attribute.Name.LocalName, name, StringComparison.OrdinalIgnoreCase))
+                    return attribute.Value;
             }
+            return "";
         }
+
+        private static bool AttributeIs(XElement element, string name, string expected)
+            => string.Equals(AttributeValue(element, name).Trim(), expected, StringComparison.OrdinalIgnoreCase);
 
         private static string BuildBlock(List<(string Type, float Value)> stats)
         {
@@ -342,7 +315,6 @@ namespace MoreInformationDisplay
             sb.AppendLine("‖color:gui.orange‖属性调整(主武器手持时生效)：‖color:end‖");
             foreach (var (type, value) in stats)
             {
-                if (value == 0f) continue;
                 string name = statTypeNames.TryGetValue(type, out var mapped) ? mapped : type;
                 string number = FormatValue(type, value);
                 string color = value < 0f ? "gui.red" : "gui.green";
@@ -351,7 +323,7 @@ namespace MoreInformationDisplay
             return sb.ToString().TrimEnd();
         }
 
-        // 技能加成为整数点数；*Speed/*Multiplier 为倍率小数，按百分比显示（-0.05 = -5%）
+        // Skill bonuses are integers; *Speed/*Multiplier are ratios (-0.05 displays as -5%).
         private static string FormatValue(string type, float value)
         {
             bool percent = type.EndsWith("Multiplier", StringComparison.Ordinal)
@@ -359,20 +331,7 @@ namespace MoreInformationDisplay
             if (!percent) return value.ToString("+0;-0;0", CultureInfo.InvariantCulture);
             return (value * 100f).ToString("+0;-0;0", CultureInfo.InvariantCulture) + "%";
         }
-
-        private static int MatchBrace(string text, int openIndex)
-        {
-            int depth = 0;
-            for (int i = openIndex; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (c == '{') depth++;
-                else if (c == '}') { depth--; if (depth == 0) return i; }
-            }
-            return -1;
-        }
     }
-
     /// <summary>
     /// 库存提示框缓存与显示条件同步：
     /// SlotReference 的提示文本构建后被缓存，仅当 TooltipNeedsRefresh 判定需要更新时才重建
@@ -502,15 +461,21 @@ namespace MoreInformationDisplay
                 var ranged = item.GetComponent<RangedWeapon>();
                 if (ranged != null)
                 {
-                    // 碎甲芯片加成：与伤害结算保持同一数值口径（DoDamageToLimb 将枪械
-                    // Penetration 叠入攻击穿甲后，ChipBodyshotPenetration.lua 再注入 +0.1）
+                    // 芯片穿甲调整：与伤害结算同源（枪自身物品栏内带 deep_adjustpenetration 的物品，
+                    // 伤害侧由 ChipBodyshotPenetrationPatch 注入并夹到 0..1），显示侧同样夹紧。
                     float chipBonus = GetChipPenetrationBonus(item);
-                    float effectivePenetration = ranged.Penetration + chipBonus;
+                    float basePenetration = Math.Clamp(ranged.Penetration, 0f, 1f);
+                    float effectivePenetration = Math.Clamp(basePenetration + chipBonus, 0f, 1f);
                     var sb = new StringBuilder();
                     sb.AppendLine("‖color:gui.orange‖<远程武器>‖color:end‖");
                     sb.AppendLine($"穿甲: {effectivePenetration:F2}{PenArmorSuffix(effectivePenetration, item.Prefab)}");
-                    if (chipBonus > 0f)
-                        sb.AppendLine($"‖color:gui.green‖碎甲芯片生效: 穿甲+{chipBonus:F2}‖color:end‖");
+                    // 徽标显示实际生效的增量（基础为 0 时负值被夹到 0，不显示误导性的 -0.10）。
+                    float chipDelta = effectivePenetration - basePenetration;
+                    if (chipDelta != 0f)
+                    {
+                        string chipColor = chipDelta > 0f ? "gui.green" : "gui.red";
+                        sb.AppendLine($"‖color:{chipColor}‖芯片生效: 穿甲{chipDelta:+0.00;-0.00}‖color:end‖");
+                    }
                     sb.AppendLine($"重装: {ranged.Reload:F2}s");
                     sb.AppendLine($"散布: {ranged.Spread:F2}");
                     if (ranged.MaxChargeTime > 0f)
@@ -555,8 +520,8 @@ namespace MoreInformationDisplay
                     parts.Add(BuildWifiInfo(wifi));
             }
 
-            // 8. 弹匣属性调整（仅 WeaponMagazines.lua 登记的物品）
-            string statAdjust = MagazineStatAdjustInfo.Build(item.Prefab.Identifier);
+            // 8. 弹匣属性调整（虚拟弹匣的 DeepEquipEffects 声明）
+            string statAdjust = MagazineStatAdjustInfo.Build(item.Prefab);
             if (!string.IsNullOrWhiteSpace(statAdjust)) parts.Add(statAdjust);
 
             string extra = string.Join("\n", parts.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim())).Trim();
@@ -689,37 +654,18 @@ namespace MoreInformationDisplay
             return null;
         }
 
-        // 碎甲芯片(chip_bodyshot)穿甲加成：判定规则与 ChipBodyshotPenetration.lua 一致，
-        // 仅对带 gunsmith 标签的枪械生效，芯片位于枪械自身物品栏内时 +0.1，拔出立即失效。
-        // 伤害侧为逐击注入不落盘，显示侧逐次悬停现查，双端无需额外同步
-        private const string ChipIdentifier = "chip_bodyshot";
-        private const string ChipGunsmithTag = "gunsmith";
-        private const float ChipPenetrationBonus = 0.1f;
-
+        // 芯片穿甲调整：判定与实际伤害一致——只对 gunsmith 枪械生效、物品位于枪自身物品栏内时生效；
+        // 数值来自物品 XML 的 deep_adjustpenetration 属性（ChipBodyshotPenetrationRules），多件取最大值，
+        // 拔出立即失效。伤害侧逐击注入不落盘，显示侧逐次悬停现查，双端无需额外同步。
         private static float GetChipPenetrationBonus(Item gun)
         {
             if (gun == null || gun.Removed) return 0f;
-            if (!gun.HasTag(new Identifier(ChipGunsmithTag))) return 0f;
-            Identifier chipId = new Identifier(ChipIdentifier);
-            if (gun.OwnInventory != null)
-            {
-                foreach (var contained in gun.OwnInventory.AllItems)
-                {
-                    if (contained != null && !contained.Removed && contained.Prefab.Identifier == chipId)
-                        return ChipPenetrationBonus;
-                }
-                return 0f;
-            }
-            foreach (var contained in gun.ContainedItems)
-            {
-                if (contained != null && !contained.Removed && contained.Prefab.Identifier == chipId)
-                    return ChipPenetrationBonus;
-            }
-            return 0f;
+            if (!gun.HasTag(ChipBodyshotPenetration.ChipBodyshotPenetrationRules.GunsmithTag)) return 0f;
+            return ChipBodyshotPenetration.ChipBodyshotPenetrationRules.GetAdjustment(gun);
         }
 
         // 芯片装配状态：供提示缓存判定插入/拔出芯片后强制重建
-        internal static int ChipState(Item item) => GetChipPenetrationBonus(item) > 0f ? 1 : 0;
+        internal static int ChipState(Item item) => GetChipPenetrationBonus(item) != 0f ? 1 : 0;
 
         // 根据穿甲值生成防护等级提示：等级 = 穿甲值 * 10 截断取整，如 0.45 → 4级，1.0 → 10级
         // 穿甲值小于等于 0 时不追加
@@ -768,13 +714,20 @@ namespace MoreInformationDisplay
         private static Dictionary<string, Dictionary<string, string>> armorConfigs;
         private static bool armorConfigsLoaded;
 
-        // 深潜护甲配置信息（VCE 护甲系统以物品 identifier 作为配置键）
+        // 深潜护甲配置信息：优先直读原生 C# DeepArmorRules（O(1) 零磁盘解析），兼容外部未迁移的 armorconfigs.lua
         internal static string BuildArmorConfigInfo(Item item)
-            => BuildArmorConfigInfoById(item.Prefab.Identifier.Value);
+        {
+            if (global::DeepArmor.DeepArmorRules.TryGet(item.Prefab.UintIdentifier, out var rule))
+                return FormatDeepArmorRule(rule);
+            return BuildArmorConfigInfoById(item.Prefab.Identifier.Value);
+        }
 
         // prefab 版本：加工台配方没有物品实例，直接用 identifier 查配置
         internal static string BuildArmorConfigInfoById(string identifier)
         {
+            if (global::DeepArmor.DeepArmorRules.TryGet(new Identifier(identifier), out var rule))
+                return FormatDeepArmorRule(rule);
+
             EnsureArmorConfigsLoaded();
             if (armorConfigs == null ||
                 !armorConfigs.TryGetValue(identifier, out var fields)) return "";
@@ -806,6 +759,26 @@ namespace MoreInformationDisplay
             if (fields.TryGetValue("enablecorrection", out var enable) && enable == "true" &&
                 fields.TryGetValue("correctionaffliction", out var affliction) && !affliction.IsNullOrWhiteSpace())
                 sb.AppendLine($"‖color:gui.red‖未击穿施加的伤害: {Patch_WearableTooltip.ResolveAfflictionName(new Identifier(affliction))}‖color:end‖");
+
+            return sb.ToString().TrimEnd();
+        }
+
+        private static string FormatDeepArmorRule(global::DeepArmor.DeepArmorRule rule)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine($"防护等级: {rule.Level}");
+
+            if (rule.RicochetChance > 0f)
+            {
+                int crushLevel = rule.Level + rule.ForcePenOverride;
+                sb.AppendLine($"跳弹率: {rule.RicochetChance * 100f:F0}%    ‖color:gui.red‖会被≥{crushLevel}穿的子弹碾压，无视跳弹率‖color:end‖");
+            }
+
+            sb.AppendLine($"子弹击穿后效: {rule.AfterEffectMultiplier:F2}    ‖color:gui.green‖越低越好‖color:end‖");
+            sb.AppendLine($"子弹未击穿伤害系数: {rule.CorrectionMultiplier:F2}    ‖color:gui.green‖越低越好‖color:end‖");
+
+            if (rule.EnableCorrection && !rule.CorrectionAfflictionId.IsEmpty)
+                sb.AppendLine($"‖color:gui.red‖未击穿施加的伤害: {Patch_WearableTooltip.ResolveAfflictionName(rule.CorrectionAfflictionId)}‖color:end‖");
 
             return sb.ToString().TrimEnd();
         }
@@ -863,8 +836,8 @@ namespace MoreInformationDisplay
                 }
             }
 
-            // 弹匣属性调整（仅 WeaponMagazines.lua 登记的物品，无登记时不显示）
-            string statAdjust = MagazineStatAdjustInfo.Build(prefab.Identifier);
+            // 弹匣属性调整（虚拟弹匣的 DeepEquipEffects 声明，无声明时不显示）
+            string statAdjust = MagazineStatAdjustInfo.Build(prefab);
             if (!string.IsNullOrWhiteSpace(statAdjust)) parts.Add(statAdjust);
 
             foreach (var hint in reloadBoxHints)

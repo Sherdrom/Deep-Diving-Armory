@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace DDA.AmmoLoading;
 
-public sealed partial class ManualMagazineLoading
+public sealed partial class DeepManualMagazineLoading
 {
     private static readonly ConditionalWeakTable<Client, StrongBox<uint>> lastStart = new();
     private Client? requester;

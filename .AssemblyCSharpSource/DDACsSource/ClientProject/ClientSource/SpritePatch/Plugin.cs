@@ -62,7 +62,7 @@ namespace SpritePatch
             ItemPrefab? prefab = item?.Prefab;
             if (prefab == null) { return false; }
 
-            return prefab.ContentPackage == DeepDivingArmory.Plugin.Package
+            return DeepDivingArmory.SupporterPack.Owns(prefab.ContentPackage, DeepDivingArmory.Plugin.Package)
                 && (prefab.Sprite != null || prefab.InventoryIcon != null);
         }
 

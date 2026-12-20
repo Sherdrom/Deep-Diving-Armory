@@ -1,3 +1,6 @@
+-- 已迁入原生 C# 插件 DeepArmor（SharedProject/SharedSource/DeepArmor/DeepArmorPatch.cs）。本脚本不再执行。
+do return end
+
 -- 移植自 VCE Legacy(Lua/Scripts/CL_PlayRicochetSound.lua)。
 -- 默认跳弹音效改为深潜自带资源 Sound/BRUH.ogg; 各插板可用配置里的
 -- RicochetSoundPath 覆盖(armorconfigs.lua 当前指向 jobgear/sound/ricochet.ogg)。

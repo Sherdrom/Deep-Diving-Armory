@@ -93,10 +93,10 @@ public sealed partial class DeepAmmoLoader
         try
         {
             var magazine = GetOwnedMagazine(Entity.FindEntityByID(targetId) as Item, client.Character);
-            if (command == Command.LoadBatch)
+            if (command is Command.LoadBatch or Command.UnloadBatch)
             {
-                batchResult = LoadBatch(client.Character, magazine, plan);
-                if (batchResult.Loaded > 0) { clientRevisions.GetOrCreateValue(client).Value = revision; }
+                batchResult = ProcessBatch(client.Character, magazine, plan, unloading: command == Command.UnloadBatch);
+                if (batchResult.Processed > 0) { clientRevisions.GetOrCreateValue(client).Value = revision; }
             }
             else
             {

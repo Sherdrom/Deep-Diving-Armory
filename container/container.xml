@@ -142,7 +142,7 @@
     </Deconstruct>
     <Sprite texture="%ModDir%/container/container.png" sourcerect="26,434,160,145" origin="0.5,0.5" depth="0.6" />
     <Body width="160" height="145" density="10" />
-    <Holdable slots="RightHand+LeftHand" holdpos="0,-80" handle1="0,70" handle2="0,70" aimable="false" msg="ItemMsgPickUpSelect" />
+    <Holdable slots="RightHand,LeftHand" holdpos="0,-80" handle1="0,70" handle2="0,70" aimable="false" msg="ItemMsgPickUpSelect" />
     <ItemContainer capacity="42" maxstacksize="32" canbeselected="true" hideitems="true" keepopenwhenequipped="true" movableframe="true">
       <Containable items="smallitem,mediumitem" excludeditems="bandolier,cargoscooter,largemobilecontainer" />
     </ItemContainer>
@@ -170,5 +170,12 @@
     <ItemContainer capacity="36" slotsperrow="10" maxstacksize="4" keepopenwhenequipped="true" movableframe="true" QuickUseMovesItemsInside="false">
       <Containable tags="deep_plate,deep_plate_arm,deep_plate_groin" />
     </ItemContainer>
+  </Item>
+  <Item name="" identifier="deep_recycle_crate" InvulnerabletoDamage="true" subcategory="deep_container" category="Equipment" tags="deep_container,mediumitem,mobilecontainer,tool" scale="0.45" linkable="true" showcontentsintooltip="true" impactsoundtag="impact_metal_heavy" waterproof="true" fireproof="true">
+    <Deconstruct time="5"></Deconstruct>
+    <Sprite texture="%ModDir%/container/container.png" sourcerect="27,601,159,143" origin="0.5,0.5" depth="0.6" />
+    <Body width="160" height="145" density="10" />
+    <Pickable slots="RightHand+LeftHand" />
+    <ItemContainer capacity="42" maxstacksize="32" canbeselected="true" hideitems="true" keepopenwhenequipped="true" movableframe="true"></ItemContainer>
   </Item>
 </Items>

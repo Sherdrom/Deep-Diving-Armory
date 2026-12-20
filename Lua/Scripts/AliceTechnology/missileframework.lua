@@ -114,9 +114,15 @@ Hook.Add("item.removed", "CBRN_SACLOS_RemoveMissile", function(item)
 	end
 end)--Remove projectile from upd table when it is removed
 
+-- ApplyWaterForces 对每个入水物品每物理步调用一次，回调内开销需压到最低：
+-- 配置表提升为 local upvalue，避免每次访问 Deep_Lua 全局链；单次表查询取配置
+local missileWaterConfigs = Deep_Lua.MissileConfigs
+
 Hook.Patch("Barotrauma.Item", "ApplyWaterForces", function(instance,ptable)
-	if Deep_Lua.MissileConfigs[instance.Prefab.Identifier.Value] ~= nil then
-		ptable.PreventExecution = Deep_Lua.MissileConfigs[instance.Prefab.Identifier.Value].DISABLE_RESISTANCE
+	if missileWaterConfigs == nil or instance.Prefab == nil then return end
+	local config = missileWaterConfigs[instance.Prefab.Identifier.Value]
+	if config ~= nil then
+		ptable.PreventExecution = config.DISABLE_RESISTANCE
 	end
 end)
 

@@ -1,9 +1,7 @@
-if SERVER then return end
-LuaUserData.RegisterType("Barotrauma.Items.Components.ItemContainer+SlotRestrictions")
-LuaUserData.RegisterType('System.Collections.Immutable.ImmutableArray`1[[Barotrauma.Items.Components.ItemContainer+SlotRestrictions, Barotrauma]]')
-LuaUserData.MakeFieldAccessible(Descriptors['Barotrauma.ItemInventory'], 'slots')
-LuaUserData.MakeFieldAccessible(Descriptors['Barotrauma.Items.Components.ItemContainer'], 'slotRestrictions')
+-- 已全量迁移至原生 C# 插件 ShotgunReload（由物品 XML <DeepShotgunReload> 驱动），此 Lua 停用。
+do return end
 
+if SERVER then return end
 -- ===== 配置参数 =====
 local RELOAD_CONFIG = {
     Sound = {
@@ -25,26 +23,12 @@ local reloadStates = {} -- 结构: { [itemID] = { count = N, timers = { ... } } 
 
 -- ===== 重置状态跟踪器 =====
 local function cancelReload(itemID)
-    local state = reloadStates[itemID]
-    if state then
-        -- 取消所有定时器
-        for _, timerID in pairs(state.timers) do
-            Timer.Cancel(timerID)
-        end
-        reloadStates[itemID] = nil
-        -- print("装填状态已重置")
-    end
+    AfflictionHelper.CancelReload(reloadStates, itemID)
 end
 
 -- ===== 装填完成处理 =====
 local function onReloadComplete(itemID)
-    local state = reloadStates[itemID]
-    if state then
-        -- 标记完成时间（而不是立即清理）
-        state.completeTime = Timer.GetTime()
-        -- print("装填完成，等待清理："..itemID)
-        -- print("state.completeTime:"..state.completeTime)
-    end
+    AfflictionHelper.OnReloadComplete(reloadStates, itemID)
 end
 
 -- ===== XML Actions =====
@@ -226,7 +210,7 @@ Hook.Add("M1887PumbOutSprite", "M1887PumbOut", function(_, _, item)
     item.Sprite.SourceRect=Rectangle(26,255,572,111)
 end)
 
-Hook.Patch("Barotrauma.Character", "ControlLocalPlayer", function(instance, ptable)
+DDAControlHub.RegisterControlLocalPlayer(function(instance, ptable)
     if not reloadStates then return end
     local currentTime = Timer.GetTime()
     
@@ -250,4 +234,4 @@ Hook.Patch("Barotrauma.Character", "ControlLocalPlayer", function(instance, ptab
             -- print("自动清理超时状态："..itemID)
         end
     end
-end, Hook.HookMethodType.After)
+end)

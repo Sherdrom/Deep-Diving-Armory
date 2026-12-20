@@ -1,3 +1,9 @@
+-- 已完整移植并重构为 C# 原生插件（SharedProject/SharedSource/ClaymoreAutoArm/）：
+--   - 触发阵营/范围/耐久/周期改由 <Item deep_autoarmmode/deep_autoarmwidth/deep_autoarmheight/deep_autoarmcondition/deep_autoarminterval> 驱动；
+--   - 未布置（全在容器/背包内）零角色扫描 + 宽相包围盒与阵营掩码预裁剪 + 零分配缓冲。
+-- 此文件保留作历史参考，不再执行。
+do return end
+
 -- DeepClaymoreAutoArm: 阔剑地雷敌近自动布防
 --
 -- 功能:
@@ -77,13 +83,8 @@ local trackedItems = {}
 -- 角色碰撞体快照: 复用数组, 元素 { x, y, halfW, halfH, isTeam1 }
 local threats = {}
 
-local function Log(msg)
-    print("[" .. MOD_NAME .. "] " .. tostring(msg))
-end
-
-local function LogDebug(msg)
-    if CONFIG.debug then Log(msg) end
-end
+local Log = AfflictionHelper.CreateLogger(MOD_NAME)
+local LogDebug = AfflictionHelper.CreateDebugLogger(MOD_NAME, function() return CONFIG.debug end)
 
 local function BuildConfig()
     local categories = {

@@ -1,3 +1,8 @@
+-- 已完整迁移为 C# 原生 ItemComponent + IDrawableComponent 组件（SharedProject/SharedSource/SpinningBarrels/SpinningBarrels.cs）：
+--   - 由物品 XML <DeepSpinningBarrels ... /> 子元素驱动，零 Harmony 补丁、零 Item.ItemList 周期全扫、原版视锥剔除与深度直传。
+-- 此文件保留作历史参考，不再执行。
+do return end
+
 -- ============================================================
 -- SpinningBarrels.lua  手持加特林旋转枪管（纯客户端视觉）
 -- ============================================================
@@ -5,10 +10,21 @@
 -- 不解析也不绘制该元素，因此无法通过 XML 直接给手持武器加旋转枪管。
 --
 -- 实现方式（移植客户端 Turret 的伪 3D 枪管算法）：
---   1. Hook.Patch Item.Draw（After，3 参重载）：对目标物品手动绘制
---      N 根枪管。绘制算法 1:1 移植自
+--   1. Hook.Patch Submarine.DrawPaintedColors（After，静态，每帧一次）：
+--      在主世界 SpriteBatch 的 Begin/End 之间、主 DrawBack 之后补绘 N 根
+--      枪管。绘制算法 1:1 移植自
 --      ClientSource/Items/Components/Turret.cs L415-438
 --      （圆周相位 SmoothStep 位移 + 黑灰明暗 + 前后半圈深度差）。
+--      该 SpriteBatch 为 BackToFront 排序，深度统一在 End 时比较，
+--      补绘的枪管与物品本体、角色肢体之间的前后关系与原版绘制一致。
+--      不能挂 Item.Draw：3 参便捷重载方法体只有一行转发调用，JIT
+--      tier-up 后会被内联进调用点、绕开 Harmony detour（此前概率性
+--      不绘制的根因）；6 参完整重载虽稳定命中，但它是"每个可见物品
+--      每帧一次"的全局回调，实测使 Draw:Map:BackCharactersItems
+--      从约 0.1ms 恶化到 5.6ms。DrawPaintedColors 每帧仅调用一次，
+--      且含 foreach 循环不会被内联，兼具稳定性与性能。
+--      目标物品由注册表维护：item.created / item.removed 增量更新，
+--      roundStart 全量扫描校正，think 周期对账兜底自愈。
 --   2. 手持态深度：复刻 ClientSource/Items/Item.cs L468-502 的
 --      GetHeldItemDepth 局部函数（右上臂贴图深度 + AnimController
 --      深度偏移 + 手部偏移 + 穿戴物与头部约束），并复刻 L451-466
@@ -17,6 +33,15 @@
 --   3. Hook.Patch Item.Use（Before）：扣住扳机期间 Use 每帧被调用
 --      （Character.cs tryUseItem L2528-2533），以此驱动枪管升速；
 --      松开扳机后按减速度惯性降速。
+--   4. 周期对账兜底：think 钩子每 RECONCILE_INTERVAL 秒全量扫描一次
+--      ItemList，把计数校正为真实值并同步 patch 挂载状态。多人入服
+--      批量同步、回合切换边界、Lua 热重载（计数归零而场景内物品仍在）
+--      等任意原因造成的计数漂移均在周期内自愈（见文件尾部）。
+--   5. identifier 判定：Identifier 在 LuaCs 中为 userdata，且
+--      LuaConverters 未注册其 Clr->Script 自动转换，与 Lua 字符串直接
+--      == / ~= 按引用比较恒为不等（MoonSharp 语义），曾导致两个 patch
+--      回调永远提前返回、枪管永不绘制。统一走 IsTargetItem 访问
+--      Identifier.Value 后比较（同 armorMain.lua 已验证写法）。
 --
 -- 坐标约定（关键）：
 --   - 手持物品经 PhysicsBody.Draw 渲染：屏幕位置 (DrawPos.X, -DrawPos.Y)，
@@ -66,8 +91,9 @@ local SPIN_UP_ACCEL      = 2700.0  -- 升速加速度（度/秒^2），约 0.67 
 local SPIN_DOWN_ACCEL    = 900.0   -- 松开扳机后的减速度（度/秒^2），2 秒停转
 local TRIGGER_TIMEOUT    = 0.1     -- 判定"扣住扳机"的最大 Use 调用间隔（秒）
 local DRAW_FRAME_CLAMP   = 0.1     -- 单帧相位推进上限（秒），防止卡顿跳变
+local RECONCILE_INTERVAL = 3.0     -- think 对账周期（秒），计数漂移自愈上限
 
-local DEBUG_MODE         = false   -- 开启后输出加载诊断信息
+local DEBUG_MODE         = false    -- 开启后输出加载/挂载/对账诊断信息
 
 -- ==================== 枚举表 ====================
 -- 复刻 GetHeldItemDepth 需要的肢体与槽位枚举（CreateEnumTable 与
@@ -172,9 +198,41 @@ local function GetComponents(item, id)
     return cached
 end
 
+-- ==================== 守卫追踪（诊断概率性失效用） ====================
+-- DEBUG_MODE 下在每个提前返回点与成功绘制点输出节流日志：
+-- 同一物品的同一原因最多 1 秒打印一次。
+-- 注意：enter 与 draw-ok 在同一次调用内先后触发，若按"当前原因"
+-- 节流会因原因每次切换而失效、退化为每帧两条日志刷屏；因此按
+-- (id, 原因) 维度分别记录时间。
+-- traceState 由 roundEnd 清空。detail 传函数延迟构造字符串，
+-- 未打印时零分配；调用点先判 DEBUG_MODE，关闭时完全零开销。
+local traceState = {}  -- [id] = { [reason] = lastPrintTime }
+
+local function TraceGuard(id, reason, detailFn)
+    if not DEBUG_MODE then return end
+    local now = Timer.Time
+    local st = traceState[id]
+    if st == nil then
+        st = {}
+        traceState[id] = st
+    end
+    local last = st[reason]
+    if last == nil or now - last >= 1.0 then
+        st[reason] = now
+        print("[SpinningBarrels] trace item=" .. id .. " " .. reason
+            .. (detailFn ~= nil and (" | " .. detailFn()) or ""))
+    end
+end
+
 local function DrawSpinningBarrels(item, spriteBatch, back)
     local id = item.ID
     local now = Timer.Time
+
+    if DEBUG_MODE then
+        TraceGuard(id, "enter", function()
+            return "back=" .. tostring(back)
+        end)
+    end
 
     -- 1. 相位推进（帧间隔取自绘制节奏；Timer.Time 基于 Timing.TotalTime，
     --    游戏暂停时不走表，转速自然冻结）
@@ -209,16 +267,29 @@ local function DrawSpinningBarrels(item, spriteBatch, back)
     local isRightHand = false
 
     if body ~= nil then
-        if not body.Enabled then return end  -- C# 动态分支条件（Item.cs L451）
+        if not body.Enabled then  -- C# 动态分支条件（Item.cs L451）
+            if DEBUG_MODE then
+                TraceGuard(id, "body-disabled", function()
+                    return "bodyType=" .. tostring(body.BodyType) .. " dir=" .. tostring(body.Dir)
+                end)
+            end
+            return
+        end
 
         local comps = GetComponents(item, id)
         local holdable = comps.holdable
         local picker = holdable ~= nil and holdable.Picker or nil
         if picker ~= nil and picker.AnimController ~= nil then
             -- 作为穿戴物激活时不按手持绘制（Item.cs L457）
-            if comps.wearable ~= nil and comps.wearable.IsActive then return end
+            if comps.wearable ~= nil and comps.wearable.IsActive then
+                if DEBUG_MODE then TraceGuard(id, "wearable-active") end
+                return
+            end
             -- 手持物品在 back=false 批次不绘制（Item.cs L458）
-            if not back then return end
+            if not back then
+                if DEBUG_MODE then TraceGuard(id, "not-back") end
+                return
+            end
 
             -- 左右手槽位判定（Item.cs L459-466）
             local inventory = picker.Inventory
@@ -229,6 +300,9 @@ local function DrawSpinningBarrels(item, spriteBatch, back)
                 elseif inventory.GetItemInLimbSlot(SLOT.LeftHand) == item then
                     isHeld = true
                 end
+            end
+            if not isHeld then
+                if DEBUG_MODE then TraceGuard(id, "slot-miss") end
             end
 
             if isHeld then
@@ -247,6 +321,7 @@ local function DrawSpinningBarrels(item, spriteBatch, back)
         flip = body.Dir < 0
     else
         -- 无物理体物品的静态回退：C# 静态分支以 +RotationRad 直接绘制（Item.cs L435）
+        if DEBUG_MODE then TraceGuard(id, "static-fallback") end
         baseDepth = item.GetDrawDepth()
         local drawPos = item.DrawPosition
         posX = drawPos.X
@@ -257,7 +332,10 @@ local function DrawSpinningBarrels(item, spriteBatch, back)
 
     -- 颜色基准同 Turret 原版（Turret.cs L432：overrideColor ?? item.SpriteColor）
     baseColor = item.SpriteColor
-    if baseColor == nil then return end
+    if baseColor == nil then
+        if DEBUG_MODE then TraceGuard(id, "no-color") end
+        return
+    end
 
     -- 3. 枪管簇轴心（贴图偏移 -> 屏幕偏移）
     --    动态：屏幕角 = -theta，先水平镜像偏移再旋转（镜像在旋转前施加）
@@ -284,6 +362,13 @@ local function DrawSpinningBarrels(item, spriteBatch, back)
     end
     local cosA = math.cos(alphaDisp)
     local sinA = math.sin(alphaDisp)
+
+    if DEBUG_MODE then
+        TraceGuard(id, "draw-ok", function()
+            return string.format("depth=%.4f pivot=%.1f,%.1f theta=%.2f flip=%s held=%s",
+                baseDepth, pivotX, pivotY, theta, tostring(flip), tostring(isHeld))
+        end)
+    end
 
     -- 4. 逐根绘制（算法移植 Turret.cs L417-438）
     local step = 360.0 / BARREL_COUNT
@@ -322,6 +407,16 @@ local function DrawSpinningBarrels(item, spriteBatch, back)
     end
 end
 
+-- ==================== 目标物品判定 ====================
+-- Identifier 为 userdata 且无 Clr->Script 自动转换，与 Lua 字符串直接比较
+-- 恒为不等；必须访问 Identifier.Value 取字符串后再比较（.Value 为内部
+-- 字段直读，无 tostring 的字符串分配，热路径安全）
+
+local function IsTargetItem(item)
+    local prefab = item.Prefab
+    return prefab ~= nil and prefab.Identifier.Value == ITEM_IDENTIFIER
+end
+
 -- ==================== Hook 注册 ====================
 
 -- 扳机检测：扣住射击键期间 Item.Use 每帧被调用（Character.cs L2528-2533
@@ -333,7 +428,7 @@ Hook.Patch(
     "Barotrauma.Item", "Use",
     { "System.Single", "Barotrauma.Character", "Barotrauma.Limb", "Barotrauma.Entity", "Barotrauma.Character" },
     function(instance, ptable)
-        if instance.Prefab == nil or instance.Prefab.Identifier ~= ITEM_IDENTIFIER then return end
+        if not IsTargetItem(instance) then return end
         if DEBUG_MODE and lastTriggerTime[instance.ID] == nil then
             print("[SpinningBarrels] trigger detected on item " .. tostring(instance.ID))
         end
@@ -342,17 +437,97 @@ Hook.Patch(
     Hook.HookMethodType.Before
 )
 
--- 枪管绘制：挂在 Item.Draw 的 3 参重载上（主世界 / 手持 / 高亮批次均经此路径；
--- 带显式 overrideColor 的特殊批次如阴影黑图经 4 参重载直接调用，天然被跳过）
-Hook.Patch(
-    "Barotrauma.Item", "Draw",
-    { "Microsoft.Xna.Framework.Graphics.SpriteBatch", "System.Boolean", "System.Boolean" },
-    function(instance, ptable)
-        if instance.Prefab == nil or instance.Prefab.Identifier ~= ITEM_IDENTIFIER then return end
-        DrawSpinningBarrels(instance, ptable["spriteBatch"], ptable["back"])
-    end,
-    Hook.HookMethodType.After
-)
+-- ==================== 绘制帧钩子 ====================
+-- 挂 Submarine.DrawPaintedColors：GameScreen.DrawMap 每帧在主世界
+-- SpriteBatch 内调用一次（主 DrawBack 之后、角色绘制之前），
+-- 每帧仅 1 次 Lua 跨界调用。该静态方法含 foreach 循环，JIT 不会内联，
+-- detour 稳定命中。
+-- 不能挂 Submarine.DrawBack：GameScreen 每帧调用它 3 次（背景结构 /
+-- outpost 背景 / 主批次），补绘会重复且落入错误批次。
+-- 该 patch 常驻挂载：本 fork 的 Lua 侧 RemovePatch 按类名而非
+-- identifier 移除，动态卸载不可靠；无目标物品时回调只遍历空注册表，
+-- 成本为每帧一次空循环，可忽略。
+
+local targetItems       = {}   -- [item.ID] = item，绘制帧遍历
+local targetCount       = 0    -- 注册表有效条目数（事件增量维护）
+local nextReconcileTime = 0.0
+-- 同一次删除的去重标记: [item.ID] = true
+-- 本 LuaCs fork 对 Item.Remove 挂了两个 postfix，item.removed 每次删除双触发；
+-- 不去重会把"多把枪删除其中一把"的注册项误删
+local removedSeen = {}
+
+local function OnDrawFrame(instance, ptable)
+    -- 静态方法 instance 恒为 nil；spriteBatch 由参数表取得
+    local spriteBatch = ptable["spriteBatch"]
+    if spriteBatch == nil then return end
+    for id, item in pairs(targetItems) do
+        if item.Removed then
+            -- 删除事件漏收时的惰性清理
+            targetItems[id] = nil
+            targetCount = targetCount - 1
+        else
+            DrawSpinningBarrels(item, spriteBatch, true)
+        end
+    end
+end
+
+local function AddTargetItem(item)
+    local id = item.ID
+    if targetItems[id] == nil then
+        targetItems[id] = item
+        targetCount = targetCount + 1
+    end
+end
+
+local function RemoveTargetItem(item)
+    local id = item.ID
+    if targetItems[id] ~= nil then
+        targetItems[id] = nil
+        targetCount = targetCount - 1
+    end
+end
+
+-- 全量重建注册表：Item.ItemList 访问会整表转换为 Lua 表
+-- （回合开局与周期对账各一次，成本可接受）
+local function RescanTargetItems()
+    WipeTable(targetItems)
+    local count = 0
+    for _, item in pairs(Item.ItemList) do
+        if not item.Removed and IsTargetItem(item) then
+            targetItems[item.ID] = item
+            count = count + 1
+        end
+    end
+    targetCount = count
+end
+
+Hook.Patch("SpinningBarrels.DrawFrame", "Barotrauma.Submarine", "DrawPaintedColors",
+    OnDrawFrame, Hook.HookMethodType.After)
+
+Hook.Add("item.created", "SpinningBarrels.CountCreate", function(item)
+    if IsTargetItem(item) then
+        removedSeen[item.ID] = nil  -- ID 跨回合复用防护：新建物品清掉旧的删除标记
+        AddTargetItem(item)
+    end
+end)
+
+Hook.Add("item.removed", "SpinningBarrels.CountRemove", function(item)
+    if IsTargetItem(item) then
+        local id = item.ID
+        if removedSeen[id] then return end  -- 同一次删除的双发事件只扣一次
+        removedSeen[id] = true
+        RemoveTargetItem(item)
+    end
+end)
+
+Hook.Add("roundStart", "SpinningBarrels.CountResync", function()
+    -- 回合开局以全量扫描为准，校正上一回合可能的事件漂移
+    WipeTable(removedSeen)
+    RescanTargetItems()
+    if DEBUG_MODE then
+        print("[SpinningBarrels] roundStart scan, targetCount=" .. targetCount)
+    end
+end)
 
 -- 回合结束清理状态，防止物品 ID 跨回合复用导致相位串扰
 Hook.Add("roundEnd", "SpinningBarrels.Reset", function()
@@ -361,6 +536,29 @@ Hook.Add("roundEnd", "SpinningBarrels.Reset", function()
     WipeTable(lastTriggerTime)
     WipeTable(lastDrawTime)
     WipeTable(componentCache)
+    WipeTable(removedSeen)
+    WipeTable(traceState)
+    WipeTable(targetItems)
+    targetCount = 0
+    nextReconcileTime = 0.0  -- 立刻允许下一次对账，回合边界状态从零重建
+end)
+
+-- ==================== 周期对账兜底 ====================
+-- item.created/item.removed 事件驱动注册表存在概率性漂移场景：多人入服时
+-- 批量物品同步的事件时序、回合切换边界、Lua 脚本热重载（重载后注册表归零
+-- 而场景内目标物品仍在）等，任一漏计都会让枪管不再绘制。
+-- 以 think 钩子按固定周期做一次全量扫描重建注册表：
+-- 无论漂移原因是什么，最多 RECONCILE_INTERVAL 秒内自愈。
+-- 成本：每周期一次 ItemList 整表转换（数千物品约 2-5ms，摊平后可忽略）。
+
+Hook.Add("think", "SpinningBarrels.Reconcile", function()
+    if Timer.Time < nextReconcileTime then return end
+    nextReconcileTime = Timer.Time + RECONCILE_INTERVAL
+    local before = targetCount
+    RescanTargetItems()
+    if DEBUG_MODE and before ~= targetCount then
+        print("[SpinningBarrels] reconcile drift: count " .. before .. " -> " .. targetCount)
+    end
 end)
 
 if DEBUG_MODE then

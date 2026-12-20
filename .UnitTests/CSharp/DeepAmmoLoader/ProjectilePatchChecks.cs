@@ -4,6 +4,26 @@ using System.Runtime.CompilerServices;
 
 internal static class ProjectilePatchChecks
 {
+    internal static void CheckEvents(Assembly vce, Assembly dda, bool attached)
+    {
+        void Check(string typeName, params string[] names)
+        {
+            var type = vce.GetType(typeName, true)!;
+            foreach (string name in names)
+            {
+                var field = type.GetField(name, BindingFlags.NonPublic | BindingFlags.Static)
+                    ?? throw new MissingFieldException(typeName, name);
+                var callbacks = (Delegate?)field.GetValue(null);
+                int count = callbacks?.GetInvocationList().Count(d => d.Method.Module.Assembly == dda) ?? 0;
+                if (count != (attached ? 1 : 0)) { throw new Exception($"{typeName}.{name}: {count} DDA callbacks."); }
+            }
+        }
+        Check("VCE_SRW.SwitchableRangedWeapon", "BeforeUse", "AfterUse", "ProjectileSelected", "RemovingProjectile");
+        const string proxy = "VCE_VirtualizedMagazine.VirtualizedProjectile";
+        Check(proxy, "BeforeShoot", "BeforeCollision", "AfterCollision", "CheckingCharacterCollision");
+        if (vce.GetName().Name!.EndsWith("Client")) { Check(proxy, "ImpactApplied"); }
+    }
+
     internal static MethodBase[] Run(Assembly game, Assembly vce, Assembly dda, Type harmony)
     {
         var checkedMethods = new HashSet<MethodBase>();
@@ -26,7 +46,26 @@ internal static class ProjectilePatchChecks
         var vanilla = game.GetType("Barotrauma.Items.Components.Projectile", true)!;
         var proxy = vce.GetType("VCE_VirtualizedMagazine.VirtualizedProjectile", true)!;
         Check(Method(vanilla, "OnProjectileCollision", "Fixture", "Fixture", "Contact"), "Prefixes", "OnCollision");
-        foreach (var projectile in new[] { vanilla, proxy })
+        var weapon = vce.GetType("VCE_SRW.SwitchableRangedWeapon", true)!;
+        bool events = weapon.GetEvent("BeforeUse") != null;
+        if (events)
+        {
+            CheckEvents(vce, dda, attached: true);
+            // Missing fire modes abort Use after its subscribers have saved their per-shot state.
+            try
+            {
+                Method(weapon, "Use", "Single", "Character").Invoke(RuntimeHelpers.GetUninitializedObject(weapon), [0f, null]);
+                throw new Exception("Expected the incomplete weapon to abort Use.");
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is NullReferenceException) { }
+            var uses = (ICollection?)dda.GetType("DeepDivingArmory.VceEvents", true)!
+                .GetField("uses", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null);
+            if (uses?.Count != 0) { throw new Exception("Aborted VCE shot left an unbalanced use stack."); }
+            var patched = (IEnumerable)harmony.GetMethod("GetAllPatchedMethods")!.Invoke(null, null)!;
+            if (patched.Cast<MethodBase>().Any(m => m.Module.Assembly == vce))
+            { throw new Exception("A Harmony original still points into the collectible VCE assembly."); }
+        }
+        foreach (var projectile in events ? new[] { vanilla } : new[] { vanilla, proxy })
         {
             var collision = Method(projectile, "HandleProjectileCollision", "Fixture", "Vector2", projectile == proxy ? "FiredRound" : "Vector2");
             Check(collision, "Prefixes", projectile == proxy ? "HandleVirtual" : "HandleVanilla");
@@ -61,12 +100,14 @@ internal static class ProjectilePatchChecks
             Check(Method(game.GetType("Barotrauma." + name, true)!, "PutItem", "Item", "Int32", "Character", "Boolean", "Boolean", "Boolean"),
                 "Prefixes", "AllowItemOperation");
         }
-        var weapon = vce.GetType("VCE_SRW.SwitchableRangedWeapon", true)!;
-        Check(Method(weapon, "FindProjectile", "Boolean"), "Postfixes", "FindRound");
-        var fire = Method(weapon, "Use", "Single", "Character");
-        Check(fire, "Prefixes", "BeginHandheld");
-        Check(fire, "Postfixes", "RestoreHandheld");
-        Check(fire, "Finalizers", "EndHandheld");
+        if (!events)
+        {
+            Check(Method(weapon, "SelectProjectile", "Item&", "Boolean"), "Postfixes", "FindRound");
+            var fire = Method(weapon, "Use", "Single", "Character");
+            Check(fire, "Prefixes", "BeginHandheld");
+            Check(fire, "Postfixes", "RestoreHandheld");
+            Check(fire, "Finalizers", "EndHandheld");
+        }
         var use = Method(vanilla, "Use", "Character", "Single");
         Check(use, "Prefixes", "BeginProjectile");
         Check(use, "Postfixes", "RestoreRound");

@@ -1,3 +1,7 @@
+-- 已由 C# 插件接管：SharedProject/SharedSource/AfflictionRestriction/（deep_onlyaffectcharacter / deep_onlyaffectlimbs）。
+-- 保留此文件用于回退参考，禁止重复执行。
+do return end
+
 local DEADLY_AFFLICTIONS = {
 	deep_headshot_deadly = true,
 	deep_headshot_deadly_irresistible = true,
@@ -11,8 +15,9 @@ Hook.Patch("Barotrauma.CharacterHealth", "AddLimbAffliction",
 	"System.Boolean"
 },
 function(instance, p)
-	local identifier = tostring(p["newAffliction"].Prefab.Identifier)
-	if not DEADLY_AFFLICTIONS[identifier] then
+	local prefab = p["newAffliction"].Prefab
+	local identifier = prefab and prefab.Identifier.Value
+	if not identifier or not DEADLY_AFFLICTIONS[identifier] then
 		return
 	end
 

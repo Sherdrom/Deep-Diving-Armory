@@ -9,15 +9,16 @@ local health = { afflictions = {}, deadlyChecks = 0 }
 function health:GetAfflictionStrengthByIdentifier(identifier)
     self.deadlyChecks = self.deadlyChecks + 1
     for _, affliction in ipairs(self.afflictions) do
-        if affliction.Identifier == identifier and affliction.Strength > 0 then
+        if affliction.Identifier.Value == identifier and affliction.Strength > 0 then
             return affliction.Strength
         end
     end
     return 0
 end
+-- LuaCs exposes Identifier as a userdata read through .Value.
 local function makeAffliction(identifier, strength, vitalityDecrease)
     return {
-        Identifier = identifier,
+        Identifier = { Value = identifier },
         Strength = strength,
         GetVitalityDecrease = function()
             return vitalityDecrease

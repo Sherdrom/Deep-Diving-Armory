@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <infotexts language="English" nowhitespace="false" translatedname="English">
+    <Deep-Diving-Armory.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.DisplayCategory>
     <!-- KillNotification -->
     <Deep-Diving-Armory.KillNotification.DisplayName>Kill Notification</Deep-Diving-Armory.KillNotification.DisplayName>
     <Deep-Diving-Armory.KillNotification.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.KillNotification.DisplayCategory>
     <Deep-Diving-Armory.KillNotification.Tooltip>Whether to enable kill notifications</Deep-Diving-Armory.KillNotification.Tooltip>
+
+    <!-- CorpseRemoval -->
+    <Deep-Diving-Armory.CorpseRemoval.DisplayName>Auto Remove Corpses</Deep-Diving-Armory.CorpseRemoval.DisplayName>
+    <Deep-Diving-Armory.CorpseRemoval.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.CorpseRemoval.DisplayCategory>
+    <Deep-Diving-Armory.CorpseRemoval.Tooltip>Whether corpses are automatically removed after death. In multiplayer, only the host or an admin can change it</Deep-Diving-Armory.CorpseRemoval.Tooltip>
+
+    <!-- DynamicalParticleEmitter -->
+    <Deep-Diving-Armory.DynamicalParticleEmitter.DisplayName>Dynamic Particle Limiter</Deep-Diving-Armory.DynamicalParticleEmitter.DisplayName>
+    <Deep-Diving-Armory.DynamicalParticleEmitter.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.DynamicalParticleEmitter.DisplayCategory>
+    <Deep-Diving-Armory.DynamicalParticleEmitter.Tooltip>Dynamically throttles Deep-Diving-Armory firearm casings, muzzle flashes, and sparks based on FPS and particle pool usage to improve combat performance</Deep-Diving-Armory.DynamicalParticleEmitter.Tooltip>
 
     <!--NVGColorMode-->
     <Deep-Diving-Armory.NVGColorMode.DisplayName>Night Vision Color</Deep-Diving-Armory.NVGColorMode.DisplayName>

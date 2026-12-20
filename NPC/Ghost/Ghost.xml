@@ -1,7 +1,10 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <npcsets>
 	<npcset identifier="deep_ghost">
-		<npc identifier="deep_ghost_Fearless_Vanguard" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" moduleflags="crewmodule,seccrewmodule" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_ghost_Fearless_Vanguard" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<!--7穿武器，7复合板   由SpawnBlindBox脚本发放制定的随机装备,简化NPC配置-->
 			<ItemSet>
 				<!--装备1-->
@@ -9,7 +12,7 @@
 				<Item identifier="deep_tac_mask" equip="true" />
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
-					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" />
+					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" deep_loadoutammo="57x28round_phy" />
 					<!--弹药-->
 					<!--医疗品-->
 					<Item identifier="antibleeding1" amount="2" />
@@ -22,7 +25,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_phy" />
 				</Item>
 				<!--武器-->
 
@@ -34,13 +37,72 @@
 				<Item identifier="deep_talent_ghost_Fearless_Vanguard" />
 				<!--天赋-->
 
-				<!--随机装备(SpawnBlindBox.lua)-->
-				<Item identifier="deep_ghost_Fearless_Vanguard_equipment" />
-				<!--随机装备(SpawnBlindBox.lua)-->
+				<!--随机装备: 服饰/护甲(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="headset" equip="true" />
+						<Item identifier="deep_Fearless_Vanguard" equip="true" />
+						<Item identifier="deep_Obsidian" equip="true">
+							<Item identifier="deep_plate_composite_7" amount="1" />
+							<Item identifier="deep_plate_composite_arm_7" amount="1" />
+						</Item>
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_thunder" equip="true" />
+						<Item identifier="deep_Fearless_Vanguard" equip="true" />
+						<Item identifier="deep_Guardian" equip="true">
+							<Item identifier="deep_plate_composite_7" amount="1" />
+						</Item>
+					</DeepPrize>
+				</DeepBlindBox>
+				<!--随机装备: 背包(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_ghost_bag" equip="true" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_t30_black" equip="true" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50" />
+				</DeepBlindBox>
+				<!--随机装备: 武器(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_mp7">
+							<Item identifier="deep_46x30_virtual_30_mp7" amount="1" deep_loadoutammo="46x30round_phy" />
+							<Item identifier="holographic_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_46x30_virtual_30_mp7" amount="4" deep_loadoutammo="46x30round_phy" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_p90">
+							<Item identifier="deep_57x28_virtual_50_p90" amount="1" deep_loadoutammo="57x28round_phy" />
+							<Item identifier="holographic_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_57x28_virtual_50_p90" amount="4" deep_loadoutammo="57x28round_phy" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_mp5sd">
+							<Item identifier="deep_9x19_virtual_30_mp5" amount="1" deep_loadoutammo="9x19round_FU" />
+							<Item identifier="holographic_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_9x19_virtual_30_mp5" amount="4" deep_loadoutammo="9x19round_FU" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_pdw">
+							<Item identifier="deep_9x19_virtual_30_mp5" amount="1" deep_loadoutammo="9x19round_FU" />
+							<Item identifier="holographic_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_9x19_virtual_30_mp5" amount="4" deep_loadoutammo="9x19round_FU" />
+					</DeepPrize>
+				</DeepBlindBox>
 			</ItemSet>
 		</npc>
 
-		<npc identifier="deep_ghost_sniper" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" moduleflags="crewmodule,seccrewmodule" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_ghost_sniper" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<!--7穿武器，7陶瓷板   由SpawnBlindBox脚本发放制定的随机装备,简化NPC配置-->
 			<ItemSet>
 				<!--装备1-->
@@ -48,7 +110,7 @@
 				<Item identifier="deep_fast_helmet_ghost_origin_npc_night4" equip="true"></Item>
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
-					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" />
+					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" deep_loadoutammo="57x28round_phy" />
 					<!--弹药-->
 					<!--医疗品-->
 					<Item identifier="antibleeding1" amount="2" />
@@ -61,7 +123,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_phy" />
 				</Item>
 				<!--武器-->
 
@@ -77,20 +139,76 @@
 				<Item identifier="deep_talent_ghost_sniper" />
 				<!--天赋-->
 
-				<!--随机装备(SpawnBlindBox.lua)-->
-				<Item identifier="deep_ghost_sniper_equipment" />
-				<!--随机装备(SpawnBlindBox.lua)-->
+				<!--随机装备: 服饰/护甲(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_hpc" equip="true">
+							<Item identifier="deep_plate_ceramic_7" amount="1" />
+						</Item>
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_Guardian" equip="true">
+							<Item identifier="deep_plate_ceramic_7" amount="1" />
+						</Item>
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="thor" equip="true">
+							<Item identifier="deep_plate_ceramic_7" amount="1" />
+						</Item>
+					</DeepPrize>
+				</DeepBlindBox>
+				<!--随机装备: 背包(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_ghost_bag" equip="true" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50" />
+				</DeepBlindBox>
+				<!--随机装备: 武器(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_AWM">
+							<Item identifier="deep_338lm_virtual_10_awm" amount="1" deep_loadoutammo="338lmround_tit" />
+							<Item identifier="1_3x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_338lm_virtual_10_awm" amount="4" deep_loadoutammo="338lmround_tit" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_r93">
+							<Item identifier="deep_762x51_virtual_10_r93" amount="1" deep_loadoutammo="762x51round_phy" />
+							<Item identifier="1_3x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_762x51_virtual_10_r93" amount="4" deep_loadoutammo="762x51round_phy" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_m700">
+							<Item identifier="deep_762x51_virtual_20_m700" amount="1" deep_loadoutammo="762x51round_phy" />
+							<Item identifier="1_3x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_762x51_virtual_20_m700" amount="4" deep_loadoutammo="762x51round_phy" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_sr25">
+							<Item identifier="deep_762x51_virtual_20_kac" amount="1" deep_loadoutammo="762x51round_phy" />
+							<Item identifier="1_3x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_762x51_virtual_20_kac" amount="4" deep_loadoutammo="762x51round_phy" />
+					</DeepPrize>
+				</DeepBlindBox>
 			</ItemSet>
 		</npc>
 
-		<npc identifier="deep_ghost_special_forces" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" moduleflags="crewmodule,seccrewmodule" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_ghost_special_forces" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<!--7穿武器，7陶瓷板   由SpawnBlindBox脚本发放制定的随机装备,简化NPC配置-->
 			<ItemSet>
 				<!--装备1-->
 				<Item identifier="idcard" equip="true" />
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
-					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" />
+					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" deep_loadoutammo="57x28round_phy" />
 					<!--弹药-->
 					<!--医疗品-->
 					<Item identifier="antibleeding1" amount="2" />
@@ -103,7 +221,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_FN57">
-					<Item identifier="deep_57x28_virtual_20_fn57" />
+					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_phy" />
 				</Item>
 				<!--武器-->
 
@@ -119,13 +237,77 @@
 				<Item identifier="deep_talent_ghost_special_forces" />
 				<!--天赋-->
 
-				<!--随机装备(SpawnBlindBox.lua)-->
-				<Item identifier="deep_ghost_special_forces_equipment" />
-				<!--随机装备(SpawnBlindBox.lua)-->
+				<!--随机装备: 服饰/护甲(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_fast_helmet_ghost_origin_npc_thermalgoggles" equip="true" />
+						<Item identifier="deep_Guardian" equip="true">
+							<Item identifier="deep_plate_ceramic_7" amount="1" />
+						</Item>
+					</DeepPrize>
+					<DeepPrize deep_weight="25">
+						<Item identifier="deep_fast_helmet_black_npc_thermalgoggles" equip="true" />
+						<Item identifier="deep_Ghost" equip="true" />
+						<Item identifier="deep_Guardian" equip="true">
+							<Item identifier="deep_plate_ceramic_7" amount="1" />
+						</Item>
+					</DeepPrize>
+					<DeepPrize deep_weight="25">
+						<Item identifier="deep_fast_helmet_black_npc_thermalgoggles" equip="true" />
+						<Item identifier="deep_m43" equip="true" />
+						<Item identifier="thor" equip="true">
+							<Item identifier="deep_plate_ceramic_7" amount="1" />
+						</Item>
+					</DeepPrize>
+				</DeepBlindBox>
+				<!--随机装备: 背包(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_ghost_bag" equip="true" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_t30_black" equip="true" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50" />
+				</DeepBlindBox>
+				<!--随机装备: 武器(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_hk416">
+							<Item identifier="deep_556x45_virtual_30_stanag" amount="1" deep_loadoutammo="556x45round_phy" />
+							<Item identifier="2.5x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_phy" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_R4C">
+							<Item identifier="deep_556x45_virtual_30_stanag" amount="1" deep_loadoutammo="556x45round_phy" />
+							<Item identifier="2.5x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_phy" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_qbz_97">
+							<Item identifier="deep_556x45_virtual_30_stanag" amount="1" deep_loadoutammo="556x45round_phy" />
+							<Item identifier="2.5x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_phy" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_AK19">
+							<Item identifier="deep_556x45_virtual_30_stanag" amount="1" deep_loadoutammo="556x45round_phy" />
+							<Item identifier="2.5x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_phy" />
+					</DeepPrize>
+				</DeepBlindBox>
 			</ItemSet>
 		</npc>
 
-		<npc identifier="deep_ghost_leader" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" moduleflags="crewmodule,seccrewmodule" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_ghost_leader" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepResistanceLimit>
+				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+			</DeepResistanceLimit>
 			<!--7穿武器，7复合板   由SpawnBlindBox脚本发放制定的随机装备,简化NPC配置-->
 			<ItemSet>
 				<!--装备1-->
@@ -133,7 +315,7 @@
 				<Item identifier="deep_fast_helmet_ghost" equip="true"/>
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
-					<Item identifier="deep_45acp_virtual_7_m1911" amount="2" />
+					<Item identifier="deep_45acp_virtual_7_m1911" amount="2" deep_loadoutammo="45acpround_phy" />
 					<!--弹药-->
 					<!--医疗品-->
 					<Item identifier="deep_medical_kit_small" amount="1" />
@@ -156,7 +338,7 @@
 
 				<!--武器-->
 				<Item identifier="deep_M45meusoc">
-					<Item identifier="deep_45acp_virtual_7_m1911" />
+					<Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_phy" />
 				</Item>
 				<!--武器-->
 
@@ -172,9 +354,45 @@
 				<Item identifier="deep_talent_ghost_leader" />
 				<!--天赋-->
 
-				<!--随机装备(SpawnBlindBox.lua)-->
-				<Item identifier="deep_ghost_leader_equipment" />
-				<!--随机装备(SpawnBlindBox.lua)-->
+				<!--随机装备: 背包(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_ghost_bag" equip="true" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_t30_black" equip="true" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50" />
+				</DeepBlindBox>
+				<!--随机装备: 武器(SpawnBlindBox)-->
+				<DeepBlindBox deep_rolls="1">
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_SCAR-H">
+							<Item identifier="deep_762x51_virtual_50_x25" amount="1" deep_loadoutammo="762x51round_phy" />
+							<Item identifier="1_3x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_762x51_virtual_50_x25" amount="3" deep_loadoutammo="762x51round_phy" />
+					</DeepPrize>
+					<DeepPrize deep_weight="25">
+						<Item identifier="deep_m4_super90">
+							<Item identifier="deep_12shell_lead" amount="7" />
+						</Item>
+						<Item identifier="deep_12shell_lead" amount="12" />
+					</DeepPrize>
+					<DeepPrize deep_weight="25">
+						<Item identifier="deep_m4_super90">
+							<Item identifier="deep_12slug_phy" amount="7" />
+						</Item>
+						<Item identifier="deep_12slug_phy" amount="12" />
+					</DeepPrize>
+					<DeepPrize deep_weight="50">
+						<Item identifier="deep_m249">
+							<Item identifier="deep_556x45_virtual_100_m249" amount="1" deep_loadoutammo="556x45round_phy" />
+							<Item identifier="1_3x_sight" amount="1" />
+						</Item>
+						<Item identifier="deep_556x45_virtual_100_m249" amount="2" deep_loadoutammo="556x45round_phy" />
+					</DeepPrize>
+				</DeepBlindBox>
 			</ItemSet>
 
 		</npc>

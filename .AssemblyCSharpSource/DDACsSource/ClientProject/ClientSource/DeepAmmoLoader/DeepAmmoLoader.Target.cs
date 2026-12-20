@@ -187,7 +187,7 @@ internal static class DeepAmmoLoaderTargetInputPatch
 
     [HarmonyPatch(typeof(Inventory), nameof(Inventory.UpdateDragging))]
     [HarmonyPrefix]
-    private static bool BeforeDragging() => DeepAmmoLoader.ActiveTargetLoader?.HandleTargetDrop() != true && !ManualMagazineLoading.HandleDrop();
+    private static bool BeforeDragging() => DeepAmmoLoader.ActiveTargetLoader?.HandleTargetDrop() != true && !DeepManualMagazineLoading.HandleDrop();
 
     [HarmonyPatch(typeof(Inventory), nameof(Inventory.DrawFront))]
     [HarmonyPrefix]

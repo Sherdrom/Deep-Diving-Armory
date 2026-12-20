@@ -54,6 +54,16 @@
         <Remove />
       </StatusEffect>
     </Holdable>
+    <DeepConditionTransfer>
+      <DeepTransfer deep_target="ceramic_repair_tool_22" deep_gain="100" deep_drain="22" deep_full="100" />
+      <DeepTransfer deep_target="ceramic_repair_tool_25" deep_gain="100" deep_drain="25" deep_full="100" />
+      <DeepTransfer deep_target="ceramic_repair_tool_28_5" deep_gain="100" deep_drain="28.5" deep_full="100" />
+      <DeepTransfer deep_target="ceramic_repair_tool_33" deep_gain="100" deep_drain="33" deep_full="100" />
+      <DeepTransfer deep_target="ceramic_repair_tool_40" deep_gain="100" deep_drain="40" deep_full="100" />
+      <DeepTransfer deep_target="ceramic_repair_tool_50" deep_gain="100" deep_drain="50" deep_full="100" />
+      <DeepTransfer deep_target="ceramic_repair_tool_66" deep_gain="100" deep_drain="66" deep_full="100" />
+      <DeepTransfer deep_target="ceramic_repair_tool_100" deep_gain="100" deep_drain="100" deep_full="100" />
+    </DeepConditionTransfer>
   </Item>
   <Item name="" identifier="deep_plate_repair_tool_composite" subcategory="deep_tac" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_repair_tool" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -72,5 +82,13 @@
         <Remove />
       </StatusEffect>
     </Holdable>
+    <DeepConditionTransfer>
+      <DeepTransfer deep_target="composite_repair_tool_28_5" deep_gain="100" deep_drain="28.5" deep_full="100" />
+      <DeepTransfer deep_target="composite_repair_tool_33" deep_gain="100" deep_drain="33" deep_full="100" />
+      <DeepTransfer deep_target="composite_repair_tool_40" deep_gain="100" deep_drain="40" deep_full="100" />
+      <DeepTransfer deep_target="composite_repair_tool_50" deep_gain="100" deep_drain="50" deep_full="100" />
+      <DeepTransfer deep_target="composite_repair_tool_66" deep_gain="100" deep_drain="66" deep_full="100" />
+      <DeepTransfer deep_target="composite_repair_tool_100" deep_gain="100" deep_drain="100" deep_full="100" />
+    </DeepConditionTransfer>
   </Item>
 </Items>
