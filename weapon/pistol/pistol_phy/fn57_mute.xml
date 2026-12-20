@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_fn57_mute" subcategory="pistol" category="Weapon" cargocontaineridentifier="metalcrate" tags="smallitem,weapon,gun,pistolitem,gunsmith,mountableweapon,deep_condition_100" Scale="0.32" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_fn57_mute" subcategory="pistol" category="Weapon" cargocontaineridentifier="metalcrate" tags="smallitem,weapon,gun,pistolitem,gunsmith,mountableweapon,deep_condition_100" Scale="0.32" impactsoundtag="impact_metal_light" deep_contracttags="pistol">
     <Price baseprice="560" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
       <Price storeidentifier="merchantoutpost" multiplier="1" />
       <Price storeidentifier="merchantcity" multiplier="1" />
@@ -21,11 +21,6 @@
     <Sprite texture="%ModDir%/weapon/pistol/pistol_phy/pistol_phy.png" sourcerect="16,412,197,79" depth="0.55" origin="0.5,0.5" />
     <Body width="85" height="50" density="10" />
     <Holdable slots="Any,RightHand,LeftHand" controlpose="true" holdpos="30,-20" holdangle="45" aimpos="85,15" handle1="-70,-7" handle2="-70,-7" msg="ItemMsgPickUpSelect">
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
 
       <!-- 使用光源组件作为自变量-->
       <LightComponent range="0.0" lightcolor="0,0,0,0" powerconsumption="2" IsOn="false" allowingameediting="false">

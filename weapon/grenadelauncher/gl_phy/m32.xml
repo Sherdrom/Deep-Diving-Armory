@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_m32" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,provocativetohumanai,mountableweapon,deep_condition_100" Scale="0.32" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_m32" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,provocativetohumanai,mountableweapon,deep_condition_100" Scale="0.32" impactsoundtag="impact_metal_light" deep_contracttags="gl">
     <Price baseprice="1000" sold="false" buyingpricemultiplier="3.0" minamount="16" maxamount="16" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
       <Price storeidentifier="merchantoutpost" multiplier="1" />
       <Price storeidentifier="merchantcity" multiplier="1" />
@@ -22,16 +22,6 @@
     <Sprite texture="%ModDir%/weapon/grenadelauncher/gl_phy/Sprite/M32.png" sourcerect="10,9,299,98" depth="0.55" origin="0.5,0.5" />
     <Body width="220" height="70" density="10" />
     <Holdable slots="RightHand+LeftHand" controlpose="true" holdpos="45,-10" aimpos="57,0" handle1="-35,-12" handle2="80,10" holdangle="-35" pickkey="Select" msg="ItemMsgEquipSelect">
-      <!-- 禁用榴弹合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_gl_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.2" setvalue="true" />
       <StatusEffect type="OnActive" target="Character" SpeedMultiplier="0.6" setvalue="true" />
 

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Contracts terminal="deep_contract_terminal_contract">
+  <Groups>
+    <Group id="old_contract" terminal="" order="1" />
+    <Group id="operation_tidal_hunt" terminal="" order="2" />
+    <Group id="map_debuff" terminal="" order="3" />
+  </Groups>
+
+  <Tiers>
+    <Tier id="N1" color="#78C28A" rewardItem="deep_normal_supply_crate" rewardCount="1" score="1" order="1" iconTexture="%ModDir%/electricity/contract.png" iconRect="8,339,106,110" />
+    <Tier id="N2" color="#D9A95C" rewardItem="deep_exquisite_supply_crate" rewardCount="1" score="2" order="2" iconTexture="%ModDir%/electricity/contract.png" iconRect="13,200,102,105" />
+    <Tier id="N3" color="#C96F67" rewardItem="deep_rare_supply_crate" rewardCount="1" score="3" order="3" iconTexture="%ModDir%/electricity/contract.png" iconRect="16,64,104,102" />
+  </Tiers>
+
+  <!-- #00 旧约 (15) -->
+  <!-- N3 -->
+  <Contract id="no_dealth" group="old_contract" tier="N3" event="deep_contract_no_dealth" iconItem="deep_balance_contract_no_dealth" />
+  <Contract id="wwt" group="old_contract" tier="N3" banTags="sniper,shotgun,machinegun,gl,explosive,rifle,smg,pistol" exemptTags="wwt_allow" iconItem="deep_balance_contract_wwt" />
+  <Contract id="blitzkrieg" group="old_contract" tier="N3" event="deep_contract_blitzkrieg" iconItem="deep_balance_contract_blitzkrieg" />
+  <Contract id="draw_a_circle" group="old_contract" tier="N3" event="deep_contract_draw_a_circle" iconItem="deep_balance_contract_draw_a_circle" />
+  <Contract id="ready_or_not" group="old_contract" tier="N3" event="deep_contract_ready_or_not" iconItem="deep_balance_contract_ready_or_not" />
+  <!-- N2 -->
+  <Contract id="no_explosive" group="old_contract" tier="N2" banTags="explosive,launcher" iconItem="deep_balance_contract_no_explosive" />
+  <Contract id="travel_light" group="old_contract" tier="N2" banTags="travel_light_ban" containerScope="armor" iconItem="deep_balance_contract_travel_light" />
+  <Contract id="neither_painful_nor_itching" group="old_contract" tier="N2" event="deep_contract_neither_painful_nor_itching" iconItem="deep_balance_contract_neither_painful_nor_itching" />
+  <Contract id="no_sight" group="old_contract" tier="N2" banTags="sight_mid,sight_high" containerScope="weapon" iconItem="deep_balance_contract_no_sight" />
+  <!-- N1 -->
+  <Contract id="no_6x_8x_sight" group="old_contract" tier="N1" banTags="sight_high" containerScope="weapon" iconItem="deep_balance_contract_no_6x_8x_sight" />
+  <Contract id="no_sniper" group="old_contract" tier="N1" banTags="sniper" iconItem="deep_balance_contract_no_sniper" />
+  <Contract id="no_shotgun" group="old_contract" tier="N1" banTags="shotgun" containerScope="weapon" iconItem="deep_balance_contract_no_shotgun" />
+  <Contract id="no_machinegun" group="old_contract" tier="N1" banTags="machinegun" iconItem="deep_balance_contract_no_machinegun" />
+  <Contract id="no_gl" group="old_contract" tier="N1" banTags="gl" containerScope="weapon" iconItem="deep_balance_contract_no_gl" />
+  <Contract id="no_high_penetration" group="old_contract" tier="N1" iconItem="deep_balance_contract_no_high_penetration" />
+
+  <!-- #01 猎潮行动 (13) -->
+  <!-- N3 -->
+  <Contract id="never_ending_battle" group="operation_tidal_hunt" tier="N3" event="deep_contract_never_ending_battle" iconItem="deep_balance_contract_never_ending_battle" />
+  <Contract id="eternal_hunt" group="operation_tidal_hunt" tier="N3" event="deep_contract_eternal_hunt_wave_pirate" iconItem="deep_balance_contract_eternal_hunt" requireMissionEvent="true">
+    <Variant mission="deep_destory_pirate_base_easy,deep_destory_pirate_base_normal,deep_destory_pirate_base_hard"
+             event="deep_contract_eternal_hunt_wave_pirate" labelKey="dda.contract.variant.pirate" />
+    <Variant mission="deep_destory_separatist_base_normal,deep_destory_separatist_base_hard"
+             event="deep_contract_eternal_hunt_wave_separatist" labelKey="dda.contract.variant.separatist" />
+    <Variant mission="deep_destory_coalition_base_hard"
+             event="deep_contract_eternal_hunt_wave_coalition" labelKey="dda.contract.variant.coalition" />
+    <Variant mission="deep_destory_ghost_base_hard"
+             event="deep_contract_eternal_hunt_wave_ghost" labelKey="dda.contract.variant.ghost" />
+    <Variant mission="deep_destory_grizzlies_base_hard"
+             event="deep_contract_eternal_hunt_wave_grizzlies" labelKey="dda.contract.variant.grizzlies" />
+  </Contract>
+  <!-- N2 -->
+  <Contract id="deep_diving_marksman" group="operation_tidal_hunt" tier="N2" event="deep_contract_deep_diving_marksman" iconItem="deep_balance_contract_deep_diving_marksman" />
+  <Contract id="narrow_escape" group="operation_tidal_hunt" tier="N2" event="deep_contract_narrow_escape" iconItem="deep_balance_contract_narrow_escape" />
+  <Contract id="surrender_without_fight" group="operation_tidal_hunt" tier="N2" event="deep_contract_surrender_without_fight" iconItem="deep_balance_contract_surrender_without_fight" />
+  <Contract id="the_bravest" group="operation_tidal_hunt" tier="N2" event="deep_contract_the_bravest" iconItem="deep_balance_contract_the_bravest" />
+  <Contract id="demolition_expert" group="operation_tidal_hunt" tier="N2" event="deep_contract_demolition_expert" iconItem="deep_balance_contract_demolition_expert" />
+  <!-- N1 -->
+  <Contract id="strongbody" group="operation_tidal_hunt" tier="N1" event="deep_contract_strongbody" iconItem="deep_balance_contract_strongbody" />
+  <Contract id="raid_command" group="operation_tidal_hunt" tier="N1" event="deep_contract_raid_command" iconItem="deep_balance_contract_raid_command" />
+  <Contract id="precision_shooting" group="operation_tidal_hunt" tier="N1" event="deep_contract_precision_shooting" iconItem="deep_balance_contract_precision_shooting" />
+  <Contract id="exquisite_armor" group="operation_tidal_hunt" tier="N1" event="deep_contract_exquisite_armor" iconItem="deep_balance_contract_exquisite_armor" />
+  <Contract id="weapon_modification" group="operation_tidal_hunt" tier="N1" event="deep_contract_weapon_modification" iconItem="deep_balance_contract_weapon_modification" />
+  <Contract id="harsh_training" group="operation_tidal_hunt" tier="N1" event="deep_contract_harsh_training" iconItem="deep_balance_contract_harsh_training" />
+
+  <!-- 环境合约 (1；远港地图已停用暂不接入) -->
+  <Contract id="map_night" group="map_debuff" tier="N2" event="deep_map_debuff_select_night" iconItem="deep_map_debuff_night" />
+</Contracts>

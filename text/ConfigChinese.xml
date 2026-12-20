@@ -29,4 +29,7 @@
     <Deep-Diving-Armory.QuestMenu.DisplayName>NPC 委托</Deep-Diving-Armory.QuestMenu.DisplayName>
     <Deep-Diving-Armory.QuestMenu.DisplayCategory>深潜武装</Deep-Diving-Armory.QuestMenu.DisplayCategory>
     <Deep-Diving-Armory.QuestMenu.Tooltip>打开或关闭 NPC 委托分页</Deep-Diving-Armory.QuestMenu.Tooltip>
+    <Deep-Diving-Armory.ContractHostAdminOnly.DisplayName>仅房主与管理员可选合约</Deep-Diving-Armory.ContractHostAdminOnly.DisplayName>
+    <Deep-Diving-Armory.ContractHostAdminOnly.DisplayCategory>深潜武装</Deep-Diving-Armory.ContractHostAdminOnly.DisplayCategory>
+    <Deep-Diving-Armory.ContractHostAdminOnly.Tooltip>开启后，多人模式下仅房主和管理员可选择并锁定深潜合约；交付白色加密卡领取奖励始终向所有玩家开放</Deep-Diving-Armory.ContractHostAdminOnly.Tooltip>
 </infotexts>

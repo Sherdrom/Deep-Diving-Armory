@@ -2,7 +2,7 @@ using ModuleHealth;
 
 namespace DeepDivingArmory;
 
-internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet, CorpseRemovalSetting, MagazineReload, QuestRequest, QuestState }
+internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet, CorpseRemovalSetting, MagazineReload, QuestRequest, QuestState, ContractRequest, ContractState, ContractSetting }
 
 public sealed class Plugin : IBarotraumaPlugin
 {
@@ -23,7 +23,7 @@ public sealed class Plugin : IBarotraumaPlugin
             typeof(global::AdjustEquipmentStat.DeepEquipEffects), typeof(global::ConditionTransfer.DeepConditionTransfer),
             typeof(global::SpinningBarrels.DeepSpinningBarrels), typeof(global::DeepArmor.DeepArmor),
             typeof(global::GrenadeReload.DeepGrenadeReload), typeof(global::ShotgunReload.DeepShotgunReload),
-            typeof(global::WeaponModifyMod.WeaponModify));
+            typeof(global::WeaponModifyMod.WeaponModify), typeof(Quests.DeepContractTerminal));
         Network.RegisterNetworkHeaders<NetworkHeader>();
         ModuleMonitor.Init(hooks);
         // DLCMobileBase 已停用（暂时用不到）：源码目录在 SharedProject.projitems 中排除编译，恢复时两处一起改。
@@ -88,6 +88,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("TalentsTeam1", "[TalentsTeam1] ", () => TalentsTeam1.TalentsTeam1Patch.Install(harmony));
         ModuleMonitor.Install("StunGrenadeRagdoll", "[StunGrenadeRagdoll] ", () => StunGrenadeRagdoll.StunGrenadeRagdollPatch.Install(harmony));
         ModuleMonitor.Install("WeaponModify", "[WeaponModify] ", () => WeaponModifyMod.WeaponModifyPatches.Install(harmony));
+        ModuleMonitor.Install("ContractRestrictions", "[ContractRestrictions] ", () => Quests.ContractRestrictions.Install(harmony));
 #if CLIENT
         global::WeaponModifyMod.WeaponModify.RegisterDiagnostics();
 #endif
@@ -182,6 +183,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
         // Rebuild the deep_ragdollseconds/deep_flashseconds explosion rule table.
         StunGrenadeRagdoll.StunGrenadeRagdollRules.Warm();
+        Quests.ContractRestrictions.Warm();
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
@@ -241,6 +243,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DeepArmor.DeepArmorRules.Warm(contentFinal: true);
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
         StunGrenadeRagdoll.StunGrenadeRagdollRules.Warm();
+        Quests.ContractRestrictions.Warm();
 #if CLIENT
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
@@ -321,6 +324,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DeepSlotExpanded.SlotRegistry.ClearForReload();
         DamageFallOff.DamageFallOffPatch.Dispose();
         TalentsTeam1.TalentsTeam1Patch.Dispose();
+        Quests.ContractRestrictions.Clear();
         DDA.AmmoLoading.Plugin.Dispose();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.Dispose();

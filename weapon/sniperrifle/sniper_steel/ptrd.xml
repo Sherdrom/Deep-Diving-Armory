@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_ptrd" subcategory="sniper" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100,deep_sniper_upgrade_tool_steel_tit" Scale="0.5" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_ptrd" subcategory="sniper" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100,deep_sniper_upgrade_tool_steel_tit" Scale="0.5" impactsoundtag="impact_metal_light" deep_contracttags="sniper,wwt_allow">
     <PreferredContainer primary="secarmcab" amount="1" spawnprobability="0.02" notcampaign="true" />
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" amount="1" spawnprobability="0.02" />
     <Price baseprice="500" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -23,11 +23,6 @@
     <Sprite texture="%ModDir%/weapon/sniperrifle/sniper.png" sourcerect="381,516,575,134" depth="0.55" origin="0.5,0.5" />
     <Body width="600" height="100" density="10" />
     <Holdable slots="RightHand+LeftHand" controlpose="true" holdpos="150,-120" aimpos="160,-8" handle1="-180,-2" handle2="100,5" holdangle="0" pickkey="Select" msg="ItemMsgEquipSelect">
-      <!-- 禁用狙击合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_sniper_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
 
 
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.2" setvalue="true">

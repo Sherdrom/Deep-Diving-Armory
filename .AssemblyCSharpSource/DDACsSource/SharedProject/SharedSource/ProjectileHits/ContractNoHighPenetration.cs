@@ -5,7 +5,6 @@ namespace DeepDivingArmory;
 
 internal static class ContractNoHighPenetration
 {
-    private static readonly Identifier contract = new("deep_contract_no_high_penetration_detect");
     private static readonly Identifier virtualRound = new("VCE_VirtualizedProjectile");
     private static readonly Identifier roundTag = new("deep_round");
     private static readonly Identifier shotgunTag = new("shotgunammo");
@@ -36,7 +35,8 @@ internal static class ContractNoHighPenetration
         float __state, ref AttackResult __result)
     {
         if (attack?.SourceItem is not { Removed: false } item ||
-            !(attacker?.CharacterHealth?.GetAfflictionStrengthByIdentifier(contract) > 0) ||
+            attacker is not { IsOnPlayerTeam: true } ||
+            !Quests.ContractRuntime.IsContractActive("no_high_penetration") ||
             item.GetComponent<Projectile>() is not { } projectile || projectile.Attack != attack ||
             !(item.HasTag(roundTag) || item.HasTag(shotgunTag) ||
               (projectile.Hitscan && item.HasTag(rifleTag)))) { return true; }

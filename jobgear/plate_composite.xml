@@ -102,7 +102,7 @@
     </DeepEquipEffects>
     <DeepArmor deep_type="composite" deep_level="8" deep_aftereffectmultiplier="0.4" deep_maxhits="80" deep_maxcondition="100" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" />
   </Item>
-  <Item name="" identifier="deep_plate_composite_9" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_composite,deep_travel_light_torso,composite_repair_tool_66" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_plate_composite_9" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_composite,deep_travel_light_torso,composite_repair_tool_66" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light" deep_contracttags="travel_light_ban">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="130" />
       <RequiredItem identifier="deep_high_hardness_ceramics" amount="6" />
@@ -137,7 +137,7 @@
     </DeepEquipEffects>
     <DeepArmor deep_type="composite" deep_level="9" deep_aftereffectmultiplier="0.35" deep_maxhits="80" deep_maxcondition="100" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" />
   </Item>
-  <Item name="" identifier="deep_plate_composite_10" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_composite,deep_travel_light_torso,composite_repair_tool_100,legend_supply_create_16" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_plate_composite_10" subcategory="plate_composite" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_composite,deep_travel_light_torso,composite_repair_tool_100,legend_supply_create_16" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light" deep_contracttags="travel_light_ban">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="140" />
       <RequiredItem identifier="deep_high_hardness_ceramics" amount="8" />

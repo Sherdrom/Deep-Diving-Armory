@@ -5579,8 +5579,7 @@ This rifle still serves within the Separatist forces, mainly issued to infiltrat
 
 <entityname.deep_map_display_short>Deep Diving Map Exhibition (Short)</entityname.deep_map_display_short>
 <entityname.deep_map_display_long>Deep Diving Map Exhibition (Long)</entityname.deep_map_display_long>
-<entityname.deep_contract_terminal_old_contract>Deep Diving Contract Terminal (Old Contract)</entityname.deep_contract_terminal_old_contract>
-<entityname.deep_contract_terminal_operation_tidal_hunt>Deep Diving Contract Terminal (Operation Tidal Hunt)</entityname.deep_contract_terminal_operation_tidal_hunt>
+<entityname.deep_contract_terminal_contract>Deep Diving Contract Terminal</entityname.deep_contract_terminal_contract>
 <!-- N3 entries -->
 <entityname.deep_balance_contract_never_ending_battle>Never-Ending Battle</entityname.deep_balance_contract_never_ending_battle>
 <entitydescription.deep_balance_contract_never_ending_battle>"The war will never end. It only leaves behind battle-hardened and numb security officers." — Grizzly "Legendary Captain"
@@ -6116,6 +6115,7 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
 <label.ConfirmContract>Confirm Contract ↓</label.ConfirmContract>
 <label.quickmove>Assault Terminal</label.quickmove>
 <label.quickmove_contract_room>Quick Terminal</label.quickmove_contract_room>
+<label.ContractTerminal>Deep Diving Contract Terminal</label.ContractTerminal>
 
 <dda.ammoloader.intake>Insert ammo boxes or packages</dda.ammoloader.intake>
 <dda.ammoloader.stockandsupply>Stock [stock]\nBox [supply]</dda.ammoloader.stockandsupply>

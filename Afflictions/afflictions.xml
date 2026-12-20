@@ -561,59 +561,45 @@
       </Effect>
     </Affliction>
 
-    <!--中距离作战-->
+    <!-- 以下 9 个禁用类占位 Affliction 已迁移为 deep_contracttags / ContractRestrictions / ContractNoHighPenetration -->
+    <!--
     <Affliction identifier="deep_contract_no_6x_8x_sight_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!--抵近射击-->
     <Affliction identifier="deep_contract_no_sight_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!--禁用狙击-->
     <Affliction identifier="deep_contract_no_sniper_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!--禁用霰弹-->
     <Affliction identifier="deep_contract_no_shotgun_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!--禁用机枪-->
     <Affliction identifier="deep_contract_no_machinegun_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!--禁用榴弹-->
     <Affliction identifier="deep_contract_no_gl_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!--禁用高穿弹-->
     <Affliction identifier="deep_contract_no_high_penetration_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!--禁用爆破物-->
     <Affliction identifier="deep_contract_no_explosive_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!--轻装上阵-->
     <Affliction identifier="deep_contract_travel_light_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
+    -->
 
     <!--不痛不痒 -->
     <Affliction identifier="deep_contract_neither_painful_nor_itching_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
@@ -629,11 +615,13 @@
       </Effect>
     </Affliction>
 
-    <!--二战老兵-->
+    <!--二战老兵（已迁移为 deep_contracttags + ContractRestrictions）-->
+    <!--
     <Affliction identifier="deep_contract_wwt_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
+    -->
 
     <!--闪电战-->
     <Affliction name="blitzkrieg" identifier="deep_contract_blitzkrieg_detect" type="deep_contract_detect" isbuff="false" description="blitzkrieg." limbspecific="false" indicatorlimb="Torso" karmachangeonapplied="-1" treatmentthreshold="0" maxstrength="12" ResetBetweenRounds="true">

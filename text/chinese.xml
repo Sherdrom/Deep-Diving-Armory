@@ -3569,8 +3569,7 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 
 <entityname.deep_map_display_short>深潜地图展览（短）</entityname.deep_map_display_short>
 <entityname.deep_map_display_long>深潜地图展览（长）</entityname.deep_map_display_long>
-<entityname.deep_contract_terminal_old_contract>深潜合约终端（旧约）</entityname.deep_contract_terminal_old_contract>
-<entityname.deep_contract_terminal_operation_tidal_hunt>深潜合约终端（猎潮行动）</entityname.deep_contract_terminal_operation_tidal_hunt>
+<entityname.deep_contract_terminal_contract>深潜合约终端</entityname.deep_contract_terminal_contract>
 <!-- N3词条 -->
 <entityname.deep_balance_contract_never_ending_battle>战无不休</entityname.deep_balance_contract_never_ending_battle>
 <entitydescription.deep_balance_contract_never_ending_battle>"战争永远不会结束，它会留下千锤百炼而麻木的安全官"——灰熊"传奇大尉"
@@ -4089,6 +4088,7 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
 <label.ConfirmContract>确认合约↓</label.ConfirmContract>
 <label.quickmove>突击终端</label.quickmove>
 <label.quickmove_contract_room>快速终端</label.quickmove_contract_room>
+<label.ContractTerminal>深潜合约终端</label.ContractTerminal>
 
 <dda.ammoloader.intake>放置弹药箱/弹药包</dda.ammoloader.intake>
 <dda.ammoloader.stockandsupply>库存[stock]\n弹药箱[supply]</dda.ammoloader.stockandsupply>

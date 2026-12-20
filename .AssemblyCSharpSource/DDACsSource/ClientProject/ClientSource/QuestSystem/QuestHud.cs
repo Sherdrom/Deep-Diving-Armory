@@ -69,6 +69,7 @@ public static partial class QuestRuntime
             {
                 if (hudScroll != null && (GUI.IsMouseOn(hudScroll) || GUIScrollBar.DraggingBar == hudScroll)) { return false; }
                 OpenGlobal();
+                if (showContractsSubTab) { SwitchSubTab(false); }
                 (tabPanel ?? dialoguePanel)?.RevealTracked();
                 return true;
             }

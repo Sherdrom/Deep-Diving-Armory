@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_m82a1" subcategory="sniper" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100" Scale="0.22" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_m82a1" subcategory="sniper" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100" Scale="0.22" impactsoundtag="impact_metal_light" deep_contracttags="sniper">
     <Price baseprice="2000" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
       <Price storeidentifier="merchantoutpost" multiplier="1" />
       <Price storeidentifier="merchantcity" multiplier="1" />
@@ -22,16 +22,6 @@
     <Sprite texture="%ModDir%/weapon/sniperrifle/sniper_phy/sniper_phy.png" sourcerect="16,442,918,137" depth="0.55" origin="0.5,0.5" />
     <Body width="400" height="100" density="10" />
     <Holdable slots="RightHand+LeftHand" controlpose="true" holdpos="80,-10" aimpos="100,3" handle1="-240,-15" handle2="100,20" holdangle="-35" pickkey="Select" msg="ItemMsgEquipSelect">
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
-      <!-- 禁用狙击合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_sniper_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.2" setvalue="true"></StatusEffect>
       <!--6倍镜
       <StatusEffect type="OnActive" target="Character" multiplyafflictionsbymaxvitality="true">

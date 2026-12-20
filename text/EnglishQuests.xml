@@ -420,4 +420,170 @@
   <dda.quest.dda_tidal_list.quote>“…target crew broke both GHOST and Grizzlies lines; zero neural rejection under high pulse load. Added to Tidal Hunt final list; keep watching quietly—[CLICK!] Aw crap, wrong channel! That was a radio drama next door, ignore that!”</dda.quest.dda_tidal_list.quote>
   <dda.quest.dda_tidal_list.obj.tungsten_phy>Deliver tungsten-physicorium</dda.quest.dda_tidal_list.obj.tungsten_phy>
   <dda.quest.dda_tidal_list.obj.du_ammo>Deliver depleted-uranium reloading ammo box</dda.quest.dda_tidal_list.obj.du_ammo>
+
+  <!-- ==================== Deep Diving Contract System ==================== -->
+  <dda.contract.ui.tab>Contracts</dda.contract.ui.tab>
+  <dda.contract.ui.quests_tab>NPC Quests</dda.contract.ui.quests_tab>
+  <dda.contract.ui.all>All</dda.contract.ui.all>
+  <dda.contract.ui.close>Close</dda.contract.ui.close>
+  <dda.contract.ui.selected>Selected</dda.contract.ui.selected>
+  <dda.contract.ui.clear>Clear</dda.contract.ui.clear>
+  <dda.contract.ui.confirm>Confirm Contracts</dda.contract.ui.confirm>
+  <dda.contract.ui.confirm_title>Lock contracts?</dda.contract.ui.confirm_title>
+  <dda.contract.ui.confirm_body>Lock [count] selected contract(s) for this round? Once active, they cannot be undone.</dda.contract.ui.confirm_body>
+  <dda.contract.ui.confirm_empty>No contracts are selected. Locking now will yield no contract rewards this round. Proceed?</dda.contract.ui.confirm_empty>
+  <dda.contract.ui.confirm_yes>Lock Now</dda.contract.ui.confirm_yes>
+  <dda.contract.ui.confirm_no>Cancel</dda.contract.ui.confirm_no>
+  <dda.contract.ui.locked>Contracts Active</dda.contract.ui.locked>
+  <dda.contract.ui.locked_none>No contracts active this round</dda.contract.ui.locked_none>
+  <dda.contract.ui.claim>Turn In Keycard</dda.contract.ui.claim>
+  <dda.contract.ui.claimed>✓ Round rewards claimed</dda.contract.ui.claimed>
+  <dda.contract.ui.keycard_ready>White keycard detected — ready to claim all rewards</dda.contract.ui.keycard_ready>
+  <dda.contract.ui.keycard_missing>Requires a White Keycard (dropped by first reinforcement leader)</dda.contract.ui.keycard_missing>
+  <dda.contract.ui.rewards>Expected Rewards</dda.contract.ui.rewards>
+  <dda.contract.ui.rewards_empty>No contracts selected</dda.contract.ui.rewards_empty>
+  <dda.contract.ui.visit_terminal>Press E at a Deep Diving Contract Terminal to confirm or claim</dda.contract.ui.visit_terminal>
+  <dda.contract.ui.host_admin_only>Only the host and admins can select and lock contracts</dda.contract.ui.host_admin_only>
+  <dda.contract.ui.unavailable>Unavailable in this mission</dda.contract.ui.unavailable>
+  <dda.contract.ui.unavailable_mission>Only available during matching assault missions</dda.contract.ui.unavailable_mission>
+  <dda.contract.ui.denied>Action failed. Please refresh and try again.</dda.contract.ui.denied>
+  <dda.contract.ui.denied_locked>Contracts are already locked for this round.</dda.contract.ui.denied_locked>
+  <dda.contract.ui.denied_permission>Only the host and admins can confirm contracts.</dda.contract.ui.denied_permission>
+  <dda.contract.ui.denied_distance>Move closer to a Deep Diving Contract Terminal.</dda.contract.ui.denied_distance>
+  <dda.contract.ui.denied_keycard>No usable White Keycard found.</dda.contract.ui.denied_keycard>
+  <dda.contract.ui.denied_claimed>Round contract rewards have already been claimed.</dda.contract.ui.denied_claimed>
+  <dda.contract.ui.denied_empty>No contract rewards to claim this round.</dda.contract.ui.denied_empty>
+  <dda.contract.ui.no_round>Enter a round to manage Deep Diving Contracts</dda.contract.ui.no_round>
+  <dda.contract.ui.presets>Presets</dda.contract.ui.presets>
+  <dda.contract.ui.preset_empty>No presets yet</dda.contract.ui.preset_empty>
+  <dda.contract.ui.preset_new>New Preset</dda.contract.ui.preset_new>
+  <dda.contract.ui.preset_save>Overwrite</dda.contract.ui.preset_save>
+  <dda.contract.ui.preset_rename>Rename</dda.contract.ui.preset_rename>
+  <dda.contract.ui.preset_delete>Delete</dda.contract.ui.preset_delete>
+  <dda.contract.ui.preset_apply>Apply</dda.contract.ui.preset_apply>
+  <dda.contract.ui.preset_prompt>Enter preset name (1–24 chars)</dda.contract.ui.preset_prompt>
+  <dda.contract.ui.preset_saved>Saved preset: [name]</dda.contract.ui.preset_saved>
+  <dda.contract.ui.preset_deleted>Deleted preset: [name]</dda.contract.ui.preset_deleted>
+  <dda.contract.ui.preset_applied>Applied preset: [name]</dda.contract.ui.preset_applied>
+  <dda.contract.ui.preset_skipped>Skipped [count] unavailable contract(s)</dda.contract.ui.preset_skipped>
+  <dda.contract.ui.preset_limit>Maximum of 20 presets reached</dda.contract.ui.preset_limit>
+  <dda.contract.ui.preset_invalid>Please enter a valid preset name</dda.contract.ui.preset_invalid>
+  <dda.contract.ui.preset_exists>A preset with that name already exists</dda.contract.ui.preset_exists>
+
+  <dda.contract.group.old_contract>#00 Old Contract</dda.contract.group.old_contract>
+  <dda.contract.group.operation_tidal_hunt>#01 Tidal Hunt</dda.contract.group.operation_tidal_hunt>
+  <dda.contract.group.map_debuff>Environment</dda.contract.group.map_debuff>
+
+  <dda.contract.tier.N1>N1 · Normal</dda.contract.tier.N1>
+  <dda.contract.tier.N2>N2 · Hard</dda.contract.tier.N2>
+  <dda.contract.tier.N3>N3 · Extreme</dda.contract.tier.N3>
+
+  <dda.contract.variant.pirate>Active: Pirates</dda.contract.variant.pirate>
+  <dda.contract.variant.separatist>Active: Separatists</dda.contract.variant.separatist>
+  <dda.contract.variant.coalition>Active: Coalition</dda.contract.variant.coalition>
+  <dda.contract.variant.ghost>Active: GHOST Squad</dda.contract.variant.ghost>
+  <dda.contract.variant.grizzlies>Active: Grizzlies</dda.contract.variant.grizzlies>
+
+  <!-- #00 Old Contract -->
+  <dda.contract.no_dealth.name>Last Stand</dda.contract.no_dealth.name>
+  <dda.contract.no_dealth.desc>No allied deaths allowed, or the entire crew dies and restarts the round</dda.contract.no_dealth.desc>
+  <dda.contract.wwt.name>WW2 Veteran</dda.contract.wwt.name>
+  <dda.contract.wwt.desc>Only steel sniper rifles and steel pistols may be used</dda.contract.wwt.desc>
+  <dda.contract.blitzkrieg.name>Blitzkrieg</dda.contract.blitzkrieg.name>
+  <dda.contract.blitzkrieg.desc>12-minute combat limit — start the next round before time runs out or restart</dda.contract.blitzkrieg.desc>
+  <dda.contract.draw_a_circle.name>Draw a Circle</dda.contract.draw_a_circle.name>
+  <dda.contract.draw_a_circle.desc>All doors are indestructible and windowed doors grant no line of sight</dda.contract.draw_a_circle.desc>
+  <dda.contract.ready_or_not.name>Ready or Not</dda.contract.ready_or_not.name>
+  <dda.contract.ready_or_not.desc>Cannot sprint, but +30% walk speed and +20% max health</dda.contract.ready_or_not.desc>
+  <dda.contract.no_explosive.name>Explosives Restriction</dda.contract.no_explosive.name>
+  <dda.contract.no_explosive.desc>Grenades, launchers, C4, and other explosives are restricted</dda.contract.no_explosive.desc>
+  <dda.contract.travel_light.name>Light Loadout</dda.contract.travel_light.name>
+  <dda.contract.travel_light.desc>No metal torso plates, and equipped plates cannot exceed Level 8</dda.contract.travel_light.desc>
+  <dda.contract.neither_painful_nor_itching.name>Just a Scratch</dda.contract.neither_painful_nor_itching.name>
+  <dda.contract.neither_painful_nor_itching.desc>+20% max health and bleed immunity, but -90% medical item healing</dda.contract.neither_painful_nor_itching.desc>
+  <dda.contract.no_sight.name>Point-Blank Shooting</dda.contract.no_sight.name>
+  <dda.contract.no_sight.desc>Only 1x optics may be used</dda.contract.no_sight.desc>
+  <dda.contract.no_6x_8x_sight.name>Mid-Range Combat</dda.contract.no_6x_8x_sight.name>
+  <dda.contract.no_6x_8x_sight.desc>Scopes with ≥6x magnification are restricted</dda.contract.no_6x_8x_sight.desc>
+  <dda.contract.no_sniper.name>Sniper Restriction</dda.contract.no_sniper.name>
+  <dda.contract.no_sniper.desc>Sniper rifles are restricted</dda.contract.no_sniper.desc>
+  <dda.contract.no_shotgun.name>Shotgun Restriction</dda.contract.no_shotgun.name>
+  <dda.contract.no_shotgun.desc>Shotguns are restricted</dda.contract.no_shotgun.desc>
+  <dda.contract.no_machinegun.name>Machine Gun Restriction</dda.contract.no_machinegun.name>
+  <dda.contract.no_machinegun.desc>Machine guns are restricted</dda.contract.no_machinegun.desc>
+  <dda.contract.no_gl.name>Grenade Launcher Restriction</dda.contract.no_gl.name>
+  <dda.contract.no_gl.desc>Grenade launchers are restricted</dda.contract.no_gl.desc>
+  <dda.contract.no_high_penetration.name>High-Pen Ammo Restriction</dda.contract.no_high_penetration.name>
+  <dda.contract.no_high_penetration.desc>Projectiles with ≥9 penetration deal no damage</dda.contract.no_high_penetration.desc>
+
+  <!-- #01 Tidal Hunt -->
+  <dda.contract.never_ending_battle.name>Never-Ending Battle</dda.contract.never_ending_battle.name>
+  <dda.contract.never_ending_battle.desc>All DDA enemies are bleed-immune and unlock a second health bar</dda.contract.never_ending_battle.desc>
+  <dda.contract.eternal_hunt.name>Eternal Hunt</dda.contract.eternal_hunt.name>
+  <dda.contract.eternal_hunt.desc>Every 3 minutes, 2 stalkers reinforce and hunt players (3 waves total)</dda.contract.eternal_hunt.desc>
+  <dda.contract.deep_diving_marksman.name>Diving Marksman</dda.contract.deep_diving_marksman.name>
+  <dda.contract.deep_diving_marksman.desc>DDA enemies take -30% gunshot damage but deal 5x lethal headshots</dda.contract.deep_diving_marksman.desc>
+  <dda.contract.narrow_escape.name>Narrow Escape</dda.contract.narrow_escape.name>
+  <dda.contract.narrow_escape.desc>Enemies whose first bar empties without dying heal heavily after 8s</dda.contract.narrow_escape.desc>
+  <dda.contract.surrender_without_fight.name>Surrender Without a Fight</dda.contract.surrender_without_fight.name>
+  <dda.contract.surrender_without_fight.desc>Knocked-down players are cuffed for 120s with bleeding stopped</dda.contract.surrender_without_fight.desc>
+  <dda.contract.the_bravest.name>The Bravest</dda.contract.the_bravest.name>
+  <dda.contract.the_bravest.desc>Enemies above 50% HP: +30% damage; below 50% HP: 30% physical &amp; headshot resist</dda.contract.the_bravest.desc>
+  <dda.contract.demolition_expert.name>Demolition Expert</dda.contract.demolition_expert.name>
+  <dda.contract.demolition_expert.desc>Enemies gain +50% blast damage, +50% throw range, and +20% blast radius</dda.contract.demolition_expert.desc>
+  <dda.contract.strongbody.name>Strong Body</dda.contract.strongbody.name>
+  <dda.contract.strongbody.desc>All DDA enemies gain +60% health</dda.contract.strongbody.desc>
+  <dda.contract.raid_command.name>Raid Command</dda.contract.raid_command.name>
+  <dda.contract.raid_command.desc>All DDA enemies gain +30% movement speed</dda.contract.raid_command.desc>
+  <dda.contract.precision_shooting.name>Precision Shooting</dda.contract.precision_shooting.name>
+  <dda.contract.precision_shooting.desc>All DDA enemies gain +40% weapon accuracy</dda.contract.precision_shooting.desc>
+  <dda.contract.exquisite_armor.name>Extra Buffer Layer</dda.contract.exquisite_armor.name>
+  <dda.contract.exquisite_armor.desc>All DDA enemies gain 50% blunt bullet resistance</dda.contract.exquisite_armor.desc>
+  <dda.contract.weapon_modification.name>Weapon Modification</dda.contract.weapon_modification.name>
+  <dda.contract.weapon_modification.desc>All DDA enemies gain +20% damage and +20% fire rate</dda.contract.weapon_modification.desc>
+  <dda.contract.harsh_training.name>Harsh Training</dda.contract.harsh_training.name>
+  <dda.contract.harsh_training.desc>Injured enemies suffer no arm sway or leg movement penalty</dda.contract.harsh_training.desc>
+
+  <!-- Environment -->
+  <dda.contract.map_night.name>Night Siege</dda.contract.map_night.name>
+  <dda.contract.map_night.desc>The outpost lighting system is sabotaged — bring flashlights</dda.contract.map_night.desc>
+
+  <!-- Selected contracts panel & flavor quotes -->
+  <dda.contract.ui.selected_panel>Selected Contracts</dda.contract.ui.selected_panel>
+  <dda.contract.ui.selected_empty>No contracts selected</dda.contract.ui.selected_empty>
+  <dda.contract.ui.total_score>Total Score</dda.contract.ui.total_score>
+  <dda.contract.ui.danger_warning>This operation is extremely dangerous. Proceed with caution.</dda.contract.ui.danger_warning>
+  <dda.contract.ui.selected_hint>Hover for effect · Click to remove</dda.contract.ui.selected_hint>
+  <dda.contract.ui.blocked_equip>Blocked by active contract</dda.contract.ui.blocked_equip>
+
+  <dda.contract.no_dealth.quote>"The flames of war destroyed him, and also reborn him. Can you achieve the same level of mastery as the veteran leaders?"</dda.contract.no_dealth.quote>
+  <dda.contract.wwt.quote>"There was once a security officer who solo-cleared the Ghost Squad with just an M1891 Mosin-Nagant and no grenades. I find that hard to believe. Why don't you try to prove it?"</dda.contract.wwt.quote>
+  <dda.contract.blitzkrieg.quote>"On 20th century Earth, Blitzkrieg was a strategy of overall coordination, global in scope, and tactically brilliant, flexible, and varied. Remember to always check your time."</dda.contract.blitzkrieg.quote>
+  <dda.contract.draw_a_circle.quote>"The enemy has reinforced all hatches. I trust you still have a clever plan even when losing both range and visibility advantages."</dda.contract.draw_a_circle.quote>
+  <dda.contract.ready_or_not.quote>"Recklessness is not our style. Stepping forward gradually is the best way to annihilate the enemy."</dda.contract.ready_or_not.quote>
+  <dda.contract.no_explosive.quote>"Grenades, C4, and other explosives are deadly weapons in the hands of a veteran. I know it's tough, but people like to challenge themselves, don't they?"</dda.contract.no_explosive.quote>
+  <dda.contract.travel_light.quote>"A high-mobility loadout can always strike enemies by surprise, unlike slow-moving heavy armor."</dda.contract.travel_light.quote>
+  <dda.contract.neither_painful_nor_itching.quote>"Medkits? Don't need 'em. I'll be right back!"</dda.contract.neither_painful_nor_itching.quote>
+  <dda.contract.no_sight.quote>"In indoor CQB, victory and defeat are often decided in an instant."</dda.contract.no_sight.quote>
+  <dda.contract.no_6x_8x_sight.quote>"Deep Diving Armory wants to assess your mid-range combat capabilities. What tactics will you employ without high-magnification scopes?"</dda.contract.no_6x_8x_sight.quote>
+  <dda.contract.no_sniper.quote>"Sniper rifles can easily pick off enemies or kill them through walls. Care to challenge yourself without sniper rifles?"</dda.contract.no_sniper.quote>
+  <dda.contract.no_shotgun.quote>"Shotguns are the weapon of choice for close-quarters combat, clearing enemies as effectively as a trench broom. But now I want to see your true close-range fighting ability."</dda.contract.no_shotgun.quote>
+  <dda.contract.no_machinegun.quote>"Machine guns have powerful suppressive fire capabilities and dominate the battlefield. Sign this contract, and I'll take care of your old friend for this round."</dda.contract.no_machinegun.quote>
+  <dda.contract.no_gl.quote>"Grenade launchers have strong suppressive power when dealing with swarms or single enemies. However, you can't bring this big guy on this mission."</dda.contract.no_gl.quote>
+  <dda.contract.no_high_penetration.quote>"The power of Tungsten Physicorium ammo needs no introduction. The Coalition and Separatists are constantly fighting over tungsten resources. Let's just say this operation is to conserve some of it."</dda.contract.no_high_penetration.quote>
+  <dda.contract.never_ending_battle.quote>"The war will never end. It only leaves behind battle-hardened and numb security officers." — Grizzly "Legendary Captain"</dda.contract.never_ending_battle.quote>
+  <dda.contract.eternal_hunt.quote>"Greyhound reporting, I have found their tracks. They won't leave this place alive..." — Ghost "Stalker"</dda.contract.eternal_hunt.quote>
+  <dda.contract.deep_diving_marksman.quote>"Hitting an enemy's head from 200 meters away with iron sights? You must be joking, brother!"&#10;"Actually, among Coalition snipers, this is the worst score. If Birdeye knew, you'd be trained to the point of vomiting blood on sniper test day." — Coalition Military</dda.contract.deep_diving_marksman.quote>
+  <dda.contract.narrow_escape.quote>"During the last ice war, I lay on the ground pretending to be dead and barely survived, but my other comrades weren't so lucky..."</dda.contract.narrow_escape.quote>
+  <dda.contract.surrender_without_fight.quote>"Bring these people back for interrogation. Living ones are a bit more useful than the dead now." — Coalition Warden</dda.contract.surrender_without_fight.quote>
+  <dda.contract.the_bravest.quote>"Courage is an essential trait for a soldier. My training method is simple: go mine on the Abyssal mineral island entirely alone, and come back alive." — Grizzly "Legendary Captain"</dda.contract.the_bravest.quote>
+  <dda.contract.demolition_expert.quote>"A really big fucking hole coming right up!"</dda.contract.demolition_expert.quote>
+  <dda.contract.strongbody.quote>"Alright, soldiers, today's training program is a 10-kilometer armed swim. Tigrethras are always roaming around this area. If you don't want to become their dinner, swim with everything you've got!"</dda.contract.strongbody.quote>
+  <dda.contract.raid_command.quote>"Received high-level intelligence that enemy reinforcements are arriving at the outpost soon. Deploy in assault formations, end this quickly!"</dda.contract.raid_command.quote>
+  <dda.contract.precision_shooting.quote>"The purpose of live fire shooting training: aim at the enemy's head, one shot, one kill."</dda.contract.precision_shooting.quote>
+  <dda.contract.exquisite_armor.quote>"Hand over your old body armor to the quartermaster. He will replace it with a model offering better protection. Enemy attacks are becoming more frequent, protect yourself."</dda.contract.exquisite_armor.quote>
+  <dda.contract.weapon_modification.quote>"Brand new chrome barrels, adjusted gas blocks, and a flawless tune-up! Works like new, comrade."</dda.contract.weapon_modification.quote>
+  <dda.contract.harsh_training.quote>"Rigorous training and missions nearly cost me my life, but at least my memories can catch their breath for a moment."</dda.contract.harsh_training.quote>
+  <dda.contract.map_night.quote>"The cunning enemy has sabotaged the outpost's lighting system. Comrades, get your flashlights ready!"</dda.contract.map_night.quote>
+  <itemmsginteractcontract>[[use]]Open Contract Terminal</itemmsginteractcontract>
 </infotexts>

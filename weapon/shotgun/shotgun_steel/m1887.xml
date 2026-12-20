@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_1887" subcategory="shotgun" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,provocativetohumanai,mountableweapon,deep_shotgun,deep_condition_100,deep_shotgun_upgrade_tool_steel_tit" Scale="0.21" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_1887" subcategory="shotgun" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,provocativetohumanai,mountableweapon,deep_shotgun,deep_condition_100,deep_shotgun_upgrade_tool_steel_tit" Scale="0.21" impactsoundtag="impact_metal_light" deep_contracttags="shotgun">
     <PreferredContainer primary="secarmcab" amount="1" spawnprobability="0.02" notcampaign="true" />
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" amount="1" spawnprobability="0.02" />
     <Price baseprice="230" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -23,16 +23,6 @@
     <Sprite texture="%ModDir%/weapon/shotgun/shotgun_steel/shotgun_steel.png" sourcerect="16,254,570,106" depth="0.55" origin="0.5,0.25" />
     <Body width="200" height="50" density="10" />
     <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="40,-10" aimpos="55,12" handle1="-90,-25" handle2="60,20" holdangle="-35" msg="ItemMsgPickUpSelect">
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
-      <!-- 禁用霰弹合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_shotgun_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
 
 
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.6" setvalue="true" />

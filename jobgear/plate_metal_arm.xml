@@ -106,7 +106,7 @@
     </DeepEquipEffects>
     <DeepArmor deep_type="metal" deep_level="8" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_arm" deep_correctionmultiplier="0.15" />
   </Item>
-  <Item name="" identifier="deep_plate_metal_arm_9" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm,deep_travel_light_arm" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_plate_metal_arm_9" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm,deep_travel_light_arm" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light" deep_contracttags="travel_light_ban">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="110" />
       <RequiredItem identifier="deep_tungsten" amount="3" />

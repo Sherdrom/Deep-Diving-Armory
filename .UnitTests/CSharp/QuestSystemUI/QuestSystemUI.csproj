@@ -18,6 +18,9 @@
     <Reference Update="System.Collections.Immutable" Private="true" />
     <Compile Include="$(Source)/SharedProject/SharedSource/QuestSystem/QuestRules.cs" />
     <Compile Include="$(Source)/SharedProject/SharedSource/QuestSystem/QuestState.cs" />
+    <Compile Include="$(Source)/SharedProject/SharedSource/QuestSystem/ContractRules.cs" />
+    <Compile Include="$(Source)/SharedProject/SharedSource/QuestSystem/ContractState.cs" />
+    <Compile Include="$(Source)/ClientProject/ClientSource/QuestSystem/ContractPresets.cs" />
     <Compile Include="$(Source)/ClientProject/ClientSource/QuestSystem/QuestLayout.cs" />
     <None Include="../../../Quests/*.xml" Link="Quests/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../text/*Quests.xml" Link="text/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

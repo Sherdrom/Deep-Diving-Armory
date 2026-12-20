@@ -84,7 +84,8 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
-    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_pirate" campaignonly="true" />
+    <!-- 旧版自动向终端塞入永恒追猎卡的触发已迁入 Quests 深潜合约终端（玩家勾选并确认后直接触发 wave 事件） -->
+    <!--<TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_pirate" campaignonly="true" />-->
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
   </OutpostDestroyMission>
   <OutpostDestroyMission identifier="deep_destory_pirate_base_normal" minleveldifficulty="0" maxleveldifficulty="15" tags="deep_outpost_fight" textidentifier="deep_destory_pirate_base_normal" type="OutpostDestroy" reward="7000" difficulty="4" commonness="100" allowretry="true" unhideentitysubcategories="abandonedhuman" achievementidentifier="deep_destory_pirate_base_normal" AllowRespawning="true">
@@ -121,7 +122,8 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
-    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_pirate" campaignonly="true" />
+    <!-- 旧版自动向终端塞入永恒追猎卡的触发已迁入 Quests 深潜合约终端（玩家勾选并确认后直接触发 wave 事件） -->
+    <!--<TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_pirate" campaignonly="true" />-->
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
   </OutpostDestroyMission>
   <OutpostDestroyMission identifier="deep_destory_pirate_base_hard" minleveldifficulty="0" maxleveldifficulty="35" tags="deep_outpost_fight" textidentifier="deep_destory_pirate_base_hard" type="OutpostDestroy" reward="10000" difficulty="4" commonness="60" allowretry="true" unhideentitysubcategories="abandonedhuman" achievementidentifier="deep_destory_pirate_base_hard" AllowRespawning="true" AllowUndocking="true">
@@ -157,7 +159,8 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
-    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_pirate" campaignonly="true" />
+    <!-- 旧版自动向终端塞入永恒追猎卡的触发已迁入 Quests 深潜合约终端（玩家勾选并确认后直接触发 wave 事件） -->
+    <!--<TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_pirate" campaignonly="true" />-->
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
   </OutpostDestroyMission>
   <OutpostDestroyMission identifier="deep_destory_separatist_base_normal" minleveldifficulty="15" maxleveldifficulty="50" tags="deep_outpost_fight" textidentifier="deep_destory_separatist_base_normal" type="OutpostDestroy" reward="10000" difficulty="4" commonness="1000" allowretry="true" unhideentitysubcategories="abandonedhuman" achievementidentifier="deep_destory_separatist_base_normal">
@@ -194,7 +197,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
-    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_separatist" campaignonly="true" />
+    <!--<TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_separatist" campaignonly="true" />-->
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
   </OutpostDestroyMission>
   <OutpostDestroyMission identifier="deep_destory_separatist_base_hard" minleveldifficulty="15" maxleveldifficulty="100" tags="deep_outpost_fight" textidentifier="deep_destory_separatist_base_hard" type="OutpostDestroy" reward="15000" difficulty="4" commonness="1000" allowretry="true" unhideentitysubcategories="abandonedhuman" achievementidentifier="deep_destory_separatist_base_hard">
@@ -231,7 +234,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
-    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_separatist" campaignonly="true" />
+    <!--<TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_separatist" campaignonly="true" />-->
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
   </OutpostDestroyMission>
   <OutpostDestroyMission identifier="deep_destory_coalition_base_hard" minleveldifficulty="15" maxleveldifficulty="100" tags="deep_outpost_fight" textidentifier="deep_destory_coalition_base_hard" type="OutpostDestroy" reward="15000" difficulty="4" commonness="1000" allowretry="true" unhideentitysubcategories="abandonedhuman" achievementidentifier="deep_destory_coalition_base_hard">
@@ -268,7 +271,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
-    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_coalition" campaignonly="true" />
+    <!--<TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_coalition" campaignonly="true" />-->
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
   </OutpostDestroyMission>
   <OutpostDestroyMission identifier="deep_destory_ghost_base_hard" minleveldifficulty="35" maxleveldifficulty="100" tags="deep_outpost_fight" textidentifier="deep_destory_ghost_base_hard" type="OutpostDestroy" reward="25000" difficulty="4" commonness="1000" allowretry="true" unhideentitysubcategories="abandonedhuman" achievementidentifier="deep_destory_ghost_base_hard">
@@ -305,7 +308,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
-    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_ghost" campaignonly="true" />
+    <!--<TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_ghost" campaignonly="true" />-->
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
   </OutpostDestroyMission>
   <OutpostDestroyMission identifier="deep_destory_grizzlies_base_hard" minleveldifficulty="50" maxleveldifficulty="100" tags="deep_outpost_fight" textidentifier="deep_destory_grizzlies_base_hard" type="OutpostDestroy" reward="40000" difficulty="4" commonness="1000" allowretry="true" unhideentitysubcategories="abandonedhuman" achievementidentifier="deep_destory_grizzlies_base_hard">
@@ -344,7 +347,7 @@
     <TriggerEvent state="0" delay="1" eventidentifier="deep_pigcat_contract_room_pirate" campaignonly="true" />
     <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_room_recycler" campaignonly="true" />
     <!-- 敌人合约 -->
-    <TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_grizzlies" campaignonly="true" />
+    <!--<TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_grizzlies" campaignonly="true" />-->
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
   </OutpostDestroyMission>
   <EliminateTargetsMission identifier="deep_clear_wreck" tags="wreck,wreckthalamus" type="EliminateTargets" difficulty="4" commonness="200" reward="5000" sonarlabel="target" targetitems="thalamusbrain1" targetsub="wreck" requirethalamuswreck="true">

@@ -107,7 +107,7 @@
     </DeepEquipEffects>
     <DeepArmor deep_type="ceramic" deep_level="8" deep_ricochetchance="0.35" deep_aftereffectmultiplier="0.8" deep_maxhits="60" deep_maxcondition="100" />
   </Item>
-  <Item name="" identifier="deep_plate_ceramic_groin_9" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin,deep_plate_ceramic_groin,deep_travel_light_groin,ceramic_repair_tool_50" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_plate_ceramic_groin_9" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_groin,deep_plate_ceramic_groin,deep_travel_light_groin,ceramic_repair_tool_50" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light" deep_contracttags="travel_light_ban">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="120" />
       <RequiredItem identifier="deep_high_hardness_ceramics" amount="5" />

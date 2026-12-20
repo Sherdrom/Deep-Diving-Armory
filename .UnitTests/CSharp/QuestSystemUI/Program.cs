@@ -187,4 +187,63 @@ Check(QuestRichText.CleanDescription("‖color:gui.red‖（仅提示）‖end�
 Check(QuestRichText.Truncate("‖color:gui.yellow‖高度提纯黄金，价值连城！‖end‖", 4, true) == "‖color:gui.yellow‖高度提纯...‖end‖",
     "rich truncate preserves and closes color tag");
 Console.WriteLine("PASS rich text parsing, truncation and item description parenthetical cleaning");
+var contractRules = ContractRules.Load(Path.Combine(root, "Quests"));
+Check(contractRules.OrderedGroups.Length == 3 && contractRules.OrderedTiers.Length == 3 && contractRules.OrderedContracts.Length == 29,
+    "shipped contract rules count");
+Check(contractRules.Contracts["ready_or_not"].Group == "old_contract" && !contractRules.Contracts.ContainsKey("ghosts_of_war"),
+    "ready_or_not moved to old_contract and ghosts_of_war removed");
+Check(contractRules.IsTerminal("deep_contract_terminal_contract") && !contractRules.TryGetGroupByTerminal("deep_contract_terminal_contract", out _),
+    "unified contract terminal opens All view");
+Check(!contractRules.IsTerminal("deep_contract_terminal_operation_tidal_hunt"),
+    "legacy tidal hunt terminal removed");
+var eternal = contractRules.Contracts["eternal_hunt"];
+Check(!contractRules.TryResolveEvent(eternal, new HashSet<string>(StringComparer.OrdinalIgnoreCase), out _, out _),
+    "eternal hunt disabled without matching assault mission");
+Check(contractRules.TryResolveEvent(eternal, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "deep_destory_coalition_base_hard" }, out string evId, out string labelKey)
+    && evId == "deep_contract_eternal_hunt_wave_coalition" && labelKey == "dda.contract.variant.coalition",
+    "eternal hunt resolves coalition mission variant");
+var agg = contractRules.AggregateRewards(["no_dealth", "wwt", "travel_light", "no_sniper"]);
+Check(agg["deep_rare_supply_crate"] == 2 && agg["deep_exquisite_supply_crate"] == 1 && agg["deep_normal_supply_crate"] == 1,
+    "reward crate aggregation");
+Check(contractRules.TotalScore(["no_dealth", "wwt", "travel_light", "no_sniper"]) == 9
+    && contractRules.TotalScore(contractRules.OrderedContracts.Select(c => c.Id)) == 53,
+    "contract total score calculation");
+Check(contractRules.Contracts["no_sniper"].Event.Length == 0
+    && contractRules.Contracts["no_sniper"].BanTags.SequenceEqual(["sniper"])
+    && contractRules.Contracts["wwt"].ExemptTags.SequenceEqual(["wwt_allow"])
+    && contractRules.Contracts["travel_light"].ContainerScope == ContractContainerScope.Armor
+    && contractRules.Contracts["no_sight"].ContainerScope == ContractContainerScope.Weapon
+    && contractRules.Contracts["no_shotgun"].ContainerScope == ContractContainerScope.Weapon
+    && contractRules.Contracts["no_gl"].ContainerScope == ContractContainerScope.Weapon
+    && contractRules.Contracts["no_high_penetration"].Event.Length == 0
+    && contractRules.TryResolveEvent(contractRules.Contracts["no_sniper"], new HashSet<string>(StringComparer.OrdinalIgnoreCase), out string emptyEv, out _)
+    && emptyEv.Length == 0,
+    "eventless contract ban rules");
+var cState = new ContractState { Locked = true, Claimed = false, HasKeycard = true, HostAdminOnly = true };
+cState.Confirmed.Add("eternal_hunt");
+cState.ActiveEvents["eternal_hunt"] = "deep_contract_eternal_hunt_wave_coalition";
+var cRoundtrip = ContractState.Read(cState.Write());
+Check(cRoundtrip.Locked && !cRoundtrip.Claimed && cRoundtrip.HasKeycard && cRoundtrip.HostAdminOnly
+    && cRoundtrip.Confirmed.Contains("eternal_hunt")
+    && cRoundtrip.ActiveEvents["eternal_hunt"] == "deep_contract_eternal_hunt_wave_coalition",
+    "contract state xml round-trip");
+string presetTmp = Path.Combine(Path.GetTempPath(), $"dda-contract-presets-{Guid.NewGuid():N}.xml");
+try
+{
+    var store = new ContractPresets(presetTmp);
+    Check(store.TryAdd("  高难速刷  ", ["no_dealth", "NO_DEALTH", "no_sniper"], out _) && store.Items[0].Name == "高难速刷" && store.Items[0].ContractIds.Count == 2,
+        "preset add trims name and deduplicates");
+    Check(!store.TryAdd("高难速刷", [], out string dupErr) && dupErr == "preset_exists", "preset rejects duplicate name");
+    Check(store.TryOverwrite("高难速刷", ["strongbody"]) && store.Find("高难速刷")!.ContractIds.SequenceEqual(["strongbody"]), "preset overwrite");
+    Check(store.TryRename("高难速刷", new string('A', 40), out _) && store.Items[0].Name.Length == ContractPresets.MaxNameLength, "preset rename clamps length");
+    var reloaded = new ContractPresets(presetTmp);
+    reloaded.Load();
+    Check(reloaded.Items.Count == 1 && reloaded.Items[0].ContractIds.SequenceEqual(["strongbody"]), "preset persistence reload");
+    Check(reloaded.Delete(reloaded.Items[0].Name) && reloaded.Items.Count == 0, "preset delete");
+}
+finally
+{
+    if (File.Exists(presetTmp)) { File.Delete(presetTmp); }
+}
+Console.WriteLine("PASS contract rules, variant resolution, reward aggregation, state round-trip and preset CRUD");
 if (args.Length > 0) { NativeChecks.Run(args); }

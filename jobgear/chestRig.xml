@@ -422,10 +422,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="true" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -558,10 +554,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -701,10 +693,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -778,10 +766,6 @@
       <SubContainer capacity="1" maxstacksize="1">
         <!-- 轻装上阵合约 -->
         <Containable tags="deep_travel_light_arm" hide="true">
-          <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="1" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-            <Conditional deep_contract_travel_light_detect="gt 0.0" />
-            <dropitem />
-          </StatusEffect>
         </Containable>
         <!-- 4级金属手臂插板 -->
         <Containable items="deep_plate_metal_arm_4" hide="true">
@@ -907,10 +891,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -984,10 +964,6 @@
       <SubContainer capacity="1" maxstacksize="1">
         <!-- 轻装上阵合约 -->
         <Containable tags="deep_travel_light_arm" hide="true">
-          <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="1" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-            <Conditional deep_contract_travel_light_detect="gt 0.0" />
-            <dropitem />
-          </StatusEffect>
         </Containable>
         <!-- 4级金属手臂插板 -->
         <Containable items="deep_plate_metal_arm_4" hide="true">
@@ -1083,11 +1059,6 @@
     <Sprite texture="%ModDir%/jobgear/armor/armor_2.png" sourcerect="10,6,157,202" depth="0.6" origin="0.5,0.35" />
     <Body width="150" height="200" density="25" />
     <Wearable slots="Any,OuterClothes" msg="ItemMsgPickUpSelect">
-      <StatusEffect type="OnWearing" interval="0.9" targettype="Contained,Character" TargetSlot="1" setvalue="true" comparison="and">
-        <Conditional deep_contract_travel_light_detect="gt 0.0" />
-        <RequiredItems tags="deep_travel_light" type="Contained" TargetSlot="1" />
-        <dropitem />
-      </StatusEffect>
       <!-- 穿上胸挂时，给予人物胸挂检测 -->
       <StatusEffect type="OnWearing" interval="0.9" target="Character" setvalue="true" multiplyafflictionsbymaxvitality="true">
         <Affliction identifier="deep_platerig_detect" strength="5" />
@@ -1116,10 +1087,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -1193,10 +1160,6 @@
       <SubContainer capacity="1" maxstacksize="1">
         <!-- 轻装上阵合约 -->
         <Containable tags="deep_travel_light_arm" hide="true">
-          <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="1" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-            <Conditional deep_contract_travel_light_detect="gt 0.0" />
-            <dropitem />
-          </StatusEffect>
         </Containable>
         <!-- 4级金属手臂插板 -->
         <Containable items="deep_plate_metal_arm_4" hide="true">
@@ -1323,10 +1286,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -1400,10 +1359,6 @@
       <SubContainer capacity="1" maxstacksize="1">
         <!-- 轻装上阵合约 -->
         <Containable tags="deep_travel_light_arm" hide="true">
-          <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="1" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-            <Conditional deep_contract_travel_light_detect="gt 0.0" />
-            <dropitem />
-          </StatusEffect>
         </Containable>
         <!-- 4级金属手臂插板 -->
         <Containable items="deep_plate_metal_arm_4" hide="true">

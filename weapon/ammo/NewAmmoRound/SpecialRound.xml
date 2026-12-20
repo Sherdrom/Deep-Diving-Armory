@@ -22,11 +22,6 @@
     <Sprite texture="%ModDir%/weapon/ammo/NewAmmoSprite/AmmoIcon3.png" sourcerect="637,1344,117,204" origin="0.5,0.5" />
     <Body width="80" height="20" density="40" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用高穿弹合约-->
-      <StatusEffect type="OnActive" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_high_penetration_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Projectile characterusable="false" hitscan="true" maxtargetstohit="10" removeonhit="true">
       <ParticleEmitter particle="tracerfirearm" particleamount="3" velocitymin="0" velocitymax="0" colormultiplier="48,72,109,255" scalemultiplier="1,0.6" />

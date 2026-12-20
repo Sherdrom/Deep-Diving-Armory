@@ -26,6 +26,7 @@ public static partial class QuestRuntime
     {
         try { Rules = QuestRules.Load(Path.Combine(Plugin.Package.Dir, "Quests")); }
         catch (Exception e) { DebugConsole.ThrowError("[DDA] Quest rules: " + e.Message); }
+        ContractRuntime.Register(hooks);
         hooks.RegisterHook<PluginRoundStartedDelegate>(StartRound);
         hooks.RegisterHook<PluginCampaignOnEnterOutpostDelegate>(EnterOutpost);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(Update);
@@ -41,6 +42,7 @@ public static partial class QuestRuntime
             Changed(true);
         }
         StartSide();
+        ContractRuntime.StartRound(session);
     }
 
     private static bool EnsureCampaign(CampaignMode mode)
@@ -69,6 +71,7 @@ public static partial class QuestRuntime
     private static void Update(float deltaTime)
     {
         UpdateSide();
+        ContractRuntime.Update(deltaTime);
         if (!Authority || GameMain.GameSession is not { IsRunning: true, Campaign: { } mode } || !EnsureCampaign(mode)) { return; }
         stockTimer -= deltaTime;
         if (stockTimer > 0) { return; }
@@ -167,6 +170,7 @@ public static partial class QuestRuntime
     internal static void ClearRound()
     {
         ClearSide();
+        ContractRuntime.ClearRound();
         DebugBypass = false;
         campaign = null;
         readable = false;
@@ -179,6 +183,7 @@ public static partial class QuestRuntime
     internal static void Dispose()
     {
         DisposeSide();
+        ContractRuntime.Dispose();
         Rules = new();
     }
 

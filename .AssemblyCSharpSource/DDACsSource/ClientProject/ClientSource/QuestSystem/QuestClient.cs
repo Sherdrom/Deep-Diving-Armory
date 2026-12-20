@@ -9,6 +9,10 @@ public static partial class QuestRuntime
     internal static string? Tracked;
     private static readonly Dictionary<string, Sprite?> portraits = [];
     private static QuestPanel? tabPanel, dialoguePanel;
+    private static ContractPanel? tabContractPanel;
+    private static GUIFrame? tabHost, tabContent;
+    private static GUIButton? questsSubTab, contractsSubTab;
+    private static bool showContractsSubTab;
     private static GUIMessageBox? dialog;
     private static GUIButton? tabButton;
     private static (GUIMessageBox Box, ushort ActionId, Character Speaker, int[] OpenOptions)? conversation;
@@ -88,6 +92,12 @@ public static partial class QuestRuntime
             (dialogueSpeaker != 0 && (Entity.FindEntityByID(dialogueSpeaker) is not Character npc ||
                 npc.IsDead || !InReach(Character.Controlled, npc))))) { CloseDialogue(); }
         if (conversation is { } c && (c.Box.Closed || !GUIMessageBox.MessageBoxes.Contains(c.Box))) { conversation = null; }
+        if (tabContractPanel != null && GameSession.IsTabMenuOpen && TabMenu.SelectedTab == QuestTab &&
+            !DebugConsole.IsOpen && !GUI.PauseMenuOpen && !GUI.SettingsMenuOpen &&
+            PlayerInput.SecondaryMouseButtonClicked())
+        {
+            tabContractPanel.TryCloseModal();
+        }
         if (Screen.Selected == GameMain.GameScreen && GameMain.GameSession != null && !DebugConsole.IsOpen &&
             GUI.KeyboardDispatcher?.Subscriber is not GUITextBox && !GUI.PauseMenuOpen &&
             PluginSettings.GetKey("QuestMenu", Keys.J).IsHit())
@@ -109,6 +119,7 @@ public static partial class QuestRuntime
 
     private static bool HandleEscape()
     {
+        if (ContractRuntime.HandleContractEscape(tabContractPanel)) { return true; }
         if (dialog == null || DebugConsole.IsOpen || GUI.PauseMenuOpen || GUI.SettingsMenuOpen) { return false; }
         CloseDialogue();
         return true;
@@ -247,14 +258,77 @@ public static partial class QuestRuntime
     internal static void ShowTab(TabMenu tabs, TabMenu.InfoFrameTab selected)
     {
         if (selected != QuestTab) { return; }
-        tabPanel = new QuestPanel(tabs.infoFrameHolder);
-        if (GameMain.IsMultiplayer) { Request(QuestAction.Sync, "", 0, false); }
+        tabHost = new GUIFrame(new RectTransform(Vector2.One, tabs.infoFrameHolder.RectTransform), style: null)
+        {
+            Color = QuestStyle.Deep
+        };
+        int hostW = Math.Max(1, tabs.infoFrameHolder.Rect.Width);
+        int hostH = Math.Max(1, tabs.infoFrameHolder.Rect.Height);
+        int barH = Math.Clamp(GUI.IntScale(34), 24, Math.Max(24, hostH / 10));
+        int p = Math.Max(4, GUI.IntScale(8));
+        var switchBar = new GUIFrame(
+            new RectTransform(new Point(hostW, barH), tabHost.RectTransform, isFixedSize: true), style: null)
+        {
+            Color = QuestStyle.Panel, OutlineColor = QuestStyle.Edge, OutlineThickness = 1
+        };
+        int btnW = Math.Clamp(GUI.IntScale(150), 90, Math.Max(90, hostW / 3));
+        questsSubTab = QuestStyle.Button(switchBar, new(p, 3, btnW, Math.Max(18, barH - 6)),
+            ContractRuntime.ContractUi("quests_tab"), () => SwitchSubTab(false));
+        contractsSubTab = QuestStyle.Button(switchBar, new(p * 2 + btnW, 3, btnW, Math.Max(18, barH - 6)),
+            ContractRuntime.ContractUi("tab"), () => SwitchSubTab(true));
+
+        tabContent = new GUIFrame(
+            new RectTransform(new Point(hostW, Math.Max(1, hostH - barH)), tabHost.RectTransform, isFixedSize: true)
+            {
+                AbsoluteOffset = new Point(0, barH)
+            }, style: null)
+        {
+            Color = QuestStyle.Deep
+        };
+        SwitchSubTab(showContractsSubTab);
+        if (GameMain.IsMultiplayer)
+        {
+            Request(QuestAction.Sync, "", 0, false);
+            ContractRuntime.RequestSync();
+        }
+    }
+
+    internal static void SwitchSubTab(bool contracts)
+    {
+        showContractsSubTab = contracts;
+        if (tabContent == null) { return; }
+        tabPanel?.Close();
+        tabPanel = null;
+        tabContractPanel?.Close();
+        tabContractPanel = null;
+        tabContent.ClearChildren();
+        if (questsSubTab != null) { QuestStyle.Paint(questsSubTab, !contracts, !contracts ? QuestStyle.Cyan : QuestStyle.Focus, !contracts); }
+        if (contractsSubTab != null) { QuestStyle.Paint(contractsSubTab, contracts, contracts ? QuestStyle.Amber : QuestStyle.Focus, contracts); }
+        if (contracts)
+        {
+            tabContractPanel = new ContractPanel(tabContent);
+        }
+        else
+        {
+            tabPanel = new QuestPanel(tabContent);
+        }
     }
 
     internal static void ReleaseTab(bool detach = true)
     {
         tabPanel?.Close();
         tabPanel = null;
+        tabContractPanel?.Close();
+        tabContractPanel = null;
+        questsSubTab = null;
+        contractsSubTab = null;
+        tabContent = null;
+        if (tabHost != null)
+        {
+            tabHost.ClearChildren();
+            tabHost.RectTransform.Parent = null;
+            tabHost = null;
+        }
         if (tabButton != null)
         {
             tabButton.OnAddedToGUIUpdateList -= RefreshSidebar;

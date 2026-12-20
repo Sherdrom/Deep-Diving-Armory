@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_sub_hanging_master_key" subcategory="accessory" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.13" category="Weapon" cargocontaineridentifier="deep_accessory_container" linkable="true" tags="smallitem,deep_sub_hanging,deep_sub_hanging_master_key" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_sub_hanging_master_key" subcategory="accessory" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.13" category="Weapon" cargocontaineridentifier="deep_accessory_container" linkable="true" tags="smallitem,deep_sub_hanging,deep_sub_hanging_master_key" impactsoundtag="impact_metal_light" deep_contracttags="shotgun">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10" amount="1">
       <RequiredSkill identifier="weapons" level="80" />
       <RequiredItem identifier="titaniumaluminiumalloy" amount="4" />
@@ -21,11 +21,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用霰弹合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_shotgun_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <DeepEquipEffects>
@@ -39,7 +34,7 @@
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
-  <Item name="" identifier="deep_sub_hanging_m203" subcategory="accessory" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.13" category="Weapon" cargocontaineridentifier="deep_accessory_container" linkable="true" tags="smallitem,deep_sub_hanging" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_sub_hanging_m203" subcategory="accessory" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.13" category="Weapon" cargocontaineridentifier="deep_accessory_container" linkable="true" tags="smallitem,deep_sub_hanging" impactsoundtag="impact_metal_light" deep_contracttags="gl">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10" amount="1">
       <RequiredSkill identifier="weapons" level="80" />
       <RequiredItem identifier="physicorium" amount="4" />
@@ -62,11 +57,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用榴弹合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_gl_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <DeepEquipEffects>
@@ -76,7 +66,7 @@
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
-  <Item name="" identifier="deep_sub_hanging_gp25" subcategory="accessory" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.13" category="Weapon" cargocontaineridentifier="deep_accessory_container" linkable="true" tags="smallitem,deep_sub_hanging" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_sub_hanging_gp25" subcategory="accessory" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.13" category="Weapon" cargocontaineridentifier="deep_accessory_container" linkable="true" tags="smallitem,deep_sub_hanging" impactsoundtag="impact_metal_light" deep_contracttags="gl">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10" amount="1">
       <RequiredSkill identifier="weapons" level="80" />
       <RequiredItem identifier="physicorium" amount="4" />
@@ -99,11 +89,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用榴弹合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_gl_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <DeepEquipEffects>
@@ -113,7 +98,7 @@
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
-  <Item name="" identifier="deep_sub_hanging_qlg10a" subcategory="accessory" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.13" category="Weapon" cargocontaineridentifier="deep_accessory_container" linkable="true" tags="smallitem,deep_sub_hanging" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_sub_hanging_qlg10a" subcategory="accessory" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.13" category="Weapon" cargocontaineridentifier="deep_accessory_container" linkable="true" tags="smallitem,deep_sub_hanging" impactsoundtag="impact_metal_light" deep_contracttags="gl">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10" amount="1">
       <RequiredSkill identifier="weapons" level="80" />
       <RequiredItem identifier="physicorium" amount="4" />
@@ -136,11 +121,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用榴弹合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_gl_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <DeepEquipEffects>

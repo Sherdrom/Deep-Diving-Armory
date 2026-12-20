@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item identifier="deep_rpg22" category="Weapon" subcategory="deep_launchers" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount,deep_quick_launcher_weapon" scale="0.18" impactsoundtag="impact_metal_light" hideinmenus="false">
+  <Item identifier="deep_rpg22" category="Weapon" subcategory="deep_launchers" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount,deep_quick_launcher_weapon" scale="0.18" impactsoundtag="impact_metal_light" hideinmenus="false" deep_contracttags="launcher">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="80" />
       <RequiredItem identifier="steel" amount="2" />
@@ -19,11 +19,6 @@
       <sprite texture="%ModDir%/weapon/explosive/launchers/rpg22/rpg22.png" canbehiddenbyotherwearables="false" sourcerect="28,398,575,96" depth="0.55" limb="Torso" depthlimb="LeftArm" rotation="90" scale="0.18" origin="0.6,1.7" />
     </Wearable>-->
     <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="38,17" aimpos="30,15" handle1="-7,0" handle2="80,-20" holdangle="-30" msg="ItemMsgPickUpSelect">
-      <!-- 禁用爆破物合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_explosive_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.3" setvalue="true" />
       <StatValue stattype="MovementSpeed" value="-0.5" />
     </Holdable>

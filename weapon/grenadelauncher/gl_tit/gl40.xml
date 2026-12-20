@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_gl40" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="smallitem,weapon,gun,gunsmith,provocativetohumanai,mountableweapon,deep_condition_100,deep_gl_upgrade_tool_steel_tit" Scale="0.3" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_gl40" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="smallitem,weapon,gun,gunsmith,provocativetohumanai,mountableweapon,deep_condition_100,deep_gl_upgrade_tool_steel_tit" Scale="0.3" impactsoundtag="impact_metal_light" deep_contracttags="gl">
     <PreferredContainer primary="secarmcab" amount="1" spawnprobability="0.01" notcampaign="true" />
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" amount="1" spawnprobability="0.01" />
     <Price baseprice="830" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -23,16 +23,6 @@
     <Sprite texture="%ModDir%/weapon/grenadelauncher/gl_tit/Sprite/GL40.png" sourcerect="14,7,261,74" depth="0.55" origin="0.5,0.5" />
     <Body width="170" height="50" density="10" />
     <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="55,-10" aimpos="45,0" handle1="-15,-12" handle2="80,10" holdangle="-35" msg="ItemMsgPickUpSelect">
-      <!-- 禁用榴弹合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_gl_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
 
 
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.2" setvalue="true" />
