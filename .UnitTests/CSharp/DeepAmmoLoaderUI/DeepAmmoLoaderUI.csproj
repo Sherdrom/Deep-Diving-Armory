@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="../../../.Tools/Versions.props" />
+  <Import Project="../../../.Tools/Vce.props" />
   <PropertyGroup>
     <OutputType>Exe</OutputType><UseAppHost>false</UseAppHost>
-    <DdaBin Condition="'$(DdaBin)' == ''">$(MSBuildThisFileDirectory)../../../bin</DdaBin>
     <TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
     <PlatformName Condition="$([MSBuild]::IsOSPlatform('OSX'))">Mac</PlatformName>
     <PlatformName Condition="$([MSBuild]::IsOSPlatform('Linux'))">Linux</PlatformName>
@@ -10,10 +9,10 @@
     <BuildTarget>Client</BuildTarget>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla.Publicized" Version="$(BarotraumaReferenceVersion)" />
-    <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries" Version="$(BarotraumaReferenceVersion)" />
-    <PackageReference Include="HarmonyX" Version="$(HarmonyXVersion)" ExcludeAssets="runtime" />
-    <PackageReference Include="System.Collections.Immutable" Version="$(ImmutableCollectionsVersion)" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla.Publicized" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries" />
+    <PackageReference Include="HarmonyX" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Collections.Immutable" />
     <Reference Include="VanillaComponentsExpandedClient" HintPath="$(VceDir)/bin/$(PlatformName)/Client/VanillaComponentsExpandedClient.dll" Private="false" />
     <Reference Include="Deep-Diving-ArmoryClient" HintPath="$(DdaBin)/$(PlatformName)/Client/Deep-Diving-ArmoryClient.dll" Private="false" />
   </ItemGroup>

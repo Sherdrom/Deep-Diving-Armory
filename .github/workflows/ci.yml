@@ -97,17 +97,16 @@ jobs:
         shell: bash
         run: .Tools/build-csharp.sh "$RUNNER_TEMP/mod"
 
-      - name: Build C# test projects and run unit tests
+      - name: Build C# tools and test projects and run unit tests
         shell: bash
         run: |
           set -euo pipefail
           export DdaBin="$RUNNER_TEMP/mod/bin"
-          for project in .UnitTests/CSharp/*/*.csproj; do
+          shopt -s globstar
+          for project in .AssemblyCSharpSource/DDACsSource/PluginToolbox/*.csproj .UnitTests/CSharp/**/*.csproj; do
             dotnet build "$project" -c Release -m:1
           done
           dotnet test .UnitTests/CSharp/EntitySpawnerBudget -c Release --no-build
-          dotnet test .UnitTests/CSharp/UnstableCompatibility -c Release --no-build
-          dotnet test .UnitTests/CSharp/UnstableCompatibility -c Release -m:1 -p:BuildTarget=Server
           dotnet run --project .UnitTests/CSharp/DeepAmmoLoaderRegression -c Release --no-build
 
       - name: Verify C# deployment

@@ -1,5 +1,5 @@
 <Project>
-  <Import Project="$(MSBuildThisFileDirectory)../../.Tools/Versions.props" />
+  <Import Project="$(MSBuildThisFileDirectory)../../.Tools/Vce.props" />
   <PropertyGroup>
     <GameAssembly Condition="'$(BuildTarget)' == 'Client'">Barotrauma</GameAssembly>
     <GameAssembly Condition="'$(BuildTarget)' == 'Server'">DedicatedServer</GameAssembly>
@@ -7,24 +7,19 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla.Publicized"
-                      Version="$(BarotraumaReferenceVersion)"
                       Condition="'$(UsePublicizedAssemblies)' == 'true'"
                       GeneratePathProperty="true"
                       PrivateAssets="all" />
     <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla"
-                      Version="$(BarotraumaReferenceVersion)"
                       Condition="'$(UsePublicizedAssemblies)' != 'true'"
                       GeneratePathProperty="true"
                       PrivateAssets="all" />
     <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries"
-                      Version="$(BarotraumaReferenceVersion)"
                       PrivateAssets="all" />
     <PackageReference Include="HarmonyX"
-                      Version="$(HarmonyXVersion)"
                       ExcludeAssets="runtime"
                       PrivateAssets="all" />
     <PackageReference Include="System.Collections.Immutable"
-                      Version="$(ImmutableCollectionsVersion)"
                       ExcludeAssets="runtime"
                       PrivateAssets="all" />
     <Reference Include="VanillaComponentsExpanded$(BuildTarget)"
