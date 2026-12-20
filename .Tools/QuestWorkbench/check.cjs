@@ -178,7 +178,7 @@ async function main() {
         await search.fill("sTeEl");
         assert.equal(await picker.locator("[data-pick]").first().getAttribute("data-pick"), "steel");
         await searchCategory.selectOption("材料");
-        assert.equal(await pick("steel").innerText(),"钢筋");
+        assert.equal(await pick("steel").innerText(),"钢条");
         const thumbnail = picker.locator('[data-pick="steel"] img');
         assert(await thumbnail.evaluate(async i => { await i.decode(); return i.naturalWidth > 0 && i.src.startsWith("data:"); }));
         await search.fill("无匹配目标_xyz");
@@ -329,7 +329,7 @@ async function main() {
         await control("gain").fill("4");
         await control("remote").check();
         await findIn(goalRows.first());
-        await search.fill("钢筋");
+        await search.fill("钢条");
         await search.press("Enter");
         await page.keyboard.press("Enter");
         assert.equal(await rowField("objectives","target").inputValue(),"steel");
@@ -415,7 +415,7 @@ async function main() {
         await pick("harland_report").click();
         await click("preview");
         assert.equal(await page.locator("#finish").isDisabled(),true);
-        assert.match(await page.locator(".player").innerText(), /900 马克.*信任度 \+4.*画皮教会 -2.*金条 × 2.*钢筋 × 3/);
+        assert.match(await page.locator(".player").innerText(), /900 马克.*信任度 \+4.*画皮教会 -2.*金条 × 2.*钢条 × 3/);
         await page.selectOption("#publisher","peachhat");
         await select("dock_run");
         await click("finish");
