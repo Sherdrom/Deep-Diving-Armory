@@ -18,11 +18,4 @@
     <ModDeployDir Condition="'$(ModDeployDir)' == ''">$(MSBuildThisFileDirectory)bin/LocalMods</ModDeployDir>
     <PluginDeployDir>$(ModDeployDir)/bin/$(PlatformName)/$(BuildTarget)</PluginDeployDir>
   </PropertyGroup>
-
-  <!-- After every build, refresh the hashes of already-approved local mod DLLs in
-       the game's Data/approvedassemblies.xml, so a freshly built plugin does not
-       trigger the native custom-code warning on the next cold start. -->
-  <Target Name="SyncApprovedAssemblies" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT'">
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\tools\approve-sync.ps1&quot;" ContinueOnError="true" />
-  </Target>
 </Project>

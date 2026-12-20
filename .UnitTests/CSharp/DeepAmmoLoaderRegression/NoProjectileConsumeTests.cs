@@ -66,6 +66,11 @@ internal static class NoProjectileConsumeTests
         {
             item.ParentInventory = magazine.OwnInventory;
             NP.BeginHandheld(weapon, out var previous);
+            if (i == 0)
+            {
+                NP.FindRound(weapon, false, round);
+                Check(NP.AllowDrop(item) && NP.AllowRemoval(item), "preflight must not protect a round");
+            }
             Capture(round);
             NP.BeginProjectile(round);
             Fire();

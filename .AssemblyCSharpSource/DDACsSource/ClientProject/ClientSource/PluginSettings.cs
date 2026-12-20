@@ -121,7 +121,7 @@ internal static class PluginSettings
         bool show = !string.Equals((string?)el.Attribute("ShowInMenus"), "false", StringComparison.OrdinalIgnoreCase);
         var id = name.ToIdentifier();
         LocalizedString label = TextManager.Get($"{Prefix}.{name}.DisplayName").Fallback(name);
-        LocalizedString category = TextManager.Get($"{Prefix}.{name}.DisplayCategory").Fallback("General");
+        LocalizedString category = TextManager.Get($"{Prefix}.{name}.DisplayCategory", $"{Prefix}.DisplayCategory").Fallback(Prefix);
         // Resolve tooltip lazily so Plugin.Init() works before text packs load.
         LocalizedString tooltip = TextManager.Get($"{Prefix}.{name}.Tooltip").Fallback("");
 

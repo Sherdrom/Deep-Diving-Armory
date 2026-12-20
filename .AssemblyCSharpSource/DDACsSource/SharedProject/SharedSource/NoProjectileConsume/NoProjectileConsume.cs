@@ -56,10 +56,10 @@ internal static partial class NoProjectileConsume
         handheld = (__instance, null);
     }
 
-    internal static void FindRound(SwitchableRangedWeapon __instance, bool __0, Projectile? __result)
+    internal static void FindRound(SwitchableRangedWeapon __instance, bool triggerOnUseOnContainers, Projectile? __result)
     {
-        // VCE also queries FindProjectile(false) for aim previews and its preflight check.
-        if (!__0 || handheld.Weapon != __instance || __result == null || __result is VirtualizedProjectile) { return; }
+        // Aim previews and the preflight check also select a round, with the flag set to false.
+        if (!triggerOnUseOnContainers || handheld.Weapon != __instance || __result == null || __result is VirtualizedProjectile) { return; }
         var item = __result.Item;
         if (__instance.CurrentSelected != 0 || !Scoped(__instance.Item) ||
             item.Container is not { } magazine || magazine == __instance.Item || !Live(magazine) || !Live(item))

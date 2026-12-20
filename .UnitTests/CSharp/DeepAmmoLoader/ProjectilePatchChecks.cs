@@ -62,7 +62,7 @@ internal static class ProjectilePatchChecks
                 "Prefixes", "AllowItemOperation");
         }
         var weapon = vce.GetType("VCE_SRW.SwitchableRangedWeapon", true)!;
-        Check(Method(weapon, "FindProjectile", "Boolean"), "Postfixes", "FindRound");
+        Check(Method(weapon, "SelectProjectile", "Item&", "Boolean"), "Postfixes", "FindRound");
         var fire = Method(weapon, "Use", "Single", "Character");
         Check(fire, "Prefixes", "BeginHandheld");
         Check(fire, "Postfixes", "RestoreHandheld");

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <infotexts language="Simplified Chinese" nowhitespace="false" translatedname="中文(简体)">
+    <Deep-Diving-Armory.DisplayCategory>深潜武装</Deep-Diving-Armory.DisplayCategory>
     <!-- KillNotification -->
     <Deep-Diving-Armory.KillNotification.DisplayCategory>深潜武装</Deep-Diving-Armory.KillNotification.DisplayCategory>
     <Deep-Diving-Armory.KillNotification.DisplayName>击杀通知</Deep-Diving-Armory.KillNotification.DisplayName>

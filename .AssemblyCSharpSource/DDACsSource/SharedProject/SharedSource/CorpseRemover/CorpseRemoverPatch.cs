@@ -36,7 +36,7 @@ internal static class CorpseRemoverPatch
 
 #if CLIENT
     private static double lastSyncPollTime;
-    private static bool lastSentValue;
+    private static bool? lastSentValue;
 #endif
 
     internal static void Install(Harmony harmony)
@@ -121,7 +121,7 @@ internal static class CorpseRemoverPatch
 
     private static Exception? OnKillFinalizer(Character __instance, bool __state, Exception? __exception)
     {
-        if (__state && __instance is { IsDead: true, Removed: false } && ShouldRemove(__instance))
+        if (__state && IsAuthoritySide() && __instance is { IsDead: true, Removed: false } && ShouldRemove(__instance))
         {
             __instance.EnableDespawn = true;
             lock (pending)
@@ -157,13 +157,11 @@ internal static class CorpseRemoverPatch
     internal static void Update(float deltaTime)
     {
 #if CLIENT
-        if (GameMain.IsMultiplayer)
+        if (!IsAuthoritySide())
         {
             SyncSettingToServer();
             return;
         }
-#else
-        if (GameMain.IsMultiplayer) { return; }
 #endif
         double now = Timing.TotalTime;
         lock (pending)
@@ -175,6 +173,9 @@ internal static class CorpseRemoverPatch
             }
             if (now < nextScanTime) { return; }
 
+#if CLIENT
+            removalEnabled = DeepDivingArmory.PluginSettings.GetBool(SettingName, true);
+#endif
             for (int i = pending.Count - 1; i >= 0; i--)
             {
                 PendingRemoval entry = pending[i];
@@ -188,17 +189,15 @@ internal static class CorpseRemoverPatch
                     pending.RemoveAt(i);
                     continue;
                 }
+                if (now < entry.DueTime) { continue; }
                 if (!removalEnabled)
                 {
                     entry.DueTime = now + DisabledRetryDelaySeconds;
                     continue;
                 }
-                if (now >= entry.DueTime)
-                {
-                    pending.RemoveAt(i);
-                    c.EnableDespawn = true;
-                    c.DespawnNow();
-                }
+                pending.RemoveAt(i);
+                c.EnableDespawn = true;
+                c.DespawnNow();
             }
 
             double earliest = double.MaxValue;
@@ -238,7 +237,7 @@ internal static class CorpseRemoverPatch
 #if CLIENT
         lastSyncPollTime = 0.0;
         // Re-send the current toggle on the next round so a server restart cannot keep a stale value.
-        lastSentValue = false;
+        lastSentValue = null;
 #endif
     }
 }
