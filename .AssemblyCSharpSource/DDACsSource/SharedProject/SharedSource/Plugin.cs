@@ -31,6 +31,7 @@ public sealed class Plugin : IBarotraumaPlugin
         hooks.RegisterHook<PluginRoundEndedDelegate>(RoundEnded);
         hooks.RegisterHook<PluginRoundStartedDelegate>(RoundStarted);
         Harmony harmony = patches.GetHarmony();
+        VceEvents.Register();
         ProjectilePatches.Install(harmony);
         NoProjectileConsume.Install(harmony);
         DDA.AmmoLoading.Plugin.Init(harmony, Package);
@@ -297,6 +298,7 @@ public sealed class Plugin : IBarotraumaPlugin
 
     public void Dispose()
     {
+        VceEvents.Dispose();
         ClearRound();
         NpcMagazineLoadout.NpcMagazineLoadoutPatch.Dispose();
         SpawnBlindBox.BlindBoxRules.Clear();

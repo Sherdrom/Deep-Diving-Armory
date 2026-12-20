@@ -71,7 +71,7 @@ internal static partial class WeaponUseFeedback
     private static class Muzzle
     {
         private static IEnumerable<MethodBase> TargetMethods() =>
-            AccessTools.AllTypes().Where(typeof(RangedWeapon).IsAssignableFrom)
+            AccessTools.AllTypes().Where(t => typeof(RangedWeapon).IsAssignableFrom(t) && !VceEvents.UsesEvents(t))
                 .Select(t => AccessTools.DeclaredMethod(t, "LaunchProjSpecific", Type.EmptyTypes)).OfType<MethodInfo>();
         private static bool Prefix(RangedWeapon __instance) => current.Deferred != __instance;
     }

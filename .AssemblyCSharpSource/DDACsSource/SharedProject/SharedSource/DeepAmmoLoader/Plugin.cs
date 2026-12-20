@@ -1,5 +1,4 @@
 using Barotrauma.Items.Components;
-using VCE_SRW;
 using VCE_VirtualizedMagazine;
 
 namespace DDA.AmmoLoading;
@@ -27,7 +26,7 @@ internal static class Plugin
     internal static void PatchWeapons(Harmony harmony)
     {
         var transpiler = new HarmonyMethod(typeof(Plugin), nameof(PatchProjectileCleanup));
-        foreach (var type in new[] { typeof(RangedWeapon), typeof(SwitchableRangedWeapon) })
+        foreach (var type in DeepDivingArmory.VceEvents.HarmonyWeapons)
         {
             var useMethod = AccessTools.DeclaredMethod(type, nameof(RangedWeapon.Use), [typeof(float), typeof(Character)]);
             if (useMethod is null) { continue; }
@@ -41,12 +40,14 @@ internal static class Plugin
         Transpilers.MethodReplacer(instructions, AccessTools.Method(typeof(Item), nameof(Item.RemoveContained)),
             AccessTools.Method(typeof(Plugin), nameof(RemoveFiredProjectile)));
 
+    // VCE reuses the projectile in its magazine. RemoveContained would clear that ownership.
+    internal static bool KeepFiredProjectile(Item weapon, Item projectile) =>
+        projectile.Container is { } magazine && magazine != weapon &&
+        DeepDivingArmory.SupporterPack.Owns(weapon.ContentPackage, ownerPackage) && projectile.GetComponent<VirtualizedProjectile>() != null;
+
     private static void RemoveFiredProjectile(Item weapon, Item projectile)
     {
-        // VCE reuses the projectile in its magazine. RemoveContained would clear that ownership.
-        if (projectile.Container is { } magazine && magazine != weapon &&
-            DeepDivingArmory.SupporterPack.Owns(weapon.ContentPackage, ownerPackage) && projectile.GetComponent<VirtualizedProjectile>() != null) { return; }
-        weapon.RemoveContained(projectile);
+        if (!KeepFiredProjectile(weapon, projectile)) { weapon.RemoveContained(projectile); }
     }
 
     internal static void MigrateSavedComponent(ContentXElement element)

@@ -20,6 +20,11 @@ internal static class ContractNoHighPenetration
         __state = hits.Count;
     }
 
+    internal static void ExitVirtualHit(Projectile projectile)
+    {
+        if (hits is { Count: > 0 } && hits[^1].Owner == projectile) { hits.RemoveAt(hits.Count - 1); }
+    }
+
     internal static void ExitHit(int __state)
     {
         if (__state > 0 && hits?.Count == __state) { hits.RemoveAt(__state - 1); }

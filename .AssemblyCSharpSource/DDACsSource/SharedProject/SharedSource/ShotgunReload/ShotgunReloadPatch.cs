@@ -42,7 +42,7 @@ internal static class ShotgunReloadPatch
         var usePostfix = new HarmonyMethod(typeof(ShotgunReloadPatch), nameof(OnRangedWeaponUsePostfix));
 
         int patchedWeapons = 0;
-        foreach (Type weaponType in new[] { typeof(RangedWeapon), typeof(SwitchableRangedWeapon) })
+        foreach (Type weaponType in VceEvents.HarmonyWeapons)
         {
             MethodInfo? useMethod = AccessTools.DeclaredMethod(
                 weaponType, nameof(RangedWeapon.Use), [typeof(float), typeof(Character)]);
@@ -99,7 +99,7 @@ internal static class ShotgunReloadPatch
         }
     }
 
-    private static bool OnRangedWeaponUsePrefix(RangedWeapon __instance, ref bool __result)
+    internal static bool OnRangedWeaponUsePrefix(RangedWeapon __instance, ref bool __result)
     {
         if (!ShotgunReloadRules.HasRules) { return true; }
         Item? owner = __instance?.Item;
@@ -112,7 +112,7 @@ internal static class ShotgunReloadPatch
         return true;
     }
 
-    private static void OnRangedWeaponUsePostfix(RangedWeapon __instance, bool __result)
+    internal static void OnRangedWeaponUsePostfix(RangedWeapon __instance, bool __result)
     {
         if (!__result || !ShotgunReloadRules.HasRules) { return; }
         Item? owner = __instance?.Item;

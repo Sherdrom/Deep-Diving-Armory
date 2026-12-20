@@ -26,12 +26,15 @@ internal static partial class NoProjectileConsume
                 [typeof(Item), typeof(int), typeof(Character), typeof(bool), typeof(bool), typeof(bool)]), prefix: itemOperation);
         }
 
-        // VCE calls SelectProjectile directly for shots, bypassing the FindProjectile preview wrapper.
-        harmony.Patch(AccessTools.DeclaredMethod(typeof(SwitchableRangedWeapon), "SelectProjectile",
-            [typeof(Item).MakeByRefType(), typeof(bool)]), postfix: Patch(nameof(FindRound)));
-        harmony.Patch(AccessTools.DeclaredMethod(typeof(SwitchableRangedWeapon), nameof(SwitchableRangedWeapon.Use),
-            [typeof(float), typeof(Character)]), prefix: Patch(nameof(BeginHandheld)), postfix: Patch(nameof(RestoreHandheld)),
-            finalizer: Patch(nameof(EndHandheld)));
+        if (!VceEvents.Available)
+        {
+            // VCE calls SelectProjectile directly for shots, bypassing the FindProjectile preview wrapper.
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(SwitchableRangedWeapon), "SelectProjectile",
+                [typeof(Item).MakeByRefType(), typeof(bool)]), postfix: Patch(nameof(FindRound)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(SwitchableRangedWeapon), nameof(SwitchableRangedWeapon.Use),
+                [typeof(float), typeof(Character)]), prefix: Patch(nameof(BeginHandheld)), postfix: Patch(nameof(RestoreHandheld)),
+                finalizer: Patch(nameof(EndHandheld)));
+        }
         HarmonyMethod? finishTracer = null;
 #if CLIENT
         finishTracer = Patch(nameof(RestoreTracer));

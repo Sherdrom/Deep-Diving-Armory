@@ -132,17 +132,20 @@ internal static class HitmarkerHud
                 postfix: new HarmonyMethod(typeof(HitmarkerHud), nameof(OnHandleProjectileCollisionPostfix)));
         }
 
-        MethodInfo? vceApplyImpact = AccessTools.DeclaredMethod(typeof(VirtualizedProjectile), "ApplyImpact");
-        if (vceApplyImpact is not null)
+        if (!VceEvents.Available)
         {
-            harmony.Patch(vceApplyImpact,
-                postfix: new HarmonyMethod(typeof(HitmarkerHud), nameof(OnVceApplyImpactPostfix)));
-        }
-        else
-        {
-            DebugConsole.AddWarning(LogPrefix + "VirtualizedProjectile.ApplyImpact not found; MP VCE hitmarker fallback inactive.");
-        }
+            MethodInfo? vceApplyImpact = AccessTools.DeclaredMethod(typeof(VirtualizedProjectile), "ApplyImpact");
+            if (vceApplyImpact is not null)
+            {
+                harmony.Patch(vceApplyImpact,
+                    postfix: new HarmonyMethod(typeof(HitmarkerHud), nameof(OnVceApplyImpactPostfix)));
+            }
+            else
+            {
+                DebugConsole.AddWarning(LogPrefix + "VirtualizedProjectile.ApplyImpact not found; MP VCE hitmarker fallback inactive.");
+            }
 
+        }
         DebugConsole.NewMessage(LogPrefix + "tactical hitmarker HUD installed.");
     }
 
@@ -483,18 +486,17 @@ internal static class HitmarkerHud
 
     private static void OnVceApplyImpactPostfix(VirtualizedProjectile __instance, object? __0)
     {
-        if (GameMain.NetworkMember is not { IsClient: true }) { return; }
-        if (__instance is null || __0 is null || !IsEnabled()) { return; }
-
-        Character? controlled = Character.Controlled;
-        if (controlled is null) { return; }
-        if (!IsLocalPlayerVirtualProjectile(__instance, controlled)) { return; }
-
-        if (!TryReadVirtualImpact(__0, out ushort targetId, out int limbIndex))
+        if (__0 != null && TryReadVirtualImpact(__0, out ushort targetId, out int limbIndex))
         {
-            return;
+            OnVirtualImpact(__instance, targetId, limbIndex);
         }
-        if (limbIndex < 0) { return; }
+    }
+
+    internal static void OnVirtualImpact(VirtualizedProjectile projectile, ushort targetId, int limbIndex)
+    {
+        if (GameMain.NetworkMember is not { IsClient: true } || limbIndex < 0 || !IsEnabled()) { return; }
+        Character? controlled = Character.Controlled;
+        if (controlled is null || !IsLocalPlayerVirtualProjectile(projectile, controlled)) { return; }
 
         if (_blockedSuppressCount > 0 && targetId == _blockedSuppressTargetId)
         {

@@ -21,6 +21,7 @@ internal static class ProjectilePatches
 
         foreach (Type type in new[] { typeof(Projectile), typeof(VirtualizedProjectile) })
         {
+            if (type == typeof(VirtualizedProjectile) && VceEvents.Available) { continue; }
             // FiredRound is supplied by the installed VCE and absent from older compile-time references.
             var handle = AccessTools.DeclaredMethod(type, "HandleProjectileCollision");
             harmony.Patch(handle, prefix: enter, finalizer: exit);
