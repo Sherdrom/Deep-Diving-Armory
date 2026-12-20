@@ -1516,5 +1516,9 @@ internal static class KillNotificationHud
 [HarmonyPatch(typeof(GUI), nameof(GUI.Draw), [typeof(Camera), typeof(SpriteBatch)])]
 internal static class KillNotificationGuiPatch
 {
-    private static void Postfix(SpriteBatch spriteBatch) => KillNotificationHud.Draw(spriteBatch);
+    private static void Postfix(SpriteBatch spriteBatch)
+    {
+        KillNotificationHud.Draw(spriteBatch);
+        DeepDivingArmory.Quests.BlitzkriegClockHud.Draw(spriteBatch);
+    }
 }

@@ -205,6 +205,9 @@ public static partial class ContractRuntime
                     TriggerContractEvent(eventId);
                 }
             }
+            State.BlitzkriegDeadline = State.Confirmed.Contains(BlitzkriegContractId)
+                ? (GameMain.GameSession?.RoundDuration ?? 0f) + BlitzkriegDurationSeconds
+                : -1f;
             ContractRestrictions.RebuildActive();
             ContractRestrictions.EnforceOnPlayerTeam();
             OpenContractRelays(terminal?.Submarine);

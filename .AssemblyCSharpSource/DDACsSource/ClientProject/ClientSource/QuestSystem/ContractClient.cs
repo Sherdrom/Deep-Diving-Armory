@@ -381,6 +381,7 @@ public static partial class ContractRuntime
     static partial void DisposeSide()
     {
         ClearSide();
+        BlitzkriegClockHud.DisposeGraphics();
         contractConsole?.DeregisterCommand("dda_contract_ui");
         contractConsole = null;
         claimSound?.Dispose();

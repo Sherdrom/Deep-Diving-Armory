@@ -609,11 +609,13 @@
       </Effect>
     </Affliction>
 
-    <!--最终防线-->
+    <!--最终防线（已直接由 C# ContractRuntime.IsContractActive("no_dealth") + TalentsTeam1Patch 实现，不再需要空状态标记）-->
+    <!--
     <Affliction identifier="deep_contract_no_dealth_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
+    -->
 
     <!--二战老兵（已迁移为 deep_contracttags + ContractRestrictions）-->
     <!--
@@ -623,7 +625,8 @@
     </Affliction>
     -->
 
-    <!--闪电战-->
+    <!--闪电战（已直接由 C# ContractRuntime + BlitzkriegClockHud 实现，不再需要状态标记）-->
+    <!--
     <Affliction name="blitzkrieg" identifier="deep_contract_blitzkrieg_detect" type="deep_contract_detect" isbuff="false" description="blitzkrieg." limbspecific="false" indicatorlimb="Torso" karmachangeonapplied="-1" treatmentthreshold="0" maxstrength="12" ResetBetweenRounds="true">
       <Description textidentifier="afflictiondescription.deep_contract_blitzkrieg_detect" minstrength="0" maxstrength="12" />
       <Effect minstrength="0" maxstrength="12" strengthchange="0.016">
@@ -635,6 +638,7 @@
       </Effect>
       <icon texture="%ModDir%/NPC/icon/icon.png" sourcerect="4,4,135,135" color="255,0,0,255" origin="0,0" />
     </Affliction>
+    -->
 
     <!--  敌人突袭合约  -->
 

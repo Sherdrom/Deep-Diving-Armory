@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml.Linq;
 
 namespace DeepDivingArmory.Quests;
@@ -8,6 +9,7 @@ internal sealed class ContractState
     internal bool Claimed;
     internal bool HasKeycard;
     internal bool HostAdminOnly = true;
+    internal float BlitzkriegDeadline = -1f;
     internal readonly HashSet<string> Confirmed = new(StringComparer.OrdinalIgnoreCase);
     internal readonly Dictionary<string, string> ActiveEvents = new(StringComparer.OrdinalIgnoreCase);
     internal readonly HashSet<string> Missions = new(StringComparer.OrdinalIgnoreCase);
@@ -18,6 +20,7 @@ internal sealed class ContractState
         Claimed = false;
         HasKeycard = false;
         HostAdminOnly = hostAdminOnly;
+        BlitzkriegDeadline = -1f;
         Confirmed.Clear();
         ActiveEvents.Clear();
         Missions.Clear();
@@ -31,6 +34,10 @@ internal sealed class ContractState
             new XAttribute("cl", Claimed ? 1 : 0),
             new XAttribute("k", HasKeycard ? 1 : 0),
             new XAttribute("h", HostAdminOnly ? 1 : 0));
+        if (BlitzkriegDeadline >= 0f && float.IsFinite(BlitzkriegDeadline))
+        {
+            root.SetAttributeValue("bt", BlitzkriegDeadline.ToString("R", CultureInfo.InvariantCulture));
+        }
         foreach (string id in Confirmed)
         {
             var el = new XElement("q", new XAttribute("id", id));
@@ -51,6 +58,12 @@ internal sealed class ContractState
         state.Claimed = (int?)root.Attribute("cl") == 1;
         state.HasKeycard = (int?)root.Attribute("k") == 1;
         state.HostAdminOnly = (int?)root.Attribute("h") != 0;
+        if ((string?)root.Attribute("bt") is { Length: > 0 } btRaw &&
+            float.TryParse(btRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out float bt) &&
+            float.IsFinite(bt) && bt >= 0f)
+        {
+            state.BlitzkriegDeadline = bt;
+        }
         foreach (var el in root.Elements("q"))
         {
             string? id = (string?)el.Attribute("id");

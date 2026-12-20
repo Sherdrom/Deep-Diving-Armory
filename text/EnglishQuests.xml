@@ -486,11 +486,14 @@
 
   <!-- #00 Old Contract -->
   <dda.contract.no_dealth.name>Last Stand</dda.contract.no_dealth.name>
-  <dda.contract.no_dealth.desc>No allied deaths allowed, or the entire crew dies and restarts the round</dda.contract.no_dealth.desc>
+  <dda.contract.no_dealth.desc>No allied deaths allowed (pets and friendly NPCs excluded), or the round restarts</dda.contract.no_dealth.desc>
+  <dda.contract.no_dealth.triggered>[Last Stand] Ally [name] has died. Restarting round in [seconds] seconds!</dda.contract.no_dealth.triggered>
   <dda.contract.wwt.name>WW2 Veteran</dda.contract.wwt.name>
   <dda.contract.wwt.desc>Only steel sniper rifles and steel pistols may be used</dda.contract.wwt.desc>
   <dda.contract.blitzkrieg.name>Blitzkrieg</dda.contract.blitzkrieg.name>
-  <dda.contract.blitzkrieg.desc>12-minute combat limit — start the next round before time runs out or restart</dda.contract.blitzkrieg.desc>
+  <dda.contract.blitzkrieg.desc>12-minute combat limit with a 10-second overtime window — failing to enter the next round restarts the round</dda.contract.blitzkrieg.desc>
+  <dda.contract.blitzkrieg.overtime>[Blitzkrieg] Time is up! Enter the next round within [seconds] seconds or the round restarts!</dda.contract.blitzkrieg.overtime>
+  <dda.contract.blitzkrieg.ot_banner>BLITZKRIEG OVERTIME</dda.contract.blitzkrieg.ot_banner>
   <dda.contract.draw_a_circle.name>Draw a Circle</dda.contract.draw_a_circle.name>
   <dda.contract.draw_a_circle.desc>All doors are indestructible and windowed doors grant no line of sight</dda.contract.draw_a_circle.desc>
   <dda.contract.ready_or_not.name>Ready or Not</dda.contract.ready_or_not.name>

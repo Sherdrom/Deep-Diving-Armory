@@ -281,10 +281,10 @@
                     </StatusEffect>
                </StatusEffectAction>
           </ScriptedEvent>
-          <!-- 最终防线——N3 -->
+          <!-- 最终防线——N3（已直接由 C# ContractRuntime.IsContractActive("no_dealth") + TalentsTeam1Patch 实现，不走 event / marker affliction） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_no_dealth" commonness="150">
                <Label name="deep_contract_no_dealth" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
@@ -295,6 +295,7 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_no_dealth" />
           </ScriptedEvent>
+          -->
           <!-- 二战老兵——N3（已迁移为 deep_contracttags + ContractRestrictions，不走 event） -->
           <!--
           <ScriptedEvent identifier="deep_contract_wwt" commonness="150">
@@ -310,10 +311,10 @@
                <Goto name="deep_contract_wwt" />
           </ScriptedEvent>
           -->
-          <!-- 闪电战——N3 -->
+          <!-- 闪电战——N3（已直接由 C# ContractRuntime + BlitzkriegClockHud 实现，不走 event / marker affliction） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_blitzkrieg" commonness="150">
                <Label name="deep_contract_blitzkrieg" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false">
@@ -323,6 +324,7 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_blitzkrieg" />
           </ScriptedEvent>
+          -->
           <!-- 画地为牢——N3 -->
           <ScriptedEvent identifier="deep_contract_draw_a_circle" commonness="150">
                <!-- 标记所有门 -->

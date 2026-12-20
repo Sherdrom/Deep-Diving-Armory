@@ -486,11 +486,14 @@
 
   <!-- #00 旧约 -->
   <dda.contract.no_dealth.name>最终防线</dda.contract.no_dealth.name>
-  <dda.contract.no_dealth.desc>不允许出现任何友军死亡，否则全队死亡直接重开，本回合持续生效</dda.contract.no_dealth.desc>
+  <dda.contract.no_dealth.desc>不允许出现友军死亡（宠物不算，友好NPC不算），否则将重开巡回</dda.contract.no_dealth.desc>
+  <dda.contract.no_dealth.triggered>[最终防线] 友军 [name] 已阵亡，巡回将在 [seconds] 秒后重开！</dda.contract.no_dealth.triggered>
   <dda.contract.wwt.name>二战老兵</dda.contract.wwt.name>
   <dda.contract.wwt.desc>只可使用钢制狙击枪与钢制手枪</dda.contract.wwt.desc>
   <dda.contract.blitzkrieg.name>闪电战</dda.contract.blitzkrieg.name>
-  <dda.contract.blitzkrieg.desc>12 分钟战斗时间，必须在 12 分钟前进入下一巡回，否则直接重开</dda.contract.blitzkrieg.desc>
+  <dda.contract.blitzkrieg.desc>12 分钟战斗时间，超时后给予 10 秒延长时间；仍未进入下一巡回则重开当前巡回</dda.contract.blitzkrieg.desc>
+  <dda.contract.blitzkrieg.overtime>[闪电战] 战斗时间已到！若 [seconds] 秒内未进入下一巡回，将重开当前巡回！</dda.contract.blitzkrieg.overtime>
+  <dda.contract.blitzkrieg.ot_banner>闪电战加时</dda.contract.blitzkrieg.ot_banner>
   <dda.contract.draw_a_circle.name>画地为牢</dda.contract.draw_a_circle.name>
   <dda.contract.draw_a_circle.desc>所有舱门无法被破坏，并且带窗门打开后无视野</dda.contract.draw_a_circle.desc>
   <dda.contract.ready_or_not.name>严正以待</dda.contract.ready_or_not.name>
