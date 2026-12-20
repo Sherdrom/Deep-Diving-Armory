@@ -19,6 +19,13 @@ public class SlotCompatibilityTests
     }
 
     [Fact]
+    public void MagazineReloadControlTargetResolvesAgainstTheGameAssembly()
+    {
+        // MagazineReloadPatch now hooks Character.Control directly instead of loading ControlHookHub.lua.
+        Assert.NotNull(HarmonyLib.AccessTools.DeclaredMethod(typeof(Character), "Control", [typeof(float), typeof(Camera)]));
+    }
+
+    [Fact]
     public void MigratedLuaHooksResolveAgainstTheGameAssembly()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
@@ -35,7 +42,6 @@ public class SlotCompatibilityTests
         // consumer (FGM-172 in weapon/explosive/launchers.xml) never loading (absent from filelist.xml).
         var methods = new HashSet<string>
         {
-            "Control",
             "OnItemLoaded",
             "OnItemContained",
             "OnItemRemoved",
