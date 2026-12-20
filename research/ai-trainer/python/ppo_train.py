@@ -9,7 +9,7 @@ import numpy as np
 import torch
 from torch.nn.utils import clip_grad_norm_
 
-from eval_sim import RUNS, PARENT, check_model, decode, logits, play, tensors
+from eval_sim import RUNS, PARENT, check_model, decode, logits, next_memory, play, tensors
 from graph_torch import CommandHead, Policy, SIZES
 from sim_env import Batch, library, summarize
 
@@ -38,10 +38,10 @@ def rollout(net, base, env, gamma, lam, anchor, cmd_head=None):
         alive = torch.as_tensor(env.live.repeat(env.a),device=device)
         x,s,e,mask = tensors(env.observe(),device)
         out = net(x,adj,s,e,h)
-        h = out.hidden
+        h = next_memory(h, out.hidden, s, mask)
         if anchor > 0:
             ref_out = base(x,adj,s,e,h_ref)
-            h_ref = ref_out.hidden
+            h_ref = next_memory(h_ref, ref_out.hidden, s, mask)
             rf, rg = ref_out.fused, ref_out.g
         else:
             rf, rg = out.fused, out.g
@@ -99,7 +99,7 @@ class Learner:
                 for t,n in enumerate(sizes):
                     xt,st,et = x[t,:n],s[t,:n],e[t,:n]
                     out = self.net(xt,adj,st,et,h[:n])
-                    h = out.hidden
+                    h = next_memory(h[:n], out.hidden, st, mask[t,:n])
                     if self.args.anchor > 0:
                         # Keep G1's fused/node latent space aligned with frozen G2 execution heads.
                         anchors.append((out.fused - rf[t,:n]).square().mean() +
@@ -112,9 +112,10 @@ class Learner:
                         ridx = torch.arange(n, device=adj.device)
                         # Detach trunk features so command head never perturbs frozen G2 alignment.
                         clp = self.cmd_head(out.fused.detach(), out.g.detach()[ridx, act_idx[t,:n]], cfeat[t,:n]).log_softmax(1)
-                        log_prob = log_prob + clp.gather(1, cpick[t,:n]).flatten()
-                        old_lp = old_lp + cold[t,:n]
-                        ent_t = ent_t - (clp.exp() * clp).sum(1)
+                        dispatch = cfeat[t,:n,0] > .5
+                        log_prob = log_prob + dispatch * clp.gather(1, cpick[t,:n]).flatten()
+                        old_lp = old_lp + dispatch * cold[t,:n]
+                        ent_t = ent_t - dispatch * (clp.exp() * clp).sum(1)
                     ratio = (log_prob - old_lp).exp()
                     a = adv[t,:n]
                     bound = self.args.clip

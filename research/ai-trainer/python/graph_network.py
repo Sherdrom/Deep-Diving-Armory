@@ -200,7 +200,7 @@ def forward(w, o, old):
     keep_score = None if goal is None else all_scores[goal]
     options = [] if goal is None else [(keep_score,None)]
     options.extend((scores[j],j) for j,allowed in enumerate(mask) if allowed)
-    require(options or not legal, "no valid action")
+    # A quiet guard or a fully cooled-down domain has no selectable task.
     index = max(options,key=lambda pair:pair[0])[1] if options else -1
     if index is None:
         choice, target = "keep",ids[goal]

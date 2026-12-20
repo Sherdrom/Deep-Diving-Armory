@@ -79,8 +79,6 @@ def choose(scores, legal, mask, keep=None):
     for i, allowed in zip(legal, mask):
         if allowed and i != keep and (best is None or scores[i] > scores[best]):
             best = i
-    if best is None and len(legal):
-        raise ValueError("no valid graph target")
     return best
 
 

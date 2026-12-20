@@ -10,7 +10,7 @@ import torch
 from calibrate import ARCHIVE
 from eval_sim import PARENT, RUNS, logits, ref
 from graph_torch import CommandHead
-from maps import ROOT, bfs, extract
+from maps import HOLDOUT, ROOT, VALIDATION, bfs, extract
 from ppo_train import gae
 from sim_env import Batch, DT, Layout, handwritten_follow, library
 
@@ -35,7 +35,7 @@ def archive_topology():
         raise ValueError("expected one native layout")
     ids,links,defaults = json.loads(tables.pop())
     path = ROOT.parents[1]/"sub/deep_meet_on_the_battleground.sub"
-    rooms,_,edges,_ = extract(path)
+    rooms,_,edges,_,_ = extract(path)
     assert sorted(rooms)==ids
     recorded = {tuple(sorted((ids[i],ids[j]))) for i,l in enumerate(links) for j in l}
     return dict(ship=path.name,games=len(games),rooms=len(ids),nativeEdges=len(recorded),
@@ -44,7 +44,7 @@ def archive_topology():
                 onlyXml=sorted(set(edges)-recorded))
 
 
-def check_locks():
+def lock_layout():
     # A triangle with one bridge to a corridor. An identical first observation
     # must allow both edges, regardless of the referee's hidden choice of lock.
     links = [[1,2],[0,2,3],[0,1],[1,4],[3,5],[4]]
@@ -52,6 +52,11 @@ def check_locks():
                     rooms=[dict(center=[100*i,0],width=100,height=100) for i in range(6)],
                     edges=[dict(a=i,b=j,length=100,vertical=False)
                            for i,row in enumerate(links) for j in row if i<j]))
+    return m
+
+
+def check_locks():
+    m = lock_layout()
     env = Batch(m,2,107,lock_rate=0,inertia=False)
     env.cal.update(activeBlocked=0,activeUnknown=0)
     env.speed[:] = 1000
@@ -65,19 +70,20 @@ def check_locks():
     goals = np.array([1,2,3,0])
     env.step(goals)
     obs = env.observe()
-    np.testing.assert_array_equal(obs[1][:,7],[1,0,1,0])
-    np.testing.assert_array_equal(env.known,[True,False,True,False])
-    np.testing.assert_array_equal(env.at,[0,2,1,0])
-    # Retrying the first goal takes the alternate 0->2->1. Retrying
-    # the disconnected bridge never advances, even after the initial report.
-    env.step(np.array([1,0,3,2]))
-    obs = env.observe()
-    assert env.at[0]==2 and not env.blocked[0] and env.at[2]==1 and env.blocked[2]
-    env.step(np.array([1,2,0,1]))
-    assert env.at[0]==1 and env.at[2]==0
+    # A reachable detour follows 0->2->1. Only an unreachable goal gets
+    # cancelled and excluded for thirty seconds, including the keep slot.
+    np.testing.assert_array_equal(env.known, [True, False, True, False])
+    np.testing.assert_array_equal(env.at, [2, 2, 1, 0])
+    assert env.goal[0] == 1 and not env.blocked[0]
+    assert env.goal[2] == -1 and env.blocked[2] and not obs[3][2, 3]
+    assert env.retry[2, 3] == env.t + int(30/DT) and not obs[1][2, 0]
+    with np.testing.assert_raises(ValueError):
+        env.step(np.array([1, 0, 3, 2]))
+    env.step(np.array([1, 0, 0, 2]))
+    assert env.at[0] == 1 and env.at[2] == 0
     assert not env.observe()[3][2,3] and env.observe()[3][2,2]
     np.testing.assert_array_equal(env.locked,[[0,1],[1,3]])
-    assert env.metrics["lockBlocked"]==1.5 and env.metrics["detour"]==.5
+    assert env.metrics["lockBlocked"] == .5 and env.metrics["detour"] == .5
 
     # Verify physical switching stall, door pause, and in-room final lease under inertia=True.
     env2 = Batch(m,1,108,lock_rate=0,inertia=True)
@@ -110,19 +116,26 @@ def check_locks():
     ch2 = CommandHead.restore(raw_ch)
     assert ch2.export() == raw_ch
     s_env = Batch(m, 2, 109, mode="sector", agents=1)
+    s_env.prey[:] = (s_env.at + 1) % m.n
+    s_env.ord_at[:] = s_env.at[:, None]
+    s_env.alert_until[:] = 15.
+    s_env.awake[:] = True
+    s_env.clue[:] = s_env.prey
+    s_env.clue_at[:] = s_env.clue_since[:] = 0.
     s_obs = s_env.observe()
     s_act = handwritten_follow(s_obs)
     cf = s_env.cmd_features(s_act)
-    assert cf.shape == (2, 8) and np.all(np.isfinite(cf)) and np.all((cf >= 0) & (cf <= 1))
+    assert cf.shape == (2, 12) and np.all(np.isfinite(cf)) and np.all((cf >= 0) & (cf <= 1))
     s_env.step(s_act, np.array([1, 2]))
-    assert s_env.metrics["cmdPush"] == 1.0 and s_env.metrics["cmdConverge"] == 1.0
+    assert s_env.metrics["cmdPush"] == 1.0 and s_env.metrics["cmdConverge"] == 2.0
 
 
 def invariants():
     check_locks()
     groups = [library(split) for split in ("train","validation","holdout")]
     ships = [set(m.ship for m in layouts) for layouts in groups]
-    assert len(set.union(*ships))==sum(map(len,ships)) and len(ships[-1])>=4
+    assert len(set.union(*ships)) == sum(map(len, ships))
+    assert ships[1] == VALIDATION and ships[2] == HOLDOUT
     for layouts in groups:
         for m in layouts:
             assert m.ids==sorted(m.ids) and m.n>=6 and len(bfs(m.links,0))==m.n
@@ -136,7 +149,7 @@ def invariants():
     _,target = gae(r,v,torch.tensor([[True,True],[True,False]]),.9,.8)
     torch.testing.assert_close(target[0], torch.tensor([1+.9*.2+.9*.8*(3-.2),2.]))
     # Valid keep wins an exact tie. The masked duplicate cannot absorb probability mass.
-    x = torch.zeros(1,3,14)
+    x = torch.zeros(1,3,18)
     x[0,2,9] = 1
     lp = logits(torch.ones(1,3),x,torch.tensor([[True,False,False]])).softmax(1)
     torch.testing.assert_close(lp,torch.tensor([[.5,.5,0.,0.]]))
@@ -167,10 +180,59 @@ def invariants():
     return dict(layouts=sum(map(len,groups)),games=games,referenceViews=views)
 
 
+def paired_arena(path):
+    """Replay mirror starts with deployed weights. Frame data never enters the simulator."""
+    from selfplay_train import WEIGHTS, Policy, ModuleHeads, CombatHead, clamp_tactics, eval_5v5
+
+    torch.set_num_threads(1)
+    def load(cls, name):
+        return cls.restore((WEIGHTS / name).read_bytes()).float().eval()
+
+    defender, attacker = load(Policy, "sector_g1_model.json"), load(Policy, "g1_model.json")
+    command = load(CommandHead, "sector_cmd.json")
+    modules, combat = load(ModuleHeads, "g2_model.json"), load(CombatHead, "combat_model.json")
+    tactics = clamp_tactics(json.loads((WEIGHTS / "tactics.json").read_bytes()))
+    layouts = [m for split in ("train", "validation", "holdout") for m in library(split)]
+    rows = []
+    with path.open() as f:
+        for line in f:
+            if not line.strip():
+                continue
+            ep = json.loads(line)
+            j = ep["job"]
+            if j["arm"] != "mirror" or any(j.get(f"team{s}{head}") for s in (0, 1)
+                                         for head in ("G1", "Cmd", "G2", "Combat", "Tactics")):
+                raise ValueError("expected native mirror jobs using the deployed weights")
+            home, entry = j["home"], j["target"]
+            m = next(m for m in layouts if m.ship == j["map"] and home in m.ids and entry in m.ids)
+            result = eval_5v5([m], defender, command, attacker, 1, j["seed"],
+                              g2_def_net=modules, g2_atk_net=modules, tactics0=tactics, tactics1=tactics,
+                              combat_def_net=combat, combat_atk_net=combat,
+                              openings=[(home, entry)], seconds=j["maxFrames"] / 60.)
+            winner = "team0" if result["defWinRate"] else "team1" if result["atkWinRate"] else "timeout"
+            rows.append(dict(map=m.ship, seed=j["seed"], home=home, entry=entry,
+                             hpLost=result["hpLost"], contactSeconds=result["contactSeconds"],
+                             sim=winner, simSeconds=result["meanSeconds"],
+                             native=ep["winner"], nativeSeconds=ep["seconds"]))
+    if not rows:
+        raise ValueError("no native games")
+    from selfplay_env import load_arena_cal
+    report = dict(games=len(rows), rows=rows, weaponScale=load_arena_cal().get("weaponScale", 1.))
+    for source in ("native", "sim"):
+        counts = {outcome: sum(row[source] == outcome for row in rows)
+                  for outcome in ("team0", "team1", "timeout")}
+        report[source] = dict(**counts, meanSeconds=round(float(np.mean([r[source+"Seconds"] for r in rows])), 2))
+    return report
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--archive",action="store_true")
+    parser.add_argument("--arena", type=Path, help="compare a native mirror trajectory JSONL with frozen weights")
     args = parser.parse_args()
+    if args.arena:
+        print(json.dumps(paired_arena(args.arena), indent=2))
+        raise SystemExit
     report = invariants()
     if args.archive:
         report["archiveTopology"] = archive_topology()

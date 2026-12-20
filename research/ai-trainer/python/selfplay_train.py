@@ -14,7 +14,7 @@ import numpy as np
 import torch
 from torch.nn.utils import clip_grad_norm_
 
-from eval_sim import RUNS, check_model, decode, g2_alignment, logits, tensors
+from eval_sim import RUNS, check_model, decode, g2_alignment, logits, next_memory, tensors
 from graph_torch import COMBAT_ACTIONS, CombatHead, CommandHead, ModuleHeads, Policy
 from ppo_train import gae, save
 from selfplay_env import Arena5v5, DEFAULT_TACTICS, HUMAN_ARCHETYPES, K_SPACE, TACTICS_BOUNDS, clamp_tactics, g2_local_features, load_player_replays
@@ -234,12 +234,16 @@ def sample_roster(rng) -> tuple[int, int]:
 @torch.no_grad()
 def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neural",
              g2_def_net=None, g2_atk_net=None, tactics0=None, tactics1=None, n0=5, n1=5, replays=None,
-             combat_def_net=None, combat_atk_net=None):
+             combat_def_net=None, combat_atk_net=None, sparring=True, openings=None, seconds=120):
+    if openings is not None and len(layouts) != 1:
+        raise ValueError("paired openings require one layout")
     wins_d = wins_a = timeouts = total = 0
+    elapsed = hp_lost = contact_seconds = 0.
     alive_d = alive_a = steps_sum = ow0 = ow1 = haz0 = haz1 = 0.0
     for idx, m in enumerate(layouts):
         env = Arena5v5(m, batch, seed + 100 * idx, atk_archetype=atk_archetype,
-                       tactics0=tactics0, tactics1=tactics1, n0=n0, n1=n1, replays=replays)
+                       tactics0=tactics0, tactics1=tactics1, n0=n0, n1=n1, replays=replays,
+                       sparring=sparring, openings=openings, seconds=seconds)
         adj = torch.as_tensor(m.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * batch, 64))
         h1 = torch.zeros((n1 * batch, 64))
@@ -252,7 +256,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                 obs0 = env.observe_defender()
                 x0, s0, e0, m0 = tensors(obs0, "cpu")
                 o0 = def_net(x0, adj, s0, e0, h0)
-                h0 = o0.hidden
+                h0 = next_memory(h0, o0.hidden, s0, m0)
                 a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
                 a0_np = a0.numpy()
                 if def_cmd is not None:
@@ -274,7 +278,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                 obs1 = env.observe_attacker()
                 x1, s1, e1, m1 = tensors(obs1, "cpu")
                 o1 = atk_net(x1, adj, s1, e1, h1)
-                h1 = o1.hidden
+                h1 = next_memory(h1, o1.hidden, s1, m1)
                 a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
                 a1_np = a1.numpy()
                 if g2_atk_net is not None:
@@ -292,12 +296,16 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
         alive_d += env.metrics["defAlive"] * batch
         alive_a += env.metrics["atkAlive"] * batch
         steps_sum += float(env.steps.sum())
+        elapsed += float(env.elapsed.sum())
+        hp_lost += env.metrics["hpLost"]
+        contact_seconds += env.metrics["contactSeconds"]
         ow0 += env.metrics["owCross0"]
         ow1 += env.metrics["owCross1"]
         haz0 += env.metrics["haz0"]
         haz1 += env.metrics["haz1"]
     return dict(
-        games=total, defWinRate=wins_d / total, atkWinRate=wins_a / total, timeoutRate=timeouts / total,
+        games=total, meanSeconds=elapsed / total, hpLost=hp_lost, contactSeconds=contact_seconds,
+        defWinRate=wins_d / total, atkWinRate=wins_a / total, timeoutRate=timeouts / total,
         defAlive=alive_d / total, atkAlive=alive_a / total,
         owCross0=ow0 / max(1.0, steps_sum), owCross1=ow1 / max(1.0, steps_sum),
         haz0=haz0 / max(1.0, steps_sum), haz1=haz1 / max(1.0, steps_sum),
@@ -318,7 +326,7 @@ def ppo_update(net, base, opt, actor_params, critic_params, adj, traj, epochs=3,
             pol, ent, act_m, cpol, cent, cmask, err, anc = [], [], [], [], [], [], [], []
             for t, n in enumerate(sizes):
                 out = net(x[t, :n], adj, s[t, :n], e[t, :n], h[:n])
-                h = out.hidden
+                h = next_memory(h[:n], out.hidden, s[t, :n], mask[t, :n])
                 v = net.value(torch.tanh(net.critic(out.fused.detach()))).flatten()
                 err.append((v - target[t, :n]).square())
                 if critic_only:
@@ -329,7 +337,7 @@ def ppo_update(net, base, opt, actor_params, critic_params, adj, traj, epochs=3,
                 logp = lp.gather(1, pick[t, :n]).flatten()
                 old_lp = old[t, :n]
                 ent_t = -(lp.exp() * lp.masked_fill(torch.isinf(lp), 0.0)).sum(1) * ent_coef
-                acting = (e[t, :n, 0] > 0).float()
+                acting = ((e[t, :n, 0] > 0) & (mask[t, :n].any(1) | s[t, :n, 0].bool())).float()
                 ratio = (logp - old_lp).exp()
                 a = adv[t, :n]
                 pol.append(torch.minimum(ratio * a, ratio.clamp(1 - clip, 1 + clip) * a) * acting)
@@ -385,9 +393,9 @@ def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, 
         obs0 = env.observe_defender()
         x0, s0, e0, m0 = tensors(obs0, "cpu")
         o0 = def_net(x0, adj, s0, e0, h0)
-        h0 = o0.hidden
+        h0 = next_memory(h0, o0.hidden, s0, m0)
         r0 = def_base(x0, adj, s0, e0, h0_ref)
-        h0_ref = r0.hidden
+        h0_ref = next_memory(h0_ref, r0.hidden, s0, m0)
         lp = logits(o0.scores, x0, m0).log_softmax(1)
         pick = torch.multinomial(lp.exp(), 1)
         chosen = lp.gather(1, pick).flatten()
@@ -419,7 +427,7 @@ def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, 
             obs1 = env.observe_attacker()
             x1, s1, e1, m1 = tensors(obs1, "cpu")
             o1 = opp_atk_net(x1, adj, s1, e1, h1)
-            h1 = o1.hidden
+            h1 = next_memory(h1, o1.hidden, s1, m1)
             a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
             a1_np = a1.numpy()
             g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)[0] if g2_net is not None else None
@@ -454,7 +462,7 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
             obs0 = env.observe_defender()
             x0, s0, e0, m0 = tensors(obs0, "cpu")
             o0 = opp_def_net(x0, adj, s0, e0, h0)
-            h0 = o0.hidden
+            h0 = next_memory(h0, o0.hidden, s0, m0)
             a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
             a0_np = a0.numpy()
             lead_act = a0[lead_rows]
@@ -472,9 +480,9 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
         obs1 = env.observe_attacker()
         x1, s1, e1, m1 = tensors(obs1, "cpu")
         o1 = atk_net(x1, adj, s1, e1, h1)
-        h1 = o1.hidden
+        h1 = next_memory(h1, o1.hidden, s1, m1)
         r1 = atk_base(x1, adj, s1, e1, h1_ref)
-        h1_ref = r1.hidden
+        h1_ref = next_memory(h1_ref, r1.hidden, s1, m1)
         lp = logits(o1.scores, x1, m1).log_softmax(1)
         pick = torch.multinomial(lp.exp(), 1)
         chosen = lp.gather(1, pick).flatten()
@@ -542,7 +550,7 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
                 obs0 = env.observe_defender()
                 x0, s0, e0, m0 = tensors(obs0, "cpu")
                 o0 = def_net(x0, adj, s0, e0, h0)
-                h0 = o0.hidden
+                h0 = next_memory(h0, o0.hidden, s0, m0)
                 a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
                 a0_np = a0.numpy()
                 g0_node = o0.g[r0_idx, a0]
@@ -564,7 +572,7 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
                     obs1 = env.observe_attacker()
                     x1, s1, e1, m1 = tensors(obs1, "cpu")
                     o1 = atk_net(x1, adj, s1, e1, h1)
-                    h1 = o1.hidden
+                    h1 = next_memory(h1, o1.hidden, s1, m1)
                     a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
                     a1_np = a1.numpy()
                     g2_a, _, _ = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)
@@ -660,7 +668,7 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
                 obs0 = env.observe_defender()
                 x0, s0, e0, m0 = tensors(obs0, "cpu")
                 o0 = def_net(x0, adj, s0, e0, h0)
-                h0 = o0.hidden
+                h0 = next_memory(h0, o0.hidden, s0, m0)
                 a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
                 a0_np = a0.numpy()
                 lead_act = a0[lead_rows]
@@ -680,7 +688,7 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
                     obs1 = env.observe_attacker()
                     x1, s1, e1, m1 = tensors(obs1, "cpu")
                     o1 = atk_net(x1, adj, s1, e1, h1)
-                    h1 = o1.hidden
+                    h1 = next_memory(h1, o1.hidden, s1, m1)
                     a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
                     a1_np = a1.numpy()
                     g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)[0]
@@ -771,7 +779,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                 obs0 = env.observe_defender()
                 x0, s0, e0, m0 = tensors(obs0, "cpu")
                 o0 = def_net(x0, adj, s0, e0, h0)
-                h0 = o0.hidden
+                h0 = next_memory(h0, o0.hidden, s0, m0)
                 a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
                 a0_np = a0.numpy()
                 lead_act = a0[lead_rows]
@@ -787,7 +795,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                     obs1 = env.observe_attacker()
                     x1, s1, e1, m1 = tensors(obs1, "cpu")
                     o1 = atk_net(x1, adj, s1, e1, h1)
-                    h1 = o1.hidden
+                    h1 = next_memory(h1, o1.hidden, s1, m1)
                     a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
                     a1_np = a1.numpy()
                     g2_a, _, _ = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)

@@ -7,10 +7,11 @@ import json
 import numpy as np
 
 from sim_env import DATA, Layout
+from guard_runtime import IdlePatrol, Progress, Radio, edge_xy, footsteps, orders
 
 DT = 0.5
 SUBSTEPS = 3
-DECISION_DT = DT * SUBSTEPS  # 1.5s neural decision cadence matching sim_env.py & GuardDutyController.cs
+DECISION_DT = DT * SUBSTEPS  # 1.5s between arena policy calls
 HORIZON = int(120 / DT)      # 240 substeps = 80 neural decisions = 120s
 BASE_ARCHETYPES = ("rush_breach", "stealth_flank", "grenade_siege", "sniper_poke")
 VETERAN_ARCHETYPES = ("airlock_bait", "weld_flank", "smoke_kite", "hull_breach_backdoor")
@@ -141,8 +142,13 @@ class Arena5v5:
 
     def __init__(self, layout: Layout, batch: int, seed: int, atk_archetype: str = "neural",
                  tactics0: dict | None = None, tactics1: dict | None = None,
-                 n0: int = 5, n1: int = 5, replays: list[dict] | None = None):
+                 n0: int = 5, n1: int = 5, replays: list[dict] | None = None,
+                 sparring: bool = True, openings=None, seconds=HORIZON * DT):
         self.map = layout
+        self.sparring = sparring
+        self.horizon = round(seconds / DT)
+        if self.horizon < 1 or not np.isclose(self.horizon * DT, seconds):
+            raise ValueError("arena duration")
         self.b = batch
         self.n0 = int(n0)
         self.n1 = int(n1)
@@ -164,6 +170,14 @@ class Arena5v5:
         self.rng = r = np.random.default_rng(seed)
         self.cal = json.loads((DATA / "calibration.json").read_bytes())
         self.acal = load_arena_cal()
+        # Other weapon coefficients are relative to the original .14 HP/s rifle.
+        self.damage_per_second = self.acal.get("damagePerContactSecond", .14) * self.acal.get("weaponScale", 1.)
+        self.weapon_scale = self.damage_per_second / .14
+        self.recovery = self.acal.get("recoveryPerRestSecond", .05) * DT
+        self.hit_chance = np.clip(self.acal.get("hitsPerContactSecond", 1. / DT) * DT, 1e-6, 1.)
+        self.move_chance = np.clip(self.acal.get("movesPerContactSecond", 0.) * DT, 0., 1.)
+        self.combat_rng = np.random.default_rng([seed, 297])
+        self.cover_room = np.full((2, batch, self.m), -1, int)
         topo = self.acal.get("topology", {})
         self.vert_spd_ratio = float(np.clip(topo.get("verticalSpeedRatio", 0.90), 0.55, 1.05))
         self.narrow_dmg_mult = float(np.clip(topo.get("narrowDmgMult", 0.92), 0.80, 1.35))
@@ -175,6 +189,7 @@ class Arena5v5:
         self.live = np.ones(batch, bool)
         self.winner = np.zeros(batch, int)  # 0=timeout, 1=team0, -1=team1
         self.steps = np.zeros(batch, int)
+        self.elapsed = np.zeros(batch)
 
         # Role IDs per team slot (length m; slots >= n0/n1 are padded inactive)
         self.roles = [
@@ -192,6 +207,12 @@ class Arena5v5:
             self.entry = (r.random(d_core.shape) + (d_core >= far_cut[:, None]) * 2.0 + deg_bonus[None, :]).argmax(1)
         else:
             self.entry = (r.random(d_core.shape) + (d_core >= far_cut[:, None]) * 2.0).argmax(1)
+
+        if openings is not None:
+            # Explicit native hull IDs for paired evaluation. No outcomes or frames are inputs.
+            if len(openings) != batch:
+                raise ValueError("one opening per game")
+            self.core, self.entry = np.array([[layout.ids.index(h) for h in pair] for pair in openings]).T
 
         # Per-team variable-size unit state: shape [2, B, m]
         self.at = np.zeros((2, batch, self.m), int)
@@ -370,13 +391,25 @@ class Arena5v5:
         self.blocked1 = np.zeros(self.n1 * batch, bool)
 
         self.metrics = dict(
-            defWins=0, atkWins=0, timeouts=0,
+            defWins=0, atkWins=0, timeouts=0, contactSeconds=0., hpLost=0.,
             defAlive=0.0, atkAlive=0.0,
             cmdHold=0, cmdPush=0, cmdConverge=0, cmdOverwatch=0,
             owCross0=0.0, owCross1=0.0, haz0=0.0, haz1=0.0,
             flank0=0.0, flank1=0.0, crossfire0=0.0, breaches0=0,
             spaceSpread0=0.0, coopDistinct0=0.0, coopDup0=0.0,
         )
+        self.retry = np.zeros((*self.at.shape, n))
+        self.order_ready = np.zeros(self.at.shape)
+        self.known = np.zeros_like(self.alive)
+        self.routes = None
+        self.stride = np.zeros_like(self.travel)
+        self.motion = np.zeros_like(self.alive)
+        self.in_contact = np.zeros_like(self.alive)
+        self.shot = np.zeros_like(self.alive)
+        self.progress = Progress(self.at)
+        self.radio = [Radio(self.at[0, :, :self.n0], np.where(np.arange(self.n0) == 0, 1., 1.25)),
+                      Radio(self.at[1, :, :self.n1])]
+        self.idle = IdlePatrol(seed, self.at[0], self.roles[0] == 0, self.roles[0] == 1)
         self._sense_both()
 
     def unit_world_xy(self, side: int):
@@ -401,44 +434,62 @@ class Arena5v5:
         counts = (self.n0, self.n1)
         for side in (0, 1):
             opp = 1 - side
-            stealth = (opp == 1 and self.atk_archetype in ("stealth_flank", "hull_breach_backdoor"))
-            best_d = np.full(self.b, 99, int)
-            best_room = np.full(self.b, -1, int)
-            best_thermal = np.zeros(self.b, bool)
-            best_opp_run = np.zeros(self.b, np.float32)
-            for u in range(counts[side]):
-                u_alive = self.alive[side, :, u]
-                u_th = self.has_thermal[side, :, u]
-                for v in range(counts[opp]):
-                    v_alive = self.alive[opp, :, v]
-                    both = u_alive & v_alive
-                    d = np.where(both, m.hops[self.at[side, :, u], self.at[opp, :, v]], 99)
-                    better = d < best_d
-                    best_d = np.where(better, d, best_d)
-                    best_room = np.where(better, self.at[opp, :, v], best_room)
-                    best_thermal = np.where(better, u_th, best_thermal | ((d == best_d) & u_th))
-                    v_run = self.g2_run[opp, :, v]
-                    best_opp_run = np.where(better, v_run, np.where(d == best_d, np.maximum(best_opp_run, v_run), best_opp_run))
-            sprint_noise = 0.10 * best_opp_run
-            recon_bonus = 0.07 * self.lane_bonus[side]
-            in_smoke = np.where(best_room >= 0, self.smoke[self.ep, np.maximum(0, best_room)] > 0.1, False)
-            smoke_penalty = np.where(in_smoke & ~best_thermal, 0.45, 1.0)
-            p_hear = np.where(best_d == 0, np.where(in_smoke & ~best_thermal, 0.55, 1.0),
-                     np.where(best_d == 1, np.clip((0.22 if stealth else 0.48) + sprint_noise + recon_bonus, 0.0, 0.95) * smoke_penalty,
-                     np.where(best_d == 2, np.clip((0.04 if stealth else 0.14) + 0.5 * recon_bonus, 0.0, 0.40) * smoke_penalty, 0.0)))
-            heard = (r.random(self.b) < p_hear) & (best_room >= 0)
-            same = heard & (self.clue[side] == best_room) & ((now - self.clue_at[side]) < 4.0)
-            fresh_new = heard & ~same
-            self.clue[side] = np.where(heard, best_room, self.clue[side])
-            self.clue_at[side] = np.where(heard, now, self.clue_at[side])
-            self.clue_since[side] = np.where(fresh_new, now, self.clue_since[side])
-            alive_clue = (self.clue[side] >= 0) & ((now - self.clue_at[side]) < 4.0)
-            self.clue[side] = np.where(alive_clue, self.clue[side], -1)
-            conf_now = (best_d == 0) | ((best_d == 1) & (r.random(self.b) < 0.55))
-            self.confirmed[side] = np.where(fresh_new, conf_now,
-                                   np.where(same, self.confirmed[side] | conf_now, self.confirmed[side] & alive_clue))
+            k, ko = counts[side], counts[opp]
+            stealth = opp == 1 and self.atk_archetype in ("stealth_flank", "hull_breach_backdoor")
+            room = self.at[side, :, :k, None]
+            enemy = self.at[opp, :, None, :ko]
+            both = self.live[:, None, None] & self.alive[side, :, :k, None] & self.alive[opp, :, None, :ko]
+            d = m.hops[room, enemy]
+            glass = self.trans_wall[self.ep[:, None, None], room, enemy]
+            smoke = self.smoke[self.ep[:, None, None], enemy] > .1
+            thermal = self.has_thermal[side, :, :k, None]
+            visible = ((d == 0) | ((d == 1) & glass)) & (~smoke | thermal)
+            # Thermal contacts are cues, not visual contact for the 45 s sweep.
+            heat = both & thermal & (d > 0) & (d <= self.high_pen_layers[side, :, :k, None])
+            visible &= both
+            self.last_seen_t[side, :, :k][visible.any(2)] = now
+            # Combat takes precedence over room search. In-room cover and
+            # weapon choices are still made by CombatHead.
+            self.in_contact[side, :, :k] = (visible & (d == 0)).any(2)
+
+            # Only the other team's realized motion and shots can generate noise.
+            # Sample once per source, independent of duplicate listeners in a room.
+            nearest = np.where(both, d, 99).min(1)
+            p = np.where(nearest == 1, (.22 if stealth else .48) + .10 * self.g2_run[opp, :, :ko],
+                         np.where(nearest == 2, .04 if stealth else .14, 0.))
+            steps = self.motion[opp, :, :ko] & (r.random(p.shape) < p)
+            gun = self.shot[opp, :, :ko] & (nearest <= 4)
+            seen = visible.any(1)
+            score = np.where(seen, nearest, np.where(steps | gun | heat.any(1), nearest + 10, 99))
+            source = score.argmin(1)
+            detected = score[self.ep, source] < 99
+            best_room = self.at[opp, self.ep, source]
+            same = detected & (self.clue[side] == best_room) & (now - self.clue_at[side] < 4.)
+            self.clue_since[side, detected & ~same] = now
+            self.clue[side, detected] = best_room[detected]
+            self.clue_at[side, detected] = now
+            fresh = (self.clue[side] >= 0) & (now - self.clue_at[side] < 4.)
+            self.clue[side, ~fresh] = -1
+            sustained = self.clue_at[side] - np.where(fresh, self.clue_since[side], 0.) >= .15
+            self.confirmed[side] = fresh & (seen[self.ep, source] | sustained |
+                                            (self.confirmed[side] & (~detected | same)))
             if side == 0:
-                self.ord_report_at[0] = np.where(heard & (best_d <= 1), now, self.ord_report_at[0])
+                contact = visible.any(2) & (self.until[0, :, :k] > 0)
+                self.goal[0, :, :k][contact] = self.watch[0, :, :k][contact] = -1
+                self.until[0, :, :k][contact] = 0.
+                self.order_ready[0, :, :k][contact] = now + .75
+                relay = visible[:, 1:, :].any((1, 2)) & (now - self.ord_report_at[0] >= 1.25)
+                self.ord_report_at[0, relay] = now
+
+        self.sweeping = now - np.maximum(self.last_seen_t, self.last_dmg_t) < 45.
+        self.awake = self.alive & self.live[None, :, None]
+        if not self.sparring:
+            self.awake[0] &= self.sweeping[0] | (now - self.clue_at[0, :, None] < 15.) | (now < self.until[0])
+        self.cover_room[~self.in_contact] = -1
+        stopped = ~self.awake | self.in_contact
+        self.goal[stopped] = -1
+        self.final_t[stopped] = 0.
+        self.has_issued[stopped] = False
 
     def _build_obs(self, side: int):
         m, now = self.map, self.t * DT
@@ -475,7 +526,9 @@ class Arena5v5:
         clue = np.where(clue_ok, clue, -1)
 
         # Real G1.scene[8] (final): unit reached goal hull and is settling into chosen G2.space interior point
-        in_deadline = (goal >= 0) & (now < deadline)
+        searching = self.awake[side, ep_idx, slot_idx] & ~self.in_contact[side, ep_idx, slot_idx]
+        available = (self.retry[side, ep_idx, slot_idx] <= now) & searching[:, None]
+        in_deadline = (goal >= 0) & (now < deadline) & available[rows, np.maximum(0, goal)]
         final_mask = in_deadline & (at == goal) & (self.final_t[side, ep_idx, slot_idx] > 0.0)
         keep = (in_deadline & legal[rows, np.maximum(0, goal)]) | final_mask
         issued_flag = self.has_issued[side, ep_idx, slot_idx]
@@ -534,7 +587,7 @@ class Arena5v5:
         s[:, 14] = covered
         s[:, 15] = keep & issued_flag
 
-        fresh = (x[:, :, 4] < 1.0) & (legal | (x[:, :, 8] == 1.0))
+        fresh = (x[:, :, 4] < 1.0) & ((x[:, :, 6] > 0) | (x[:, :, 8] == 1.0))
         extra = np.ones((B, 13), dtype=np.float32)
         extra[:, 0] = np.clip(hp, 0.0, 1.0)
         extra[:, 2] = 1.0
@@ -549,10 +602,12 @@ class Arena5v5:
         extra[:, 12] = water_safe
 
         # Match GuardNeuralBrain.cs:139 — during final intra-room lease, only `keep` (slot 0) is legal
-        mask = legal & (x[:, :, 9] == 0) & (~final_mask[:, None])
+        mask = legal & available & (x[:, :, 9] == 0) & (~final_mask[:, None])
         if sector_mode:
             d_home = m.hops[self.core[ep_idx]]
-            in_sec = (d_home <= 3) | ((x[:, :, 10] == 1) & (s[:, 13:14] > 0.5) & (d_home <= 4))
+            expand = self.sweeping[side, ep_idx, slot_idx] & (self.clue[side, ep_idx] < 0)
+            radius = (2 if m.n < 14 else 3) + 2 * expand[:, None]
+            in_sec = (d_home <= radius) | ((x[:, :, 10] == 1) & (s[:, 13:14] > 0.5) & (d_home <= radius + 1))
             allowed = mask & in_sec
             mask = np.where(allowed.any(1, keepdims=True), allowed, mask)
         return x, s, extra, mask
@@ -596,11 +651,12 @@ class Arena5v5:
                     h = int(m.hops[rm, orm])
                     if h < best_h:
                         best_h, best_rm = h, orm
-                vis = best_h == 0 or (best_h == 1 and (m.wide[rm] or m.wide[best_rm] or self.trans_wall[b_i, rm, best_rm]))
+                vis = best_h == 0 or (best_h == 1 and self.trans_wall[b_i, rm, best_rm])
+                vis &= self.smoke[b_i, best_rm] <= .1 or self.has_thermal[side, b_i, u]
                 hp_layers = int(self.high_pen_layers[side, b_i, u])
                 th_wall = (not vis) and bool(self.has_thermal[side, b_i, u]) and (1 <= best_h <= hp_layers)
-                fresh_loss = (not vis) and (now - self.last_seen_t[side, b_i, u] < 3.0) and best_h <= 1
-                if not vis and not fresh_loss and not th_wall:
+                # Lost contact cannot reveal a hidden target's current HP or waypoint.
+                if not vis and not th_wall:
                     continue
                 row = b_i * k + u
                 active[row] = True
@@ -648,7 +704,8 @@ class Arena5v5:
         feat = np.zeros((self.b, 12), dtype=np.float32)
         if self.n0 > 1:
             sl = slice(1, self.n0)
-            idle = (now >= self.until[0, :, sl]) & self.alive[0, :, sl]
+            idle = ((now >= self.until[0, :, sl]) & self.alive[0, :, sl] &
+                    (now >= self.order_ready[0, :, sl]) & ~self.in_contact[0, :, sl])
             idle_cnt = idle.sum(1)
             target = np.where(self.clue[0] >= 0, self.clue[0], leader_action)
             d_goal = m.hops[self.at[0, :, sl], target[:, None]]
@@ -663,7 +720,8 @@ class Arena5v5:
             best_g = np.full(self.b, 99, int)
             best_h = np.full(self.b, 99, int)
             has_idle_sniper = np.zeros(self.b, bool)
-        feat[:, 0] = idle_cnt > 0
+        feat[:, 0] = ((idle_cnt > 0) & self.awake[0, :, 0] & (self.last_seen_t[0, :, 0] < now)
+                      & (self.sparring | (self.clue[0] >= 0)))
         feat[:, 1] = np.minimum(1.0, idle_cnt / 4.0)
         feat[:, 2] = np.where((best_g > 0) & (best_g < 99), 1.0 / np.maximum(1, best_g), np.where(best_g == 0, 1.0, 0.0))
         feat[:, 3] = np.where(best_h < 99, 1.0 / (1.0 + best_h), 0.0)
@@ -865,20 +923,68 @@ class Arena5v5:
     def _advance_units(self, side: int, now: float):
         m, r = self.map, self.rng
         k = self.n0 if side == 0 else self.n1
+        if side == 0 and not self.sparring:
+            quiet = self.live[:, None] & self.alive[0] & ~self.awake[0]
+            self.idle.update(now, quiet, self.at[0], m, self.retry[0] > now)
         for u in range(k):
-            self.final_t[side, :, u] = np.maximum(0.0, self.final_t[side, :, u] - DT)
-            active = self.live & self.alive[side, :, u] & (self.goal[side, :, u] >= 0) & (self.at[side, :, u] != self.goal[side, :, u])
-            old = self.at[side, :, u]
-            g = np.maximum(0, self.goal[side, :, u])
+            slot = (side, slice(None), u)
+            self.final_t[slot] = np.maximum(0.0, self.final_t[slot] - DT)
+            old = self.at[slot]
+            goal = self.goal[slot]
+            if side == 0 and not self.sparring:
+                goal = np.where(self.awake[slot], goal, self.idle.goal[:, u])
+            # Contact suspends patrol. A local cover move can still cross a
+            # doorway, without becoming a neural reservation or a new order.
+            contact = self.in_contact[slot] & self.awake[slot]
+            cover = self.cover_room[slot]
+            cover[old == cover] = -1
+            reposition = contact & (cover < 0) & (self.combat_rng.random(self.b) < self.move_chance)
+            for b in np.flatnonzero(reposition):
+                exits = [j for j in m.links[old[b]] if self.retry[side, b, u, j] <= now]
+                if exits:
+                    cover[b] = self.combat_rng.choice(exits)
+            goal = np.where(contact, cover, goal)
+            g = np.maximum(0, goal)
+            active = self.live & self.alive[slot] & (goal >= 0) & (old != g)
             nxt = np.where(active, m.next[old, g], old)
-            la, lb = self.locked[:, 0], self.locked[:, 1]
-            hit_static = active & (((old == la) & (nxt == lb)) | ((old == lb) & (nxt == la)))
+            la, lb = self.locked.T
+            attempt = active & (((old == la) & (nxt == lb)) | ((old == lb) & (nxt == la)))
+            self.known[slot] |= attempt
+            hit_static = np.zeros(self.b, bool)
+            if self.known[slot].any():
+                if self.routes is None:
+                    edges, self.route_index = np.unique(self.locked, axis=0, return_inverse=True)
+                    self.routes = m.routes_without(edges)
+                alt = self.routes[self.route_index, old, g]
+                known = active & self.known[slot]
+                nxt = np.where(known & (alt >= 0), alt, nxt)
+                hit_static = known & (alt < 0)
+            tactical = self.until[slot] > now
+            xy = edge_xy(m, old, self.seg[slot], self.travel[slot])
+            stuck = self.progress.stalled(now, active, goal, xy, tactical, slot)
+            # Station orders use their own displacement watchdog, independent of
+            # neural path-search results. A failed door interaction never resets it.
+            unreachable = hit_static & ~tactical
+            failed = active & (unreachable | stuck | (self.retry[side, self.ep, u, g] > now))
+            if failed.any():
+                delay = np.where(unreachable, 30., 20.)
+                new = failed & (self.retry[side, self.ep, u, g] <= now)
+                self.retry[side, new, u, g[new]] = now + delay[new]
+                self.order_ready[side, failed, u] = now + 3.
+                self.goal[side, failed, u] = self.watch[side, failed, u] = -1
+                self.until[side, failed, u] = self.final_t[side, failed, u] = 0.
+                self.has_issued[side, failed, u] = False
+                self.cover_room[side, failed, u] = -1
+                if side == 0:
+                    self.idle.goal[failed, u] = -1
+                    self.cmd_probe_u[failed & (self.cmd_probe_u == u)] = -1
+                active &= ~failed
             da, db = self.dyn_lock_a, self.dyn_lock_b
             hit_dyn = active & (self.dyn_lock_t > 0) & (((old == da) & (nxt == db)) | ((old == db) & (nxt == da)))
             # Per-unit neural G2 breach decision (or role default) for dynamic closed/welded doors
             rid = int(self.roles[side][u])
             want_breach = self.g2_breach[side, :, u] > 0.5
-            can_breach = (self.ammo[side, :, u] > 0.35) & (want_breach | (rid in (2, 3)))
+            can_breach = self.awake[slot] & (self.ammo[side, :, u] > 0.35) & (want_breach | (rid in (2, 3)))
             breaching = hit_dyn & can_breach
             if breaching.any():
                 self.dyn_lock_t = np.where(breaching, np.maximum(0.0, self.dyn_lock_t - 1.5 * DT), self.dyn_lock_t)
@@ -908,8 +1014,9 @@ class Arena5v5:
             stalled = self.stall[side, :, u] > 0
             self.stall[side, :, u] = np.maximum(0.0, self.stall[side, :, u] - DT)
             probe_boost = np.where((side == 0) & (self.cmd_probe_u == u), 1.15, 1.0)
-            sprint_boost = (1.0 + 0.18 * self.g2_run[side, :, u]) * probe_boost
+            sprint_boost = np.where(self.awake[slot], (1.0 + 0.18 * self.g2_run[slot]) * probe_boost, 1.)
             budget = self.speed[side, :, u] * sprint_boost * topo_mult * DT * r.uniform(0.80, 1.20, self.b) * slow * active * (~stalled) * (~hit_lock)
+            self.motion[slot] = footsteps(m, old, nxt, budget, w, self.stride[slot])
             same = self.seg[side, :, u] == nxt
             prog = np.where(same, self.travel[side, :, u], -self.travel[side, :, u]) + budget
             self.seg[side, :, u] = np.where(~active, old, np.where(prog < 0, self.seg[side, :, u], nxt))
@@ -917,7 +1024,7 @@ class Arena5v5:
             arr = active & (self.travel[side, :, u] >= m.cost[old, self.seg[side, :, u]])
             vert = arr & m.vertical[old, self.seg[side, :, u]]
             new_rm = np.where(arr, self.seg[side, :, u], old)
-            reached_g = arr & (new_rm == g)
+            reached_g = arr & (new_rm == g) & self.awake[slot] & ~contact
             tgt_sl = np.minimum(self.g2_slot[side, :, u], m.pt_count[new_rm] - 1)
             # Non-neural rule/human attackers pick spread real waypoints instead of stacking slot 0
             if side == 1 and self.atk_archetype != "neural":
@@ -995,96 +1102,41 @@ class Arena5v5:
             ((self.at[0, :, 1:self.n0] == self.goal[0, :, 1:self.n0]) & (self.watch[0, :, 1:self.n0] < 0)) |
             (now >= self.until[0, :, 1:self.n0])
         )
-        self.until[0, :, 1:self.n0] = np.where(done0, 0.0, self.until[0, :, 1:self.n0])
-        self.watch[0, :, 1:self.n0] = np.where(done0, -1, self.watch[0, :, 1:self.n0])
+        self.order_ready[0, :, 1:self.n0][done0] = now + .75
+        self.until[0, :, 1:self.n0][done0] = 0.
+        self.watch[0, :, 1:self.n0][done0] = -1
+        self.cmd_probe_u[self.until[0, self.ep, np.maximum(0, self.cmd_probe_u)] <= now] = -1
 
         if def_cmd is None:
             def_cmd = np.where((self.clue[0] >= 0) & self.confirmed[0], 2, 0)
-        self.metrics["cmdHold"] += int(((def_cmd == 0) & tick_active).sum())
-        self.metrics["cmdPush"] += int(((def_cmd == 1) & tick_active).sum())
-        self.metrics["cmdConverge"] += int(((def_cmd == 2) & tick_active).sum())
-        self.metrics["cmdOverwatch"] += int(((def_cmd == 3) & tick_active).sum())
-
-        for b_i in np.flatnonzero(tick_active):
-            if not self.alive[0, b_i, 0]:
-                continue
+        def_cmd = np.where(self.last_seen_t[0, :, 0] == now, 2, def_cmd)
+        dispatch = tick_active & self.awake[0, :, 0] & (self.sparring | (self.clue[0] >= 0))
+        for b_i in np.flatnonzero(dispatch):
             d = int(def_cmd[b_i])
-            idle = [u for u in range(1, self.n0) if self.alive[0, b_i, u] and now >= self.until[0, b_i, u]]
-            if not idle:
-                continue
-            tgt = int(self.clue[0, b_i]) if self.clue[0, b_i] >= 0 else int(leader_act[b_i])
-            if d == 0:
-                self.cmd_hold_t[b_i] = 2.5
-                away = [u for u in idle if self.at[0, b_i, u] != self.core[b_i]]
-                if away:
-                    u = min(away, key=lambda j: int(m.hops[self.at[0, b_i, j], self.core[b_i]]))
-                    self.goal[0, b_i, u] = self.core[b_i]
-                    self.watch[0, b_i, u] = -1
-                    self.until[0, b_i, u] = now + 9.0
-            elif d == 1:
-                u = min(idle, key=lambda j: (int(self.roles[0][j]) == 1, int(m.hops[self.at[0, b_i, j], tgt])))
-                self.goal[0, b_i, u] = tgt
-                self.watch[0, b_i, u] = -1
-                self.until[0, b_i, u] = now + 9.0
-                self.cmd_probe_u[b_i] = u
-            elif d == 2:
-                for u in idle[:2]:
-                    if int(self.roles[0][u]) == 1:
-                        p = self._pick_overwatch(b_i, tgt, int(self.at[0, b_i, u]))
-                        self.goal[0, b_i, u] = p if p >= 0 else tgt
-                        self.watch[0, b_i, u] = tgt if p >= 0 else -1
-                    else:
-                        self.goal[0, b_i, u] = tgt
-                        self.watch[0, b_i, u] = -1
-                    self.until[0, b_i, u] = now + 9.0
-            else:  # 3: overwatch_regroup
-                for u in idle[:2]:
-                    if int(self.roles[0][u]) == 1:
-                        p = self._pick_overwatch(b_i, tgt, int(self.at[0, b_i, u]))
-                        self.goal[0, b_i, u] = p if p >= 0 else self._pick_dry_choke(b_i, tgt, int(self.at[0, b_i, u]), self.core[b_i])
-                        self.watch[0, b_i, u] = tgt
-                    else:
-                        self.goal[0, b_i, u] = self._pick_dry_choke(b_i, tgt, int(self.at[0, b_i, u]), self.core[b_i])
-                        self.watch[0, b_i, u] = -1
-                    self.until[0, b_i, u] = now + 9.0
+            idle = [u for u in range(1, self.n0) if self.alive[0, b_i, u] and not self.in_contact[0, b_i, u] and
+                    now >= max(self.until[0, b_i, u], self.order_ready[0, b_i, u])]
+            tgt = int(self.clue[0, b_i])
+            if tgt < 0:
+                tgt = int(leader_act[b_i])
+                if tgt == self.at[0, b_i, 0] and self.final_t[0, b_i, 0] <= 0:
+                    tgt = -1
+            assigned = orders(m, d, tgt, self.core[b_i], self.at[0, b_i], idle,
+                              self.roles[0] == 1, self.retry[0, b_i] > now,
+                              lambda t, c: self._pick_overwatch(b_i, t, c),
+                              lambda t, c: self._pick_dry_choke(b_i, t, c, self.core[b_i]))
+            for u, goal, watch in assigned:
+                self.goal[0, b_i, u], self.watch[0, b_i, u] = goal, watch
+                self.until[0, b_i, u] = now + 9. + .35 * (u % 7)
+                self.final_t[0, b_i, u] = 0.
+                if d == 0:
+                    self.cmd_hold_t[b_i] = 2.5
+                if d == 1:
+                    self.cmd_probe_u[b_i] = u
+            self.metrics[("cmdHold", "cmdPush", "cmdConverge", "cmdOverwatch")[d]] += len(assigned)
 
-        # Commit own neural actions for Leader (slot 0) and any specialist not under active Leader tactical order
-        cur_xy0, _ = self.unit_world_xy(0)
-        for u in range(self.n0):
-            idx = np.arange(self.b) * self.n0 + u
-            act_arr = def_mat[:, u]
-            free = (u == 0) | (now >= self.until[0, :, u])
-            apply_u = self.alive[0, :, u] & free
-            ch = apply_u & (act_arr != self.goal[0, :, u])
-            self.issued0[idx] = np.where(ch, now, self.issued0[idx])
-            self.deadline0[idx] = np.where(ch | (self.at[0, :, u] == act_arr), now + 6.0, self.deadline0[idx])
-            self.final_t[0, :, u] = np.where(ch, 0.0, self.final_t[0, :, u])
-            self.goal[0, :, u] = np.where(~self.alive[0, :, u], -1, np.where(free, act_arr, self.goal[0, :, u]))
-            self.has_issued[0, :, u] = self.alive[0, :, u] & (self.goal[0, :, u] >= 0)
-            g_safe = np.maximum(0, self.goal[0, :, u])
-            g_sl0 = np.minimum(self.g2_slot[0, :, u], m.pt_count[g_safe] - 1)
-            tgt_xy0 = m.pt_xy[g_safe, g_sl0]
-            dx0 = cur_xy0[idx] - tgt_xy0
-            self.last_gap0[idx] = np.hypot(dx0[:, 0], dx0[:, 1])
-
-        # 2. Commit Team1 Attacker goals (ALL n1 fighters run shared-weight neural brain OR 4 human archetypes)
+        self._commit(0, def_mat, now, self.issued0, self.deadline0, self.last_gap0)
         if self.atk_archetype == "neural" and atk_action is not None:
-            cur_xy1, _ = self.unit_world_xy(1)
-            atk_mat = atk_action.reshape(self.b, self.n1)
-            for u in range(self.n1):
-                idx = np.arange(self.b) * self.n1 + u
-                act_arr = atk_mat[:, u]
-                ch = act_arr != self.goal[1, :, u]
-                self.issued1[idx] = np.where(ch, now, self.issued1[idx])
-                self.deadline1[idx] = np.where(ch | (self.at[1, :, u] == act_arr), now + 6.0, self.deadline1[idx])
-                self.final_t[1, :, u] = np.where(ch, 0.0, self.final_t[1, :, u])
-                self.goal[1, :, u] = np.where(self.alive[1, :, u], act_arr, -1)
-                self.has_issued[1, :, u] = self.alive[1, :, u] & (self.goal[1, :, u] >= 0)
-                g_safe = np.maximum(0, self.goal[1, :, u])
-                g_sl1 = np.minimum(self.g2_slot[1, :, u], m.pt_count[g_safe] - 1)
-                tgt_xy1 = m.pt_xy[g_safe, g_sl1]
-                dx1 = cur_xy1[idx] - tgt_xy1
-                self.last_gap1[idx] = np.hypot(dx1[:, 0], dx1[:, 1])
+            self._commit(1, atk_action.reshape(self.b, self.n1), now, self.issued1, self.deadline1, self.last_gap1)
         else:
             self._human_attacker_goals(now)
 
@@ -1101,14 +1153,41 @@ class Arena5v5:
         self.steps += tick_active
         return def_r_sum, atk_r_sum
 
+    def _commit(self, side, actions, now, issued, deadline, last_gap):
+        """Slot zero without a valid goal is a wait, never a new reservation."""
+        m = self.map
+        k = actions.shape[1]
+        xy, at = self.unit_world_xy(side)
+        idx = (side, slice(None), slice(0, k))
+        proposed = actions.flatten()
+        rows = np.arange(len(at))
+        free = (self.until[idx] <= now).ravel()
+        available = self.retry[idx].reshape(-1, self.n)[rows, np.maximum(0, proposed)] <= now
+        valid = (proposed >= 0) & available & ((proposed != at) | (self.final_t[idx].ravel() > 0.))
+        previous = self.goal[idx].flatten()
+        goal = np.where(free, np.where(valid, proposed, -1), previous)
+        goal[(~self.awake[idx].ravel() & free) | self.in_contact[idx].ravel()] = -1
+        changed = (goal != previous) | (now >= deadline)
+        issued[changed] = now
+        deadline[changed] = now + 6.
+        self.final_t[idx] = np.where(changed.reshape(actions.shape), 0., self.final_t[idx])
+        self.goal[idx] = goal.reshape(actions.shape)
+        self.has_issued[idx] = self.goal[idx] >= 0
+        safe = np.maximum(0, goal)
+        sl = np.minimum(self.g2_slot[idx].ravel(), m.pt_count[safe] - 1)
+        delta = xy - m.pt_xy[safe, sl]
+        last_gap[:] = np.hypot(delta[:, 0], delta[:, 1])
+
     def _substep(self):
         m, r, now = self.map, self.rng, self.t * DT
         active = self.live.copy()
+        self.elapsed[active] += DT
         prev_alive0 = self.alive[0, :, :self.n0].copy()
         prev_alive1 = self.alive[1, :, :self.n1].copy()
         prev_hp0 = self.hp[0, :, :self.n0].copy()
         prev_hp1 = self.hp[1, :, :self.n1].copy()
 
+        ammo_before = self.ammo.copy()
         self._advance_units(0, now)
         self._advance_units(1, now)
         self.t += 1
@@ -1121,22 +1200,22 @@ class Arena5v5:
             (0, self.n0, self.own0, self.peer0, self.claim0),
             (1, self.n1, self.own1, self.peer1, self.claim1),
         ):
+            alive = self.alive[side, :, :k] & active[:, None]
+            rooms = self.at[side, :, :k]
+            goals = np.where(self.g2_claim[side, :, :k] > .5, self.goal[side, :, :k], -1)
+            sent = self.radio[side].due(end, alive, rooms, goals)
             for u in range(k):
-                al = self.alive[side, :, u]
-                if not al.any():
-                    continue
-                ep_al = self.ep[al]
-                own[ep_al * k + u, self.at[side, al, u]] = end
-                hg = al & (self.goal[side, :, u] >= 0) & (self.g2_claim[side, :, u] > 0.5)
-                ep_hg = self.ep[hg]
-                if hg.any():
-                    np.add.at(self.claimed_by[side], (ep_hg, self.goal[side, hg, u]), 1)
+                ep_al = self.ep[alive[:, u]]
+                own[ep_al * k + u, rooms[ep_al, u]] = end
+                reserved = alive[:, u] & (goals[:, u] >= 0)
+                np.add.at(self.claimed_by[side], (self.ep[reserved], goals[reserved, u]), 1)
+                report = self.ep[sent[:, u]]
+                claims = self.ep[sent[:, u] & reserved]
                 for v in range(k):
                     if v == u:
                         continue
-                    peer[ep_al * k + v, self.at[side, al, u]] = end
-                    if hg.any():
-                        claim[ep_hg * k + v, self.goal[side, hg, u]] = end
+                    peer[report * k + v, rooms[report, u]] = end
+                    claim[claims * k + v, goals[claims, u]] = end
             distinct = (self.claimed_by[side] >= 1).sum(1)
             dups = np.maximum(0, self.claimed_by[side] - 1).sum(1)
             self.lane_bonus[side] = np.clip((distinct - 1) / 3.0, 0.0, 1.0) * (dups == 0)
@@ -1166,7 +1245,7 @@ class Arena5v5:
                         if trm >= 0:
                             tgts = [v for v in range(ko_i) if self.alive[opp_i, b_j, v] and int(self.at[opp_i, b_j, v]) == trm]
                             if tgts:
-                                splash = 0.22 * (1.0 + 0.18 * min(3, len(tgts) - 1))
+                                splash = self.weapon_scale * 0.22 * (1.0 + 0.18 * min(3, len(tgts) - 1))
                                 # Real pixel-radius frag blast centered on target cluster centroid
                                 coords = [m.pt_xy[trm, int(self.at_slot[opp_i, b_j, v])] for v in tgts]
                                 bx = sum(float(c[0]) for c in coords) / len(coords)
@@ -1191,7 +1270,10 @@ class Arena5v5:
                         if trm >= 0:
                             self.smoke[b_j, trm] = max(self.smoke[b_j, trm], 10.0)
                         self.pend_smoke_rm[side_i, b_j, u_i] = -1
-        base_dmg = 0.14 * DT
+        # Sample discrete hit events instead of guaranteed damage every half
+        # second. Preserve the mean loss per contact-second from the same sample.
+        hits = self.combat_rng.random(self.at.shape) < self.hit_chance
+        base_dmg = self.damage_per_second * DT / self.hit_chance
         ow_cross0 = np.zeros(self.b)
         ow_cross1 = np.zeros(self.b)
         flank0 = np.zeros(self.b)
@@ -1243,6 +1325,14 @@ class Arena5v5:
                         continue
                     for u in us:
                         act_u = int(self.combat_act[side_i, b_i, u])
+                        if self.throw_stun[side_i, b_i, u] > 0:
+                            continue
+                        # A queued throw or burst cannot follow an unseen opponent to a new room.
+                        through_glass = best_h == 1 and self.trans_wall[b_i, rm_s, best_orm]
+                        if act_u in (3, 4) and best_h > 0 and not through_glass:
+                            continue
+                        if act_u == 5 and best_orm != self.clue[side_i, b_i]:
+                            continue
                         if best_h <= 1 and act_u == 3 and self.frags[side_i, b_i, u] > 0 and self.throw_stun[side_i, b_i, u] <= 0 and (end - self.frag_cd[side_i, b_i, best_orm]) >= 4.0:
                             self.frags[side_i, b_i, u] -= 1
                             self.throw_stun[side_i, b_i, u] = 1.0
@@ -1261,7 +1351,7 @@ class Arena5v5:
                             # Doorway / smoke blind-fire suppression: pins enemies & cuts their accuracy
                             self.ammo[side_i, b_i, u] = max(0.05, self.ammo[side_i, b_i, u] - 0.025)
                             v_tgt = rooms_o[best_orm][0]
-                            self.hp[opp_i, b_i, v_tgt] -= 0.045 * float(r.uniform(0.7, 1.3))
+                            self.hp[opp_i, b_i, v_tgt] -= self.weapon_scale * 0.045 * float(r.uniform(0.7, 1.3))
                             for v_o in rooms_o[best_orm]:
                                 self.stall[opp_i, b_i, v_o] = max(self.stall[opp_i, b_i, v_o], 0.55)
                                 self.suppressed_t[opp_i, b_i, v_o] = max(self.suppressed_t[opp_i, b_i, v_o], 1.8)
@@ -1270,11 +1360,13 @@ class Arena5v5:
                             # 1-3 layer high-penetration thermal wallbang (matches GuardCombatPolicy.ShouldNeuralWallbang)
                             self.ammo[side_i, b_i, u] = max(0.05, self.ammo[side_i, b_i, u] - 0.025)
                             v_tgt = rooms_o[best_orm][0]
-                            self.hp[opp_i, b_i, v_tgt] -= (0.085 / best_h) * float(r.uniform(0.75, 1.25))
+                            eng_s[u] = True
+                            if not hits[side_i, b_i, u]:
+                                continue
+                            self.hp[opp_i, b_i, v_tgt] -= self.weapon_scale * (0.085 / best_h) * float(r.uniform(0.75, 1.25)) / self.hit_chance
                             self.stall[opp_i, b_i, v_tgt] = max(self.stall[opp_i, b_i, v_tgt], 0.40)
                             self.suppressed_t[opp_i, b_i, v_tgt] = max(self.suppressed_t[opp_i, b_i, v_tgt], 1.5)
                             self.heat[b_i, best_orm] = max(self.heat[b_i, best_orm], 0.8)
-                            eng_s[u] = True
 
             for rm in set(rooms0) & set(rooms1):
                 u0s, u1s = rooms0[rm], rooms1[rm]
@@ -1304,7 +1396,7 @@ class Arena5v5:
                             best_d, best_dy = d_p, dy_p
                     return best_d, best_dy
                 def _u_mult(side_i, u_i):
-                    if self.throw_stun[side_i, b_i, u_i] > 0.0:
+                    if not hits[side_i, b_i, u_i] or self.throw_stun[side_i, b_i, u_i] > 0.0:
                         return 0.0  # 1.0s throw-cook hard-CC: cannot fire gun!
                     m_u = 0.65 if self.ammo[side_i, b_i, u_i] < 0.25 else 1.0
                     if smoked:
@@ -1402,28 +1494,34 @@ class Arena5v5:
                     in_mit0 *= 0.85  # HoldCover anchored core defense posture
 
                 for su in snipers0:
-                    if self.alive[0, b_i, su] and 1 <= m.hops[self.at[0, b_i, su], rm] <= 2 and m.wide[self.at[0, b_i, su]]:
+                    if (self.alive[0, b_i, su] and not engaged0[su] and not self.in_contact[0, b_i, su]
+                            and (self.watch[0, b_i, su] == rm or self.clue[0, b_i] == rm)
+                            and 1 <= m.hops[self.at[0, b_i, su], rm] <= 2 and m.wide[self.at[0, b_i, su]]):
                         if (not smoked) or self.has_thermal[0, b_i, su]:
-                            pwr0 += 0.65
+                            pwr0 += 0.65 * hits[0, b_i, su]
                             ow_cross0[b_i] = 1.0
                             engaged0[su] = True
                 for su in snipers1:
-                    if self.alive[1, b_i, su] and 1 <= m.hops[self.at[1, b_i, su], rm] <= 2 and m.wide[self.at[1, b_i, su]]:
+                    if (self.alive[1, b_i, su] and not engaged1[su] and not self.in_contact[1, b_i, su]
+                            and (self.watch[1, b_i, su] == rm or self.clue[1, b_i] == rm)
+                            and 1 <= m.hops[self.at[1, b_i, su], rm] <= 2 and m.wide[self.at[1, b_i, su]]):
                         if (not smoked) or self.has_thermal[1, b_i, su]:
-                            pwr1 += 0.65
+                            pwr1 += 0.65 * hits[1, b_i, su]
                             ow_cross1[b_i] = 1.0
                             engaged1[su] = True
 
+                # CombatHead already consumes grenades and resolves their timed blast.
+                # Only rule-driven squads use the continuous support estimate.
                 g0_here = [u for u in u0s if u in gren0]
-                if g0_here and len(u1s) >= 2:
-                    pwr0 += nade_pwr0
+                if not self.has_combat_head[0] and g0_here and len(u1s) >= 2:
+                    pwr0 += nade_pwr0 * self.hit_chance
                     if nade_pen0 > 0:
-                        self.hp[0, b_i, g0_here[0]] -= nade_pen0 * DT
+                        self.hp[0, b_i, g0_here[0]] -= self.weapon_scale * nade_pen0 * DT
                 g1_here = [u for u in u1s if u in gren1]
-                if g1_here and len(u0s) >= 2:
-                    pwr1 += nade_pwr1
+                if not self.has_combat_head[1] and g1_here and len(u0s) >= 2:
+                    pwr1 += nade_pwr1 * self.hit_chance
                     if nade_pen1 > 0:
-                        self.hp[1, b_i, g1_here[0]] -= nade_pen1 * DT
+                        self.hp[1, b_i, g1_here[0]] -= self.weapon_scale * nade_pen1 * DT
 
                 t1 = min(u1s, key=lambda j: self.hp[1, b_i, j])
                 t0 = min(u0s, key=lambda j: self.hp[0, b_i, j])
@@ -1463,12 +1561,12 @@ class Arena5v5:
                     self.last_dmg_t[0, b_i, t0] = end
                 for u in u0s:
                     engaged0[u] = True
-                    self.last_seen_t[0, b_i, u] = end
-                    self.ammo[0, b_i, u] = max(0.05, self.ammo[0, b_i, u] - self.ammo_burn[0, u])
+                    if self.throw_stun[0, b_i, u] <= 0.:
+                        self.ammo[0, b_i, u] = max(0.05, self.ammo[0, b_i, u] - self.ammo_burn[0, u])
                 for u in u1s:
                     engaged1[u] = True
-                    self.last_seen_t[1, b_i, u] = end
-                    self.ammo[1, b_i, u] = max(0.05, self.ammo[1, b_i, u] - self.ammo_burn[1, u])
+                    if self.throw_stun[1, b_i, u] <= 0.:
+                        self.ammo[1, b_i, u] = max(0.05, self.ammo[1, b_i, u] - self.ammo_burn[1, u])
 
             if self.atk_archetype == "grenade_siege" and gren1:
                 gu = next(iter(gren1))
@@ -1476,7 +1574,7 @@ class Arena5v5:
                     c_defs = rooms0.get(int(self.core[b_i]), [])
                     if c_defs and r.random() < 0.25:
                         for u in c_defs:
-                            self.hp[0, b_i, u] -= 0.05
+                            self.hp[0, b_i, u] -= self.weapon_scale * 0.05
                         self.heat[b_i, self.core[b_i]] = 1.0
 
             if rooms1:
@@ -1493,14 +1591,18 @@ class Arena5v5:
             for u in range(self.n0):
                 if self.alive[0, b_i, u] and not engaged0[u]:
                     self.ammo[0, b_i, u] = min(1.0, self.ammo[0, b_i, u] + 0.015)
-                    if self.hp[0, b_i, u] < t0_cfg["healHpThreshold"] * self.max_hp[0, b_i, u]:
-                        self.hp[0, b_i, u] = min(self.max_hp[0, b_i, u], self.hp[0, b_i, u] + 0.025)
+                    if 0 < self.hp[0, b_i, u] < t0_cfg["healHpThreshold"] * self.max_hp[0, b_i, u]:
+                        self.hp[0, b_i, u] = min(self.max_hp[0, b_i, u], self.hp[0, b_i, u] + self.recovery)
             for u in range(self.n1):
                 if self.alive[1, b_i, u] and not engaged1[u]:
                     self.ammo[1, b_i, u] = min(1.0, self.ammo[1, b_i, u] + 0.015)
-                    if self.hp[1, b_i, u] < t1_cfg["healHpThreshold"] * self.max_hp[1, b_i, u]:
-                        self.hp[1, b_i, u] = min(self.max_hp[1, b_i, u], self.hp[1, b_i, u] + 0.025)
+                    if 0 < self.hp[1, b_i, u] < t1_cfg["healHpThreshold"] * self.max_hp[1, b_i, u]:
+                        self.hp[1, b_i, u] = min(self.max_hp[1, b_i, u], self.hp[1, b_i, u] + self.recovery)
 
+        self.shot = self.ammo < ammo_before
+        for side, hp in enumerate((prev_hp0, prev_hp1)):
+            damaged = self.hp[side, :, :hp.shape[1]] < hp - .002
+            self.last_dmg_t[side, :, :hp.shape[1]][active[:, None] & damaged] = end
         haz_team = np.zeros((2, self.b))
         for side, k in ((0, self.n0), (1, self.n1)):
             h_sum = np.zeros(self.b)
@@ -1511,13 +1613,20 @@ class Arena5v5:
                 w = self.water[self.ep, rm] * (1.0 - self.water_safe[side, :, u]) * up_dry
                 f = self.fire[self.ep, rm]
                 br = self.breach[self.ep, rm]
-                h = np.maximum(np.maximum(f, br), w) * self.alive[side, :, u]
+                h = np.maximum(np.maximum(f, br), w) * self.alive[side, :, u] * active
                 h_sum += h
                 self.hp[side, :, u] -= 0.04 * h * seal_mit_u * DT * 2.0
             haz_team[side] = h_sum / max(1, k)
 
         self.alive[0, :, :self.n0] = self.hp[0, :, :self.n0] > 0.0
         self.alive[1, :, :self.n1] = self.hp[1, :, :self.n1] > 0.0
+        # Referee-only calibration counters, in the same normalized units as
+        # ArenaProbe. Never expose them to any policy or use them in rewards.
+        for side, hp in enumerate((prev_hp0, prev_hp1)):
+            k = hp.shape[1]
+            cap = self.max_hp[side, :, :k]
+            loss = np.maximum(0., hp - np.maximum(0., self.hp[side, :, :k])) / cap
+            self.metrics["hpLost"] += float(loss[active].sum())
         alive0_cnt = self.alive[0, :, :self.n0].sum(1)
         alive1_cnt = self.alive[1, :, :self.n1].sum(1)
         kills0 = (prev_alive1 & ~self.alive[1, :, :self.n1]).sum(1)
@@ -1527,11 +1636,11 @@ class Arena5v5:
 
         def_won = active & (alive1_cnt == 0) & (alive0_cnt > 0)
         atk_won = active & (alive0_cnt == 0) & (alive1_cnt > 0)
-        timeout = active & (self.t >= HORIZON) & ~def_won & ~atk_won
+        timeout = active & (self.t >= self.horizon) & ~def_won & ~atk_won
 
         scale = DT / 1.5
         def_team_r = (
-            (4.5 + 1.5 * (1.0 - self.t / HORIZON) + 0.4 * alive0_cnt / self.n0) * def_won
+            (4.5 + 1.5 * (1.0 - self.t / self.horizon) + 0.4 * alive0_cnt / self.n0) * def_won
             - 3.5 * atk_won
             + (-1.2 + 0.35 * (alive0_cnt / self.n0 - alive1_cnt / self.n1)) * timeout
             + 0.70 * kills0 / max(1.0, self.n1 / 5.0) - 0.55 * kills1 / max(1.0, self.n0 / 5.0)
@@ -1540,7 +1649,7 @@ class Arena5v5:
         ) * active
 
         atk_team_r = (
-            (4.5 + 1.5 * (1.0 - self.t / HORIZON) + 0.4 * alive1_cnt / self.n1) * atk_won
+            (4.5 + 1.5 * (1.0 - self.t / self.horizon) + 0.4 * alive1_cnt / self.n1) * atk_won
             - 3.5 * def_won
             + (-1.2 + 0.35 * (alive1_cnt / self.n1 - alive0_cnt / self.n0)) * timeout
             + 0.70 * kills1 / max(1.0, self.n0 / 5.0) - 0.55 * kills0 / max(1.0, self.n1 / 5.0)
@@ -1567,4 +1676,5 @@ class Arena5v5:
             self.metrics["atkAlive"] = float(alive1_cnt.mean())
 
         self._sense_both()
+        self.metrics["contactSeconds"] += DT * int(((self.last_seen_t == end) & self.alive & active[None, :, None]).sum())
         return np.repeat(def_team_r, self.n0).astype(np.float32), np.repeat(atk_team_r, self.n1).astype(np.float32)

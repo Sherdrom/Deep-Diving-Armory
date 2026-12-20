@@ -1,41 +1,41 @@
 {
   "episodes": 12,
-  "decisiveRate": 0.75,
-  "team0WinRate": 0.75,
-  "team1WinRate": 0.0,
-  "meanSeconds": 95.32,
+  "decisiveRate": 0.5833,
+  "team0WinRate": 0.5,
+  "team1WinRate": 0.0833,
+  "meanSeconds": 106.57,
   "roles": {
     "Assault": {
       "units": 48,
-      "survivalRate": 0.4375,
-      "hopsPerSec": 0.1085,
-      "engageFrac": 0.7236,
+      "survivalRate": 0.5417,
+      "hopsPerSec": 0.1306,
+      "engageFrac": 0.6504,
       "hpDrainPerEngSec": 0.04,
       "ammoBurnPerEngSec": 0.01
     },
     "Sniper": {
       "units": 24,
-      "survivalRate": 0.4167,
-      "hopsPerSec": 0.0692,
-      "engageFrac": 0.385,
+      "survivalRate": 0.25,
+      "hopsPerSec": 0.0701,
+      "engageFrac": 0.3045,
       "hpDrainPerEngSec": 0.04,
-      "ammoBurnPerEngSec": 0.0115
+      "ammoBurnPerEngSec": 0.0107
     },
     "Heavy": {
       "units": 24,
-      "survivalRate": 0.5417,
-      "hopsPerSec": 0.0982,
-      "engageFrac": 0.6137,
+      "survivalRate": 0.2917,
+      "hopsPerSec": 0.1208,
+      "engageFrac": 0.6282,
       "hpDrainPerEngSec": 0.04,
       "ammoBurnPerEngSec": 0.01
     },
     "Grenadier": {
       "units": 24,
-      "survivalRate": 0.2917,
-      "hopsPerSec": 0.1381,
-      "engageFrac": 0.5982,
+      "survivalRate": 0.3333,
+      "hopsPerSec": 0.1599,
+      "engageFrac": 0.6306,
       "hpDrainPerEngSec": 0.04,
-      "ammoBurnPerEngSec": 0.0297
+      "ammoBurnPerEngSec": 0.0275
     },
     "Medic": {
       "units": 0,
@@ -47,15 +47,21 @@
     }
   },
   "topology": {
-    "horizMoves": 309,
-    "vertMoves": 569,
+    "outsideLayoutSamples": 504,
+    "horizMoves": 544,
+    "vertMoves": 689,
     "verticalSpeedRatio": 1.0499,
-    "wideHpDrainPerEngSec": 0.0201,
-    "narrowHpDrainPerEngSec": 0.015,
-    "narrowDmgMult": 0.8264,
-    "chokeHpDrainPerEngSec": 0.0172,
-    "hubHpDrainPerEngSec": 0.0207,
-    "hubDmgMult": 1.2162
+    "wideHpDrainPerEngSec": 0.021,
+    "narrowHpDrainPerEngSec": 0.0151,
+    "narrowDmgMult": 0.8132,
+    "chokeHpDrainPerEngSec": 0.0178,
+    "hubHpDrainPerEngSec": 0.0212,
+    "hubDmgMult": 1.2032
   },
-  "totalCalibratedEpisodes": 828
+  "damagePerContactSecond": 0.02401,
+  "hitsPerContactSecond": 0.29251,
+  "movesPerContactSecond": 0.104907,
+  "recoveryPerRestSecond": 0.006793,
+  "weaponScale": 0.560593,
+  "totalCalibratedEpisodes": 840
 }

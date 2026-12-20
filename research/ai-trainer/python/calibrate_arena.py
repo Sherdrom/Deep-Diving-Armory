@@ -15,17 +15,14 @@ ROLES = ("Assault", "Sniper", "Heavy", "Grenadier", "Medic")
 def _load_layout_index():
     """Index all known map layouts by name (and lower/base name) for exact hull-ID topology lookup."""
     by_name = {}
-    for split in ("train", "val", "holdout"):
-        try:
-            for m in library(split):
-                id_map = {str(hid): idx for idx, hid in enumerate(m.ids)}
-                info = (m, id_map)
-                by_name[m.name] = info
-                base = m.name.split("#")[0].strip("'")
-                by_name.setdefault(base, info)
-                by_name.setdefault(base.lower(), info)
-        except Exception:
-            pass
+    for split in ("train", "validation", "holdout"):
+        for m in library(split):
+            id_map = {str(hid): idx for idx, hid in enumerate(m.ids)}
+            info = (m, id_map)
+            by_name[m.name] = info
+            base = m.name.split("#")[0].strip("'")
+            by_name.setdefault(base, info)
+            by_name.setdefault(base.lower(), info)
     return by_name
 
 
@@ -43,7 +40,7 @@ def _resolve_layout(by_name: dict, map_name: str):
     return None
 
 
-def calibrate(traj_paths, out_path: Path, ema: float = 0.5):
+def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
     if isinstance(traj_paths, Path):
         traj_paths = [traj_paths]
     lines = []
@@ -59,6 +56,8 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5):
     topo = defaultdict(float)
     ep_durations, decisive = [], 0
     team0_wins = team1_wins = 0
+    hp_lost = hp_recovered = 0.
+    hits = contact_steps = contact_moves = 0
 
     for ln in lines:
         ep = json.loads(ln)
@@ -83,12 +82,24 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5):
                 ammo = float(u["ammo"])
                 hull = str(u["hull"])
                 st = role_stats[role]
+                if alive and hull != "0" and layout_info is not None and hull not in layout_info[1]:
+                    topo["outsideLayoutSamples"] += 1
                 if alive:
                     st["aliveSec"] += dt
                     if eng:
                         st["engSec"] += dt
                 if uid in prev:
                     p_alive, p_eng, p_hp, p_ammo, p_hull, stay_sec = prev[uid]
+                    if p_alive:
+                        # A downed unit no longer contributes effective HP, even if
+                        # the engine still reports positive vitality for it.
+                        delta = p_hp - (hp if alive else 0.)
+                        hits += int(delta > 0.)
+                        if p_eng and alive and p_hull != "0" and hull != "0":
+                            contact_steps += 1
+                            contact_moves += int(hull != p_hull)
+                        hp_lost += max(0., delta)
+                        hp_recovered += max(0., -delta)
                     if p_alive and alive:
                         moved = hull != p_hull and hull != "0" and p_hull != "0"
                         if moved:
@@ -96,7 +107,7 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5):
                             if layout_info is not None:
                                 m, id_map = layout_info
                                 i0, i1 = id_map.get(p_hull), id_map.get(hull)
-                                if i0 is not None and i1 is not None:
+                                if i0 is not None and i1 is not None and m.adj[i0, i1] > 0:
                                     is_vert = bool(m.vertical[i0, i1])
                                     key = "vert" if is_vert else "horiz"
                                     topo[f"{key}Moves"] += 1.0
@@ -167,6 +178,7 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5):
     hub_mult = hub_drain / max(1e-5, choke_drain) if choke_drain > 1e-5 and hub_drain > 1e-5 else 1.0
 
     topo_out = dict(
+        outsideLayoutSamples=int(topo["outsideLayoutSamples"]),
         horizMoves=int(topo["horizMoves"]),
         vertMoves=int(topo["vertMoves"]),
         verticalSpeedRatio=round(max(0.55, min(1.05, v_rate / max(0.05, h_rate))), 4),
@@ -188,8 +200,41 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5):
         topology=topo_out,
     )
 
+    # The arena sums damage over firing actors. Scale per visible-contact
+    # actor-second, not per episode or per winning team.
+    engaged = sum(st["engSec"] for st in role_stats.values())
+    resting = sum(st["aliveSec"] for st in role_stats.values()) - engaged
+    if engaged > 0 and hp_lost > 0:
+        fresh["damagePerContactSecond"] = round(hp_lost / engaged, 6)
+        fresh["hitsPerContactSecond"] = round(hits / engaged, 6)
+    if contact_steps:
+        fresh["movesPerContactSecond"] = round(contact_moves / (contact_steps * dt), 6)
+    if resting > 0:
+        fresh["recoveryPerRestSecond"] = round(hp_recovered / resting, 6)
+
+    # The fixed room, role and weapon multipliers change the realized loss
+    # per contact. Estimate their aggregate effect on identical training starts.
+    if paired is not None:
+        baseline = json.loads(paired.read_bytes())
+        jobs = [json.loads(line)["job"] for line in lines]
+        expected = sorted((j["map"], j["seed"], j["home"], j["target"]) for j in jobs)
+        actual = sorted((r["map"], r["seed"], r["home"], r["entry"]) for r in baseline["rows"])
+        if expected != actual or not {j["map"] for j in jobs} <= {m.ship for m in library("train")}:
+            raise ValueError("calibration requires matching training starts")
+        sim_loss = sum(r["hpLost"] for r in baseline["rows"])
+        sim_contact = sum(r["contactSeconds"] for r in baseline["rows"])
+        if min(sim_loss, sim_contact, engaged, hp_lost) <= 0.:
+            raise ValueError("no measurable contact for calibration")
+        fresh["weaponScale"] = round(baseline["weaponScale"] * (hp_lost / engaged) / (sim_loss / sim_contact), 6)
+
     if out_path.is_file() and 0.0 < ema < 1.0:
         old = json.loads(out_path.read_text())
+        if paired is None and "weaponScale" in old:
+            fresh["weaponScale"] = old["weaponScale"]
+        for key in ("damagePerContactSecond", "recoveryPerRestSecond",
+                    "hitsPerContactSecond", "movesPerContactSecond"):
+            if key in old:
+                fresh[key] = round(ema * fresh.get(key, old[key]) + (1. - ema) * old[key], 6)
         for r in ROLES:
             if r in old.get("roles", {}):
                 for k in ("hopsPerSec", "hpDrainPerEngSec", "ammoBurnPerEngSec"):
@@ -213,8 +258,9 @@ def main():
     p.add_argument("--traj", type=Path, nargs="+", default=[DEFAULT_TRAJ])
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)
     p.add_argument("--ema", type=float, default=1.0, help="1.0 overwrites, <1 blends with existing calibration")
+    p.add_argument("--paired", type=Path, help="optional verify_sim --arena report on the same training starts")
     args = p.parse_args()
-    res = calibrate(args.traj, args.out, args.ema)
+    res = calibrate(args.traj, args.out, args.ema, paired=args.paired)
     print(json.dumps(res, indent=2))
 
 

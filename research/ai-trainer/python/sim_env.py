@@ -7,6 +7,7 @@ from time import perf_counter
 import numpy as np
 
 from graph_network import domain
+from guard_runtime import IdlePatrol, Progress, Radio, edge_xy, footsteps, orders
 from maps import ROOT, bfs
 
 DATA = ROOT/"data"
@@ -131,7 +132,7 @@ class Batch:
         self.known = np.zeros(len(self.rows),bool)
         self.retry = np.zeros((len(self.rows),n),int)
         self.routes = None
-        if mode=="hunt" and lock_rate:
+        if lock_rate and len(layout.passages):
             locks = np.random.default_rng([seed, 122])
             selected = locks.random(batch)<lock_rate
             self.locked[selected] = layout.passages[locks.integers(len(layout.passages),size=selected.sum())]
@@ -154,13 +155,18 @@ class Batch:
         if mode=="hunt" and inertia:
             co = r.random(batch) < 0.75
             starts[:,1] = np.where(co, self.core, starts[:,1])
-        self.at = self.home = starts.flatten()
+        self.at = starts.flatten()
+        self.home = self.at.copy()
+        self.alert_until = np.full(len(self.rows), np.inf if mode == "hunt" else -np.inf)
+        self.sweep_until = np.full(len(self.rows), -np.inf)
+        self.progress = Progress(self.at)
+        self.radio = Radio(self.at.reshape(batch, agents))
         # Small physical spawn offset (like Probe -70/-30) breaks exact tie symmetry at tick 0.
         self.offset = np.zeros((len(self.rows), 2))
         if inertia:
             slot = self.rows % agents
             self.offset[:,0] = (slot - 0.5*(agents-1)) * 40.0
-        self.radius = np.full(batch*agents, 3, int) if mode=="sector" else r.integers(2,5,size=batch*agents)
+        self.radius = np.full(batch*agents, 2 if n < 14 else 3, int) if mode=="sector" else r.integers(2,5,size=batch*agents)
         # Ordinary garrison troopers (rule-driven, radio uplink + elite tactical directives).
         self.ord_n = 2 if mode=="sector" else 0
         if self.ord_n:
@@ -180,6 +186,8 @@ class Batch:
         self.prior = self.prey.copy()
         self.style = r.integers(4,size=batch)
         self.wait = np.zeros(batch)
+        self.prey_speed = np.zeros(batch)
+        self.prey_stride = np.zeros(batch)
         self.destination = self.prey.copy()
         self.hits = np.zeros(batch, int)
         self.breach = np.zeros(batch,int)
@@ -236,6 +244,14 @@ class Batch:
             self.ord_is_sniper = np.array([k == 0 for k in range(self.ord_n)], bool)
             self.ord_watch = np.full((batch, self.ord_n), -1, int)
             self.ord_mode = np.zeros((batch, self.ord_n), int)
+            self.ord_retry = np.zeros((batch, self.ord_n, n))
+            self.ord_ready = np.zeros_like(self.ord_until)
+            self.ord_progress = Progress(self.ord_at)
+            self.ord_radio = Radio(self.ord_at, 1.25)
+            self.ord_known = np.zeros_like(self.ord_at, dtype=bool)
+            self.ord_idle = IdlePatrol(seed + 1, self.ord_at, False, self.ord_is_sniper)
+            sniper = self.is_sniper.astype(bool)
+            self.idle = IdlePatrol(seed, self.at, ~sniper, sniper)
         self.clue = np.full(len(self.rows), -1, int)
         self.clue_at = np.full(len(self.rows), -np.inf)
         self.clue_since = np.full(len(self.rows), -np.inf)
@@ -244,6 +260,7 @@ class Batch:
         self.confirmed = np.zeros(len(self.rows), bool)
         self.covered = np.zeros(len(self.rows), bool)
         self.history = [self.prey.copy()]
+        self.next_combat_command = np.zeros(batch)
         self._sense(prey_active=np.zeros(batch, bool))
 
     def _sense(self, prey_active):
@@ -251,51 +268,53 @@ class Batch:
         ep = self.rows // self.a
         prey_room = self.prey[ep]
         dist = m.hops[self.at, prey_room]
-        moving = prey_active[ep]
-        # Range-limited persistent clues: footsteps 1-2 hops, rare loud report 3-4 hops,
-        # no magic 6-hop radar on silent stationary targets.
-        p = np.where(dist==1, np.where(moving, 0.24, 0.03),
-            np.where(dist==2, np.where(moving, 0.08, 0.005),
-            np.where((dist==3)|(dist==4), np.where(moving, 0.02, 0.0), 0.0)))
-        u = r.random((3, len(self.rows)))
-        heard = (u[0] < p) & m.legal[self.at, prey_room]
-        # Ordinary garrison radio uplink: ordinary troopers spot/hear intruders and radio the elite.
-        ord_alert = np.zeros(len(self.rows), bool)
+        # Silence is not a cue. Direct contact wakes the observer even though
+        # its current room is never a legal investigation destination.
+        seen = (dist == 0) & self.live[ep]
+        p = np.where(dist == 1, .24, np.where(dist == 2, .08, 0.))
+        heard = (r.random(len(self.rows)) < p) & prey_active[ep] & self.live[ep]
+        report = seen.reshape(self.b, self.a).any(1)
         if self.ord_n:
-            ord_d = m.hops[self.ord_at, self.prey[:,None]]
-            ord_see = (ord_d == 0)
-            ord_hear = (ord_d == 1) & (r.random((self.b, self.ord_n)) < np.where(prey_active[:,None], 0.30, 0.05))
-            ord_hit = (ord_see | ord_hear) & (now - self.ord_report_at >= 1.25)
-            self.ord_report_at = np.where(ord_hit, now, self.ord_report_at)
-            ep_rep = ord_hit.any(1)
-            self.metrics["ordReports"] += float((ep_rep & self.live).sum())
-            ord_alert = ep_rep[ep] & m.legal[self.at, prey_room]
-            heard |= ord_alert
-        same_clue = heard & (self.clue == prey_room) & ((now - self.clue_at) < 4.0)
-        new_clue = heard & ~same_clue
-        self.clue = np.where(heard, prey_room, self.clue)
-        self.clue_at = np.where(heard, now, self.clue_at)
-        self.clue_since = np.where(new_clue, now, self.clue_since)
-        # Expire stale or out-of-domain clues (>4s matches GuardDutyController fresh window).
-        alive_clue = (self.clue >= 0) & ((now - self.clue_at) < 4.0) & m.legal[self.at, np.maximum(0, self.clue)]
-        self.clue = np.where(alive_clue, self.clue, -1)
-        self.age = np.where(alive_clue, np.maximum(0.0, now - self.clue_at), 0.0)
-        self.duration = np.where(alive_clue, np.maximum(0.0, now - self.clue_since), 0.0)
-        conf_new = (dist <= 2) | ord_alert | (u[1] < 0.65)
-        self.confirmed = np.where(new_clue, conf_new, np.where(same_clue, self.confirmed | conf_new, self.confirmed & alive_clue))
+            ord_d = m.hops[self.ord_at, self.prey[:, None]]
+            ord_hear = (ord_d == 1) & prey_active[:, None] & (r.random(ord_d.shape) < .30)
+            ord_hit = ((ord_d == 0) | ord_hear) & (now - self.ord_report_at >= 1.25) & self.live[:, None]
+            contact = (ord_d == 0) & (self.ord_goal >= 0) & self.live[:, None]
+            self.ord_goal[contact] = self.ord_watch[contact] = -1
+            self.ord_ready[contact] = now + .75
+            self.ord_report_at[ord_hit] = now
+            self.metrics["ordReports"] += float(ord_hit.any(1).sum())
+            report |= ord_hit.any(1)
+        contact = heard | report[ep]
+        self.sweep_until[seen] = now + 45.
+        self.alert_until = np.maximum(self.alert_until, np.where(contact, now + 15., -np.inf))
+        self.awake = self.live[ep] & (now < np.maximum(self.alert_until, self.sweep_until))
+        self.searching = self.awake & ~seen
+        self.goal[~self.searching] = -1
+        self.final_left[~self.searching] = 0
+        same = contact & (self.clue == prey_room) & (now - self.clue_at < 4.)
+        self.clue_since = np.where(contact & ~same, now, self.clue_since)
+        self.clue_at[contact] = now
+        self.clue[contact] = prey_room[contact]
+        fresh = (self.clue >= 0) & (now - self.clue_at < 4.)
+        self.clue[~fresh] = -1
+        self.age = np.where(fresh, now - self.clue_at, 0.)
+        self.duration = np.where(fresh, now - self.clue_since, 0.)
+        self.confirmed = fresh & ((contact & report[ep]) | (self.duration - self.age >= .15) |
+                                  (self.confirmed & (~contact | same)))
+        alive_clue = fresh & m.legal[self.at, np.maximum(0, self.clue)]
         # Covered if a teammate or ordinary trooper is already at/adjacent to the clue or targeting it.
         if self.ord_n:
             clue_ep = np.maximum(0, self.clue)
             ord_at_ep = self.ord_at[ep]
             ord_goal_ep = self.ord_goal[ep]
             ord_near = ((ord_goal_ep == self.clue[:,None]) | (m.hops[ord_at_ep, clue_ep[:,None]] <= 1)).any(1)
-            self.covered = alive_clue & (ord_near | (u[2] < 0.02))
+            self.covered = alive_clue & ord_near
         elif self.a == 2:
             mate = self.rows ^ 1
             mate_near = (self.goal[mate] == self.clue) | (m.hops[self.at[mate], np.maximum(0, self.clue)] <= 1)
-            self.covered = alive_clue & (mate_near | (u[2] < 0.02))
+            self.covered = alive_clue & mate_near
         else:
-            self.covered = alive_clue & (u[2] < self.cal["covered"])
+            self.covered.fill(False)
 
     def cmd_features(self, action):
         """12 local features for sector-command/2, matching C# GuardNeuralBrain."""
@@ -304,7 +323,7 @@ class Batch:
         if not self.ord_n:
             return feat
         ep = self.rows // self.a
-        idle = self.ord_goal < 0  # [B, ord_n]
+        idle = (self.ord_goal < 0) & (now >= self.ord_ready)
         idle_cnt = idle.sum(1)    # [B]
         has_idle = idle_cnt > 0
         target = np.where(self.clue >= 0, self.clue, action)  # [B*A]
@@ -313,7 +332,7 @@ class Batch:
         idle_row = idle[ep]
         best_goal = np.where(idle_row, d_goal, 99).min(1)
         best_home = np.where(idle_row, d_home, 99).min(1)
-        feat[:,0] = has_idle[ep]
+        feat[:,0] = has_idle[ep] & self.awake & (self.clue >= 0) & (self.clue != self.at) & (self.rows % self.a == 0)
         feat[:,1] = np.minimum(1.0, idle_cnt[ep] / 4.0)
         feat[:,2] = np.where((best_goal > 0) & (best_goal < 99), 1.0 / np.maximum(1, best_goal), np.where(best_goal == 0, 1.0, 0.0))
         feat[:,3] = np.where(best_home < 99, 1.0 / (1.0 + best_home), 0.0)
@@ -331,8 +350,9 @@ class Batch:
         m, now, rows = self.map, self.t*DT, self.rows
         ep = rows // self.a
         goal, at = self.goal, self.at
-        final = self.final_left > 0
-        keep = (goal>=0) | final
+        available = (self.retry <= self.t) & self.searching[:, None]
+        keep = (goal >= 0) & available[rows, np.maximum(0, goal)] & (self.deadline > now)
+        final = (self.final_left > 0) & keep
         legal = m.legal[at]
         x = np.zeros((len(rows),m.n,18))
         for col, table, scale in ((0,self.own,24),(2,self.peer,24),(4,self.claim,5)):
@@ -342,7 +362,8 @@ class Batch:
         x[:,:,7] = m.degree
         x[rows,at,8] = 1
         x[rows,np.maximum(0,goal),9] = keep
-        x[rows,np.maximum(0,self.clue),10] = self.clue>=0
+        clue_ok = (self.clue >= 0) & legal[rows, np.maximum(0, self.clue)]
+        x[rows,np.maximum(0,self.clue),10] = clue_ok
         x[:,:,11:13] = m.size
         alpha = self.travel / np.maximum(1,m.cost[at,self.segment])
         xy = m.xy[at]+self.offset+alpha[:,None]*(m.xy[self.segment]-m.xy[at])
@@ -364,11 +385,11 @@ class Batch:
         s[:,7] = keep & self.blocked
         s[:,8] = final
         s[:,9] = min(1,now,DT)
-        s[:,10] = self.clue>=0
-        s[:,11] = np.minimum(1,self.age/4)
-        s[:,12] = np.minimum(1,self.duration)
-        s[:,13],s[:,14] = self.confirmed, self.covered
-        fresh = (x[:,:,4]<1) & (legal | (x[:,:,8]==1))
+        s[:,10] = clue_ok
+        s[:,11] = clue_ok * np.minimum(1, self.age/4)
+        s[:,12] = clue_ok * np.minimum(1, self.duration)
+        s[:,13], s[:,14] = self.confirmed & clue_ok, self.covered & clue_ok
+        fresh = (x[:,:,4]<1) & ((x[:,:,6]>0) | (x[:,:,8]==1))
         extra = np.ones((len(rows),13))
         extra[:,0] = np.clip(self.vitality/self.maximum,0,1)
         extra[:,2] = np.clip(self.oxygen/100,0,1)
@@ -382,16 +403,12 @@ class Batch:
         extra[:,11] = ((self.is_sniper < 0.5) & (self.is_heavy < 0.5)).astype(float)
         extra[:,12] = self.water_safe
         # During final in-room lease, all new targets are masked (only keep is legal, matching GuardNeuralBrain).
-        mask = legal & (x[:,:,9]==0) & ~final[:,None]
-        if self.mode=="hunt":
-            # Do not reassign a recently failed goal while a fresh choice exists.
-            allowed = mask & (self.retry<=self.t)
-            mask = np.where(allowed.any(1,keepdims=True),allowed,mask)
-        else:
-            # Wave 1 Outpost Elite: stay within 3-hop sector (+1 hop on confirmed clue).
+        mask = legal & available & (x[:,:,9]==0) & ~final[:,None]
+        if self.mode == "sector":
             d_home = m.hops[self.home]
-            in_sector = d_home <= self.radius[:,None]
-            clue_ok = (x[:,:,10] == 1) & self.confirmed[:,None] & (d_home <= self.radius[:,None] + 1)
+            radius = (self.radius + 2 * ((now < self.sweep_until) & (self.clue < 0)))[:, None]
+            in_sector = d_home <= radius
+            clue_ok = (x[:,:,10] == 1) & self.confirmed[:,None] & (d_home <= radius + 1)
             allowed = mask & (in_sector | clue_ok)
             mask = np.where(allowed.any(1,keepdims=True), allowed, mask)
         return x,s,extra,mask
@@ -401,7 +418,7 @@ class Batch:
         m = self.map
         legal = np.flatnonzero(m.legal[self.at[i]])
         return dict(ids=m.ids, links=m.links, at=int(self.at[i]),
-                    goal=None if self.goal[i]<0 else int(self.goal[i]), x=x[i].tolist(),
+                    goal=None if not s[i,0] else int(self.goal[i]), x=x[i].tolist(),
                     scene=s[i].tolist(), extra=e[i].tolist(), legal=[m.ids[j] for j in legal],
                     mask=mask[i,legal].tolist(), vitality=float(self.vitality[i]),
                     maximum=self.maximum, oxygen=self.oxygen,
@@ -439,48 +456,48 @@ class Batch:
         choice = np.where(exits,score,-np.inf).argmax(1)
         self.destination = np.where(move, choice, self.destination)
         speed = self.cal["positiveSpeed"]["median"]*(.65+.35*u[2])
-        self.wait = np.where(move,m.cost[p,self.destination]/speed + (.5 if self.inertia else 0.),self.wait)-DT
-        arrived = (self.wait<=0) & (self.destination!=p)
-        self.prior = np.where(arrived,p,self.prior)
-        active = move | arrived | ((self.destination!=p) & (self.wait>0))
+        self.prey_speed[move] = speed[move]
+        pause_time = .5 if self.inertia else 0.
+        self.wait = np.where(move, m.cost[p, self.destination]/speed + pause_time, self.wait)
+        walked = self.prey_speed * np.clip(self.wait - pause_time, 0., DT)
+        active = footsteps(m, p, self.destination, walked, self.water[self.episodes, p], self.prey_stride)
+        self.wait -= DT
+        arrived = (self.wait <= 0) & (self.destination != p)
+        self.prior = np.where(arrived, p, self.prior)
         return np.where(arrived,self.destination,p), active
 
-    def _radio(self, action, start):
-        r, c, now = self.rng, self.cal, self.t*DT
-        # Outgoing positions and intentions are committed simultaneously, after ranking.
-        sent = r.random((self.b,self.a)) < 1-np.exp(-DT*c["peerHz"])
-        # Always broadcast when starting a brand new task (matches HunterPatrol.Broadcast room/dest change).
-        changed = (action != self.goal).reshape(self.b, self.a)
-        sent |= changed
-        claimed = sent & (r.random(sent.shape)<min(1,c["claimHz"]/c["peerHz"]))
-        goals = action.reshape(self.b,self.a)
+    def _radio(self, now):
+        rooms = self.at.reshape(self.b, self.a)
+        goals = self.goal.reshape(self.b, self.a)
+        sent = self.radio.due(now, self.live[:, None], rooms, goals)
         for src in range(self.a):
             for dst in range(self.a):
                 if src == dst:
                     continue
-                for valid,table,values in ((sent,self.peer,start),(claimed,self.claim,goals)):
-                    i = self.episodes[valid[:,src]]
-                    table[i*self.a+dst,values[i,src]] = now
+                i = self.episodes[sent[:, src]]
+                self.peer[i*self.a+dst, rooms[i, src]] = now
+                j = self.episodes[sent[:, src] & (goals[:, src] >= 0)]
+                self.claim[j*self.a+dst, goals[j, src]] = now
 
-    def _route(self, action):
-        m, old = self.map, self.at
-        first = m.next[old,action]
-        a,b = self.locked[self.rows//self.a].T
-        attempt = ((old==a)&(first==b)) | ((old==b)&(first==a))
-        # Discover a lock by trying it, independently for each hunter. On later
-        # ticks take a real alternate path if one exists, even for the same goal.
-        if not (attempt | self.known).any():
-            return first, attempt, self.known.copy()
+    def _route(self, old, action, ep, known):
+        m = self.map
+        first = m.next[old, action]
+        a, b = self.locked.T
+        attempt = ((old == a[ep]) & (first == b[ep])) | ((old == b[ep]) & (first == a[ep]))
+        # Discover independently on attempted crossing. An alternate route is
+        # usable immediately, only a failed search is a 30-second exclusion.
+        known |= attempt
+        if not known.any():
+            return first, attempt, known.copy()
         if self.routes is None:
-            edges, self.route_index = np.unique(self.locked,axis=0,return_inverse=True)
+            edges, self.route_index = np.unique(self.locked, axis=0, return_inverse=True)
             self.routes = m.routes_without(edges)
-        alt = self.routes[self.route_index[self.rows//self.a],old,action]
-        failed = (attempt & ~self.known) | (self.known & (alt<0))
-        detour = self.known & (alt>=0) & (alt!=first)
-        self.known |= attempt
-        return np.where(detour,alt,first), failed, detour
+        alt = self.routes[self.route_index[ep], old, action]
+        failed = known & (old != action) & (alt < 0)
+        detour = known & (alt >= 0) & (alt != first)
+        return np.where(detour, alt, first), failed, detour
 
-    def _step_ordinary(self, action, cmd, active, now):
+    def _step_ordinary(self, cmd, active, now):
         """Dispatch idle ordinary troopers from elite directive and advance them physically."""
         m, r = self.map, self.rng
         # Primary elite's directive drives squad dispatch per episode (indices 0, a, 2a, ...).
@@ -490,22 +507,18 @@ class Batch:
             directive = np.where((self.clue[lead] >= 0) & self.confirmed[lead], 1, 0)
         else:
             directive = cmd[lead]
-        self.metrics["cmdHold"] += float(((directive == 0) & active).sum())
-        self.metrics["cmdPush"] += float(((directive == 1) & active).sum())
-        self.metrics["cmdConverge"] += float(((directive == 2) & active).sum())
-        self.metrics["cmdOverwatch"] += float(((directive == 3) & active).sum())
-
+        contact = self.at[lead] == self.prey
+        directive = np.where(contact, 2, directive)
         # Expire finished/timed-out ordinary orders (sniper holds overwatch perch until timeout).
         done = (self.ord_goal >= 0) & (
             ((self.ord_at == self.ord_goal) & (self.ord_watch < 0)) | (now >= self.ord_until)
         )
+        self.ord_ready[done] = now + .75
         self.ord_goal = np.where(done, -1, self.ord_goal)
         self.ord_watch = np.where(done, -1, self.ord_watch)
 
         # Target room for push/converge/overwatch: elite's clue if known, else elite's chosen destination.
         clue_room = self.clue[lead]
-        act_room = action[lead]
-        target = np.where(clue_room >= 0, clue_room, act_room)
 
         def pick_overwatch(b_idx, tgt, cur):
             d_t = m.hops[tgt]
@@ -527,76 +540,39 @@ class Batch:
                 return int(self.core[b_idx])
             return min(cands, key=lambda j: (d_t[j], m.hops[cur, j]))
 
-        # Dispatch idle ordinary troopers from 4 tactical directives.
-        for b_idx in np.flatnonzero(active):
+        # Without a fresh clue there is no wartime directive on a quiet outpost.
+        dispatch = active & self.awake[lead] & (clue_room >= 0) & (~contact | (now >= self.next_combat_command))
+        self.next_combat_command[dispatch & contact] = now + 1.5
+        for b_idx in np.flatnonzero(dispatch):
             d = int(directive[b_idx])
-            idle_slots = np.flatnonzero(self.ord_goal[b_idx] < 0)
-            if len(idle_slots) == 0:
-                continue
-            if d == 0:
-                # HoldCover: move nearest idle trooper not already at core back to core choke room.
-                away = [k for k in idle_slots if self.ord_at[b_idx, k] != self.core[b_idx]]
-                if away:
-                    k = min(away, key=lambda j: m.hops[self.ord_at[b_idx, j], self.core[b_idx]])
-                    self.ord_goal[b_idx, k] = self.core[b_idx]
-                    self.ord_watch[b_idx, k] = -1
-                    self.ord_mode[b_idx, k] = 0
-                    self.ord_until[b_idx, k] = now + 10.0
-            elif d == 1:
-                # PushProbe (stealth flank): prefer non-sniper assault to flank/probe alternate route.
-                if clue_room[b_idx] >= 0:
-                    tgt = int(clue_room[b_idx])
-                else:
-                    d_c = m.hops[self.core[b_idx]]
-                    cands = [j for j in range(m.n) if 1 <= d_c[j] <= 2 and j != int(act_room[b_idx])]
-                    tgt = min(cands, key=lambda j: self.peer[lead[b_idx], j]) if cands else int(act_room[b_idx])
-                k = min(idle_slots, key=lambda j: (self.ord_is_sniper[j], m.hops[self.ord_at[b_idx, j], tgt]))
-                if self.ord_at[b_idx, k] != tgt:
-                    self.ord_goal[b_idx, k] = tgt
-                    self.ord_watch[b_idx, k] = -1
-                    self.ord_mode[b_idx, k] = 1
-                    self.ord_until[b_idx, k] = now + 10.0
-            elif d == 2:
-                # Converge (breach): assault pushes target; sniper automatically takes 1-2 hop wide overwatch perch.
-                tgt = int(target[b_idx])
-                for k in idle_slots[:2]:
-                    if self.ord_is_sniper[k]:
-                        perch = pick_overwatch(b_idx, tgt, int(self.ord_at[b_idx, k]))
-                        goal_k = perch if perch >= 0 else tgt
-                        self.ord_goal[b_idx, k] = goal_k
-                        self.ord_watch[b_idx, k] = tgt if perch >= 0 else -1
-                        self.ord_mode[b_idx, k] = 2
-                        self.ord_until[b_idx, k] = now + 10.0
-                    elif self.ord_at[b_idx, k] != tgt:
-                        self.ord_goal[b_idx, k] = tgt
-                        self.ord_watch[b_idx, k] = -1
-                        self.ord_mode[b_idx, k] = 2
-                        self.ord_until[b_idx, k] = now + 10.0
-            else:
-                # OverwatchRegroup (directive 3): sniper locks wide dry perch, assault holds safe dry choke.
-                tgt = int(target[b_idx])
-                for k in idle_slots[:2]:
-                    if self.ord_is_sniper[k]:
-                        perch = pick_overwatch(b_idx, tgt, int(self.ord_at[b_idx, k]))
-                        goal_k = perch if perch >= 0 else pick_dry_choke(b_idx, tgt, int(self.ord_at[b_idx, k]))
-                        self.ord_goal[b_idx, k] = goal_k
-                        self.ord_watch[b_idx, k] = tgt
-                        self.ord_mode[b_idx, k] = 3
-                        self.ord_until[b_idx, k] = now + 10.0
-                    else:
-                        choke = pick_dry_choke(b_idx, tgt, int(self.ord_at[b_idx, k]))
-                        self.ord_goal[b_idx, k] = choke
-                        self.ord_watch[b_idx, k] = -1
-                        self.ord_mode[b_idx, k] = 3
-                        self.ord_until[b_idx, k] = now + 8.0
+            idle = np.flatnonzero((self.ord_goal[b_idx] < 0) & (now >= self.ord_ready[b_idx]))
+            assigned = orders(m, d, clue_room[b_idx], self.core[b_idx], self.ord_at[b_idx],
+                              idle, self.ord_is_sniper, self.ord_retry[b_idx] > now,
+                              lambda t, c: pick_overwatch(b_idx, t, c),
+                              lambda t, c: pick_dry_choke(b_idx, t, c))
+            for k, goal, watch in assigned:
+                self.ord_goal[b_idx, k], self.ord_watch[b_idx, k] = goal, watch
+                self.ord_mode[b_idx, k] = d
+                self.ord_until[b_idx, k] = now + 9. + .35 * (k % 7)
+            self.metrics[("cmdHold", "cmdPush", "cmdConverge", "cmdOverwatch")[d]] += len(assigned)
 
-        # Physical movement of ordinary troopers + radio ReportPatrol uplink to all elites in episode.
-        has_goal = self.ord_goal >= 0
-        nxt = np.where(has_goal, m.next[self.ord_at, np.maximum(0, self.ord_goal)], self.ord_at)
+        quiet = active[:, None] & ~self.awake.reshape(self.b, self.a).any(1)[:, None] & (self.ord_goal < 0)
+        idle_goal = self.ord_idle.update(now, quiet, self.ord_at, m, self.ord_retry > now)
+        goal = np.where(quiet, idle_goal, self.ord_goal)
+        has_goal = active[:, None] & (goal >= 0) & (goal != self.ord_at)
+        nxt, lock, _ = self._route(self.ord_at, np.where(has_goal, goal, self.ord_at),
+                                   self.episodes[:, None], self.ord_known)
+        xy = edge_xy(m, self.ord_at, self.ord_seg, self.ord_travel)
+        failed = self.ord_progress.stalled(now, has_goal, goal, xy, tactical=True)
+        i, k = np.nonzero(failed)
+        self.ord_retry[i, k, goal[i, k]] = now + 20.
+        self.ord_ready[failed] = now + 3.
+        self.ord_goal[failed] = self.ord_watch[failed] = self.ord_idle.goal[failed] = -1
+        has_goal &= ~failed
         stalled = self.ord_stall > 0
         self.ord_stall = np.maximum(0.0, self.ord_stall - DT)
         v = r.random((self.b, self.ord_n))
-        budget = self.ord_speed * DT * (0.75 + 0.50 * v) * has_goal * (~stalled)
+        budget = self.ord_speed * DT * (0.75 + 0.50 * v) * has_goal * (~stalled) * ~lock
         same = self.ord_seg == nxt
         prog = np.where(same, self.ord_travel, -self.ord_travel) + budget
         self.ord_seg = np.where(~has_goal, self.ord_at, np.where(prog < 0, self.ord_seg, nxt))
@@ -608,9 +584,9 @@ class Batch:
         if self.inertia:
             self.ord_stall = np.where(vert, np.maximum(self.ord_stall, 1.00),
                              np.where(arr, np.maximum(self.ord_stall, 0.50), self.ord_stall))
-        # Broadcast ordinary positions & assigned target claims to elites (~1 Hz or on arrival/dispatch).
-        send = (r.random((self.b, self.ord_n)) < 1 - np.exp(-DT * self.cal["peerHz"])) | arr | has_goal
+        # Broadcast on a change, then at 1.25 s intervals for ordinary guards.
         end = (self.t + 1) * DT
+        send = self.ord_radio.due(end, active[:, None], self.ord_at, self.ord_goal)
         for k in range(self.ord_n):
             idx = self.episodes[send[:, k]]
             if len(idx) == 0:
@@ -623,11 +599,21 @@ class Batch:
 
     def step(self, action, cmd=None):
         m, r, rows, active = self.map, self.rng, self.rows, self.live.copy()
-        in_final = self.final_left > 0
-        valid_act = np.where(in_final, action == self.at, (action >= 0) & m.legal[self.at, np.maximum(0, action)])
-        if not np.all(valid_act):
-            raise ValueError("illegal action")
         old = self.at
+        now = self.t * DT
+        action = np.where(self.searching, action, old)
+        if np.any((action < 0) | (action >= m.n)):
+            raise ValueError("illegal action")
+        available = self.retry <= self.t
+        in_final = (self.final_left > 0) & available[rows, old] & self.awake
+        waiting = (action == old) & ~in_final
+        invalid = np.where(in_final, action != old, ~m.legal[old, action] | ~available[rows, action])
+        if (invalid & ~waiting).any() or (waiting & self.searching & (available & m.legal[old]).any(1)).any():
+            raise ValueError("illegal action")
+        if self.ord_n:
+            patrol = self.idle.update(now, ~self.awake & active[rows // self.a], old, m, ~available)
+            action = np.where(patrol >= 0, patrol, action)
+        moving = (action != old) & active[rows // self.a]
         start = old.reshape(self.b,self.a)
         prey, prey_active = self._opponent(start)
         if self.mode=="hunt":
@@ -636,26 +622,30 @@ class Batch:
             trailing = (self.t*DT-self.peer[rows,action] < 8) & (action!=self.clue)
         else:
             reserved = (self.t*DT-self.claim[rows,action] < 5).reshape(start.shape)
-        self._radio(action,start)
-        now = self.t*DT
         if self.ord_n:
-            self._step_ordinary(action, cmd, active, now)
+            self._step_ordinary(cmd, active, now)
         had_goal = (self.goal >= 0) & ~in_final
-        changed = (action != self.goal) & ~in_final
+        changed = (action != self.goal) & moving & self.awake
         mid_switch = had_goal & changed
         was_blocked = self.blocked.copy()
         self.issued = np.where(changed,now,self.issued)
         self.last_gap = self.gaps[rows,action]
-        nxt, locked, detour = self._route(action)
-        locked &= ~in_final
-        detour &= ~in_final
+        nxt, locked, detour = self._route(old, action, rows // self.a, self.known)
+        locked &= moving
+        detour &= moving
         self.retry[rows[locked],action[locked]] = self.t+1+int(30/DT)
         u,v = r.random((2,len(rows)))
         # Transient path unknowns/blocks occur primarily on fresh path searches, not randomly every 0.25s.
         p_block = np.where(changed, self.cal["activeBlocked"], self.cal["activeBlocked"]*0.15)
         p_unk = np.where(changed, self.cal["activeUnknown"], self.cal["activeUnknown"]*0.15)
-        self.blocked = (~in_final) & (locked | (u < p_block))
-        self.unknown = (~in_final) & (~self.blocked & (u < p_block + p_unk))
+        xy = edge_xy(m, old, self.segment, self.travel)
+        stuck = self.progress.stalled(now, moving, action, xy) & ~locked
+        self.retry[rows[stuck], action[stuck]] = self.t + int(20/DT)
+        if self.ord_n:
+            self.idle.goal[locked | stuck] = -1
+        self.blocked = moving & (locked | stuck | (u < p_block))
+        self.unknown = moving & ~self.blocked & (u < p_block + p_unk)
+        moving &= ~(locked | stuck)
         # Physical switching inertia: turning/replanning stalls movement, just like IndoorsSteeringManager.
         if self.inertia:
             turn_switch = mid_switch & (nxt != self.segment)
@@ -673,12 +663,12 @@ class Batch:
         cur_breach = self.breach_haz[ep, old]
         haz_slow = np.where((cur_fire > 0.25) | (cur_breach > 0.25), 0.70,
                    np.where((cur_water > 0.25) & (self.water_safe < 0.5), 0.62, 1.0))
-        budget = self.speed*DT*(.75+.50*v) * haz_slow * (~self.blocked) * (~stalled) * (~in_final)
+        budget = self.speed*DT*(.75+.50*v) * haz_slow * (~self.blocked) * (~stalled) * moving
         same = self.segment==nxt
-        progress = np.where(in_final, 0.0, np.where(same,self.travel,-self.travel)+budget)
-        self.segment = np.where(in_final, old, np.where(progress<0,self.segment,nxt))
-        self.travel = np.where(in_final, 0.0, np.abs(progress))
-        arrived = (~in_final) & (self.travel >= m.cost[old,self.segment])
+        progress = np.where(moving, np.where(same, self.travel, -self.travel) + budget, 0.)
+        self.segment = np.where(moving, np.where(progress < 0, self.segment, nxt), old)
+        self.travel = np.abs(progress)
+        arrived = moving & (self.travel >= m.cost[old, self.segment])
         crossed_vert = arrived & m.vertical[old, self.segment]
         self.at = np.where(arrived,self.segment,old)
         self.travel[arrived] = 0
@@ -689,12 +679,12 @@ class Batch:
         self.t += 1
         end = self.t*DT
         # Decrement active final lease, or enter final lease upon arriving at target room.
-        enter_final = self.inertia & arrived & (self.at == action)
+        enter_final = self.inertia & arrived & self.awake & (self.at == action)
         final_ticks = r.integers(2, 7, size=len(rows))
         self.final_left = np.where(in_final, self.final_left - 1, np.where(enter_final, final_ticks, 0))
         still_final = self.final_left > 0
         self.deadline = np.where(arrived,end+6,np.where(changed,now+6,self.deadline))
-        keep_next = still_final | ((self.deadline>end) & m.legal[self.at,action] & ~in_final)
+        keep_next = still_final | ((self.deadline>end) & m.legal[self.at,action] & moving & self.awake)
         self.goal = np.where(keep_next, np.where(still_final, self.at, action), -1)
         scale = DT / 1.5
         if self.mode=="hunt":
@@ -704,7 +694,7 @@ class Batch:
             first_visit = arrived & ~np.isfinite(self.own[rows,self.at]) & ~np.isfinite(self.own[rows ^ 1,self.at])
         self.metrics["switches"] += float(mid_switch.reshape(start.shape)[active].sum()/self.a)
         self.metrics["newTasks"] += float(changed.reshape(start.shape)[active].sum()/self.a)
-        self.own[rows,self.at] = end
+        self.own[rows[active[ep]],self.at[active[ep]]] = end
         pos = self.at.reshape(self.b,self.a)
         goals = action.reshape(self.b,self.a)
         contact = (pos==prey[:,None]) | ((start==prey[:,None]) & (pos==self.prey[:,None]))
@@ -849,6 +839,7 @@ class Batch:
         self.prey = prey
         self.history = self.history[-3:]+[prey]
         self._sense(prey_active)
+        self._radio(end)
         return (reward*active[:,None]).flatten()
 
     def result(self):
@@ -865,7 +856,8 @@ def handwritten_follow(obs):
     rank = np.minimum(x[:,:,0],x[:,:,2])*10+x[:,:,6]
     score = np.where(mask,rank+20*available+50*fresh,-np.inf)
     keep = (s[:,8]>0) | ((s[:,0]>0) & ~(fresh.any(1) & (s[:,13]>0)))
-    return np.where(keep,x[:,:,9].argmax(1),score.argmax(1))
+    fallback = np.where(s[:,0] > 0, x[:,:,9].argmax(1), x[:,:,8].argmax(1))
+    return np.where(keep | ~mask.any(1), fallback, score.argmax(1))
 
 
 def summarize(results, elapsed):

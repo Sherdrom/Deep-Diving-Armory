@@ -27,11 +27,20 @@ def logits(scores, x, mask):
     # Keep uses the same node score as its masked duplicate, once, in slot zero.
     keep = x[:,:,9].bool()
     current = scores.masked_fill(~keep,-torch.inf).amax(1,keepdim=True)
+    # With every room excluded, slot zero means wait. Avoid all -inf softmax rows.
+    wait = ~(keep.any(1, keepdim=True) | mask.any(1, keepdim=True))
+    current = torch.where(wait, torch.zeros_like(current), current)
     return torch.cat((current,scores.masked_fill(~mask,-torch.inf)),1)
 
 
+def next_memory(previous, proposed, scene, mask):
+    """Quiet and waiting rows have no neural decision to commit."""
+    acting = mask.any(1) | scene[:, 0].bool()
+    return torch.where(acting[:, None], proposed, previous)
+
+
 def decode(indices, x):
-    return torch.where(indices==0,x[:,:,9].argmax(1),indices-1)
+    return torch.where(indices==0,(2*x[:,:,9]+x[:,:,8]).argmax(1),indices-1)
 
 
 @torch.no_grad()
@@ -56,7 +65,7 @@ def play(layouts, net, mode, batch, seed, forget=False, teams=(2,), lock_rate=.5
                     i = torch.as_tensor(np.flatnonzero(env.live.repeat(a)),device=h.device)
                     out = net(x[i],adj,s[i],e[i],h[i])
                     pick = logits(out.scores,x[i],mask[i]).argmax(1)
-                    actions = np.where(obs[3].any(1),obs[3].argmax(1),env.goal)
+                    actions = env.at.copy()
                     chosen = decode(pick,x[i])
                     actions[i.cpu().numpy()] = chosen.cpu().numpy()
                     if cmd_head is not None:
@@ -66,7 +75,7 @@ def play(layouts, net, mode, batch, seed, forget=False, teams=(2,), lock_rate=.5
                         cmd = np.zeros(batch*a, dtype=int)
                         cmd[i.cpu().numpy()] = clogits.argmax(1).cpu().numpy()
                     if not forget:
-                        h[i] = out.hidden
+                        h[i] = next_memory(h[i], out.hidden, s[i], mask[i])
                 env.step(actions, cmd)
             rows.append(env.result())
             outcomes.append(env.win)
@@ -101,7 +110,8 @@ def check_model(path, mode):
                 y = net(x,torch.from_numpy(m.adj),s,e,h)
                 h = y.hidden
                 index = logits(y.scores,x,mask).argmax(1)
-                if m.ids[decode(index,x).item()] != result["goal"]:
+                target = m.ids[decode(index,x).item()] if mask.any() or s[0,0] else None
+                if target != result["goal"]:
                     raise ValueError("argmax mismatch")
                 requests.append(dict(x=view["x"],links=m.links,scene=view["scene"],extra=view["extra"],
                                      reset=step==0,local=[0.]*8))
