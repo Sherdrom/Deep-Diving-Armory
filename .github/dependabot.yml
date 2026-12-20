@@ -11,12 +11,9 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "Asia/Shanghai"
+    allow:
+      - dependency-name: "Barotrauma.ReferenceAssemblies.*"
     groups:
       barotrauma:
         patterns:
           - "Barotrauma.ReferenceAssemblies.*"
-      test-framework:
-        patterns:
-          - "Microsoft.NET.Test.Sdk"
-          - "xunit"
-          - "xunit.*"
