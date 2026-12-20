@@ -431,7 +431,19 @@ internal static class ManualMagazineLoadingTests
         Tick();
         check(!loading.IsActive && Position() == 12 && inventory.GetItemsAt(12).SequenceEqual([partialPeer.Item, target.Item]),
             "identical partial magazines can rejoin without mixing different rounds or conditions");
+        check(!DeepManualMagazineLoading.AllowCombine(target.Item, partialPeer.Item) &&
+            !DeepManualMagazineLoading.AllowCombine(emptyPeers[1].Item, target.Item),
+            "dragging a magazine onto a partial or empty magazine cannot transfer rounds");
+        var other = new Item(nextId++, new ItemPrefab("other_mag", 899));
+        other.Components.Add(new VirtualizedMagazine(other));
+        check(!DeepManualMagazineLoading.AllowCombine(target.Item, other) &&
+            !DeepManualMagazineLoading.AllowCombine(other, target.Item),
+            "a third-party magazine cannot bypass manual loading in either direction");
+        var peer = new Item(nextId++, other.Prefab);
+        peer.Components.Add(new VirtualizedMagazine(peer));
+        check(DeepManualMagazineLoading.AllowCombine(other, peer), "leave unrelated VCE magazines alone");
         var oneA = Pack(18, "a");
+        check(DeepManualMagazineLoading.AllowCombine(target.Item, oneA), "allow loading from a package");
         Start(12, oneA);
         Cancel();
         check(!loading.IsActive && Position() == 12 && oneA.Condition == 1, "zero-round rollback also restores a partial stack");
@@ -442,6 +454,7 @@ internal static class ManualMagazineLoadingTests
         bag.OwnInventory = container.Inventory;
         container.Inventory.Container = container;
         container.Inventory.Owner = bag;
+        check(DeepManualMagazineLoading.AllowCombine(bag, target.Item), "allow inserting a magazine into a container");
         check(inventory.TryPutItem(bag, 16, false, false, user), "place carried bag");
         target = emptyPeers[1];
         loading = target.Item.GetComponent<DeepManualMagazineLoading>()!;

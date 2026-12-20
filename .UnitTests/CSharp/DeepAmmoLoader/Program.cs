@@ -213,6 +213,8 @@ static (WeakReference Context, object[] GameObjects, WeakReference? VceContext) 
         CheckPacket("WeaponSyncFix.WeaponUseFeedback+Feedback", (ushort)517, (ushort)1, (ushort)42, ushort.MaxValue,
             3u, 0.017f, true, Activator.CreateInstance(impulseType, 1.5f, -0.125f)!, 5f);
         Assert(Patched(), "Saved-component migration was not installed.");
+        var combine = itemType.GetMethod("Combine", [itemType, GameType("Character")])!;
+        Assert(Patched(combine), "Magazine combine guard was not installed.");
         MethodInfo[] inputMethods = target == "Client" ? [GameType("Inventory").GetMethod("UpdateDragging")!,
             GameType("Inventory").GetMethod("DrawFront")!, GameType("Inventory").GetMethod("DrawSlot")!,
             GameType("PlayerInput").GetMethod("Update")!] : [];
@@ -403,6 +405,7 @@ static (WeakReference Context, object[] GameObjects, WeakReference? VceContext) 
         Assert(MayRemove(), "Native unload left the surviving round protected.");
         Assert(projectileMethods.All(m => !Patched(m)), "Unload must remove every projectile patch.");
         Assert(!Patched(), "Unload must remove the migration hook.");
+        Assert(!Patched(combine), "Unload must remove the magazine combine guard.");
         Assert(inputMethods.All(method => !Patched(method)), "Unload must remove the personal magazine input/drawing hooks.");
         Console.WriteLine($"PASS ({target}): game {game.GetName().Version}, {projectileMethods.Length} projectile targets installed and unloaded, isolated native VCE resolution, DDA-owned loader, network handler, six supply sources, six native package lookups, saved-stock rename, unload and XML registration.");
         if (vceEvents) { ProjectilePatchChecks.CheckEvents(vce, adapter, attached: false); }

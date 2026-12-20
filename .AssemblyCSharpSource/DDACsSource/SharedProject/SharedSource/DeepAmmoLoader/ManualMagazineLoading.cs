@@ -32,6 +32,11 @@ public sealed partial class DeepManualMagazineLoading : ItemComponent, IClientSe
 
     public override void OnItemLoaded() => magazine = Item.GetComponent<VirtualizedMagazine>();
 
+    // Skip both Holdable's condition merge and VCE's round transfer. Inventory can still stack or swap the items.
+    internal static bool AllowCombine(Item __instance, Item item) =>
+        __instance.GetComponent<VirtualizedMagazine>() == null || item.GetComponent<VirtualizedMagazine>() == null ||
+        (__instance.GetComponent<DeepManualMagazineLoading>() == null && item.GetComponent<DeepManualMagazineLoading>() == null);
+
     private static float RoundTime(Character user) =>
         1f - 0.6f * (Math.Clamp(user.GetSkillLevel(weapons), 0f, 100f) / 100f);
 

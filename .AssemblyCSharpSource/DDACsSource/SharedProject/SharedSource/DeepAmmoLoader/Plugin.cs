@@ -10,6 +10,9 @@ internal static class Plugin
     internal static void Init(Harmony harmony, ContentPackage package)
     {
         ownerPackage = package;
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(Item), nameof(Item.Combine), [typeof(Item), typeof(Character)]),
+            prefix: new HarmonyMethod(typeof(DeepManualMagazineLoading), nameof(DeepManualMagazineLoading.AllowCombine)));
+
         // 1.15.38.1 adds deferAlwaysContainedItemSpawns as the fifth parameter.
         var itemLoadMethod = AccessTools.Method(typeof(Item), nameof(Item.Load),
             [typeof(ContentXElement), typeof(Submarine), typeof(IdRemap), typeof(bool), typeof(bool)]);
