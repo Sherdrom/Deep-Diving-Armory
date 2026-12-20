@@ -249,7 +249,8 @@
       </Abilities>
     </AbilityGroupInterval>
 
-    <!-- 束手就擒 -->
+    <!-- 束手就擒：已由 C# 插件 TalentsTeam1 在 ApplyAttack 中直接检测 deep_contract_surrender_without_fight_detect，
+         无需再向目标施加无人读取的 deep_contract_surrender_without_fight_attack_detect。
     <AbilityGroupEffect abilityeffecttype="OnAttack">
       <Conditions>
         <AbilityConditionHasAffliction afflictionidentifier="deep_contract_surrender_without_fight_detect" />
@@ -263,7 +264,7 @@
           </StatusEffects>
         </CharacterAbilityApplyStatusEffects>
       </Abilities>
-    </AbilityGroupEffect>
+    </AbilityGroupEffect>-->
 
     <!-- 勇冠三军 -->
     <AbilityGroupInterval interval="0.9">

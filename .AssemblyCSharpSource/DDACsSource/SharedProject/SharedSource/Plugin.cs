@@ -96,6 +96,7 @@ public sealed class Plugin : IBarotraumaPlugin
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(ConditionTransfer.ConditionTransferPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(EnemyBattleBehavior.EnemyBattleBehaviorPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(CorpseRemover.CorpseRemoverPatch.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(TalentsTeam1.TalentsTeam1Patch.Update);
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::KillNotification.KillNotificationHud.Update);
@@ -279,6 +280,7 @@ public sealed class Plugin : IBarotraumaPlugin
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.Clear();
         global::KillNotification.KillNotificationSync.ClearRound();
         CorpseRemover.CorpseRemoverPatch.ClearRound();
+        TalentsTeam1.TalentsTeam1Patch.ClearRound();
         global::DeepHitmarker.HitmarkerSync.ClearRound();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();
@@ -315,6 +317,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DeepArmor.DeepArmorRules.Clear();
         DeepSlotExpanded.SlotRegistry.ClearForReload();
         DamageFallOff.DamageFallOffPatch.Dispose();
+        TalentsTeam1.TalentsTeam1Patch.Dispose();
         DDA.AmmoLoading.Plugin.Dispose();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.Dispose();

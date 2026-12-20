@@ -1,6 +1,3 @@
-using System.Runtime.CompilerServices;
-using Barotrauma.Abilities;
-
 namespace TalentsTeam1;
 
 /// <summary>
@@ -30,15 +27,34 @@ internal static class TalentsTeam1Patch
     private const float SurrenderInterval = 0.2f;
     private const float SurrenderAttackWindow = 0.5f;
     private const float SurrenderResistanceLimit = 0.5f;
+    private const double HandcuffsPendingTimeout = 1.0;
+    private const int MaxPooledEntries = 8;
 
-    private sealed class SurrenderState
+    private sealed class SurrenderEntry
     {
+        internal Character? Character;
         internal float CheckElapsed;
         internal float AttackRemaining;
+        internal double HandcuffsPendingUntil;
+        internal int Generation;
+        internal int Token;
+
+        internal void Reset()
+        {
+            Character = null;
+            CheckElapsed = 0f;
+            AttackRemaining = 0f;
+            HandcuffsPendingUntil = 0d;
+            Generation = 0;
+            Token++;
+        }
     }
 
-    private static readonly ConditionalWeakTable<Character, SurrenderState> surrenderStates = new();
+    private static readonly List<SurrenderEntry> activeSurrenderEntries = new();
+    private static readonly Stack<SurrenderEntry> entryPool = new();
+    private static readonly List<Item> heldItemsToDrop = new();
     private static readonly List<InvSlotType> handcuffsSlots = [CharacterInventory.HandSlots];
+    private static int activeGeneration;
 
     internal static void Install(Harmony harmony)
     {
@@ -61,7 +77,9 @@ internal static class TalentsTeam1Patch
         }
         else
         {
-            harmony.Patch(killTarget, postfix: new HarmonyMethod(typeof(TalentsTeam1Patch), nameof(OnCharacterKilled)));
+            harmony.Patch(killTarget,
+                prefix: new HarmonyMethod(typeof(TalentsTeam1Patch), nameof(CapturePreKillState)),
+                finalizer: new HarmonyMethod(typeof(TalentsTeam1Patch), nameof(OnCharacterKilled)));
         }
 
         MethodInfo? attackTarget = AccessTools.DeclaredMethod(typeof(Character), nameof(Character.ApplyAttack),
@@ -75,44 +93,82 @@ internal static class TalentsTeam1Patch
             harmony.Patch(attackTarget, prefix: new HarmonyMethod(typeof(TalentsTeam1Patch), nameof(ArmSurrenderOnAttack)));
         }
 
-        MethodInfo? updateTarget = AccessTools.DeclaredMethod(typeof(Character), nameof(Character.Update), [typeof(float), typeof(Camera)]);
-        if (updateTarget is null)
-        {
-            DebugConsole.ThrowError(LogPrefix + "Character.Update not found; direct surrender is disabled.");
-        }
-        else
-        {
-            harmony.Patch(updateTarget, postfix: new HarmonyMethod(typeof(TalentsTeam1Patch), nameof(UpdateSurrender)));
-        }
-
         DebugConsole.NewMessage(LogPrefix + "direct ragdoll resistance, surrender and Last Stand removal are active.");
+    }
+
+    internal static void Update(float deltaTime)
+    {
+        if (activeSurrenderEntries.Count == 0 || !IsAuthoritySide() || GameMain.GameSession is null || deltaTime <= 0f) { return; }
+
+        for (int i = activeSurrenderEntries.Count - 1; i >= 0; i--)
+        {
+            SurrenderEntry entry = activeSurrenderEntries[i];
+            Character? character = entry.Character;
+            if (character is null || character.Removed || character.IsDead || character.TeamID != CharacterTeamType.Team1)
+            {
+                RemoveEntryAt(i);
+                continue;
+            }
+
+            float buffDuration = character.GetStatValue(StatTypes.BuffDurationMultiplier);
+            float decayScale = buffDuration > -0.99f ? 1f / (1f + buffDuration) : 1f;
+            entry.AttackRemaining -= deltaTime * decayScale;
+            if (entry.AttackRemaining <= 0f)
+            {
+                RemoveEntryAt(i);
+                continue;
+            }
+
+            entry.CheckElapsed += deltaTime;
+            if (entry.CheckElapsed < SurrenderInterval) { continue; }
+            entry.CheckElapsed = 0f;
+            TrySurrender(entry, character);
+        }
+    }
+
+    internal static void ClearRound()
+    {
+        activeGeneration++;
+        for (int i = 0; i < activeSurrenderEntries.Count; i++)
+        {
+            ReleaseEntry(activeSurrenderEntries[i]);
+        }
+        activeSurrenderEntries.Clear();
+    }
+
+    internal static void Dispose()
+    {
+        ClearRound();
+        entryPool.Clear();
+        heldItemsToDrop.Clear();
     }
 
     private static void GrantRagdollResistance(CharacterHealth __instance, AfflictionPrefab? afflictionPrefab, ref float __result)
     {
         if (__result >= RagdollResistance) { return; }
         if (afflictionPrefab is null) { return; }
-        var afflictionId = afflictionPrefab.Identifier;
-        if (afflictionId != ShrapnelResidueId && afflictionId != ExplosionDamageId) { return; }
 
         Character? character = __instance.Character;
-        if (character is null || character.IsDead || character.Removed) { return; }
-        if (character.TeamID != CharacterTeamType.Team1) { return; }
-        if (!character.IsRagdolled) { return; }
+        if (character is null || !character.IsRagdolled || character.TeamID != CharacterTeamType.Team1 || character.IsDead || character.Removed) { return; }
+
+        var afflictionId = afflictionPrefab.Identifier;
+        if (afflictionId != ShrapnelResidueId && afflictionId != ExplosionDamageId) { return; }
 
         __result = RagdollResistance;
     }
 
-    private static void OnCharacterKilled(Character __instance, CauseOfDeathType causeOfDeath)
+    private static void CapturePreKillState(Character __instance, out bool __state)
     {
-        if (__instance is null || !__instance.IsDead || __instance.Removed) { return; }
+        __state = __instance is { IsDead: false, Removed: false };
+    }
+
+    private static void OnCharacterKilled(Character __instance, CauseOfDeathType causeOfDeath, bool __state)
+    {
+        if (!__state || __instance is null || !__instance.IsDead || __instance.Removed) { return; }
         if (causeOfDeath == CauseOfDeathType.Disconnected) { return; }
-#if !SERVER
-        if (GameMain.IsMultiplayer) { return; }
-#endif
+        if (!IsAuthoritySide()) { return; }
         if (__instance.CharacterHealth is not { } health) { return; }
-        Affliction? mark = health.GetAffliction(LastStandMarkId);
-        if (mark is null || mark.Strength < mark.Prefab.ActivationThreshold) { return; }
+        if (health.GetAfflictionStrengthByIdentifier(LastStandMarkId) <= 0f) { return; }
         if (Entity.Spawner is not { } spawner) { return; }
 
         foreach (Character crewmate in Character.GetFriendlyCrew(__instance))
@@ -136,39 +192,55 @@ internal static class TalentsTeam1Patch
         if (attacker is null || __instance is null || !IsAuthoritySide()) { return; }
         if (__instance.Removed || __instance.IsDead || __instance.TeamID != CharacterTeamType.Team1) { return; }
         if (!HasActiveAffliction(attacker.CharacterHealth, SurrenderAttackSourceId)) { return; }
-        surrenderStates.GetValue(__instance, static _ => new SurrenderState()).AttackRemaining = SurrenderAttackWindow;
-    }
 
-    private static void UpdateSurrender(Character __instance, float deltaTime)
-    {
-        if (!IsAuthoritySide() || __instance.Removed || __instance.IsDead) { return; }
-        if (__instance.TeamID != CharacterTeamType.Team1) { return; }
-
-        if (!surrenderStates.TryGetValue(__instance, out SurrenderState? state) || state.AttackRemaining <= 0f) { return; }
-
-        float buffDuration = __instance.GetStatValue(StatTypes.BuffDurationMultiplier);
-        float decayScale = buffDuration > -0.99f ? 1f / (1f + buffDuration) : 1f;
-        state.AttackRemaining -= deltaTime * decayScale;
-        if (state.AttackRemaining <= 0f)
+        for (int i = 0; i < activeSurrenderEntries.Count; i++)
         {
-            surrenderStates.Remove(__instance);
-            return;
+            SurrenderEntry existing = activeSurrenderEntries[i];
+            if (existing.Character == __instance)
+            {
+                existing.AttackRemaining = SurrenderAttackWindow;
+                return;
+            }
         }
 
-        state.CheckElapsed += deltaTime;
-        if (state.CheckElapsed < SurrenderInterval) { return; }
-        state.CheckElapsed = 0f;
-        TrySurrender(__instance);
+        SurrenderEntry entry = entryPool.Count > 0 ? entryPool.Pop() : new SurrenderEntry();
+        entry.Character = __instance;
+        entry.CheckElapsed = 0f;
+        entry.AttackRemaining = SurrenderAttackWindow;
+        entry.HandcuffsPendingUntil = 0d;
+        entry.Generation = activeGeneration;
+        activeSurrenderEntries.Add(entry);
     }
 
-    private static void TrySurrender(Character character)
+    private static void RemoveEntryAt(int index)
+    {
+        int lastIndex = activeSurrenderEntries.Count - 1;
+        SurrenderEntry removed = activeSurrenderEntries[index];
+        if (index != lastIndex)
+        {
+            activeSurrenderEntries[index] = activeSurrenderEntries[lastIndex];
+        }
+        activeSurrenderEntries.RemoveAt(lastIndex);
+        ReleaseEntry(removed);
+    }
+
+    private static void ReleaseEntry(SurrenderEntry entry)
+    {
+        entry.Reset();
+        if (entryPool.Count < MaxPooledEntries)
+        {
+            entryPool.Push(entry);
+        }
+    }
+
+    private static void TrySurrender(SurrenderEntry entry, Character character)
     {
         if (character.CharacterHealth is not { } health || health.Vitality > 0f) { return; }
         if (!character.IsRagdolled && character.Stun <= 0f && !character.IsIncapacitated) { return; }
         if (health.GetAfflictionStrengthByIdentifier(SurrenderEnemyResistanceId) >= SurrenderResistanceLimit) { return; }
 
         ClearBleeding(health);
-        IssueSurrenderHandcuffs(character);
+        IssueSurrenderHandcuffs(entry, character);
     }
 
     private static void ClearBleeding(CharacterHealth health)
@@ -180,17 +252,71 @@ internal static class TalentsTeam1Patch
     private static bool HasActiveAffliction(CharacterHealth? health, Identifier identifier)
         => health is not null && health.GetAfflictionStrengthByIdentifier(identifier) > 0f;
 
-    private static void IssueSurrenderHandcuffs(Character character)
+    private static void IssueSurrenderHandcuffs(SurrenderEntry entry, Character character)
     {
         if (character.Inventory is not { } inventory || Entity.Spawner is not { } spawner) { return; }
         if (IsWearingSurrenderHandcuffs(character)) { return; }
+
+        double now = Timing.TotalTime;
+        if (now < entry.HandcuffsPendingUntil) { return; }
         if (!ItemPrefab.Prefabs.TryGet(SurrenderHandcuffsId, out ItemPrefab? prefab) || prefab is null) { return; }
 
+        // CharacterInventory.TryPutItemWithAutoEquipCheck cannot swap out occupied HandSlots
+        // (FindLimbSlot(RightHand | LeftHand) returns -1), and deep_surrender_without_fight_handcuffs
+        // only fits in RightHand+LeftHand. Drop held items first so both spawn and equip succeed.
+        DropHeldItems(character, inventory);
+        // EntitySpawner skips onSpawned when spawnIfInventoryFull is false and the inventory looks full.
+        if (!inventory.CanProbablyBePut(prefab)) { return; }
+
+        int generation = entry.Generation;
+        int token = entry.Token;
+        entry.HandcuffsPendingUntil = now + HandcuffsPendingTimeout;
         spawner.AddItemToSpawnQueue(prefab, inventory, spawnIfInventoryFull: false, onSpawned: handcuffs =>
         {
+            if (entry.Generation == generation && entry.Token == token && entry.Character == character)
+            {
+                entry.HandcuffsPendingUntil = 0d;
+            }
             if (character.Removed || inventory.Owner != character) { return; }
+            if (inventory.IsInLimbSlot(handcuffs, CharacterInventory.HandSlots)) { return; }
+            DropHeldItems(character, inventory);
             inventory.TryPutItemWithAutoEquipCheck(handcuffs, character, handcuffsSlots);
         });
+    }
+
+    private static void DropHeldItems(Character character, CharacterInventory inventory)
+    {
+        heldItemsToDrop.Clear();
+        try
+        {
+            CollectHeldItems(inventory, InvSlotType.RightHand);
+            CollectHeldItems(inventory, InvSlotType.LeftHand);
+
+            for (int i = 0; i < heldItemsToDrop.Count; i++)
+            {
+                Item item = heldItemsToDrop[i];
+                if (item.ParentInventory == inventory)
+                {
+                    item.Drop(character, createNetworkEvent: true);
+                }
+            }
+        }
+        finally
+        {
+            heldItemsToDrop.Clear();
+        }
+    }
+
+    private static void CollectHeldItems(CharacterInventory inventory, InvSlotType slot)
+    {
+        foreach (Item item in inventory.GetItemsInLimbSlot(slot))
+        {
+            if (item.Prefab.Identifier == SurrenderHandcuffsId || item.IsStuckInHandSlot) { continue; }
+            if (!heldItemsToDrop.Contains(item))
+            {
+                heldItemsToDrop.Add(item);
+            }
+        }
     }
 
     private static bool IsWearingSurrenderHandcuffs(Character character)
