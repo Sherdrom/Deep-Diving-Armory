@@ -89,20 +89,17 @@ internal static class CorpseRemoverPatch
 
     private static void RegisterCommands()
     {
-        RegisterCommand("EnableForceCorpseRemove",
-            "Force ALL characters to remove after death",
-            () => { if (IsAuthoritySide()) { forceRemove = true; } });
-        RegisterCommand("DisableForceCorpseRemove",
-            "Only Human will remove after death",
-            () => { if (IsAuthoritySide()) { forceRemove = false; } });
-        RegisterCommand("RemoveAllCorpses",
-            "Force remove all corpses immediately",
-            () => { if (IsAuthoritySide()) { RemoveAllCorpses(); } });
-    }
-
-    private static void RegisterCommand(string name, string help, Action action)
-    {
-        DebugConsole.Commands.Add(new DebugConsole.Command(name, help, _ => action()));
+        // IDebugConsole keeps commands across rounds and removes them on plugin unload.
+        var console = PluginServiceProvider.GetService<IDebugConsole>();
+        console.RegisterCommand("EnableForceCorpseRemove",
+            "Force ALL characters to remove after death", CommandFlags.None,
+            _ => { if (IsAuthoritySide()) { forceRemove = true; } });
+        console.RegisterCommand("DisableForceCorpseRemove",
+            "Only Human will remove after death", CommandFlags.None,
+            _ => { if (IsAuthoritySide()) { forceRemove = false; } });
+        console.RegisterCommand("RemoveAllCorpses",
+            "Force remove all corpses immediately", CommandFlags.None,
+            _ => { if (IsAuthoritySide()) { RemoveAllCorpses(); } });
     }
 
     private static void RemoveAllCorpses()

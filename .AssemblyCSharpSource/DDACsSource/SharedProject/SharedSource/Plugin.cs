@@ -2,7 +2,7 @@ using ModuleHealth;
 
 namespace DeepDivingArmory;
 
-internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet, CorpseRemovalSetting }
+internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet, CorpseRemovalSetting, MagazineReload }
 
 public sealed class Plugin : IBarotraumaPlugin
 {
@@ -64,6 +64,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("ClaymoreAutoArm", "[ClaymoreAutoArm] ", () => ClaymoreAutoArm.ClaymoreAutoArmPatch.Install(harmony));
         // Ported from Lua/Scripts/PeachTechnology/ContainerConditionTransfer.lua (the Lua side is disabled).
         ModuleMonitor.Install("ConditionTransfer", "[ConditionTransfer] ", () => ConditionTransfer.ConditionTransferPatch.Install(harmony));
+        ModuleMonitor.Install("MagazineReload", "[MagazineReload] ", () => MagazineReloadPatch.Install(harmony));
         // Ported from Lua/Scripts/BenzeneTechnology/ReloadGrenadeLauncher/M32.lua (the Lua side is disabled).
         ModuleMonitor.Install("GrenadeReload", "[GrenadeReload] ", () => GrenadeReload.GrenadeReloadPatch.Install(harmony));
         // Ported from Lua/Scripts/BenzeneTechnology/ReloadShotGun/* (the Lua side is disabled).
@@ -192,6 +193,7 @@ public sealed class Plugin : IBarotraumaPlugin
 #if CLIENT
     private void PatchOptionalMods()
     {
+        MagazineReloadPatch.ConnectPressR();
         VanillaBugFixes.Plugin.PatchPerformanceEnhancement(patches.GetHarmony());
         MoreInformationDisplay.Plugin.DisableStandalone();
     }
@@ -267,6 +269,7 @@ public sealed class Plugin : IBarotraumaPlugin
         AdjustEquipmentStat.AdjustEquipmentStatPatch.Clear();
         ClaymoreAutoArm.ClaymoreAutoArmPatch.Clear();
         ConditionTransfer.ConditionTransferPatch.Clear();
+        MagazineReloadPatch.ClearRound();
         GrenadeReload.GrenadeReloadPatch.ClearRound();
         ShotgunReload.ShotgunReloadPatch.ClearRound();
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.Clear();
@@ -295,6 +298,7 @@ public sealed class Plugin : IBarotraumaPlugin
     public void Dispose()
     {
         ClearRound();
+        NpcMagazineLoadout.NpcMagazineLoadoutPatch.Dispose();
         SpawnBlindBox.BlindBoxRules.Clear();
         GateBeaconStation.GateBeaconStationPatch.Clear();
         ClaymoreAutoArm.ClaymoreAutoArmRules.Clear();

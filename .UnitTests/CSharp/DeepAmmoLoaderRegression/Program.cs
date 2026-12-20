@@ -12,6 +12,7 @@ Dictionary<string, int> Amount(string id, int count) => new() { [id] = count };
 
 ProjectileHitTests.Run();
 NoProjectileConsumeTests.Run();
+MagazineReloadTests.Run(Check);
 
 var stock = new AmmoStock();
 Check(stock.TryAdd(Amount("a", 120)) && stock.TryAdd(Amount("b", 24)), "package deposit");

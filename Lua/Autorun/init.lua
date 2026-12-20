@@ -4,11 +4,6 @@ Deep_Lua.Path = ...
 -- 全局工具库(AfflictionHelper): 日志器/任务标识/换弹状态/共享静态, 必须先于所有脚本加载
 dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/HelperFunctions.lua")
 
--- Control 系 patch 合并调度器：将 9 个 Character.Control/ControlLocalPlayer
--- 的独立 patch 合并为 2 个（每帧 Lua 互操作 9 次 -> 2 次）。
--- 必须先于 zoom/reloadPatch/M32/霰弹枪系等注册方加载。
-dofile(Deep_Lua.Path .. "/Lua/Scripts/PeachTechnology/ControlHookHub.lua")
-
 --爱丽丝科技
 dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/HelpFunctions.lua")--Help Functions
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/armorconfigs.lua")--Armor configs(已转为C#插件DeepArmor,规则由物品XML <DeepArmor>驱动)
@@ -41,8 +36,7 @@ end
 
 --苯科技
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/zoom.lua")--瞄具视野(已转为C#插件SightZoom,由物品XML的deep_zoom*属性驱动)
-dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/reloadPatch.lua")--换弹自动填充
-dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/VirtualMagazineReload.lua")--混装弹匣整匣换弹
+-- 普通弹匣补弹动画和 Press R 虚拟整匣换弹已迁移到 C# MagazineReload。
 dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/TacticalHelmetInterface.lua")--战术头盔开关状态重应用
 --所有贴图修改（减少卡顿）
 dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/AllSprite/AllSprite.lua")

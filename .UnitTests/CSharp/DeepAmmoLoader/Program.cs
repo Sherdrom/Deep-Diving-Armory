@@ -5,9 +5,10 @@ using System.Runtime.Loader;
 using System.Xml.Linq;
 
 // Uses deployed assemblies without starting the game; no rendering, physics or network session.
-if (args.Length is < 3 or > 4 || args.Length == 4 && args[3] is not ("Client" or "Server"))
+if (args.Length is < 3 or > 5 || args.Length >= 4 && args[3] is not ("Client" or "Server") ||
+    args.Length == 5 && args[4] != "--unload-only")
 {
-    Console.Error.WriteLine("Usage: DeepAmmoLoader.Tests <game directory> <VCE directory> <DDA directory> [Client|Server]");
+    Console.Error.WriteLine("Usage: DeepAmmoLoader.Tests <game directory> <VCE directory> <DDA directory> [Client|Server [--unload-only]]");
     return 2;
 }
 string gameDirectory = Path.GetFullPath(args[0]);
@@ -34,7 +35,7 @@ catch (Exception error) { Console.Error.WriteLine(error); return 1; }
 [MethodImpl(MethodImplOptions.NoInlining)]
 static (WeakReference Context, object[] GameObjects) Run(string[] args)
 {
-    string target = args.Length == 4 ? args[3] : "Client";
+    string target = args.Length >= 4 ? args[3] : "Client";
     string dda = Path.GetFullPath(args[2]);
     Assembly game = Assembly.Load(target == "Client" ? "Barotrauma" : "DedicatedServer"), core = Assembly.Load("BarotraumaCore");
     const BindingFlags staticMethods = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
@@ -59,10 +60,37 @@ static (WeakReference Context, object[] GameObjects) Run(string[] args)
     void Unload() => nativeLoader.GetMethod("UnloadPlugin", staticMethods)!.Invoke(null, [packages.Pop()]);
     var (vce, _) = Load(args[1]);
     var (adapter, data) = Load(dda);
+    Type GameType(string name) => game.GetType("Barotrauma." + name) ?? core.GetType("Barotrauma." + name, true)!;
+    if (args.Length == 5)
+    {
+        var commands = (IList)GameType("DebugConsole").GetProperty("Commands", staticMethods)!.GetValue(null)!;
+        var matches = GameType("DebugConsole+Command").GetMethod("Matches", [typeof(string)])!;
+        void CheckCorpseCommands(int expected)
+        {
+            foreach (string name in new[] { "EnableForceCorpseRemove", "DisableForceCorpseRemove", "RemoveAllCorpses" })
+            {
+                int count = commands.Cast<object>().Count(c => (bool)matches.Invoke(c, [name])!);
+                Assert(count == expected, $"Expected {expected} registrations of {name}, found {count}.");
+            }
+        }
+        try
+        {
+            CheckCorpseCommands(1);
+            var xml = XElement.Parse("<Item identifier='test_mag' deep_loadoutammo='test_round' />");
+            var element = Activator.CreateInstance(GameType("ContentXElement"), null, xml);
+            var jobItem = Activator.CreateInstance(GameType("JobPrefab+JobItem"), element, null)!;
+            adapter.GetType("DeepDivingArmory.Plugin", true)!.GetMethod("ClearRound", staticMethods)!.Invoke(null, null);
+            CheckCorpseCommands(1);
+            var context = new WeakReference(AssemblyLoadContext.GetLoadContext(adapter), trackResurrection: true);
+            Unload();
+            CheckCorpseCommands(0);
+            return (context, [jobItem]);
+        }
+        finally { while (packages.Count > 0) { Unload(); } }
+    }
     var registeredComponents = ((IEnumerable)Field(data.GetType(), "ItemComponents").GetValue(data)!).Cast<Type>();
     Assert(registeredComponents.Select(t => t.Name).ToHashSet().SetEquals(["DeepAmmoLoader", "DeepManualMagazineLoading"]),
         "Both XML components must be registered by Init.");
-    Type GameType(string name) => game.GetType("Barotrauma." + name) ?? core.GetType("Barotrauma." + name, true)!;
     Type itemType = GameType("Item"), prefabType = GameType("ItemPrefab"), identifierType = GameType("Identifier");
     Type componentType = GameType("Items.Components.ItemComponent");
     Type loaderType = adapter.GetType("DDA.AmmoLoading.DeepAmmoLoader", true)!;

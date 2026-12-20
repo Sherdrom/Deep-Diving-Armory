@@ -16,7 +16,7 @@ namespace Barotrauma
     public static class Identifiers { public static Identifier ToIdentifier(this string id) => new(id); }
     public enum IsPropertySaveable { No, Yes }
     public enum ActionType { OnBroken, OnActive }
-    [Flags] public enum InvSlotType { LeftHand = 1, RightHand = 2, Any = 4 }
+    [Flags] public enum InvSlotType { LeftHand = 1, RightHand = 2, Any = 4, Bag = 8, OuterClothes = 16, InnerClothes = 32 }
     public sealed class SerializeAttribute : Attribute
     {
         public SerializeAttribute(object value, IsPropertySaveable saveable, bool alwaysUseInstanceValues = false) { }
@@ -25,6 +25,7 @@ namespace Barotrauma
     {
         public XElement Element = element;
         public XName Name => Element.Name;
+        public int GetAttributeInt(string name, int fallback) => (int?)Element.Attribute(name) ?? fallback;
         public IEnumerable<ContentXElement> Elements() => Element.Elements().Select(e => new ContentXElement(e));
         public Identifier GetAttributeIdentifier(string name, Identifier fallback) =>
             Element.Attributes().FirstOrDefault(a => a.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } attribute
@@ -71,6 +72,8 @@ namespace Barotrauma
         public float WeaponsSkill;
         public float GetSkillLevel(Identifier id) => id.Value == "weapons" ? WeaponsSkill : 0;
         public bool CanInteractWith(Item item) => CanInteract && item.IsOwnedBy(this);
+        public bool CanAccessInventory(Inventory inventory) => CanInteract && !inventory.Locked;
+        public bool TryPutItemInAnySlot(Item item) => Inventory.TryPutItem(item, this);
         public bool HasEquippedItem(Item item, InvSlotType slot) =>
             Inventory.FindIndices(item).Any(i => slot.HasFlag(Inventory.SlotTypes[i]) && Inventory.GetItemAt(i) == item);
         public readonly CharacterInventory Inventory;
@@ -97,6 +100,9 @@ namespace Barotrauma
         public ItemInventory? OwnInventory;
         public float MaxCondition = 100;
         public bool Removed, IsInRemoveQueue;
+        public bool NonInteractable, IsStuckInHandSlot, ConditionIncreasedRecently, OnInsertedEffectsApplied;
+        public double ConditionLastUpdated;
+        public bool IsInteractable(Character user) => !NonInteractable;
         public Inventory? ParentInventory;
         public Character? DroppedBy;
         public object GetRootInventoryOwner() => ParentInventory?.Owner is Item parent
@@ -131,6 +137,7 @@ namespace Barotrauma
     public sealed class CharacterInventory(int capacity) : Inventory(capacity)
     {
         public readonly InvSlotType[] SlotTypes = Enumerable.Repeat(InvSlotType.Any, capacity).ToArray();
+        public Item? GetItemInLimbSlot(InvSlotType slot) => GetItemAt(Array.IndexOf(SlotTypes, slot));
     }
     public class Inventory(int capacity)
     {
@@ -144,6 +151,9 @@ namespace Barotrauma
             assignedSlots.TryGetValue(item, out var indices) ? indices.Order().ToList() : [AllItems.IndexOf(item)];
         public bool IsInSlot(Item item, int index) => FindIndices(item).Contains(index);
         public readonly List<Item> AllItems = [];
+        public IEnumerable<Item> AllItemsMod => AllItems.ToArray();
+        public bool Locked;
+        public Item? RejectItem;
         public IEnumerable<Item> GetItemsAt(int slot) => AllItems.Where(i => IsInSlot(i, slot));
         public void ForceToSlot(Item item, int index)
         {
@@ -161,10 +171,21 @@ namespace Barotrauma
             GetItemsAt(slot).Count() < item.Prefab.MaxStackSize &&
             GetItemsAt(slot).All(other => other.Prefab == item.Prefab && (ignoreCondition ||
                 (other.Condition == item.Condition && (item.Condition == 0 || item.Condition == item.MaxCondition))));
+        public bool TryPutItem(Item item, Character user) => Enumerable.Range(0, Capacity).Any(i =>
+            (this is not CharacterInventory c || c.SlotTypes[i] == InvSlotType.Any) && TryPutItem(item, i, false, false, user));
         public bool TryPutItem(Item item, int slot, bool allowSwapping, bool allowCombine, Character user,
             bool createNetworkEvent = true, bool ignoreCondition = false, bool triggerOnInsertedEffects = true)
         {
-            if (RejectInsertion || !CanBePutInSlot(item, slot, ignoreCondition)) { return false; }
+            if (RejectInsertion || RejectItem == item) { return false; }
+            if (!CanBePutInSlot(item, slot, ignoreCondition))
+            {
+                if (!allowSwapping || allowCombine || GetItemAt(slot) is not { } old ||
+                    item.ParentInventory is not { } source || Accepts?.Invoke(item.Prefab) == false) { return false; }
+                int from = source.FindIndex(item);
+                source.AllItems.Remove(item);
+                AllItems.Remove(old);
+                source.ForceToSlot(old, from);
+            }
             item.ParentInventory?.AllItems.Remove(item);
             assignedSlots[item] = [slot];
             AllItems.Add(item);
@@ -266,6 +287,14 @@ namespace Barotrauma.Items.Components
     public class ItemContainer(Item item, int capacity) : ItemComponent(item, new(new XElement("ItemContainer")))
     {
         public readonly ItemInventory Inventory = new(capacity);
+        public ContentXElement originalElement = new(new("ItemContainer"));
+        public int MainContainerCapacity => Inventory.Capacity;
+        public bool CanBeContained(Item item, int slot) => Inventory.Accepts?.Invoke(item.Prefab) ?? true;
+        public int Insertions;
+        public void OnItemContained(Item item)
+        {
+            if (!item.OnInsertedEffectsApplied) { Insertions++; item.OnInsertedEffectsApplied = true; }
+        }
     }
     public partial class Projectile(Item item, ContentXElement element) : ItemComponent(item, element) { }
     public sealed class RangedWeapon(Item item, ContentXElement element) : ItemComponent(item, element) { public float Penetration; }

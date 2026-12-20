@@ -1,3 +1,6 @@
+-- Migrated to SharedSource/MagazineReload. Kept as a reference only.
+do return end
+
 local MagState={}
 -- 按R换弹补丁，使换弹动画始终生效
 local function reInputMag(handItem, character)

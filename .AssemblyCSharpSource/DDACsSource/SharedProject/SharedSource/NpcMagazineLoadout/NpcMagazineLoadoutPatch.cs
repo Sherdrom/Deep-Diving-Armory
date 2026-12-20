@@ -108,6 +108,13 @@ internal static class NpcMagazineLoadoutPatch
         DebugConsole.NewMessage(LogPrefix + "NPC and crew magazines are filled from the deep_loadoutammo item XML attribute on spawn.");
     }
 
+    internal static void Dispose()
+    {
+        // Native job templates and characters can outlive the plugin and retain its weak-table values.
+        JobItemAmmo.Clear();
+        HintsByCharacter.Clear();
+    }
+
     /// <summary>Dedicated server always simulates the authority; a single-player client does too.</summary>
     private static bool IsAuthoritative
     {
