@@ -97,6 +97,32 @@ jobs:
         shell: bash
         run: .Tools/build-csharp.sh "$RUNNER_TEMP/mod"
 
+      - name: Check game and plugin assembly versions
+        shell: pwsh
+        run: |
+          $packages = ([xml](Get-Content .AssemblyCSharpSource/Directory.Packages.props -Raw)).Project.ItemGroup.PackageVersion
+          $refs = $packages | Where-Object Include -Like 'Barotrauma.ReferenceAssemblies.*'
+          if (@($refs.Version | Sort-Object -Unique).Count -ne 1) {
+            throw "Barotrauma reference packages must be updated together: $($refs.Version -join ', ')"
+          }
+          foreach ($entry in ([xml](Get-Content PluginInfo.xml -Raw)).PluginInfos.MainAssemblyInfo) {
+            $target = $entry.targets
+            $name = "$($entry.platforms)$target"
+            $project = ".AssemblyCSharpSource/DDACsSource/${target}Project/$name.csproj"
+            $game = dotnet msbuild $project -p:Configuration=Release -getProperty:GameReference
+            if ($LASTEXITCODE) { throw "Cannot resolve game reference for $name" }
+            $plugin = $entry.assemblypath.Replace('%ModDir%', "$env:RUNNER_TEMP/mod")
+            $gameRefs = [Reflection.Assembly]::LoadFile($game).GetReferencedAssemblies()
+            $pluginRefs = [Reflection.Assembly]::LoadFile($plugin).GetReferencedAssemblies()
+            foreach ($assembly in '0Harmony', 'System.Collections.Immutable') {
+              $expected = ($gameRefs | Where-Object Name -EQ $assembly).Version
+              $actual = ($pluginRefs | Where-Object Name -EQ $assembly).Version
+              if (!$expected -or $actual -ne $expected) {
+                throw "$name references $assembly $actual but Barotrauma references $expected. Check Directory.Packages.props."
+              }
+            }
+          }
+
       - name: Build C# tools and test projects and run unit tests
         shell: bash
         run: |
