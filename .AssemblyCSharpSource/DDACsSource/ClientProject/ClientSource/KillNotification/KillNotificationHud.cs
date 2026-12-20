@@ -1,3 +1,4 @@
+using Barotrauma.Items.Components;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace KillNotification;
@@ -24,6 +25,7 @@ internal static class KillNotificationHud
     // Supersampled bake dimensions for crisp white weapon silhouettes (no mipmap shimmer).
     private const int WeaponBakeMaxW = 192;
     private const int WeaponBakeMaxH = 56;
+    private const int TurretBakeMaxDim = 128;
     private const int HeadshotIconTexSize = 64;
 
     // Typography & accent colors (clean borderless FPS palette)
@@ -57,7 +59,9 @@ internal static class KillNotificationHud
         internal string VictimName = string.Empty;
         internal Identifier IconCacheId;
         internal Sprite? IconSprite;
+        internal CachedWeaponIcon? ResolvedIcon;
         internal bool IsAfflictionIcon;
+        internal bool IsTurretIcon;
         internal string CauseLabel = string.Empty;
         internal KillFeedCategory Category;
         internal bool IsHeadshot;
@@ -119,6 +123,7 @@ internal static class KillNotificationHud
     {
         ClearRound();
         DisposeWeaponIconCache();
+        IsTurretPrefabCache.Clear();
         _headshotIconTex?.Dispose();
         _headshotIconTex = null;
         _lastSession = null;
@@ -171,7 +176,7 @@ internal static class KillNotificationHud
         string killerName = hasKiller ? Truncate(GetCharacterName(killer), 22) : string.Empty;
         string victimName = Truncate(GetCharacterName(victim), 22);
 
-        ResolveWeaponOrCause(packet, out Identifier iconCacheId, out Sprite? iconSprite, out bool isAfflictionIcon, out string causeLabel);
+        ResolveWeaponOrCause(packet, out Identifier iconCacheId, out Sprite? iconSprite, out bool isAfflictionIcon, out bool isTurretIcon, out string causeLabel);
 
         // Merge with an existing entry for the same victim within 1.5s (deduplicates local kill
         // + authoritative server packet in multiplayer while upgrading weapon/headshot details).
@@ -192,7 +197,9 @@ internal static class KillNotificationHud
                     {
                         existing.IconCacheId = iconCacheId;
                         existing.IconSprite = iconSprite;
+                        existing.ResolvedIcon = null;
                         existing.IsAfflictionIcon = isAfflictionIcon;
+                        existing.IsTurretIcon = isTurretIcon;
                     }
                     if (!string.IsNullOrEmpty(causeLabel))
                     {
@@ -228,6 +235,7 @@ internal static class KillNotificationHud
             IconCacheId = iconCacheId,
             IconSprite = iconSprite,
             IsAfflictionIcon = isAfflictionIcon,
+            IsTurretIcon = isTurretIcon,
             CauseLabel = causeLabel,
             Category = category,
             IsHeadshot = packet.IsHeadshot && hasKiller,
@@ -351,6 +359,7 @@ internal static class KillNotificationHud
         float elemGap = MathF.Round(10f * uiScale);
         float weaponMaxH = MathF.Round(22f * uiScale);
         float weaponMaxW = MathF.Round(86f * uiScale);
+        float turretMaxH = MathF.Round(30f * uiScale);
         float headshotSize = MathF.Round(24f * uiScale);
 
         float targetY = topStart;
@@ -396,11 +405,18 @@ internal static class KillNotificationHud
             float iconDrawH = 0f;
             float fallbackSpriteScale = 1f;
             float maxIconW = entry.IsAfflictionIcon ? weaponMaxH : weaponMaxW;
-            float maxIconH = weaponMaxH;
+            float maxIconH = entry.IsTurretIcon ? turretMaxH : weaponMaxH;
 
             if (entry.IconSprite is { } spr)
             {
-                CachedWeaponIcon? cached = GetOrBakeMonochromeIcon(device, entry.IconCacheId, spr, preserveContrast: entry.IsAfflictionIcon);
+                CachedWeaponIcon? cached = entry.ResolvedIcon;
+                if (cached is null || !cached.BakedAttempted || cached.WhiteTexture is { IsDisposed: true })
+                {
+                    cached = entry.IsTurretIcon
+                        ? GetOrBakeTurretIcon(device, entry.IconCacheId, spr)
+                        : GetOrBakeMonochromeIcon(device, entry.IconCacheId, spr, preserveContrast: entry.IsAfflictionIcon);
+                    entry.ResolvedIcon = cached;
+                }
                 if (cached?.WhiteTexture is { IsDisposed: false } wt && cached.Width > 0 && cached.Height > 0)
                 {
                     bakedIconTex = wt;
@@ -661,6 +677,325 @@ internal static class KillNotificationHud
     }
 
     /// <summary>
+    /// Composites a turret's Base, Rail, and Barrel sprites in upright pose (matching in-game
+    /// barrelpos/origin/depth layering) into a single white supersampled silhouette texture.
+    /// </summary>
+    private static CachedWeaponIcon? GetOrBakeTurretIcon(
+        GraphicsDevice device, Identifier cacheId, Sprite fallbackBaseSprite)
+    {
+        if (cacheId.IsEmpty) { return null; }
+
+        if (WeaponIconCache.TryGetValue(cacheId, out CachedWeaponIcon? cached))
+        {
+            if (cached.WhiteTexture is { IsDisposed: true })
+            {
+                cached.WhiteTexture = null;
+                cached.BakedAttempted = false;
+            }
+            if (cached.BakedAttempted)
+            {
+                return cached;
+            }
+        }
+
+        Turret? turret = FindLoadedTurret(cacheId);
+        if (turret?.Item?.Sprite is not { } baseSprite)
+        {
+            return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+        }
+
+        var layers = new List<(Sprite Sprite, float DrawX, float DrawY, float Depth)>(4)
+        {
+            (baseSprite, 0f, 0f, baseSprite.Depth),
+        };
+        Vector2 anchor = turret.BarrelPos;
+        if (turret.RailSprite is { } rail)
+        {
+            layers.Add((rail, anchor.X - rail.Origin.X, anchor.Y - rail.Origin.Y, rail.Depth));
+        }
+        if (turret.BarrelSprite is { } barrel)
+        {
+            layers.Add((barrel, anchor.X - barrel.Origin.X, anchor.Y - barrel.Origin.Y, barrel.Depth));
+        }
+        else if (turret.SpinningBarrelSprites is { Count: > 0 } spinning && spinning[0] is { } firstBarrel)
+        {
+            layers.Add((firstBarrel, anchor.X - firstBarrel.Origin.X, anchor.Y - firstBarrel.Origin.Y, firstBarrel.Depth));
+        }
+
+        if (layers.Count <= 1)
+        {
+            return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+        }
+
+        if (cached is null)
+        {
+            if (WeaponIconCache.Count >= MaxWeaponIconCacheSize)
+            {
+                DisposeWeaponIconCache();
+            }
+            cached = new CachedWeaponIcon();
+            WeaponIconCache[cacheId] = cached;
+        }
+
+        try
+        {
+            // Back-to-front painter order: larger Barotrauma depth draws first.
+            layers.Sort(static (a, b) => b.Depth.CompareTo(a.Depth));
+
+            var loadedLayers = new List<(Rectangle SrcRect, Color[] Pixels, int DrawX, int DrawY, int CropMinX, int CropMinY, int CropMaxX, int CropMaxY)>(layers.Count);
+            int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+
+            foreach (var layer in layers)
+            {
+                layer.Sprite.EnsureLazyLoaded();
+                Texture2D? tex = layer.Sprite.Texture;
+                if (tex is null || tex.IsDisposed || tex.Format != SurfaceFormat.Color) { continue; }
+                Rectangle origRect = layer.Sprite.SourceRect;
+                Rectangle srcRect = Rectangle.Intersect(origRect, tex.Bounds);
+                if (srcRect.Width <= 0 || srcRect.Height <= 0) { continue; }
+
+                Color[] pixels = new Color[srcRect.Width * srcRect.Height];
+                tex.GetData(0, srcRect, pixels, 0, pixels.Length);
+
+                // Find tight opaque bounds per layer directly, avoiding full-canvas intermediate buffers.
+                int lx0 = srcRect.Width, ly0 = srcRect.Height, lx1 = -1, ly1 = -1;
+                for (int y = 0; y < srcRect.Height; y++)
+                {
+                    int row = y * srcRect.Width;
+                    for (int x = 0; x < srcRect.Width; x++)
+                    {
+                        if (pixels[row + x].A > 10)
+                        {
+                            if (x < lx0) { lx0 = x; }
+                            if (x > lx1) { lx1 = x; }
+                            if (y < ly0) { ly0 = y; }
+                            if (y > ly1) { ly1 = y; }
+                        }
+                    }
+                }
+                if (lx1 < lx0 || ly1 < ly0) { continue; }
+
+                int dx = (int)MathF.Round(layer.DrawX) + (srcRect.X - origRect.X);
+                int dy = (int)MathF.Round(layer.DrawY) + (srcRect.Y - origRect.Y);
+                loadedLayers.Add((srcRect, pixels, dx, dy, lx0, ly0, lx1, ly1));
+
+                int worldMinX = dx + lx0;
+                int worldMinY = dy + ly0;
+                int worldMaxX = dx + lx1 + 1;
+                int worldMaxY = dy + ly1 + 1;
+                if (worldMinX < minX) { minX = worldMinX; }
+                if (worldMinY < minY) { minY = worldMinY; }
+                if (worldMaxX > maxX) { maxX = worldMaxX; }
+                if (worldMaxY > maxY) { maxY = worldMaxY; }
+            }
+
+            if (loadedLayers.Count == 0 || maxX <= minX || maxY <= minY)
+            {
+                return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+            }
+
+            int cropW = maxX - minX;
+            int cropH = maxY - minY;
+            if (cropW > 2048 || cropH > 2048)
+            {
+                return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+            }
+
+            // Directly composite + area-downsample into the final target buffer (zero LOH float/Color canvas).
+            float bakeScale = MathF.Min(1f, MathF.Min((float)TurretBakeMaxDim / cropW, (float)TurretBakeMaxDim / cropH));
+            int dstW = Math.Max(1, (int)MathF.Round(cropW * bakeScale));
+            int dstH = Math.Max(1, (int)MathF.Round(cropH * bakeScale));
+            Color[] dstPixels = new Color[dstW * dstH];
+            float invScaleX = (float)cropW / dstW;
+            float invScaleY = (float)cropH / dstH;
+
+            for (int dy = 0; dy < dstH; dy++)
+            {
+                int wy0 = minY + (int)MathF.Floor(dy * invScaleY);
+                int wy1 = Math.Min(maxY, minY + Math.Max((int)MathF.Ceiling((dy + 1) * invScaleY), wy0 - minY + 1));
+
+                for (int dx = 0; dx < dstW; dx++)
+                {
+                    int wx0 = minX + (int)MathF.Floor(dx * invScaleX);
+                    int wx1 = Math.Min(maxX, minX + Math.Max((int)MathF.Ceiling((dx + 1) * invScaleX), wx0 - minX + 1));
+
+                    float sumA = 0f;
+                    float sumLumaWeighted = 0f;
+                    int sampleCount = 0;
+
+                    for (int wy = wy0; wy < wy1; wy++)
+                    {
+                        for (int wx = wx0; wx < wx1; wx++)
+                        {
+                            sampleCount++;
+                            float cr = 0f, cg = 0f, cb = 0f, ca = 0f;
+                            for (int li = 0; li < loadedLayers.Count; li++)
+                            {
+                                var layer = loadedLayers[li];
+                                int sx = wx - layer.DrawX;
+                                int sy = wy - layer.DrawY;
+                                if (sx < layer.CropMinX || sx > layer.CropMaxX || sy < layer.CropMinY || sy > layer.CropMaxY) { continue; }
+                                Color p = layer.Pixels[sy * layer.SrcRect.Width + sx];
+                                if (p.A == 0) { continue; }
+                                float sa = p.A / 255f;
+                                float invSa = 1f - sa;
+                                cr = p.R / 255f + cr * invSa;
+                                cg = p.G / 255f + cg * invSa;
+                                cb = p.B / 255f + cb * invSa;
+                                ca = sa + ca * invSa;
+                            }
+                            if (ca > 0f)
+                            {
+                                float invCa = 1f / ca;
+                                float luma = 0.299f * MathF.Min(1f, cr * invCa)
+                                           + 0.587f * MathF.Min(1f, cg * invCa)
+                                           + 0.114f * MathF.Min(1f, cb * invCa);
+                                sumA += ca;
+                                sumLumaWeighted += luma * ca;
+                            }
+                        }
+                    }
+
+                    if (sampleCount == 0 || sumA <= 0.001f)
+                    {
+                        dstPixels[dy * dstW + dx] = Color.Transparent;
+                        continue;
+                    }
+
+                    float avgA = Math.Clamp(sumA / sampleCount, 0f, 1f);
+                    float avgLuma = Math.Clamp(sumLumaWeighted / sumA, 0f, 1f);
+                    float level = 0.84f + 0.16f * avgLuma;
+                    byte aByte = (byte)MathF.Round(avgA * 255f);
+                    byte rgbByte = (byte)MathF.Round(level * avgA * 255f);
+                    dstPixels[dy * dstW + dx] = new Color(rgbByte, rgbByte, rgbByte, aByte);
+                }
+            }
+
+            cached.BakedAttempted = true;
+            var bakedTex = new Texture2D(device, dstW, dstH);
+            bakedTex.SetData(dstPixels);
+            cached.WhiteTexture = bakedTex;
+            cached.Width = dstW;
+            cached.Height = dstH;
+        }
+        catch
+        {
+            cached.WhiteTexture?.Dispose();
+            cached.WhiteTexture = null;
+        }
+
+        return cached;
+    }
+
+    private static Turret? FindLoadedTurret(Identifier prefabId)
+    {
+        for (int i = 0; i < Item.ItemList.Count; i++)
+        {
+            Item item = Item.ItemList[i];
+            if (item.Removed || item.Prefab.Identifier != prefabId) { continue; }
+            if (item.GetComponent<Turret>() is { } turret &&
+                (turret.RailSprite is not null || turret.BarrelSprite is not null || turret.SpinningBarrelSprites.Count > 0))
+            {
+                return turret;
+            }
+        }
+        return null;
+    }
+
+    private static void BakePixelsToMonochrome(
+        GraphicsDevice device, CachedWeaponIcon cached, Color[] srcPixels, int srcW, int srcH,
+        int maxBakeW, int maxBakeH, bool preserveContrast)
+    {
+        // Trim transparent margins so every weapon/turret/affliction icon fills the box tightly.
+        int minX = srcW, minY = srcH, maxX = -1, maxY = -1;
+        for (int y = 0; y < srcH; y++)
+        {
+            int row = y * srcW;
+            for (int x = 0; x < srcW; x++)
+            {
+                if (srcPixels[row + x].A > 10)
+                {
+                    if (x < minX) { minX = x; }
+                    if (x > maxX) { maxX = x; }
+                    if (y < minY) { minY = y; }
+                    if (y > maxY) { maxY = y; }
+                }
+            }
+        }
+
+        if (maxX < minX || maxY < minY) { return; }
+
+        int cropW = maxX - minX + 1;
+        int cropH = maxY - minY + 1;
+
+        float bakeScale = MathF.Min(1f, MathF.Min((float)maxBakeW / cropW, (float)maxBakeH / cropH));
+        int dstW = Math.Max(1, (int)MathF.Round(cropW * bakeScale));
+        int dstH = Math.Max(1, (int)MathF.Round(cropH * bakeScale));
+
+        Color[] dstPixels = new Color[dstW * dstH];
+        float invScaleX = (float)cropW / dstW;
+        float invScaleY = (float)cropH / dstH;
+
+        for (int dy = 0; dy < dstH; dy++)
+        {
+            int sy0 = minY + (int)MathF.Floor(dy * invScaleY);
+            int sy1 = Math.Min(maxY + 1, minY + Math.Max((int)MathF.Ceiling((dy + 1) * invScaleY), sy0 - minY + 1));
+
+            for (int dx = 0; dx < dstW; dx++)
+            {
+                int sx0 = minX + (int)MathF.Floor(dx * invScaleX);
+                int sx1 = Math.Min(maxX + 1, minX + Math.Max((int)MathF.Ceiling((dx + 1) * invScaleX), sx0 - minX + 1));
+
+                float sumA = 0f;
+                float sumLumaWeighted = 0f;
+                int sampleCount = 0;
+
+                for (int sy = sy0; sy < sy1; sy++)
+                {
+                    int row = sy * srcW;
+                    for (int sx = sx0; sx < sx1; sx++)
+                    {
+                        Color p = srcPixels[row + sx];
+                        sampleCount++;
+                        if (p.A > 0)
+                        {
+                            float aNorm = p.A / 255f;
+                            sumA += aNorm;
+                            float invA = 1f / p.A;
+                            float r = MathF.Min(1f, p.R * invA);
+                            float g = MathF.Min(1f, p.G * invA);
+                            float b = MathF.Min(1f, p.B * invA);
+                            float luma = 0.299f * r + 0.587f * g + 0.114f * b;
+                            sumLumaWeighted += luma * aNorm;
+                        }
+                    }
+                }
+
+                if (sampleCount == 0 || sumA <= 0.001f)
+                {
+                    dstPixels[dy * dstW + dx] = Color.Transparent;
+                    continue;
+                }
+
+                float avgA = Math.Clamp(sumA / sampleCount, 0f, 1f);
+                float avgLuma = Math.Clamp(sumLumaWeighted / sumA, 0f, 1f);
+                // Weapons & turrets: bright luminous white silhouette (0.84..1.0); Affliction icons: preserve full
+                // internal dark/light contrast (e.g. pressure gauge dial) so tinting keeps symbols razor-sharp.
+                float level = preserveContrast ? avgLuma : (0.84f + 0.16f * avgLuma);
+                byte aByte = (byte)MathF.Round(avgA * 255f);
+                byte rgbByte = (byte)MathF.Round(level * avgA * 255f); // premultiplied for AlphaBlend
+                dstPixels[dy * dstW + dx] = new Color(rgbByte, rgbByte, rgbByte, aByte);
+            }
+        }
+
+        var bakedTex = new Texture2D(device, dstW, dstH);
+        bakedTex.SetData(dstPixels);
+        cached.WhiteTexture = bakedTex;
+        cached.Width = dstW;
+        cached.Height = dstH;
+    }
+
+    /// <summary>
     /// Converts a weapon Sprite (high-luminance white silhouette) or an Affliction Icon
     /// (contrast-preserving monochrome mask ready for color tinting) into a tightly-cropped,
     /// area-downsampled premultiplied Texture2D. Cached once per identifier and disposed on unload.
@@ -709,96 +1044,10 @@ internal static class KillNotificationHud
         {
             Color[] srcPixels = new Color[srcRect.Width * srcRect.Height];
             srcTex.GetData(0, srcRect, srcPixels, 0, srcPixels.Length);
-
-            // Trim transparent margins so every weapon/affliction icon fills the box tightly.
-            int minX = srcRect.Width, minY = srcRect.Height, maxX = -1, maxY = -1;
-            for (int y = 0; y < srcRect.Height; y++)
-            {
-                int row = y * srcRect.Width;
-                for (int x = 0; x < srcRect.Width; x++)
-                {
-                    if (srcPixels[row + x].A > 10)
-                    {
-                        if (x < minX) { minX = x; }
-                        if (x > maxX) { maxX = x; }
-                        if (y < minY) { minY = y; }
-                        if (y > maxY) { maxY = y; }
-                    }
-                }
-            }
-
-            if (maxX < minX || maxY < minY) { return cached; }
-
-            int cropW = maxX - minX + 1;
-            int cropH = maxY - minY + 1;
-
-            int maxBakeW = preserveContrast ? WeaponBakeMaxH : WeaponBakeMaxW;
-            int maxBakeH = WeaponBakeMaxH;
-            float bakeScale = MathF.Min(1f, MathF.Min((float)maxBakeW / cropW, (float)maxBakeH / cropH));
-            int dstW = Math.Max(1, (int)MathF.Round(cropW * bakeScale));
-            int dstH = Math.Max(1, (int)MathF.Round(cropH * bakeScale));
-
-            Color[] dstPixels = new Color[dstW * dstH];
-            float invScaleX = (float)cropW / dstW;
-            float invScaleY = (float)cropH / dstH;
-
-            for (int dy = 0; dy < dstH; dy++)
-            {
-                int sy0 = minY + (int)MathF.Floor(dy * invScaleY);
-                int sy1 = Math.Min(maxY + 1, minY + Math.Max((int)MathF.Ceiling((dy + 1) * invScaleY), sy0 - minY + 1));
-
-                for (int dx = 0; dx < dstW; dx++)
-                {
-                    int sx0 = minX + (int)MathF.Floor(dx * invScaleX);
-                    int sx1 = Math.Min(maxX + 1, minX + Math.Max((int)MathF.Ceiling((dx + 1) * invScaleX), sx0 - minX + 1));
-
-                    float sumA = 0f;
-                    float sumLumaWeighted = 0f;
-                    int sampleCount = 0;
-
-                    for (int sy = sy0; sy < sy1; sy++)
-                    {
-                        int row = sy * srcRect.Width;
-                        for (int sx = sx0; sx < sx1; sx++)
-                        {
-                            Color p = srcPixels[row + sx];
-                            sampleCount++;
-                            if (p.A > 0)
-                            {
-                                float aNorm = p.A / 255f;
-                                sumA += aNorm;
-                                float invA = 1f / p.A;
-                                float r = MathF.Min(1f, p.R * invA);
-                                float g = MathF.Min(1f, p.G * invA);
-                                float b = MathF.Min(1f, p.B * invA);
-                                float luma = 0.299f * r + 0.587f * g + 0.114f * b;
-                                sumLumaWeighted += luma * aNorm;
-                            }
-                        }
-                    }
-
-                    if (sampleCount == 0 || sumA <= 0.001f)
-                    {
-                        dstPixels[dy * dstW + dx] = Color.Transparent;
-                        continue;
-                    }
-
-                    float avgA = Math.Clamp(sumA / sampleCount, 0f, 1f);
-                    float avgLuma = Math.Clamp(sumLumaWeighted / sumA, 0f, 1f);
-                    // Weapons: bright luminous white silhouette (0.84..1.0); Affliction icons: preserve full
-                    // internal dark/light contrast (e.g. pressure gauge dial) so tinting keeps symbols razor-sharp.
-                    float level = preserveContrast ? avgLuma : (0.84f + 0.16f * avgLuma);
-                    byte aByte = (byte)MathF.Round(avgA * 255f);
-                    byte rgbByte = (byte)MathF.Round(level * avgA * 255f); // premultiplied for AlphaBlend
-                    dstPixels[dy * dstW + dx] = new Color(rgbByte, rgbByte, rgbByte, aByte);
-                }
-            }
-
-            var bakedTex = new Texture2D(device, dstW, dstH);
-            bakedTex.SetData(dstPixels);
-            cached.WhiteTexture = bakedTex;
-            cached.Width = dstW;
-            cached.Height = dstH;
+            BakePixelsToMonochrome(device, cached, srcPixels, srcRect.Width, srcRect.Height,
+                maxBakeW: preserveContrast ? WeaponBakeMaxH : WeaponBakeMaxW,
+                maxBakeH: WeaponBakeMaxH,
+                preserveContrast: preserveContrast);
         }
         catch
         {
@@ -981,12 +1230,26 @@ internal static class KillNotificationHud
         return KillFeedCategory.Neutral;
     }
 
+    private static readonly Identifier TurretTag = new("turret");
+    private static readonly Dictionary<uint, bool> IsTurretPrefabCache = new();
+
+    private static bool IsTurretPrefab(ItemPrefab prefab)
+    {
+        uint key = prefab.UintIdentifier;
+        if (IsTurretPrefabCache.TryGetValue(key, out bool cached)) { return cached; }
+        bool isTurret = prefab.Tags.Contains(TurretTag) ||
+            prefab.ConfigElement?.GetChildElement("Turret") is not null;
+        IsTurretPrefabCache[key] = isTurret;
+        return isTurret;
+    }
+
     private static void ResolveWeaponOrCause(
-        KillFeedPacket packet, out Identifier iconCacheId, out Sprite? sprite, out bool isAfflictionIcon, out string causeLabel)
+        KillFeedPacket packet, out Identifier iconCacheId, out Sprite? sprite, out bool isAfflictionIcon, out bool isTurretIcon, out string causeLabel)
     {
         iconCacheId = Identifier.Empty;
         sprite = null;
         isAfflictionIcon = false;
+        isTurretIcon = false;
         causeLabel = string.Empty;
 
         if (!string.IsNullOrEmpty(packet.WeaponPrefabId))
@@ -995,6 +1258,7 @@ internal static class KillNotificationHud
             if (ItemPrefab.Prefabs.TryGet(id, out ItemPrefab? itemPrefab) && itemPrefab is not null)
             {
                 iconCacheId = id;
+                isTurretIcon = IsTurretPrefab(itemPrefab);
                 // Prefer the horizontal side-profile world Sprite over diagonal InventoryIcon.
                 sprite = itemPrefab.Sprite ?? itemPrefab.InventoryIcon;
                 if (sprite is not null)

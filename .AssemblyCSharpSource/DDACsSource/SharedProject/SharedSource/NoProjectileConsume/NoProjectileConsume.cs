@@ -1,4 +1,5 @@
 using Barotrauma.Items.Components;
+using FarseerPhysics.Dynamics;
 using VCE_SRW;
 using VCE_VirtualizedMagazine;
 
@@ -8,6 +9,7 @@ internal static partial class NoProjectileConsume
 {
     private static readonly Identifier excluded = new("deep_meteorite");
     private static readonly ConditionalWeakTable<Item, Item> magazines = new();
+    internal static Action<Projectile>? ClearRemovePending;
     [ThreadStatic] private static (SwitchableRangedWeapon? Weapon, Projectile? Round) handheld;
     [ThreadStatic] private static TurretShot turret;
 
@@ -38,6 +40,15 @@ internal static partial class NoProjectileConsume
         (turret.Fired?.Item == item && item.Container == null && Live(turret.Box) && Live(item)));
 
     internal static bool AllowDrop(Item __instance) => !Protected(__instance);
+    internal static void AfterDrop(Item __instance)
+    {
+        // Turret.Launch calls Drop(setTransform: false) then SetTransform(worldLaunchPos);
+        // clearing the parked box's submarine stops FindHull from applying a double offset.
+        if (turret.Bolt == __instance && turret.Fired == null && __instance.ParentInventory == null)
+        {
+            ClearSubmarine(__instance);
+        }
+    }
     internal static bool AllowItemOperation(Item __0) => !Protected(__0);
     internal static bool AllowRemoval(Entity __instance) =>
         __instance is not Item item || !MayBlock || !Protected(item);
@@ -71,16 +82,42 @@ internal static partial class NoProjectileConsume
         handheld.Round = __result;
     }
 
+    private static void ClearSubmarine(Item item)
+    {
+        item.Submarine = null;
+        if (item.body != null) { item.body.Submarine = null; }
+    }
+
+    // Submarine.Borders stores the top edge in Y, so match Submarine.FindContainingInLocalCoordinates.
+    private static bool InSubmarineBorders(Submarine sub, Item item)
+    {
+        var borders = sub.Borders;
+        borders.Y -= borders.Height;
+        return borders.Contains(item.Position);
+    }
+
+    private static void ResetHitscanState(Projectile round)
+    {
+        // Vanilla DoHitscan never clears hits (only DoLaunch does); stale hits suppress empty-air tracers and leak bodies.
+        if (round.Hits is HashSet<Body> hits) { hits.Clear(); }
+        ClearRemovePending?.Invoke(round);
+    }
+
     private static void Park(Item item, Item magazine)
     {
-        if (item.body != null) { item.body.Enabled = false; }
-        item.SetTransform(magazine.SimPosition, 0f, forceSubmarine: magazine.Submarine);
+        if (item.body != null)
+        {
+            item.body.Enabled = false;
+            item.body.Submarine = magazine.Submarine;
+        }
+        item.SetTransform(magazine.SimPosition, 0f, findNewHull: false, forceSubmarine: magazine.Submarine);
     }
 
     internal static void RestoreRound(Projectile __instance)
     {
         if (Magazine(__instance.Item) is not { } magazine) { return; }
         __instance.IsActive = false;
+        ResetHitscanState(__instance);
         __instance.Item.HiddenInGame = false;
         Park(__instance.Item, magazine);
     }
@@ -119,8 +156,21 @@ internal static partial class NoProjectileConsume
     internal static void BeginProjectile(Projectile __instance)
     {
         var item = __instance.Item;
-        if (item == turret.Bolt && __instance.Hitscan) { turret.Fired = __instance; return; }
-        if (handheld.Round == __instance) { return; }
+        if (item == turret.Bolt && __instance.Hitscan)
+        {
+            turret.Fired = __instance;
+            ResetHitscanState(__instance);
+            if (item.Submarine is { } sub && !InSubmarineBorders(sub, item))
+            {
+                ClearSubmarine(item);
+            }
+            return;
+        }
+        if (handheld.Round == __instance)
+        {
+            ResetHitscanState(__instance);
+            return;
+        }
 #if CLIENT
         // A remote shooter's launch event goes straight from ClientEventRead to Projectile.Use.
         if (WeaponSyncFix.NetworkEventContext.IsProjectileLaunchReplay && __instance is not VirtualizedProjectile &&
@@ -128,6 +178,7 @@ internal static partial class NoProjectileConsume
             weapon.GetComponent<SwitchableRangedWeapon>() is { CurrentSelected: 0 } ranged && ranged.FindProjectile(false) == __instance)
         {
             magazines.AddOrUpdate(item, magazine);
+            ResetHitscanState(__instance);
             return;
         }
 #endif
@@ -153,6 +204,7 @@ internal static partial class NoProjectileConsume
             return;
         }
         round.IsActive = false;
+        ResetHitscanState(round);
         item.HiddenInGame = false;
         Park(item, box);
         if (item.Container != box) { box.OwnInventory?.TryPutItem(item, null, createNetworkEvent: MayBlock); }
@@ -171,10 +223,10 @@ internal static partial class NoProjectileConsume
     internal static void FixTracer(Projectile __instance, bool __result)
     {
         var item = __instance.Item;
-        if (__result && item.Submarine is { } sub && Protected(item) && !sub.Borders.Contains(item.Position))
+        if (__result && item.Submarine is { } sub && Protected(item) && !InSubmarineBorders(sub, item))
         {
             tracerSubmarines.AddOrUpdate(item, sub);
-            item.Submarine = null;
+            ClearSubmarine(item);
         }
     }
 
@@ -183,7 +235,11 @@ internal static partial class NoProjectileConsume
         var item = __instance.Item;
         if (tracerSubmarines.TryGetValue(item, out var sub))
         {
-            item.Submarine ??= sub;
+            if (item.Submarine == null)
+            {
+                item.Submarine = sub;
+                if (item.body != null) { item.body.Submarine = sub; }
+            }
             tracerSubmarines.Remove(item);
         }
     }
