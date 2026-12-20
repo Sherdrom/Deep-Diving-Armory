@@ -171,7 +171,7 @@ internal sealed class ContractPanel : GUIFrame
         int innerW = Math.Max(1, w - p * 2);
         int titleH = Math.Max(18, GUI.IntScale(24));
         int btnRowH = Math.Max(22, GUI.IntScale(28));
-        int rewardH = Math.Clamp(h * 36 / 100, GUI.IntScale(115), Math.Max(GUI.IntScale(150), h / 2));
+        int rewardH = Math.Clamp(h * 38 / 100, GUI.IntScale(150), Math.Max(GUI.IntScale(195), h / 2));
         int listH = Math.Max(40, h - titleH - btnRowH * 2 - rewardH - p * 6);
 
         // Detach reused scroll/reward frame temporarily before rebuilding labels/buttons.
@@ -280,18 +280,29 @@ internal sealed class ContractPanel : GUIFrame
         else
         {
             int lineH = Math.Max(20, GUI.IntScale(24));
-            foreach (var tier in ContractRuntime.Rules.OrderedTiers)
+            var rendered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void RenderRewardRow(string itemId, int count, Color tone)
             {
-                if (!rewards.TryGetValue(tier.RewardItem, out int count) || count <= 0) { continue; }
-                Color tone = XMLExtensions.ParseColor(tier.Color);
-                var prefab = ItemPrefab.FindByIdentifier(tier.RewardItem.ToIdentifier()) as ItemPrefab;
-                string itemName = prefab?.Name.Value ?? tier.RewardItem;
+                var prefab = ItemPrefab.FindByIdentifier(itemId.ToIdentifier()) as ItemPrefab;
+                string itemName = prefab?.Name.Value ?? itemId;
                 var row = Surface(rewardSummary, new(p, ry, innerW - p * 2, lineH), Deep, Color.Lerp(Edge, tone, .45f));
                 var iconBox = new GUIFrame(At(row, new(2, 2, lineH - 4, lineH - 4)), style: null) { Color = Color.Transparent, CanBeFocused = false };
                 DrawItemSprite(iconBox, prefab);
                 Label(row, new(lineH + 2, 0, innerW - p * 2 - lineH - GUI.IntScale(36), lineH), itemName, Ink);
                 Label(row, new(innerW - p * 2 - GUI.IntScale(34), 0, GUI.IntScale(30), lineH), "×" + count, tone, align: Alignment.CenterRight);
                 ry += lineH + Math.Max(2, p / 2);
+            }
+
+            foreach (var tier in ContractRuntime.Rules.OrderedTiers)
+            {
+                if (!rendered.Add(tier.RewardItem)) { continue; }
+                if (!rewards.TryGetValue(tier.RewardItem, out int count) || count <= 0) { continue; }
+                RenderRewardRow(tier.RewardItem, count, XMLExtensions.ParseColor(tier.Color));
+            }
+            foreach (var (itemId, count) in rewards)
+            {
+                if (count <= 0 || !rendered.Add(itemId)) { continue; }
+                RenderRewardRow(itemId, count, Cyan);
             }
         }
 
@@ -611,16 +622,17 @@ internal sealed class ContractPanel : GUIFrame
         }
         else if (!state.Claimed)
         {
-            statusText = state.Confirmed.Count == 0
+            bool hasRewards = ContractRuntime.Rules.HasAnyRewards(state.Confirmed);
+            statusText = !hasRewards
                 ? ContractRuntime.ContractUi("locked_none")
                 : !atTerminal
                     ? ContractRuntime.ContractUi("visit_terminal")
                     : state.HasKeycard
                         ? ContractRuntime.ContractUi("keycard_ready")
                         : ContractRuntime.ContractUi("keycard_missing");
-            statusColor = state.Confirmed.Count == 0 ? Dim : state.HasKeycard && atTerminal ? Green : Amber;
+            statusColor = !hasRewards ? Dim : state.HasKeycard && atTerminal ? Green : Amber;
 
-            if (atTerminal && state.Confirmed.Count > 0)
+            if (atTerminal && hasRewards)
             {
                 buttons.Add((ContractRuntime.ContractUi("claim"), Green, state.HasKeycard, () =>
                 {

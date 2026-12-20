@@ -549,12 +549,12 @@
 <entityname.holographic_sight>全息瞄具</entityname.holographic_sight>
 <entitydescription.holographic_sight>提供1倍镜的全息瞄具（-30%散布，+20%移动速度，+15%伤害，+15武器操作）</entitydescription.holographic_sight>
 <entitydescription.2x_sight>提供2倍放大的瞄具，可让射手更容易击中要害（-40%散布，+10武器操作，+10%伤害，+15%移速）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供较少距离加成）‖end‖</entitydescription.2x_sight>
+‖color:gui.red‖（右键瞄准时，提供较少距离加成）‖end‖</entitydescription.2x_sight>
 <entitydescription.2.5x_sight>2.5倍镜可极大提高枪械精度，让射手更精确的命中要害（-60%散布，+20武器操作，+5%伤害，+10%移速）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供中距离加成）‖end‖</entitydescription.2.5x_sight>
+‖color:gui.red‖（右键瞄准时，提供中距离加成）‖end‖</entitydescription.2.5x_sight>
 <entitydescription.3x_sight>1-6倍"Vudu"镜，在精确射手中好评如潮
 （-80%散布，+30武器操作，-25%移速）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供较多距离加成）‖end‖
+‖color:gui.red‖（右键瞄准时，提供较多距离加成）‖end‖
 ‖color:gui.red‖（使用鼠标滚轮缩放）‖end‖</entitydescription.3x_sight>
 <entitydescription.red_sight>1倍红点瞄具，非常适合室内突击（-15%散布，+30%移动速度，+20%伤害，+20武器操作）</entitydescription.red_sight>
 <entitydescription.chemicalreactionchamber>用于制作化学品的反应室（鼠标右键+E安装）</entitydescription.chemicalreactionchamber>
@@ -1032,11 +1032,11 @@ AK-201的改进涉及材料和制造工艺，以及一些设计上的调整，�
 <entityname.8x_sight>8倍狙击瞄具</entityname.8x_sight>
 <entitydescription.8x_sight>8倍长程狙击镜，用于狙击枪的致命射击
 （-90%散布，+30武器操作，+30%伤害，-20%射速，-30%移速）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供极远距离加成）‖end‖</entitydescription.8x_sight>
+‖color:gui.red‖（右键瞄准时，提供极远距离加成）‖end‖</entitydescription.8x_sight>
 <entityname.1_3x_sight>1-3倍组合瞄具</entityname.1_3x_sight>
 <entitydescription.1_3x_sight>可进行1-3倍切换的组合镜，整合了2种镜子的优点
 （-70%散布，+25武器操作）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供较多距离加成）‖end‖
+‖color:gui.red‖（右键瞄准时，提供较多距离加成）‖end‖
 ‖color:gui.red‖（使用鼠标滚轮缩放）‖end‖</entitydescription.1_3x_sight>
 <entityname.NTW_design>NTW-20设计图</entityname.NTW_design>
 <entitydescription.NTW_design>一张十分稀有的NTW20设计图，可用于制作其原型枪械</entitydescription.NTW_design>
@@ -1185,7 +1185,7 @@ AK-201的改进涉及材料和制造工艺，以及一些设计上的调整，�
 （-80%散布，+25武器操作，-30%移速）
 ‖color:gui.orange‖（右键瞄准时开启热成像）‖end‖
 ‖color:gui.red‖（热成像距离20米）‖end‖
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供长距离视野加成）‖end‖</entitydescription.thermalgoggles_sight_6x>
+‖color:gui.red‖（右键瞄准时，提供长距离视野加成）‖end‖</entitydescription.thermalgoggles_sight_6x>
 <entityname.deep_m82a1>M82A1反器材狙击步枪（刚素狙击枪）</entityname.deep_m82a1>
 <entitydescription.deep_m82a1>M82A1半自动狙击步枪，采用枪管短后坐原理，半自动发射方式，其使用大口径12.7×99mm（.50BMG）弹药具有毁灭性打击
 请注意，没有老道的武器操作经验请勿使用这把大家伙，后果自负
@@ -1942,7 +1942,7 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 ‖color:gui.red‖（关闭战术设备按钮以更换）‖end‖</entitydescription.deep_healthscan_helmet>
 <entityname.deep_8x_telescope>"斥候"1-8倍望远镜</entityname.deep_8x_telescope>
 <entitydescription.deep_8x_telescope>斥候望远镜，由深潜武装公司生产，可1-8倍变焦，帮助侦察兵快速获得敌人信息
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供极大距离加成）‖end‖
+‖color:gui.red‖（右键瞄准时，提供极大距离加成）‖end‖
 ‖color:gui.red‖（使用鼠标滚轮缩放）‖end‖</entitydescription.deep_8x_telescope>
 <entityname.deep_handheldstatusmonitor>状态显示器</entityname.deep_handheldstatusmonitor>
 <entitydescription.deep_handheldstatusmonitor>可显示遗迹的显示器</entitydescription.deep_handheldstatusmonitor>
@@ -3346,10 +3346,6 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 
 <entityname.deep_refresh_tool>物品刷新器</entityname.deep_refresh_tool>
 <entitydescription.deep_refresh_tool>用于在更新后刷新物品的工具\n 别 把 他 和 垃 圾 桶 认 错 了</entitydescription.deep_refresh_tool>
-
-<afflictionname.deep_missing_Lua>Lua缺失</afflictionname.deep_missing_Lua>
-<afflictiondescription.deep_missing_Lua>深潜武装依赖于Lua和Cs运行, 很显然你需要安装本地Lua并使用Lua可执行文件启动
-如果你是直接将Lua模组直接拖进左边模组列表并启用的话，这是错误的，请去工坊简介或者B站查找教学安装视频</afflictiondescription.deep_missing_Lua>
 
 <entityname.deep_dining_table>钢制餐桌（互动掩体）</entityname.deep_dining_table>
 <entitydescription.deep_dining_table>钢筋做成的餐桌，把它立起来能抵挡子弹</entitydescription.deep_dining_table>

@@ -1,3 +1,5 @@
+using Barotrauma.Items.Components;
+
 namespace DeepDivingArmory.Quests;
 
 public static partial class ContractRuntime
@@ -5,6 +7,8 @@ public static partial class ContractRuntime
     private static readonly Identifier KeycardId = KeycardIdentifier.ToIdentifier();
 
     private static readonly Identifier WeaponHolderId = "deep_balance_contract_weaponholder".ToIdentifier();
+
+    private static readonly Identifier RelayComponentId = "deep_relaycomponent".ToIdentifier();
 
     private static void TryRemoveLegacyContractCards()
     {
@@ -81,6 +85,72 @@ public static partial class ContractRuntime
         return manager.TryTriggerEvent(eventId.ToIdentifier(), Identifier.Empty, Plugin.Package);
     }
 
+    private static void OpenContractRelays(Submarine? outpost)
+    {
+        foreach (var item in Item.ItemList)
+        {
+            if (item.Removed || item.IdFreed || item.IsInRemoveQueue) { continue; }
+            if (item.Prefab.Identifier != RelayComponentId) { continue; }
+            if (outpost != null && item.Submarine != outpost) { continue; }
+            if (item.GetComponent<RelayComponent>() is { IsOn: false } relay)
+            {
+                relay.SetState(true, isNetworkMessage: false);
+            }
+        }
+    }
+
+    private static bool TryStoreInContainer(Item containerItem, Character actor, Item reward)
+    {
+        if (containerItem.Removed || containerItem.OwnInventory is not { } inv) { return false; }
+        if (containerItem.GetComponent<ItemContainer>() is not { DrawInventory: true, AllowDragAndDrop: true }) { return false; }
+        foreach (var comp in containerItem.Components)
+        {
+            if (comp.GetType().Name.EndsWith("RangedWeapon", StringComparison.OrdinalIgnoreCase)) { return false; }
+        }
+        return inv.TryPutItem(reward, user: actor, allowedSlots: reward.AllowedSlots, createNetworkEvent: true);
+    }
+
+    private static void TryStoreRewardItem(Character actor, Item reward)
+    {
+        if (reward == null || reward.Removed || reward.ParentInventory != null) { return; }
+        if (actor == null || actor.Removed || actor.IsDead || actor.Inventory is not { } inventory) { return; }
+
+        var seen = new HashSet<Item>();
+
+        // 1. Prefer worn backpacks (Bag slot) first.
+        for (int i = 0; i < inventory.Capacity; i++)
+        {
+            if (!inventory.SlotTypes[i].HasFlag(InvSlotType.Bag)) { continue; }
+            if (inventory.GetItemAt(i) is { } bag && seen.Add(bag) && TryStoreInContainer(bag, actor, reward))
+            {
+                return;
+            }
+        }
+
+        // 2. Then other equipped storage containers (e.g. chest rig/uniform pockets, toolbelts).
+        for (int i = 0; i < inventory.Capacity; i++)
+        {
+            if (inventory.SlotTypes[i] == InvSlotType.Any) { continue; }
+            if (inventory.GetItemAt(i) is { } worn && seen.Add(worn) && TryStoreInContainer(worn, actor, reward))
+            {
+                return;
+            }
+        }
+
+        // 3. Then portable storage containers carried in Any slots.
+        for (int i = 0; i < inventory.Capacity; i++)
+        {
+            if (inventory.SlotTypes[i] != InvSlotType.Any) { continue; }
+            if (inventory.GetItemAt(i) is { } carried && seen.Add(carried) && TryStoreInContainer(carried, actor, reward))
+            {
+                return;
+            }
+        }
+
+        // 4. Fallback to remaining allowed character slots (e.g. free hands) before leaving on the floor.
+        inventory.TryPutItem(reward, user: actor, allowedSlots: reward.AllowedSlots, createNetworkEvent: true);
+    }
+
     internal static bool Handle(ContractRequest req, Character? actor, out string reasonKey, Client? sender = null)
     {
         reasonKey = "denied";
@@ -137,6 +207,7 @@ public static partial class ContractRuntime
             }
             ContractRestrictions.RebuildActive();
             ContractRestrictions.EnforceOnPlayerTeam();
+            OpenContractRelays(terminal?.Submarine);
             RefreshKeycardState();
             Revision++;
             Publish();
@@ -150,11 +221,6 @@ public static partial class ContractRuntime
             if (State.Claimed)
             {
                 reasonKey = "denied_claimed";
-                return false;
-            }
-            if (State.Confirmed.Count == 0)
-            {
-                reasonKey = "denied_empty";
                 return false;
             }
             var spawner = Entity.Spawner;
@@ -197,7 +263,12 @@ public static partial class ContractRuntime
             {
                 for (int i = 0; i < count; i++)
                 {
-                    spawner.AddItemToSpawnQueue(prefab, actor.Inventory, spawnIfInventoryFull: true);
+                    spawner.AddItemToSpawnQueue(
+                        prefab,
+                        actor.Inventory,
+                        onSpawned: item => TryStoreRewardItem(actor, item),
+                        spawnIfInventoryFull: true,
+                        slot: InvSlotType.Any);
                 }
             }
 

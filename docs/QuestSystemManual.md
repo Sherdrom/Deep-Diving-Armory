@@ -475,6 +475,6 @@ dda_quest_debug on
 - **交互入口**：在突击行动合约室靠近 `<DeepContractTerminal>` 终端按 `E` 直接打开合约弹窗并定位到对应分组（`#00 旧约` / `#01 猎潮行动`）；也可在 `TAB` / `J` 委托面板顶部切换「NPC 委托 | 深潜合约」只读预览。
 - **可命名预设**：客户端本地保存于用户数据目录 `ModConfigs/DeepDivingArmory/contract_presets.xml`（上限 20 套，名称 1–24 字），支持新建、应用、覆盖、重命名、删除。
 - **权限开关**：`Config/PluginSettings.xml` 的 `ContractHostAdminOnly`（默认 `true`）控制多人模式下是否仅房主与管理员可选择并锁定合约；**交付 `deep_white_keycard` 领取奖励始终向所有玩家开放**。
-- **奖励结算**：锁定合约后本回合不可撤销；玩家持 1 张可用白色加密卡在终端按 `E` 点击「交付白卡领奖」，权威端原子扣除 1 张白卡并汇总发放全部已确认合约对应的补给箱（优先交付者背包，满包掉落脚下）。
+- **奖励结算**：锁定合约后本回合不可撤销；玩家持 1 张可用白色加密卡在终端按 `E` 点击「交付白卡领奖」，权威端原子扣除 1 张白卡并汇总发放全部已确认合约对应的补给箱与保底基础奖励（`<Contracts baseRewardItem="deep_ssd" baseRewardCount="1">`，即便未选择任何合约也可领取 1 个 `deep_ssd`；优先交付者背包，满包掉落脚下）。
 - **调试预览命令**：`dda_contract_ui [groupId]`（客户端打开合约预览界面）。
 

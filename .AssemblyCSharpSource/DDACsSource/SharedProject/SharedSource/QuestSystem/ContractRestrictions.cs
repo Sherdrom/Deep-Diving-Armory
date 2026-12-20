@@ -165,17 +165,27 @@ internal static class ContractRestrictions
 
                 bool hasContainer = false;
                 bool hasRangedWeapon = false;
+                bool acceptsDeepPlate = false;
                 foreach (var child in element.Elements())
                 {
                     string name = child.Name.LocalName;
-                    if (name.Equals("ItemContainer", StringComparison.OrdinalIgnoreCase)) { hasContainer = true; }
+                    if (name.Equals("ItemContainer", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasContainer = true;
+                        if (!acceptsDeepPlate && ContainerAcceptsTag(child, "deep_plate"))
+                        {
+                            acceptsDeepPlate = true;
+                        }
+                    }
                     else if (name.EndsWith("RangedWeapon", StringComparison.OrdinalIgnoreCase)) { hasRangedWeapon = true; }
                 }
                 if (hasContainer)
                 {
                     if (hasRangedWeapon) { weaponContainers.Add(id); }
-                    if (prefab.Tags.Contains(DeepRigTag) || prefab.Category == MapEntityCategory.Equipment &&
-                        element.GetAttributeIdentifier("subcategory", Identifier.Empty) == DeepArmorSubcategory)
+                    if (acceptsDeepPlate ||
+                        prefab.Tags.Contains(DeepRigTag) ||
+                        (prefab.Category == MapEntityCategory.Equipment &&
+                         element.GetAttributeIdentifier("subcategory", Identifier.Empty) == DeepArmorSubcategory))
                     {
                         armorContainers.Add(id);
                     }
@@ -232,6 +242,30 @@ internal static class ContractRestrictions
         _anyBannedMask = anyMask;
         _weaponBannedMask = weaponMask;
         _armorBannedMask = armorMask;
+    }
+
+    private static bool ContainerAcceptsTag(ContentXElement itemContainer, string targetTag)
+    {
+        foreach (var child in itemContainer.Elements())
+        {
+            string local = child.Name.LocalName;
+            if (local.Equals("Containable", StringComparison.OrdinalIgnoreCase))
+            {
+                string raw = child.GetAttributeString("tags", "");
+                if (!string.IsNullOrEmpty(raw))
+                {
+                    foreach (string part in raw.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        if (part.Equals(targetTag, StringComparison.OrdinalIgnoreCase)) { return true; }
+                    }
+                }
+            }
+            else if (local.Equals("SubContainer", StringComparison.OrdinalIgnoreCase) && ContainerAcceptsTag(child, targetTag))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ulong ResolveMask(string[] tags)

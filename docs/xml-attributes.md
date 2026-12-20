@@ -1794,13 +1794,13 @@ DDA 主包与 Supporter-Pack 中重复的 `deep_saintpredator` 均已同步更�
 
 - **实现模块**：`SharedProject/SharedSource/QuestSystem/ContractRestrictions.cs`（`Plugin.Init` 经 `ModuleMonitor.Install("ContractRestrictions", ...)` 注册；`OnContentLoaded` 与 `RoundStarted` 双时机 `Warm()`；`ClearRound` / `Dispose` 清理状态与缓存）。
 - **物品属性**：`<Item ... deep_contracttags="tag1,tag2" />`（大小写不敏感，逗号分隔；取代旧版 10 条禁用/限用类合约的 `<ScriptedEvent>` 轮询、10 个占位 `Affliction` 与物品 XML 中 251 段 `<StatusEffect><dropitem /></StatusEffect>`）。
-- **当前分类标签**（2026-12-20，133 个 XML 文件）：
-  - `sniper`（21）、`shotgun`（10，含下挂霰弹）、`machinegun`（7）、`gl`（7，含下挂榴弹）、`explosive`（22）、`launcher`（3）、`rifle`（44）、`smg`（12）、`pistol`（15）、`wwt_allow`（16：13 把钢制狙击枪 + 3 把钢制手枪）、`sight_mid`（3：1.3x/2x/2.5x）、`sight_high`（3：3x/8x/热成像 6x）、`travel_light_ban`（18：全部躯干金属板 3–10 级与全部 >8 级插板，补齐旧版漏标的 4 块 >8 级板）。
+- **当前分类标签**（2026-12-20，本体 133 + 支持者包 24 个 XML 文件）：
+  - `sniper`（21+5）、`shotgun`（10+1，含下挂霰弹）、`machinegun`（7+4）、`gl`（7+1，含下挂榴弹）、`explosive`（22）、`launcher`（3+1）、`rifle`（44+11）、`smg`（12）、`pistol`（15）、`wwt_allow`（16：13 把钢制狙击枪 + 3 把钢制手枪）、`wwt_ban`（0+1：支持者包 `deep_wuchuan`）、`sight_mid`（3：1.3x/2x/2.5x）、`sight_high`（3：3x/8x/热成像 6x）、`travel_light_ban`（18：全部躯干金属板 3–10 级与全部 >8 级插板，补齐旧版漏标的 4 块 >8 级板）。
 - **`Quests/contracts.xml` 的 `<Contract>` 属性**：
   - `event`：现为可选；纯禁用类合约省略 `event` 不再触发 `ScriptedEvent`。
   - `banTags`：逗号分隔，物品命中任意标签即被禁。
   - `exemptTags`：逗号分隔，物品命中任意标签时豁免该条禁用（如 `wwt` 豁免 `wwt_allow`）。
-  - `containerScope`：`none`（默认，仅禁装备到非 `Any` 槽位）/ `weapon`（额外禁装入带 `RangedWeapon`、`SwitchableRangedWeapon` 等 `*RangedWeapon` 组件的枪械容器）/ `armor`（额外禁装入带 `deep_rig` 标签或 `subcategory="deep_armor"` 的护甲/胸挂容器）。
+  - `containerScope`：`none`（默认，仅禁装备到非 `Any` 槽位）/ `weapon`（额外禁装入带 `RangedWeapon`、`SwitchableRangedWeapon` 等 `*RangedWeapon` 组件的枪械容器）/ `armor`（额外禁装入带 `deep_rig` 标签、`subcategory="deep_armor"` 或 `<Containable tags="...deep_plate...">` 的护甲/胸挂/插板服装容器，兼容支持者包 `deep_heyuanmu_suit`）。
 - **行为与性能**：
   - 允许玩家拾取违禁物品并存放在 `InvSlotType.Any` 物品栏及普通背包中；仅拦截玩家队伍（`IsOnPlayerTeam`）将违禁物品装备到手槽/穿戴槽（`CharacterInventory.CanBePutInSlot` Prefix），以及往**已处于装备槽且本身未被禁用**的武器/护甲容器内手动装入违禁配件/插板（`ItemContainer.CanBeContained` Prefix），方便回收敌人带配件的满配装备而不额外占背包格子。客户端 1.25s 节流提示 `dda.contract.ui.blocked_equip` 仅在玩家真实尝试放置/装备时触发（经 `#if CLIENT` 作用域追踪 `CharacterInventory.TryPutItem` 与 `Inventory.TryPutItem` 的 `user == Character.Controlled` 调用，以及装备时自动卸下违禁配件的 `StripBannedAttachments`），鼠标拖拽/悬停预览不提示。
   - 当玩家尝试装备本身未被禁用、但内部带有违禁配件/插板的武器或深潜防弹衣时（`CharacterInventory.PutItem` Postfix，仅权威端执行并同步网络事件），会在装备瞬间自动将内部受影响的配件/插板优先退回 `Any` 槽位（背包满则掉落脚下）；锁定合约瞬间（权威端 `EnforceOnPlayerTeam`）同理只检查已处于非 `Any` 装备槽位的物品——被禁用的宿主保留内部配件不拆卸，未禁用的已装备宿主才卸下违禁配件，物品栏/背包/储物柜/地上/敌人身上的装备完全不动。

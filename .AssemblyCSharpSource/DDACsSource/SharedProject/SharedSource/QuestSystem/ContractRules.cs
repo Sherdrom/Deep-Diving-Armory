@@ -39,6 +39,8 @@ internal sealed class ContractRules
     internal readonly Dictionary<string, ContractDef> Contracts = new(StringComparer.OrdinalIgnoreCase);
     internal readonly Dictionary<string, ContractGroup> GroupsByTerminal = new(StringComparer.OrdinalIgnoreCase);
     internal string DefaultTerminal = "";
+    internal string BaseRewardItem = "";
+    internal int BaseRewardCount;
     internal ContractGroup[] OrderedGroups = [];
     internal ContractTier[] OrderedTiers = [];
     internal ContractDef[] OrderedContracts = [];
@@ -67,6 +69,10 @@ internal sealed class ContractRules
             return "";
         }
         rules.DefaultTerminal = Attr(root, "terminal");
+        rules.BaseRewardItem = Attr(root, "baseRewardItem");
+        rules.BaseRewardCount = rules.BaseRewardItem.Length > 0
+            ? IntAttr(root, "baseRewardCount", 1, 1, 100)
+            : 0;
         static string Required(XElement e, string key) => Attr(e, key) is { Length: > 0 } value
             ? value
             : throw new FormatException($"contracts.xml: missing '{key}' on <{e.Name.LocalName}>");
@@ -213,6 +219,19 @@ internal sealed class ContractRules
         return sum;
     }
 
+    internal bool HasAnyRewards(IEnumerable<string> contractIds)
+    {
+        if (BaseRewardItem.Length > 0 && BaseRewardCount > 0) { return true; }
+        foreach (string id in contractIds)
+        {
+            if (Contracts.TryGetValue(id, out var def) && Tiers.TryGetValue(def.Tier, out var tier) && tier.RewardCount > 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     internal Dictionary<string, int> AggregateRewards(IEnumerable<string> contractIds)
     {
         var totals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -220,6 +239,10 @@ internal sealed class ContractRules
         {
             if (!Contracts.TryGetValue(id, out var def) || !Tiers.TryGetValue(def.Tier, out var tier)) { continue; }
             totals[tier.RewardItem] = totals.GetValueOrDefault(tier.RewardItem) + tier.RewardCount;
+        }
+        if (BaseRewardItem.Length > 0 && BaseRewardCount > 0)
+        {
+            totals[BaseRewardItem] = totals.GetValueOrDefault(BaseRewardItem) + BaseRewardCount;
         }
         return totals;
     }

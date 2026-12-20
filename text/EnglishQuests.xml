@@ -431,7 +431,7 @@
   <dda.contract.ui.confirm>Confirm Contracts</dda.contract.ui.confirm>
   <dda.contract.ui.confirm_title>Lock contracts?</dda.contract.ui.confirm_title>
   <dda.contract.ui.confirm_body>Lock [count] selected contract(s) for this round? Once active, they cannot be undone.</dda.contract.ui.confirm_body>
-  <dda.contract.ui.confirm_empty>No contracts are selected. Locking now will yield no contract rewards this round. Proceed?</dda.contract.ui.confirm_empty>
+  <dda.contract.ui.confirm_empty>No contracts are selected. Locking now grants no bonus crates, but you can still turn in a White Keycard for the base reward (1 SSD). Proceed?</dda.contract.ui.confirm_empty>
   <dda.contract.ui.confirm_yes>Lock Now</dda.contract.ui.confirm_yes>
   <dda.contract.ui.confirm_no>Cancel</dda.contract.ui.confirm_no>
   <dda.contract.ui.locked>Contracts Active</dda.contract.ui.locked>

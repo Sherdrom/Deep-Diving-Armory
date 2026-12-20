@@ -203,8 +203,10 @@ Check(contractRules.TryResolveEvent(eternal, new HashSet<string>(StringComparer.
     && evId == "deep_contract_eternal_hunt_wave_coalition" && labelKey == "dda.contract.variant.coalition",
     "eternal hunt resolves coalition mission variant");
 var agg = contractRules.AggregateRewards(["no_dealth", "wwt", "travel_light", "no_sniper"]);
-Check(agg["deep_rare_supply_crate"] == 2 && agg["deep_exquisite_supply_crate"] == 1 && agg["deep_normal_supply_crate"] == 1,
-    "reward crate aggregation");
+var emptyAgg = contractRules.AggregateRewards([]);
+Check(agg["deep_rare_supply_crate"] == 2 && agg["deep_exquisite_supply_crate"] == 1 && agg["deep_normal_supply_crate"] == 1
+    && agg["deep_ssd"] == 1 && emptyAgg.Count == 1 && emptyAgg["deep_ssd"] == 1 && contractRules.HasAnyRewards([]),
+    "reward crate and base SSD aggregation");
 Check(contractRules.TotalScore(["no_dealth", "wwt", "travel_light", "no_sniper"]) == 9
     && contractRules.TotalScore(contractRules.OrderedContracts.Select(c => c.Id)) == 53,
     "contract total score calculation");

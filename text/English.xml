@@ -613,12 +613,12 @@ Contains 60 rounds of 7.62x39mm Physicorium ammunition.
 <entitydescription.steel_part>A box filled with steel firearm parts, including springs, triggers, sights, etc.</entitydescription.steel_part>
 <entitydescription.holographic_sight>Holographic sight providing 1x magnification (-30% Spread, +20% Movement Speed, +15% Damage, +15 Weapon Handling).</entitydescription.holographic_sight>
 <entitydescription.2x_sight>Provides 2x magnification, allowing the shooter to more easily hit vital spots (-40% Spread, +10 Weapon Handling, +10% Damage, +15% Movement Speed).
-‖color:gui.red‖(Requires Lua: Provides minor range bonus when aiming down sights (RMB))‖end‖</entitydescription.2x_sight>
+‖color:gui.red‖(Provides minor range bonus when aiming down sights (RMB))‖end‖</entitydescription.2x_sight>
 <entitydescription.2.5x_sight>2.5x sight greatly enhances weapon accuracy, allowing the shooter to hit vital spots more precisely (-60% Spread, +20 Weapon Handling, +5% Damage, +10% Movement Speed).
-‖color:gui.red‖(Requires Lua: Provides medium range bonus when aiming down sights (RMB))‖end‖</entitydescription.2.5x_sight>
+‖color:gui.red‖(Provides medium range bonus when aiming down sights (RMB))‖end‖</entitydescription.2.5x_sight>
 <entitydescription.3x_sight>1-6x "Vudu" sight, highly praised among marksmen.
 (-80% Spread, +30 Weapon Handling, -25% Movement Speed)
-‖color:gui.red‖(Requires Lua: Provides significant range bonus when aiming down sights (RMB))‖end‖
+‖color:gui.red‖(Provides significant range bonus when aiming down sights (RMB))‖end‖
 ‖color:gui.red‖(Use Mouse Wheel to zoom)‖end‖</entitydescription.3x_sight>
 <entitydescription.red_sight>1x red dot sight, ideal for indoor assaults (-15% Spread, +30% Movement Speed, +20% Damage, +20 Weapon Handling).</entitydescription.red_sight>
 <entitydescription.chemicalreactionchamber>Reaction chamber used for crafting chemicals (Install with Right Mouse Button + E).</entitydescription.chemicalreactionchamber>
@@ -1433,11 +1433,11 @@ It boasts the highest mobility among anti-materiel sniper rifles, and its rate o
 <entityname.8x_sight>8x Sniper Scope</entityname.8x_sight>
 <entitydescription.8x_sight>8x long-range sniper scope, used for lethal shots with sniper rifles.
 (-90% Spread, +30 Weapon Handling, +30% Damage, -20% Rate of Fire, -30% Movement Speed)
-‖color:gui.red‖(Requires Lua: Provides extreme range bonus when aiming down sights (RMB))‖end‖</entitydescription.8x_sight>
+‖color:gui.red‖(Provides extreme range bonus when aiming down sights (RMB))‖end‖</entitydescription.8x_sight>
 <entityname.1_3x_sight>1-3x Combo Sight</entityname.1_3x_sight>
 <entitydescription.1_3x_sight>A combo sight switchable between 1x and 3x magnification, integrating the advantages of two types of scopes.
 (-70% Spread, +25 Weapon Handling)
-‖color:gui.red‖(Requires Lua: Provides significant range bonus when aiming down sights (RMB))‖end‖
+‖color:gui.red‖(Provides significant range bonus when aiming down sights (RMB))‖end‖
 ‖color:gui.red‖(Use Mouse Wheel to zoom)‖end‖</entitydescription.1_3x_sight>
 <entityname.NTW_design>NTW-20 Blueprint</entityname.NTW_design>
 <entitydescription.NTW_design>A very rare NTW-20 blueprint, used to craft its prototype firearm.</entitydescription.NTW_design>
@@ -1603,7 +1603,7 @@ When holding a shotgun, additional +40% Damage.
 (-80% Spread, +25 Weapon Handling, -30% Movement Speed)
 ‖color:gui.orange‖(Enable thermal imaging when aiming with RMB)‖end‖
 ‖color:gui.red‖(Thermal Range: 20 meters)‖end‖
-‖color:gui.red‖(Requires Lua: Provides long-range vision bonus when aiming down sights (RMB))‖end‖</entitydescription.thermalgoggles_sight_6x>
+‖color:gui.red‖(Provides long-range vision bonus when aiming down sights (RMB))‖end‖</entitydescription.thermalgoggles_sight_6x>
 <entityname.deep_m82a1>M82A1 Anti-Materiel Sniper Rifle (Physicorium Sniper)</entityname.deep_m82a1>
 <entitydescription.deep_m82a1>The M82A1 semi-automatic sniper rifle uses a short recoil principle and semi-automatic firing mode. Its large caliber 12.7x99mm (.50 BMG) ammunition delivers devastating impact.
 Warning: Do not use this behemoth without seasoned weapon handling experience. Consequences are your own.
@@ -3333,7 +3333,7 @@ Although incompatible with headsets, its high protection level masks this flaw.
 ‖color:gui.red‖(Turn off tactical equipment button to swap)‖end‖</entitydescription.deep_healthscan_helmet>
 <entityname.deep_8x_telescope>"Scout" 1-8x Telescope</entityname.deep_8x_telescope>
 <entitydescription.deep_8x_telescope>Scout telescope, produced by Deep Diving Armory company. Features 1-8x zoom, helping scouts quickly gather enemy information.
-‖color:gui.red‖(Requires Lua: Provides extreme range bonus when aiming down sights (RMB))‖end‖
+‖color:gui.red‖(Provides extreme range bonus when aiming down sights (RMB))‖end‖
 ‖color:gui.red‖(Use Mouse Wheel to zoom)‖end‖</entitydescription.deep_8x_telescope>
 <entityname.deep_handheldstatusmonitor>Status Monitor</entityname.deep_handheldstatusmonitor>
 <entitydescription.deep_handheldstatusmonitor>A monitor capable of displaying ruin status.</entitydescription.deep_handheldstatusmonitor>
@@ -5170,10 +5170,6 @@ Fires: 40mm High-Explosive Fragmentation (HE) rocket
 
 <entityname.deep_refresh_tool>Item Refresher</entityname.deep_refresh_tool>
 <entitydescription.deep_refresh_tool>A tool for refreshing items after an update.\nD o n ' t   m i s t a k e   i t   f o r   a   t r a s h   c a n.</entitydescription.deep_refresh_tool>
-
-<afflictionname.deep_missing_Lua>Lua Missing</afflictionname.deep_missing_Lua>
-<afflictiondescription.deep_missing_Lua>Deep Diving Armory depends on Lua and CS to run. You clearly need to install local Lua and launch the game using the Lua executable.
-If you simply dragged the Lua mod into the mod list on the left and enabled it, that is incorrect. Please find an installation tutorial video on the Workshop page or Bilibili.</afflictiondescription.deep_missing_Lua>
 
 <entityname.deep_dining_table>Steel Dining Table (Interactive Cover)</entityname.deep_dining_table>
 <entitydescription.deep_dining_table>A dining table made of steel bars. Flip it on its side to block bullets.</entitydescription.deep_dining_table>

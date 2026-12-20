@@ -431,7 +431,7 @@
   <dda.contract.ui.confirm>确定合约</dda.contract.ui.confirm>
   <dda.contract.ui.confirm_title>确认锁定合约？</dda.contract.ui.confirm_title>
   <dda.contract.ui.confirm_body>本回合将锁定已选的 [count] 条合约，生效后不可撤销。确认启动？</dda.contract.ui.confirm_body>
-  <dda.contract.ui.confirm_empty>本回合未选择任何合约，锁定后将无法领取合约奖励。确认锁定？</dda.contract.ui.confirm_empty>
+  <dda.contract.ui.confirm_empty>本回合未选择任何合约，锁定后无额外补给箱，仍可交付白色加密卡领取保底奖励（1 个 SSD）。确认锁定？</dda.contract.ui.confirm_empty>
   <dda.contract.ui.confirm_yes>确认锁定</dda.contract.ui.confirm_yes>
   <dda.contract.ui.confirm_no>取消</dda.contract.ui.confirm_no>
   <dda.contract.ui.locked>合约已生效</dda.contract.ui.locked>

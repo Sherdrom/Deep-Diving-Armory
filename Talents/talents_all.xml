@@ -578,21 +578,5 @@
 
     <!-- LUA 缺失 -->
 
-    <!--<AbilityGroupInterval maxtriggercount="1">
-      <Conditions>
-        <AbilityConditionAboveVitality vitalitypercentage="0"/>
-      </Conditions>
-      <Abilities>
-        <CharacterAbilityApplyStatusEffects>
-          <StatusEffects>
-            <StatusEffect type="OnAbility" target="Character" disabledeltatime="true" OneShot="true">
-              <Affliction identifier="deep_missing_Lua" amount="1.0"/>
-              <LuaHook name="Deep_NotLuaMissing" />
-            </StatusEffect>
-          </StatusEffects>
-        </CharacterAbilityApplyStatusEffects>
-      </Abilities>
-    </AbilityGroupInterval>-->
-
   </Talent>
 </Talents>
