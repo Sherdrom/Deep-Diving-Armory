@@ -116,6 +116,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("SightZoom", "[SightZoom] ", () => global::SightZoom.SightZoomPatch.Install(harmony));
         // Client-only visual module: the item component is registered above; Warm() logs on the first round.
         ModuleMonitor.Track("SpinningBarrels", "[SpinningBarrels] ");
+        ModuleMonitor.Install("DynamicalParticleEmitter", "[DynamicalParticleEmitter] ", () => global::DynamicalParticleEmitter.DynamicalParticleEmitterPatch.Install(harmony));
         WeaponSyncFix.WeaponUseFeedback.Register();
 #else
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(EntitySpawnerBudget.Plugin.OnUpdate);
@@ -183,6 +184,7 @@ public sealed class Plugin : IBarotraumaPlugin
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
         global::SpinningBarrels.DeepSpinningBarrels.Warm();
+        global::DynamicalParticleEmitter.DynamicalParticleEmitterRules.Warm();
         global::GrenadeReload.DeepGrenadeReload.PreloadSounds();
         global::ShotgunReload.DeepShotgunReload.PreloadSounds();
 #endif
@@ -241,6 +243,7 @@ public sealed class Plugin : IBarotraumaPlugin
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
         global::SpinningBarrels.DeepSpinningBarrels.Warm();
+        global::DynamicalParticleEmitter.DynamicalParticleEmitterRules.Warm();
         global::GrenadeReload.DeepGrenadeReload.PreloadSounds();
         global::ShotgunReload.DeepShotgunReload.PreloadSounds();
 #endif
@@ -288,6 +291,7 @@ public sealed class Plugin : IBarotraumaPlugin
         global::MissionEnemyRadar.EnemyRadar.Clear();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.ClearRound();
         global::SightZoom.SightZoomPatch.ClearRound();
+        global::DynamicalParticleEmitter.DynamicalParticleEmitterPatch.ClearRound();
         RecyclerMerchant.RecyclerUI.ClearRound();
         RecyclerMerchant.RecyclerServer.ClearRound();
 #else
@@ -325,6 +329,7 @@ public sealed class Plugin : IBarotraumaPlugin
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Clear();
         global::SightZoom.SightZoomPatch.Clear();
         global::SightZoom.SightZoomRules.Clear();
+        global::DynamicalParticleEmitter.DynamicalParticleEmitterPatch.Dispose();
         global::SpinningBarrels.DeepSpinningBarrels.DisposeGraphics();
         global::DeepArmor.DeepArmorPatch.DisposeGraphics();
         global::GrenadeReload.DeepGrenadeReload.DisposeGraphics();

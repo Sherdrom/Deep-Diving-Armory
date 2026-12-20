@@ -51,6 +51,16 @@ internal static class KillNotificationHud
         internal bool BakedAttempted;
     }
 
+    private enum IconSourceKind : byte
+    {
+        Standard,
+        Affliction,
+        Turret,
+        WearableRegion,
+    }
+
+    private readonly record struct PrefabIconMeta(IconSourceKind Kind, string TexturePath, Rectangle SourceRect);
+
     private sealed class KillEntry
     {
         internal ushort VictimId;
@@ -60,8 +70,7 @@ internal static class KillNotificationHud
         internal Identifier IconCacheId;
         internal Sprite? IconSprite;
         internal CachedWeaponIcon? ResolvedIcon;
-        internal bool IsAfflictionIcon;
-        internal bool IsTurretIcon;
+        internal IconSourceKind IconKind;
         internal string CauseLabel = string.Empty;
         internal KillFeedCategory Category;
         internal bool IsHeadshot;
@@ -123,7 +132,7 @@ internal static class KillNotificationHud
     {
         ClearRound();
         DisposeWeaponIconCache();
-        IsTurretPrefabCache.Clear();
+        PrefabIconMetaCache.Clear();
         _headshotIconTex?.Dispose();
         _headshotIconTex = null;
         _lastSession = null;
@@ -176,7 +185,7 @@ internal static class KillNotificationHud
         string killerName = hasKiller ? Truncate(GetCharacterName(killer), 22) : string.Empty;
         string victimName = Truncate(GetCharacterName(victim), 22);
 
-        ResolveWeaponOrCause(packet, out Identifier iconCacheId, out Sprite? iconSprite, out bool isAfflictionIcon, out bool isTurretIcon, out string causeLabel);
+        ResolveWeaponOrCause(packet, out Identifier iconCacheId, out Sprite? iconSprite, out IconSourceKind iconKind, out string causeLabel);
 
         // Merge with an existing entry for the same victim within 1.5s (deduplicates local kill
         // + authoritative server packet in multiplayer while upgrading weapon/headshot details).
@@ -193,13 +202,12 @@ internal static class KillNotificationHud
                         existing.HasKiller = true;
                         existing.KillerName = killerName;
                     }
-                    if (iconSprite is not null && (!isAfflictionIcon || existing.IconSprite is null || existing.IsAfflictionIcon))
+                    if (iconSprite is not null && (iconKind != IconSourceKind.Affliction || existing.IconSprite is null || existing.IconKind == IconSourceKind.Affliction))
                     {
                         existing.IconCacheId = iconCacheId;
                         existing.IconSprite = iconSprite;
                         existing.ResolvedIcon = null;
-                        existing.IsAfflictionIcon = isAfflictionIcon;
-                        existing.IsTurretIcon = isTurretIcon;
+                        existing.IconKind = iconKind;
                     }
                     if (!string.IsNullOrEmpty(causeLabel))
                     {
@@ -234,8 +242,7 @@ internal static class KillNotificationHud
             VictimName = victimName,
             IconCacheId = iconCacheId,
             IconSprite = iconSprite,
-            IsAfflictionIcon = isAfflictionIcon,
-            IsTurretIcon = isTurretIcon,
+            IconKind = iconKind,
             CauseLabel = causeLabel,
             Category = category,
             IsHeadshot = packet.IsHeadshot && hasKiller,
@@ -404,17 +411,22 @@ internal static class KillNotificationHud
             float iconDrawW = 0f;
             float iconDrawH = 0f;
             float fallbackSpriteScale = 1f;
-            float maxIconW = entry.IsAfflictionIcon ? weaponMaxH : weaponMaxW;
-            float maxIconH = entry.IsTurretIcon ? turretMaxH : weaponMaxH;
+            bool isAfflictionIcon = entry.IconKind == IconSourceKind.Affliction;
+            float maxIconW = isAfflictionIcon ? weaponMaxH : weaponMaxW;
+            float maxIconH = entry.IconKind == IconSourceKind.Turret ? turretMaxH : weaponMaxH;
 
             if (entry.IconSprite is { } spr)
             {
                 CachedWeaponIcon? cached = entry.ResolvedIcon;
                 if (cached is null || !cached.BakedAttempted || cached.WhiteTexture is { IsDisposed: true })
                 {
-                    cached = entry.IsTurretIcon
-                        ? GetOrBakeTurretIcon(device, entry.IconCacheId, spr)
-                        : GetOrBakeMonochromeIcon(device, entry.IconCacheId, spr, preserveContrast: entry.IsAfflictionIcon);
+                    cached = entry.IconKind switch
+                    {
+                        IconSourceKind.Turret => GetOrBakeTurretIcon(device, entry.IconCacheId, spr),
+                        IconSourceKind.WearableRegion => GetOrBakeWearableIcon(device, entry.IconCacheId, spr),
+                        IconSourceKind.Affliction => GetOrBakeMonochromeIcon(device, entry.IconCacheId, spr, preserveContrast: true),
+                        _ => GetOrBakeMonochromeIcon(device, entry.IconCacheId, spr, preserveContrast: false),
+                    };
                     entry.ResolvedIcon = cached;
                 }
                 if (cached?.WhiteTexture is { IsDisposed: false } wt && cached.Width > 0 && cached.Height > 0)
@@ -488,7 +500,7 @@ internal static class KillNotificationHud
 
             // Unified color for affliction icon / cause text so both always match the victim text color.
             Color causeCol = entry.Category == KillFeedCategory.TeamDeath ? NameVictimAlert : NameVictimNormal;
-            Color iconTint = entry.IsAfflictionIcon ? causeCol : Color.White;
+            Color iconTint = isAfflictionIcon ? causeCol : Color.White;
 
             // 3. White side-profile weapon silhouette, tinted affliction icon, or localized cause of death text.
             if (bakedIconTex is not null)
@@ -685,17 +697,9 @@ internal static class KillNotificationHud
     {
         if (cacheId.IsEmpty) { return null; }
 
-        if (WeaponIconCache.TryGetValue(cacheId, out CachedWeaponIcon? cached))
+        if (TryGetReadyCachedIcon(cacheId, out CachedWeaponIcon? cached))
         {
-            if (cached.WhiteTexture is { IsDisposed: true })
-            {
-                cached.WhiteTexture = null;
-                cached.BakedAttempted = false;
-            }
-            if (cached.BakedAttempted)
-            {
-                return cached;
-            }
+            return cached;
         }
 
         Turret? turret = FindLoadedTurret(cacheId);
@@ -727,15 +731,7 @@ internal static class KillNotificationHud
             return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
         }
 
-        if (cached is null)
-        {
-            if (WeaponIconCache.Count >= MaxWeaponIconCacheSize)
-            {
-                DisposeWeaponIconCache();
-            }
-            cached = new CachedWeaponIcon();
-            WeaponIconCache[cacheId] = cached;
-        }
+        cached ??= CreateIconCacheEntry(cacheId);
 
         try
         {
@@ -996,6 +992,121 @@ internal static class KillNotificationHud
     }
 
     /// <summary>
+    /// Bakes a weapon's Wearable sprite region (e.g. deep_hs3000 with &lt;DeepSpinningBarrels&gt;,
+    /// where the world &lt;Sprite&gt; omits the rotating barrels) into a white silhouette.
+    /// Reuses the base sprite Texture directly when both share the same atlas (zero IO / zero Sprite alloc).
+    /// </summary>
+    private static CachedWeaponIcon? GetOrBakeWearableIcon(
+        GraphicsDevice device, Identifier cacheId, Sprite fallbackBaseSprite)
+    {
+        if (cacheId.IsEmpty) { return null; }
+
+        if (TryGetReadyCachedIcon(cacheId, out CachedWeaponIcon? cached))
+        {
+            return cached;
+        }
+
+        if (!ItemPrefab.Prefabs.TryGet(cacheId, out ItemPrefab? prefab) || prefab is null)
+        {
+            return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+        }
+
+        PrefabIconMeta meta = ResolvePrefabIconMeta(prefab);
+        if (meta.Kind != IconSourceKind.WearableRegion || string.IsNullOrEmpty(meta.TexturePath) ||
+            meta.SourceRect.Width <= 0 || meta.SourceRect.Height <= 0)
+        {
+            return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+        }
+
+        Texture2D? ownedTex = null;
+        try
+        {
+            fallbackBaseSprite.EnsureLazyLoaded();
+            Texture2D? srcTex = null;
+            if (fallbackBaseSprite.Texture is { IsDisposed: false, Format: SurfaceFormat.Color } baseTex &&
+                string.Equals(NormalizeSpritePath(fallbackBaseSprite.FullPath), meta.TexturePath, StringComparison.Ordinal))
+            {
+                srcTex = baseTex;
+            }
+            else if (Barotrauma.IO.File.Exists(meta.TexturePath))
+            {
+                ownedTex = TextureLoader.FromFile(meta.TexturePath, compress: false);
+                srcTex = ownedTex;
+            }
+
+            if (srcTex is null || srcTex.IsDisposed || srcTex.Format != SurfaceFormat.Color)
+            {
+                return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+            }
+
+            Rectangle srcRect = Rectangle.Intersect(meta.SourceRect, srcTex.Bounds);
+            if (srcRect.Width <= 0 || srcRect.Height <= 0)
+            {
+                return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+            }
+
+            cached ??= CreateIconCacheEntry(cacheId);
+            cached.BakedAttempted = true;
+
+            Color[] srcPixels = new Color[srcRect.Width * srcRect.Height];
+            srcTex.GetData(0, srcRect, srcPixels, 0, srcPixels.Length);
+            BakePixelsToMonochrome(device, cached, srcPixels, srcRect.Width, srcRect.Height,
+                maxBakeW: WeaponBakeMaxW,
+                maxBakeH: WeaponBakeMaxH,
+                preserveContrast: false);
+
+            if (cached.WhiteTexture is not { IsDisposed: false })
+            {
+                cached.BakedAttempted = false;
+                return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+            }
+            return cached;
+        }
+        catch
+        {
+            if (cached is not null)
+            {
+                cached.WhiteTexture?.Dispose();
+                cached.WhiteTexture = null;
+                cached.BakedAttempted = false;
+            }
+            return GetOrBakeMonochromeIcon(device, cacheId, fallbackBaseSprite, preserveContrast: false);
+        }
+        finally
+        {
+            ownedTex?.Dispose();
+        }
+    }
+
+    private static bool TryGetReadyCachedIcon(Identifier cacheId, out CachedWeaponIcon? cached)
+    {
+        if (WeaponIconCache.TryGetValue(cacheId, out cached))
+        {
+            if (cached.WhiteTexture is { IsDisposed: true })
+            {
+                cached.WhiteTexture = null;
+                cached.BakedAttempted = false;
+            }
+            if (cached.BakedAttempted)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static CachedWeaponIcon CreateIconCacheEntry(Identifier cacheId)
+    {
+        if (WeaponIconCache.Count >= MaxWeaponIconCacheSize)
+        {
+            DisposeWeaponIconCache();
+        }
+        var entry = new CachedWeaponIcon();
+        WeaponIconCache[cacheId] = entry;
+        return entry;
+    }
+
+    /// <summary>
     /// Converts a weapon Sprite (high-luminance white silhouette) or an Affliction Icon
     /// (contrast-preserving monochrome mask ready for color tinting) into a tightly-cropped,
     /// area-downsampled premultiplied Texture2D. Cached once per identifier and disposed on unload.
@@ -1005,27 +1116,11 @@ internal static class KillNotificationHud
     {
         if (cacheId.IsEmpty) { return null; }
 
-        if (WeaponIconCache.TryGetValue(cacheId, out CachedWeaponIcon? cached))
+        if (TryGetReadyCachedIcon(cacheId, out CachedWeaponIcon? cached))
         {
-            if (cached.WhiteTexture is { IsDisposed: true })
-            {
-                cached.WhiteTexture = null;
-                cached.BakedAttempted = false;
-            }
-            if (cached.BakedAttempted)
-            {
-                return cached;
-            }
+            return cached;
         }
-        else
-        {
-            if (WeaponIconCache.Count >= MaxWeaponIconCacheSize)
-            {
-                DisposeWeaponIconCache();
-            }
-            cached = new CachedWeaponIcon();
-            WeaponIconCache[cacheId] = cached;
-        }
+        cached ??= CreateIconCacheEntry(cacheId);
 
         sprite.EnsureLazyLoaded();
         Texture2D? srcTex = sprite.Texture;
@@ -1231,25 +1326,80 @@ internal static class KillNotificationHud
     }
 
     private static readonly Identifier TurretTag = new("turret");
-    private static readonly Dictionary<uint, bool> IsTurretPrefabCache = new();
+    private static readonly Dictionary<uint, PrefabIconMeta> PrefabIconMetaCache = new();
 
-    private static bool IsTurretPrefab(ItemPrefab prefab)
+    private static string NormalizeSpritePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) { return string.Empty; }
+        try
+        {
+            return Barotrauma.IO.Path.GetFullPath(path).CleanUpPathCrossPlatform(correctFilenameCase: false);
+        }
+        catch
+        {
+            return path.CleanUpPathCrossPlatform(correctFilenameCase: false);
+        }
+    }
+
+    private static PrefabIconMeta ResolvePrefabIconMeta(ItemPrefab prefab)
     {
         uint key = prefab.UintIdentifier;
-        if (IsTurretPrefabCache.TryGetValue(key, out bool cached)) { return cached; }
-        bool isTurret = prefab.Tags.Contains(TurretTag) ||
-            prefab.ConfigElement?.GetChildElement("Turret") is not null;
-        IsTurretPrefabCache[key] = isTurret;
-        return isTurret;
+        if (PrefabIconMetaCache.TryGetValue(key, out PrefabIconMeta cached)) { return cached; }
+
+        PrefabIconMeta meta;
+        ContentXElement? config = prefab.ConfigElement;
+        if (prefab.Tags.Contains(TurretTag) || config?.GetChildElement("Turret") is not null)
+        {
+            meta = new PrefabIconMeta(IconSourceKind.Turret, string.Empty, Rectangle.Empty);
+        }
+        else if (config?.GetChildElement("DeepSpinningBarrels") is not null &&
+                 config.GetChildElement("Wearable")?.GetChildElement("sprite") is { } wearableSpriteElem)
+        {
+            Rectangle rect = wearableSpriteElem.GetAttributeRect("sourcerect", Rectangle.Empty);
+            string resolvedPath = string.Empty;
+            if (rect.Width > 0 && rect.Height > 0)
+            {
+                if (wearableSpriteElem.DoesAttributeReferenceFileNameAlone("texture"))
+                {
+                    ItemPrefab basePrefab = prefab.ParentPrefab ?? prefab;
+                    string texName = wearableSpriteElem.GetAttributeString("texture", "");
+                    if (!string.IsNullOrEmpty(texName))
+                    {
+                        string dir = Barotrauma.IO.Path.GetDirectoryName(basePrefab.FilePath) ?? string.Empty;
+                        resolvedPath = ContentPath.FromRaw(wearableSpriteElem.ContentPackage, $"{dir}/{texName}").FullPath;
+                    }
+                }
+                else
+                {
+                    resolvedPath = wearableSpriteElem.GetAttributeContentPath("texture")?.FullPath ?? string.Empty;
+                }
+
+                if (resolvedPath.Contains("[VARIANT]", StringComparison.Ordinal))
+                {
+                    resolvedPath = resolvedPath.Replace("[VARIANT]", "1", StringComparison.Ordinal);
+                }
+                resolvedPath = NormalizeSpritePath(resolvedPath);
+            }
+
+            meta = !string.IsNullOrEmpty(resolvedPath)
+                ? new PrefabIconMeta(IconSourceKind.WearableRegion, resolvedPath, rect)
+                : new PrefabIconMeta(IconSourceKind.Standard, string.Empty, Rectangle.Empty);
+        }
+        else
+        {
+            meta = new PrefabIconMeta(IconSourceKind.Standard, string.Empty, Rectangle.Empty);
+        }
+
+        PrefabIconMetaCache[key] = meta;
+        return meta;
     }
 
     private static void ResolveWeaponOrCause(
-        KillFeedPacket packet, out Identifier iconCacheId, out Sprite? sprite, out bool isAfflictionIcon, out bool isTurretIcon, out string causeLabel)
+        KillFeedPacket packet, out Identifier iconCacheId, out Sprite? sprite, out IconSourceKind iconKind, out string causeLabel)
     {
         iconCacheId = Identifier.Empty;
         sprite = null;
-        isAfflictionIcon = false;
-        isTurretIcon = false;
+        iconKind = IconSourceKind.Standard;
         causeLabel = string.Empty;
 
         if (!string.IsNullOrEmpty(packet.WeaponPrefabId))
@@ -1258,7 +1408,7 @@ internal static class KillNotificationHud
             if (ItemPrefab.Prefabs.TryGet(id, out ItemPrefab? itemPrefab) && itemPrefab is not null)
             {
                 iconCacheId = id;
-                isTurretIcon = IsTurretPrefab(itemPrefab);
+                iconKind = ResolvePrefabIconMeta(itemPrefab).Kind;
                 // Prefer the horizontal side-profile world Sprite over diagonal InventoryIcon.
                 sprite = itemPrefab.Sprite ?? itemPrefab.InventoryIcon;
                 if (sprite is not null)
@@ -1301,7 +1451,7 @@ internal static class KillNotificationHud
             {
                 iconCacheId = new Identifier("aff:" + aff.Identifier.Value);
                 sprite = affIcon;
-                isAfflictionIcon = true;
+                iconKind = IconSourceKind.Affliction;
                 return;
             }
             if (!string.IsNullOrEmpty(causeLabel))

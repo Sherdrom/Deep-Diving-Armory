@@ -11,6 +11,11 @@
     <Deep-Diving-Armory.CorpseRemoval.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.CorpseRemoval.DisplayCategory>
     <Deep-Diving-Armory.CorpseRemoval.Tooltip>Whether corpses are automatically removed after death. In multiplayer, only the host or an admin can change it</Deep-Diving-Armory.CorpseRemoval.Tooltip>
 
+    <!-- DynamicalParticleEmitter -->
+    <Deep-Diving-Armory.DynamicalParticleEmitter.DisplayName>Dynamic Particle Limiter</Deep-Diving-Armory.DynamicalParticleEmitter.DisplayName>
+    <Deep-Diving-Armory.DynamicalParticleEmitter.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.DynamicalParticleEmitter.DisplayCategory>
+    <Deep-Diving-Armory.DynamicalParticleEmitter.Tooltip>Dynamically throttles Deep-Diving-Armory firearm casings, muzzle flashes, and sparks based on FPS and particle pool usage to improve combat performance</Deep-Diving-Armory.DynamicalParticleEmitter.Tooltip>
+
     <!--NVGColorMode-->
     <Deep-Diving-Armory.NVGColorMode.DisplayName>Night Vision Color</Deep-Diving-Armory.NVGColorMode.DisplayName>
     <Deep-Diving-Armory.NVGColorMode.ToolTip>Set night vision color</Deep-Diving-Armory.NVGColorMode.ToolTip>
