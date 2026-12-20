@@ -16,7 +16,6 @@ using Microsoft.Xna.Framework;
 using File = System.IO.File;
 using Path = System.IO.Path;
 using TaskPool = Barotrauma.TaskPool;
-[assembly: AssemblyVersion("1.15.38.1")]
 
 static class Probe
 {

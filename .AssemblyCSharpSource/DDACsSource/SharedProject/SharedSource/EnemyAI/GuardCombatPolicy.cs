@@ -85,6 +85,13 @@ internal static class GuardCombatPolicy
     internal const float LowHealthRatio = 0.45f;
     internal const float HeavyBleedThreshold = 25f;
 
+    // Full physics has an animation cycle. Simple physics needs a whole stride of travel.
+    internal static bool Footstep(ref float travel, float dx, bool walking, bool simple, bool phaseChanged)
+    {
+        travel = walking && dx < 45f ? travel + dx : 0f;
+        return simple ? travel >= 65f : phaseChanged && travel >= 8f;
+    }
+
     internal static bool IsSquadLeader(string id) =>
         id.EndsWith("_leader", StringComparison.Ordinal) || id.Contains("_leader_", StringComparison.Ordinal);
 

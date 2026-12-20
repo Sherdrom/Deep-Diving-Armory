@@ -58,13 +58,14 @@ internal sealed class GuardNeuralBrain
         attempted.Clear();
     }
 
-    internal bool Observe(int here, int destination, double now, bool moved)
+    internal bool Observe(int here, int destination, double now, bool moved, StationDuty? station)
     {
         Started = false;
         Replan |= moved;
         if (task < 0) return false;
         var target = map.Rooms[task];
-        if (task != destination || !Valid(Point ?? map.Goals[task], target) ||
+        if (task != destination || retryAfter[task] > now || station?.IsRoomBlocked(target) == true ||
+            !Valid(Point ?? map.Goals[task], target) ||
             Point != null && (!Interior(Point, target) || !HasLiveLink(Point)) || actor.IsIncapacitated)
         {
             Cancel();
@@ -91,9 +92,9 @@ internal sealed class GuardNeuralBrain
         {
             if (Issued)
             {
-                if (stuckSince < 0 || Vector2.DistanceSquared(actor.WorldPosition, stuckAnchor) >= 30f * 30f)
+                if (stuckSince < 0 || Vector2.DistanceSquared(actor.Position, stuckAnchor) >= 30f * 30f)
                 {
-                    stuckAnchor = actor.WorldPosition;
+                    stuckAnchor = actor.Position;
                     stuckSince = now;
                 }
                 else
@@ -102,12 +103,13 @@ internal sealed class GuardNeuralBrain
                     if (stalled >= 1.5 && now >= doorNudgeAt)
                     {
                         doorNudgeAt = now + 1.5;
-                        if (GuardCombatTactics.TryOpenBlockingDoor(actor, map.Rooms[here], target))
-                            stuckSince = now - 0.5;
+                        GuardCombatTactics.TryOpenBlockingDoor(actor, map.Rooms[here], target);
                     }
                     if (now - stuckSince >= 2.5)
                     {
                         retryAfter[task] = now + 20.0;
+                        station?.BlockRoom(target, retryAfter[task]);
+                        GuardController.ResetStalledPath(actor);
                         GuardSystem.Counters(actor).BlockedReplans++;
                         Cancel();
                         Replan = true;
@@ -154,7 +156,8 @@ internal sealed class GuardNeuralBrain
         int clue, GuardObservation observation, StationDuty? station = null, bool expandedSearch = false)
     {
         Replan = false;
-        bool keep = task >= 0 && task == destination && now < deadline;
+        bool keep = task >= 0 && task == destination && now < deadline &&
+            retryAfter[task] <= now && station?.IsRoomBlocked(map.Rooms[task]) != true;
         bool confirmedClue = clue >= 0 && (observation.Cue is CueKind.Report or CueKind.LastSeen ||
             observation.CueDuration - observation.CueAge >= 0.15);
         bool hotspotSaturated = clue >= 0 && GuardSystem.IsHotspotSaturated(actor, map.Rooms[clue]);
@@ -168,7 +171,8 @@ internal sealed class GuardNeuralBrain
             int distance = map.Distance[here, i];
             bool candidate = distance is >= 1 and <= 6 && map.Links[i].Length > 0;
             if (candidate) count++;
-            bool ok = candidate && !(keep && (Final || i == task)) && Valid(map.Goals[i], room);
+            bool ok = candidate && !(keep && (Final || i == task)) && Valid(map.Goals[i], room) &&
+                retryAfter[i] <= now && station?.IsRoomBlocked(room) != true;
             legal[i] = ok;
             if (sectorHome >= 0)
             {
@@ -258,8 +262,6 @@ internal sealed class GuardNeuralBrain
         if (chosen < 0) { Cancel(); return -1; }
         if (!keep || chosen != task)
         {
-            if (keep && retryAfter[task] > now && retryAfter[chosen] < retryAfter[task])
-                GuardSystem.Counters(actor).BlockedReplans++;
             Cancel();
             task = chosen;
             startedAt = now;
@@ -393,7 +395,7 @@ internal sealed class GuardNeuralBrain
         attempted.Add(id);
     }
 
-    internal void AfterSeek(IndoorsSteeringManager steering, bool newPath)
+    internal void AfterSeek(IndoorsSteeringManager steering, bool newPath, StationDuty? station)
     {
         if (task < 0) return;
         Issued = true;
@@ -403,7 +405,12 @@ internal sealed class GuardNeuralBrain
         {
             retryAfter[task] = path.Unreachable ? GameMain.GameSession.RoundDuration + 30 : 0;
             pathOpen = !path.Unreachable;
-            if (path.Unreachable) Replan = true;
+            if (path.Unreachable)
+            {
+                GuardSystem.Counters(actor).BlockedReplans++;
+                station?.BlockRoom(map.Rooms[task], retryAfter[task]);
+                Replan = true;
+            }
         }
         if (path == null || path.Finished && !path.Unreachable) pathOpen = null;
 

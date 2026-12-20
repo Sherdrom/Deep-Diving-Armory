@@ -31,6 +31,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     private readonly Dictionary<Hull,double> blockedRooms = new();
     private double lastEvidence = Now, nextRound, doorNudgeAt;
     internal bool IsRoomBlocked(Hull room) => blockedRooms.TryGetValue(room, out double until) && Now < until;
+    internal void BlockRoom(Hull room, double until) =>
+        blockedRooms[room] = Math.Max(until, blockedRooms.GetValueOrDefault(room));
     private int roundsIssued, roundsDone, matchedSteps;
     private int routeReports;
     internal bool UsesRouteReports => sweep;
@@ -46,12 +48,20 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     private Hull? cachedRoom;
     private WayPoint? waypoint;
     private Vector2 progressPosition;
-    private double progressAt;
+    private double progressAt, lastGoAt = double.NegativeInfinity;
     internal Vector2? WaypointPosition => Destination == null ? null : waypoint?.WorldPosition ?? Destination.WorldPosition;
     private GuardAction Go(Hull room)
     {
+        if (Actor.CurrentHull != room && IsRoomBlocked(room))
+        {
+            Cancel("blocked");
+            returnUntil = 0;
+            return GuardAction.Hold;
+        }
         Destination = room;
-        if (cachedRoom != room || waypoint is { IsDisabled: true } or { Removed: true })
+        bool resumed = Now - lastGoAt > 0.5;
+        lastGoAt = Now;
+        if (cachedRoom != room || resumed || waypoint is { IsDisabled: true } or { Removed: true })
         {
             cachedRoom = room;
             waypoint = GuardHandoff.CheckPoint(room);
@@ -63,17 +73,19 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             progressPosition = Actor.Position;
             progressAt = Now;
         }
-        else if ((order != null || tactical != null) && Now - progressAt > 1.5 && Now >= doorNudgeAt &&
+        else if (Now - progressAt > 1.5 && Now >= doorNudgeAt &&
             Actor.CurrentHull is { } curRoom && curRoom != room)
         {
             doorNudgeAt = Now + 1.5;
-            if (GuardCombatTactics.TryOpenBlockingDoor(Actor, curRoom, room))
-                progressAt = Now - 0.5;
+            GuardCombatTactics.TryOpenBlockingDoor(Actor, curRoom, room);
         }
-        if ((order != null || tactical != null) && Now - progressAt > 3.5)
+        if (Now - progressAt > 3.5)
         {
-            blockedRooms[room] = Now + 20.0;
+            BlockRoom(room, Now + 20.0);
+            GuardController.ResetStalledPath(Actor);
             Cancel("blocked");
+            Destination = null;
+            returnUntil = 0;
             return GuardAction.Hold;
         }
         return GuardAction.Patrol;
@@ -101,7 +113,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
     internal bool CanAnswer(StationDuty caller, Hull goal, bool quiet) =>
         Role != StationRole.Outpost && (Role == StationRole.Hunter || missionId == caller.missionId) &&
         (!quiet || Role == StationRole.Ordinary && Now - lastEvidence >= 1) &&
-        order == null && Now >= retryAt && Actor.CurrentHull?.Submarine == goal.Submarine &&
+        !Busy && !IsRoomBlocked(goal) && Now >= retryAt && Actor.CurrentHull?.Submarine == goal.Submarine &&
         !Actor.LockHands && Linked(Actor,caller.Actor);
 
     private static bool Linked(Character a, Character b)
@@ -243,12 +255,13 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             float closest = float.MaxValue;
             foreach (var peer in idle)
             {
-                if (peer.Actor.CurrentHull is not { } room || room == home || room.Submarine != home.Submarine) continue;
+                if (peer.Actor.CurrentHull is not { } room || room == home || room.Submarine != home.Submarine ||
+                    peer.IsRoomBlocked(home)) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, home.WorldPosition);
                 if (d < closest) { closest = d; best = peer; }
             }
             if (best == null) return;
-            best.AssignTactical(this, home, 0, now + 9.0 + (best.Actor.ID % 7) * 0.35);
+            best.AssignTactical(this, home, null, 0, now + 9.0 + (best.Actor.ID % 7) * 0.35);
             GuardSystem.Counters(Actor).CmdHold++;
             return;
         }
@@ -262,20 +275,26 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         for (int pass = 0; pass < limit; pass++)
         {
             StationDuty? best = null;
+            Hull? bestGoal = null, bestWatch = null;
             float closest = float.MaxValue;
             foreach (var peer in idle)
             {
                 if (!peer.IsIdleOrdinary || peer.Actor.CurrentHull is not { } room || room.Submarine != target.Submarine) continue;
-                if (peer.IsRoomBlocked(target)) continue;
                 if (directive != 3 && room == target) continue;
                 if (directive is 1 or 2 && GuardSystem.IsHotspotSaturated(peer.Actor, target)) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, target.WorldPosition);
                 if (directive == 1 && GuardSystem.IsSniper(peer.Actor)) d += 1e10f;
                 if (directive == 3 && GuardSystem.IsSniper(peer.Actor)) d -= 1e10f;
-                if (d < closest) { closest = d; best = peer; }
+                if (d >= closest) continue;
+                Hull goal = peer.ResolveGoal(target, directive, out var watch);
+                if (room != goal && peer.IsRoomBlocked(goal)) continue;
+                closest = d;
+                best = peer;
+                bestGoal = goal;
+                bestWatch = watch;
             }
-            if (best == null) break;
-            best.AssignTactical(this, target, directive, now + 9.0 + (best.Actor.ID % 7) * 0.35);
+            if (best == null || bestGoal == null) break;
+            best.AssignTactical(this, bestGoal, bestWatch, directive, now + 9.0 + (best.Actor.ID % 7) * 0.35);
             sent++;
         }
         if (sent > 0)
@@ -290,9 +309,9 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         }
     }
 
-    private void AssignTactical(StationDuty owner, Hull goal, int directive, double until)
+    private Hull ResolveGoal(Hull goal, int directive, out Hull? watch)
     {
-        Hull? watch = null;
+        watch = null;
         if (directive >= 2 && GuardSystem.IsSniper(Actor))
         {
             var perch = HunterPatrol.Overwatch(Actor, goal);
@@ -300,7 +319,6 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             {
                 watch = goal;
                 goal = perch != goal ? perch : HunterPatrol.DryChoke(Actor, goal, home);
-                GuardSystem.Counters(Actor).SniperOverwatch++;
             }
         }
         else if (directive == 3)
@@ -308,6 +326,12 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             var choke = HunterPatrol.DryChoke(Actor, goal, home);
             goal = GuardSystem.IsHotspotSaturated(Actor, choke) ? home : choke;
         }
+        return goal;
+    }
+
+    private void AssignTactical(StationDuty owner, Hull goal, Hull? watch, int directive, double until)
+    {
+        if (watch != null) GuardSystem.Counters(Actor).SniperOverwatch++;
         tactical = new(owner, goal, directive, until, watch);
         cachedRoom = null;
         accepted++;

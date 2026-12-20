@@ -38,6 +38,9 @@ internal sealed class GuardController
     private Vector2 fleePoint, coverPoint;
     private Submarine? fleeSub, coverSub;
     private Hull? previousHull;
+    private bool yieldedToIdle;
+    private Vector2 idleAnchor;
+    private double idleStalledSince = -1;
     private double fleeUntil, nextWeaponCheck, nextCombatEval, coverActiveUntil = double.NegativeInfinity, lastHitTurnAt = double.NegativeInfinity, lastDamagedAt = double.NegativeInfinity, lastCombatAt = double.NegativeInfinity;
     private GuardCombatAction neuralCombatAction = GuardCombatAction.None;
     private float lastVitality = float.NaN;
@@ -106,6 +109,62 @@ internal sealed class GuardController
         if (!ai.NeedsDivingGear(hull,out bool suit)) return false;
         float air = AIObjectiveFindDivingGear.GetMinOxygen(guard);
         return suit ? !HumanAIController.HasDivingSuit(guard,air) : !HumanAIController.HasDivingGear(guard,air);
+    }
+
+    // AbandonedOutpostMission installs FightIntruders independently of AddCombatObjective.
+    // On a retry there is also a manual order. Dismiss just that order, not the crew's other work.
+    private void ResumePeace(AIObjectiveManager manager)
+    {
+        // The engine may enqueue job objectives up to half a second after a dismissal.
+        // Check the list as well as the selected objective, without re-sorting an unchanged list.
+        var order = manager.CurrentOrders.Find(static o => o.Objective is AIObjectiveFightIntruders);
+        if ((order != null || manager.ForcedOrder is AIObjectiveFightIntruders ||
+             manager.Objectives.Exists(static o => o is AIObjectiveFightIntruders or AIObjectiveCombat)) &&
+            (Station != null || GuardSystem.IsOutpostGuard(guard)))
+        {
+            if (manager.ForcedOrder is AIObjectiveFightIntruders) manager.ClearForcedOrder();
+            if (order != null) guard.SetOrder(order.GetDismissal(), isNewOrder: true, speak: false, force: true);
+            int removed = manager.Objectives.RemoveAll(static o => o is AIObjectiveFightIntruders or AIObjectiveCombat);
+            if (order != null || removed != 0) manager.SortObjectives();
+        }
+        if (manager.CurrentObjective is not AIObjectiveIdle idle || idle.CurrentSubObjective != null ||
+            manager.WaitTimer > 0 || ai.SteeringManager is not IndoorsSteeringManager steering)
+        {
+            idleStalledSince = -1;
+            return;
+        }
+        // Don't reuse the pursuit path or a pre-combat idle destination on handoff.
+        if (!yieldedToIdle)
+        {
+            yieldedToIdle = true;
+            steering.ResetPath();
+            idle.Reset();
+        }
+        // Passive and StayInHull deliberately stand still. Only watch failed navigation or a stuck climber.
+        if (!guard.IsClimbing && steering.CurrentPath is not { Unreachable: true })
+        {
+            idleStalledSince = -1;
+            return;
+        }
+        if (idleStalledSince < 0 || Vector2.DistanceSquared(guard.Position, idleAnchor) >= 30f * 30f)
+        {
+            idleAnchor = guard.Position;
+            idleStalledSince = now;
+            return;
+        }
+        if (now - idleStalledSince < 3.5) return;
+        idleStalledSince = -1;
+        ResetStalledPath(guard);
+        idle.Reset();
+    }
+
+    internal static void ResetStalledPath(Character actor)
+    {
+        if (actor.AIController?.SteeringManager is not IndoorsSteeringManager steering) return;
+        steering.Reset();
+        steering.ResetPath();
+        if (actor.IsClimbing && actor.AnimController.GetHeightFromFloor() < actor.AnimController.ImpactTolerance / 2f)
+            actor.StopClimbing();
     }
 
     private void UpdateRegisteredCombat(AIObjectiveManager manager, GuardAction next)
@@ -246,9 +305,10 @@ internal sealed class GuardController
             }
             previousHull = curHull;
         }
-        // Ignore slow bleed/poison ticks (<3.5/frame) so post-fight bleeding never locks out peaceful return.
+        // Keep the short under-fire veto independent of the longer sweep.
+        if (!float.IsNaN(lastVitality) && guard.Vitality < lastVitality - 0.5f) lastDamagedAt = now;
         if (!float.IsNaN(lastVitality) && guard.Vitality < lastVitality - 3.5f)
-            lastDamagedAt = lastCombatAt = now;
+            lastCombatAt = now;
         if (!float.IsNaN(lastVitality) && guard.Vitality < lastVitality - 2f && Visible == null && now >= lastHitTurnAt + 0.6 &&
             guard.LastAttacker is { Removed: false } attacker && attacker != guard && GuardSystem.IsHostile(guard, attacker) && !ai.IsFriendly(attacker))
         {
@@ -411,6 +471,11 @@ internal sealed class GuardController
             safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
         bool preUrgent = Trial == null && Duty != null && Emergency();
         bool peacefulIdle = Trial == null && !IsAlert;
+        if (!peacefulIdle)
+        {
+            yieldedToIdle = false;
+            idleStalledSince = -1;
+        }
         if (Trial != null)
         {
             next = Trial.Decide(observation, next, Policy.RecentLosses, Vector2.Distance(guard.WorldPosition, clue.World),
@@ -430,7 +495,7 @@ internal sealed class GuardController
         else if (Duty != null)
         {
             double time = GameMain.GameSession.RoundDuration;
-            Duty.Route?.Observe(guard.CurrentHull, time);
+            Duty.Route?.Observe(guard.CurrentHull, time, Station);
             if (preUrgent)
             {
                 if (Duty.Route?.Brain != null) GuardSystem.Counters(guard).SafetySkips++;
@@ -508,6 +573,7 @@ internal sealed class GuardController
             doubleStackCrouching = false;
             return false;
         }
+        if (peacefulIdle) ResumePeace(manager);
         if (Visible == null && !guard.LockHands && !guard.BothHandsDisabled && guard.CurrentHull is { } here)
         {
             if (now >= nextHazardSealAt)
@@ -520,9 +586,9 @@ internal sealed class GuardController
                     GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.HazardSeal);
                 }
             }
-            if (now < holdUntil) { ai.SteeringManager.Reset(); return false; }
-            if (TrySuppress(here,deltaTime)) return false;
-            if (obstacles)
+            if (!peacefulIdle && now < holdUntil) { ai.SteeringManager.Reset(); return false; }
+            if (!peacefulIdle && TrySuppress(here,deltaTime)) return false;
+            if (!peacefulIdle && obstacles)
             {
                 EvaluateCombatHead(allowThermal: thermalRange > 0f && Cue != CueKind.None && now - clueTime < 4.0);
                 if (Breach!.TryHeat(now,deltaTime,neuralCombatAction)) return false;
@@ -533,7 +599,7 @@ internal sealed class GuardController
                 nextTreatment = now + 6;
                 if (GuardCombatTactics.Heal(guard)) GuardSystem.Counters(guard).SelfHeals++;
             }
-            if (TryScavenge(here)) return false;
+            if ((!peacefulIdle || manager.CurrentObjective is AIObjectiveIdle) && TryScavenge(here)) return false;
             if (Action == GuardAction.Hold && Station?.Overwatch is { } watch)
             {
                 HoldSight(watch.WorldPosition);
@@ -543,7 +609,7 @@ internal sealed class GuardController
                 Hull.FindHull(clue.World,here) is { } target)
             {
                 var room = HunterPatrol.Overwatch(guard,target);
-                if (room != target)
+                if (room != target && (room == here || Station?.IsRoomBlocked(room) != true))
                 {
                     if (perch != room)
                     {
@@ -566,7 +632,8 @@ internal sealed class GuardController
                     GuardSystem.Counters(guard).LastStands++;
                     GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.LastStand);
                 }
-                if (aliveSquad == 2 && nearestBuddy?.CurrentHull is { } buddyHull && buddyHull != here)
+                if (aliveSquad == 2 && nearestBuddy?.CurrentHull is { } buddyHull && buddyHull != here &&
+                    Station?.IsRoomBlocked(buddyHull) != true)
                 {
                     Seek(buddyHull.WorldPosition);
                     return false;
@@ -609,7 +676,8 @@ internal sealed class GuardController
         };
         if (Action == GuardAction.Investigate && clue.Sub == guard.Submarine &&
             Hull.FindHull(clue.World, guard.CurrentHull) is { } invRoom &&
-            GuardSystem.IsHotspotSaturated(guard, invRoom))
+            (GuardSystem.IsHotspotSaturated(guard, invRoom) ||
+             invRoom != guard.CurrentHull && Station?.IsRoomBlocked(invRoom) == true))
         {
             Breach?.Cancel();
             HoldSight(clue.World);
@@ -636,7 +704,7 @@ internal sealed class GuardController
                 indoors.SteeringSeek(sim, 1f, startNodeFilter: indoors.IsStartNodeOnCharactersSide,
                     checkVisiblity: false);
                 if (Action == GuardAction.Patrol && Trial == null)
-                    Duty?.Route?.Brain?.AfterSeek(indoors, !ReferenceEquals(previousPath, indoors.CurrentPath));
+                    Duty?.Route?.Brain?.AfterSeek(indoors, !ReferenceEquals(previousPath, indoors.CurrentPath), Station);
             }
             else { ai.SteeringManager.SteeringSeek(sim); }
             return false;

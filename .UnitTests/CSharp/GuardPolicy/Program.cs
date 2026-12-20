@@ -312,6 +312,15 @@ static void Require(bool ok, string scenario)
 
 static void CheckP2()
 {
+    float travel = 0;
+    Require(!GuardCombatPolicy.Footstep(ref travel, 0, true, false, true) &&
+        !GuardCombatPolicy.Footstep(ref travel, 7, true, false, true) &&
+        GuardCombatPolicy.Footstep(ref travel, 1, true, false, true) &&
+        !GuardCombatPolicy.Footstep(ref travel, float.PositiveInfinity, true, false, true) && travel == 0 &&
+        !GuardCombatPolicy.Footstep(ref travel, 40, true, true, false) &&
+        GuardCombatPolicy.Footstep(ref travel, 25, true, true, false) &&
+        !GuardCombatPolicy.Footstep(ref travel, 50, true, true, false) && travel == 0,
+        "Footsteps need travel on the same boat and reset on a teleport");
     Require(!GuardCombatPolicy.OrdinaryGarrison("deep_separatist_leader_hard") &&
         !GuardCombatPolicy.OrdinaryGarrison("deep_co_leader") &&
         !GuardCombatPolicy.OrdinaryGarrison("deep_co_soldier_elite") &&

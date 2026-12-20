@@ -54,6 +54,7 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
             return assignment;
         }
         if (o.Time < nextCheck && oldCue == o.Cue && current != GuardAction.Guard &&
+            (destination == null || station?.IsRoomBlocked(destination) != true) &&
             (current != GuardAction.Patrol || (Route?.Brain != null
                 ? Route.MayThrottle(destination, GameMain.GameSession.RoundDuration)
                 : destination != actor.CurrentHull))) return current;
@@ -72,7 +73,8 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         decisions++;
         if (!hunter && room.Submarine != home.Submarine) return current = GuardAction.Return;
         bool sectorNeural = !hunter && Route?.Brain != null;
-        if (!sectorNeural && selected == DutyAction.Anchor && !(hunter && !fresh)) return current = room == home ? GuardAction.Hold : GuardAction.Return;
+        if (!sectorNeural && selected == DutyAction.Anchor && !(hunter && !fresh))
+            return current = room == home || station?.IsRoomBlocked(home) == true ? GuardAction.Hold : GuardAction.Return;
         int graphClue = Route?.ClueIndex(clueHull) ?? -1;
         if (graphClue < 0 && selected == DutyAction.Follow && fresh && (hunter || clue.Sub == home.Submarine))
             return current = o.AtCue ? GuardAction.Search : GuardAction.Investigate;
@@ -82,7 +84,8 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
             destination = Route.Choose(GameMain.GameSession.RoundDuration, graphClue, o, station, expandedSearch);
             return current = destination == null ? GuardAction.Search : GuardAction.Patrol;
         }
-        if (destination == null || destination == room || destination.Removed || destination.Submarine != room.Submarine || o.Time - destinationSince > 5)
+        if (destination == null || destination == room || destination.Removed || destination.Submarine != room.Submarine ||
+            station?.IsRoomBlocked(destination) == true || o.Time - destinationSince > 5)
         {
             // Mark a timed-out transition as attempted so another reachable neighbor can be tried.
             if (destination != null) visited[destination] = o.Time;
@@ -94,7 +97,8 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
                 foreach (var link in wp.linkedTo)
                 {
                     if (link is not WayPoint { CurrentHull: { } h } target || target.SpawnType != SpawnType.Path ||
-                        target.IsDisabled || h == room || h.Removed || h.Submarine != room.Submarine) continue;
+                        target.IsDisabled || h == room || h.Removed || h.Submarine != room.Submarine ||
+                        station?.IsRoomBlocked(h) == true) continue;
                     double time = visited.GetValueOrDefault(h, -1);
                     if (next == null || time < oldest || (time == oldest && h.ID < next.ID)) { next = h; oldest = time; }
                 }

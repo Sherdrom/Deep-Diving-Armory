@@ -301,6 +301,9 @@ internal static class GuardSystem
         (c.HumanPrefab.NpcSetIdentifier == "deep_pigcat_team" && c.HumanPrefab.Identifier.Value.EndsWith("_hunter", StringComparison.Ordinal));
     private static bool? MissionDuty(Character c) => HunterPrefab(c) ? true :
         Tier(c) >= 6 && GuardCombatPolicy.NeuralCombatMission(SpawnMission(c)) ? false : null;
+    // Low-tier pirates have no StationDuty. They still receive the mission's intruder objective.
+    internal static bool IsOutpostGuard(Character c) => !HunterPrefab(c) &&
+        SpawnMission(c)?.StartsWith("deep_destory_", StringComparison.Ordinal) == true;
     private static bool OrdinaryGarrison(Character c) => GuardCombatPolicy.OrdinaryGarrison(c.HumanPrefab.Identifier.Value);
     private static bool HasLiveCommander(Character actor)
     {
@@ -354,7 +357,11 @@ internal static class GuardSystem
             if (listener == source || listener.Removed || !listener.IsBot || listener.IsIncapacitated || !IsManagedTeam(listener)) { continue; }
             // Friendly/same-squad footsteps behind closed doors or on adjacent decks must never trigger enemy alarms.
             if (source != null && kind == CueKind.Footstep && !IsHostile(listener, source)) { continue; }
-            if (source != null && SameSquad(listener, source) && GuardSenses.CanSee(listener, source)) { continue; }
+            // Blind suppressive fire and breaching by our own squad must not feed another
+            // gunshot -> radio -> suppression cycle. Keep audible combat with a live contact.
+            if (source != null && SameSquad(listener, source) &&
+                (kind == CueKind.Gunshot && guards.TryGetValue(source, out var shooter) && shooter.Visible == null ||
+                 GuardSenses.CanSee(listener, source))) { continue; }
             if (GuardSenses.TryHear(listener, position, hull, kind, range, out var place))
             {
                 guard.Hear(kind, place);

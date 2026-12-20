@@ -1392,16 +1392,6 @@
       <WaitAction time="0.5" />
       <NPCChangeTeamAction NPCTag="deep_initial_enemy" TeamID="None" addtocrew="false" />
     </ScriptedEvent>-->
-    <!-- Lua代码取消敌人命令更可靠，可取消敌人的消灭入侵者命令，从而避免冲家 -->
-    <ScriptedEvent identifier="deep_cancel_order_fightintruders">
-      <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
-      <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
-      <StatusEffectAction targettag="deep_initial_enemy">
-        <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" disabledeltatime="true" setvalue="true">
-          <Affliction identifier="deep_cancel_order_detect" strength="10" />
-        </StatusEffect>
-      </StatusEffectAction>
-    </ScriptedEvent>
     <!--<ScriptedEvent identifier="deep_meet_on_the_battleground_separatists_state1" commonness="150">
       <TagAction criteria="player" tag="player" />
       <ConversationAction text="EventText.deep_meet_on_the_battleground_separatists_reinforce" dialogtype="Small" eventsprite="separatists_reinforce"/>

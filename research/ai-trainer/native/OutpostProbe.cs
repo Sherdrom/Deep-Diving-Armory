@@ -16,7 +16,6 @@ using Microsoft.Xna.Framework;
 using File = System.IO.File;
 using Path = System.IO.Path;
 using TaskPool = Barotrauma.TaskPool;
-[assembly: AssemblyVersion("1.15.38.1")]
 
 static class OutpostProbe
 {
@@ -219,6 +218,12 @@ static class OutpostProbe
         Command($"duty {ord1.ID} ordinary station","station=Ordinary");
         Command("combat registered","DDACOMBAT registered");
         foreach(var defender in roster.Take(3)) Command($"breach {defender.ID} on","DDABREACH on");
+        if (job.TryGetProperty("peace",out var scenario))
+        {
+            Peace(job,scenario.GetString(),roster.Take(3).ToArray(),attacker);
+            Clear();
+            return;
+        }
         // Give the Team1 attacker an assault objective toward the outpost home room (native AI handles combat when spotting defenders).
         if (attacker.AIController is HumanAIController attackerAi)
         {
@@ -256,6 +261,161 @@ static class OutpostProbe
             neural=neuralFields,
             wall=Clock.Elapsed.TotalSeconds-start
         };
+        File.AppendAllText("results.jsonl",JsonSerializer.Serialize(row)+"\n");
+    }
+    // Exercise production code, including the vanilla objective manager. No sparring mode.
+    static void Peace(JsonElement job, string scenario, Character[] team, Character attacker)
+    {
+        var system=AppDomain.CurrentDomain.GetAssemblies().Select(a=>a.GetType("DDA.EnemyAI.GuardSystem")).Single(t=>t!=null);
+        var guards=(IDictionary)system.GetField("guards",Flags).GetValue(null);
+        object Get(object x,string name) => x.GetType().GetProperty(name,Flags)?.GetValue(x)
+            ?? x.GetType().GetField(name,Flags)?.GetValue(x);
+        object Call(object x,string name,params object[] args) => x.GetType().GetMethod(name,Flags).Invoke(x,args);
+        AIObjectiveManager Manager(Character c) => ((HumanAIController)c.AIController).ObjectiveManager;
+        bool IntruderOrder(Character c) => Manager(c).CurrentOrders.Any(o=>o.Objective is AIObjectiveFightIntruders);
+        bool Sees(Character c) => Get(guards[c],"Visible")==attacker;
+        var lead=team[0];
+        var openingPosition=lead.WorldPosition;
+        var canSee=system.Assembly.GetType("DDA.EnemyAI.GuardSenses").GetMethod("CanSee",Flags);
+        bool hidden=scenario!="gone";
+        typeof(Submarine).GetProperty("TeamID",Flags).SetValue(Submarine.MainSub,CharacterTeamType.None);
+        // Match AbandonedOutpostMission.InitCharacter (requirekill) and its retry order.
+        foreach (var c in team)
+        {
+            var m=Manager(c);
+            if (m.GetObjective<AIObjectiveFightIntruders>()==null) m.AddObjective(new AIObjectiveFightIntruders(c,m));
+        }
+        attacker.TeleportTo(lead.WorldPosition+new Vector2(-15,0));
+        var saw=new HashSet<Character>();
+        for (int f=0;f<65;f++)
+        {
+            Pump(true);
+            foreach (var c in team.Where(Sees)) saw.Add(c);
+        }
+        if (scenario=="retry") foreach (var c in team)
+        {
+            var order=OrderPrefab.Prefabs["fightintruders"].CreateInstance(OrderPrefab.OrderTargetType.Entity,c)
+                .WithManualPriority(CharacterInfo.HighestManualOrderPriority);
+            c.SetOrder(order,true,false);
+            Need(IntruderOrder(c),"retry order missing");
+        }
+        if (hidden)
+        {
+            attacker.AIController.Enabled=false;
+            attacker.KeepEnabledRegardlessOfDistanceFromPlayers=true;
+            attacker.AnimController.Frozen=true;
+            attacker.Enabled=true;
+            var far=WayPoint.WayPointList.Where(w=>w.Submarine==Submarine.MainSub && w.CurrentHull!=null &&
+                w.SpawnType==SpawnType.Path && !w.IsDisabled && w.Ladders==null)
+                .OrderByDescending(w=>Vector2.DistanceSquared(lead.WorldPosition,w.WorldPosition)).First();
+            attacker.TeleportTo(far.WorldPosition+new Vector2(0,10));
+        }
+        else Entity.Spawner.AddEntityToRemoveQueue(attacker);
+
+        var samples=new List<object>();
+        for (int f=0;f<=135*60;f++)
+        {
+            // Reproduce the lower platform trap in deep_close_combat_4 after the sweep.
+            if (scenario=="gone" && f==65*60)
+            {
+                var lower=WayPoint.WayPointList.Single(w=>w.Submarine==Submarine.MainSub && w.ID==3);
+                Need(lower.CurrentHull?.ID==155,"airlock fixture changed");
+                team[2].TeleportTo(lower.WorldPosition);
+            }
+            Pump(true);
+            if (f%30!=0) continue;
+            if (hidden) Need(attacker.Enabled && !attacker.Removed && !attacker.IsIncapacitated,"lost live intruder");
+            else if (f>60) Need(attacker.Removed,"intruder not removed");
+            foreach (var c in team)
+            {
+                var g=guards[c];
+                var m=Manager(c);
+                var route=Get(Get(g,"Duty"),"Route");
+                int last=(int)Get(route,"lastRoom");
+                var radio=last<0?null:((IList)Get(Get(route,"map"),"Rooms"))[last] as Hull;
+                var idle=m.GetObjective<AIObjectiveIdle>();
+                var path=Get(Get(c.AIController,"SteeringManager"),"CurrentPath");
+                samples.Add(new { f,c.ID,behavior=idle?.Behavior.ToString(),room=c.CurrentHull?.ID,
+                    x=Math.Round(c.Position.X),y=Math.Round(c.Position.Y),climbing=c.IsClimbing,
+                    moving=c.AnimController.TargetMovement.Length(),target=(Get(idle,"currentTarget") as Hull)?.ID,
+                    unreachable=path==null?null:Get(path,"Unreachable"),ladder=c.SelectedSecondaryItem?.ID,
+                    radio=radio?.ID,sent=Get(route,"broadcasts"),alert=Get(g,"IsAlert"),action=Get(g,"Action").ToString(),
+                    visible=Sees(c),objective=m.CurrentObjective?.GetType().Name,order=IntruderOrder(c),
+                    fight=m.GetObjective<AIObjectiveFightIntruders>()!=null });
+            }
+        }
+        // Directly check that a native move order isn't diverted onto the adjacent hatch ladder.
+        var crossing=new List<object>();
+        if (scenario=="gone")
+        {
+            var c=team[1];
+            var m=Manager(c);
+            if (c.IsClimbing) c.StopClimbing();
+            var from=WayPoint.WayPointList.Single(w=>w.Submarine==Submarine.MainSub && w.ID==14);
+            c.TeleportTo(from.WorldPosition);
+            Need(c.CurrentHull?.ID==154,"bilge fixture changed");
+            var above=(Hull)Entity.FindEntityByID(114);
+            m.SetForcedOrder(new AIObjectiveGoTo(above,c,m,repeat:true));
+            for (int f=0;f<900;f++)
+            {
+                Pump(true);
+                if (f%6==0 || c.CurrentHull==above)
+                    crossing.Add(new { f,room=c.CurrentHull?.ID,ladder=c.SelectedSecondaryItem?.ID,
+                        x=Math.Round(c.Position.X),y=Math.Round(c.Position.Y),objective=m.CurrentObjective?.GetType().Name });
+                if (c.CurrentHull==above) break;
+            }
+            m.ClearForcedOrder();
+        }
+        // Inject a single emergency priority and check that vanilla can run it.
+        var manager=Manager(lead);
+        var saved=manager.CurrentObjective;
+        var safety=manager.GetObjective<AIObjectiveFindSafety>();
+        var current=typeof(AIObjectiveManager).GetProperty("CurrentObjective",Flags);
+        float priority=safety.Priority;
+        safety.Priority=100;
+        current.SetValue(manager,safety);
+        bool yielded=(bool)Call(guards[lead],"Tick",manager,0f) && manager.CurrentObjective==safety;
+        safety.Priority=priority;
+        current.SetValue(manager,saved);
+        // A late job objective must disappear without displacing an unrelated forced order.
+        var move=new AIObjectiveGoTo(lead.CurrentHull,lead,manager,repeat:true);
+        manager.SetForcedOrder(move);
+        manager.AddObjective(new AIObjectiveFightIntruders(lead,manager));
+        Call(guards[lead],"Tick",manager,0f);
+        bool retained=manager.ForcedOrder==move && manager.GetObjective<AIObjectiveFightIntruders>()==null;
+        manager.ClearForcedOrder();
+        int reacquired=-1;
+        var contact=new List<object>();
+        if (hidden)
+        {
+            // Return the pair to the same unobstructed opening. Patrol endpoints can be
+            // opposite sides of a door, or on a moving ladder. Record the actual sight ray.
+            if (lead.IsClimbing) lead.StopClimbing();
+            lead.TeleportTo(openingPosition);
+            // The disabled attacker keeps its old movement input unless explicitly cleared.
+            attacker.AnimController.TargetMovement=Vector2.Zero;
+            attacker.AnimController.Collider.LinearVelocity=Vector2.Zero;
+            attacker.TeleportTo(openingPosition+new Vector2(35*lead.AnimController.Dir,0));
+            for (int f=1;f<=120;f++)
+            {
+                Pump(true);
+                string action=Get(guards[lead],"Action").ToString();
+                bool sight=(bool)canSee.Invoke(null,new object[]{lead,attacker,false});
+                contact.Add(new { f,sight,visible=Sees(lead),action,down=attacker.IsIncapacitated,
+                    distance=Vector2.Distance(lead.WorldPosition,attacker.WorldPosition) });
+                if (Sees(lead) && action is "Aim" or "Engage") { reacquired=f; break; }
+            }
+        }
+        // Backdate only a motionless trip's progress, then immediately repeat the same order.
+        var duty=Get(guards[lead],"Station");
+        var other=WayPoint.WayPointList.First(w=>w.Submarine==Submarine.MainSub &&
+            w.CurrentHull!=null && w.CurrentHull!=lead.CurrentHull && !(bool)Call(duty,"IsRoomBlocked",w.CurrentHull)).CurrentHull;
+        Call(duty,"Go",other);
+        duty.GetType().GetField("progressAt",Flags).SetValue(duty,(double)GameMain.GameSession.RoundDuration-4);
+        Call(duty,"Go",other);
+        bool blocked=(bool)Call(duty,"IsRoomBlocked",other) && Call(duty,"Go",other).ToString()=="Hold" &&
+            Get(duty,"Destination")==null;
+        var row=new { job,opening=saw.Count,defendersAlive=team.Count(c=>!c.IsIncapacitated),yielded,retained,reacquired,contact,crossing,blocked,samples };
         File.AppendAllText("results.jsonl",JsonSerializer.Serialize(row)+"\n");
     }
     static int Main()

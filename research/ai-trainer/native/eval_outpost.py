@@ -12,7 +12,7 @@ import tempfile
 import time
 from xml.etree import ElementTree as ET
 
-from stage import DLL, GAME, HERE, MOD, PLAYER, SETTINGS, check, clone, sha
+from stage import DLL, GAME, HERE, MOD, PLAYER, SETTINGS, check, clone, compile_probe, sha
 from evaluate import OPENINGS, SEEDS, stop
 
 TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'doubleStack', 'doorCloses', 'hitTurns',
@@ -22,22 +22,7 @@ OUTPOST_MAPS = ('deep_close_combat_4', 'deep_close_combat_3', 'deep_meet_on_the_
 
 
 def compile_outpost_probe(tmp):
-    sdk = subprocess.check_output(['dotnet', '--list-sdks'], text=True).splitlines()[-1]
-    csc = Path(sdk.split('[')[1].rstrip(']')) / sdk.split()[0] / 'Roslyn/bincore/csc.dll'
-    refs = list((Path.home() / '.nuget/packages/microsoft.netcore.app.ref/8.0.34/ref/net8.0').glob('*.dll'))
-    refs += [GAME / (x + '.dll') for x in ('DedicatedServer', 'BarotraumaCore', 'Farseer.NetStandard', 'XNATypes', 'Lidgren.NetStandard')]
-    subprocess.run(['dotnet', csc, '-nologo', '-noconfig', '-nostdlib+', '-langversion:latest', '-optimize+',
-                    '-target:exe', '-out:Probe.dll', *['-r:' + str(p) for p in refs], HERE / 'OutpostProbe.cs'],
-                   check=True, cwd=tmp)
-    subprocess.run(['clang', '-arch', 'x86_64', '-O2', HERE / 'host.c', '-o', 'Probe'], cwd=tmp, check=True)
-    deps = json.loads((GAME / 'DedicatedServer.deps.json').read_bytes())
-    target = deps['targets'][deps['runtimeTarget']['name']]
-    version = next(k.split('/')[1] for k in target if k.startswith('DedicatedServer/'))
-    target['Probe/1.0.0'] = {'dependencies': {'DedicatedServer': version}, 'runtime': {'Probe.dll': {}}}
-    deps['libraries']['Probe/1.0.0'] = {'type': 'project', 'serviceable': False, 'sha512': ''}
-    (tmp / 'Probe.deps.json').write_text(json.dumps(deps))
-    shutil.copyfile(GAME / 'DedicatedServer.runtimeconfig.json', tmp / 'Probe.runtimeconfig.json')
-    return version
+    return compile_probe(tmp, HERE / 'OutpostProbe.cs')
 
 
 def prepare_prod(work, dll, jobs):
@@ -121,6 +106,9 @@ def run_batch(tmp, plans, timeout):
                             row = json.loads(line)
                             w.setdefault('rows', []).append(row)
                             w.update(n=w['n'] + 1, offset=w.get('offset', 0) + len(line), deadline=time.monotonic() + timeout)
+                            if 'peace' in row['job']:
+                                print(i, w['n'], row['job']['map'], row['job']['peace'], 'samples', len(row['samples']), flush=True)
+                                continue
                             nf = row['neural']
                             print(i, w['n'], row['job']['arm'], row['job']['map'], row['job']['seed'],
                                   row['outcome'], f"{row['seconds']:.1f}s",

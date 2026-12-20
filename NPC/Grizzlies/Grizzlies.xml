@@ -145,7 +145,7 @@
       </ItemSet>
     </npc>
 
-    <npc identifier="deep_grizzlies_heavy_gunner" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+    <npc identifier="deep_grizzlies_heavy_gunner" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
     	<DeepResistanceLimit>
     		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
     	</DeepResistanceLimit>
@@ -250,7 +250,7 @@
       </ItemSet>
     </npc>
 
-    <npc identifier="deep_grizzlies_leader" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+    <npc identifier="deep_grizzlies_leader" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
     	<DeepResistanceLimit>
     		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
     	</DeepResistanceLimit>

@@ -877,7 +877,8 @@
       </Effect>
     </Affliction>
 
-    <Affliction identifier="deep_cancel_order_detect" description="" isbuff="true" type="deep_cancel_order_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="5" deep_aiorder="dismiss">
+    <!-- Retained for old saves. GuardController now dismisses only the conflicting intruder order. -->
+    <Affliction identifier="deep_cancel_order_detect" description="" isbuff="true" type="deep_cancel_order_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="5">
       <Effect minstrength="0" maxstrength="5" strengthchange="-1">
       </Effect>
     </Affliction>

@@ -10,7 +10,7 @@ import tempfile
 import time
 from xml.etree import ElementTree as ET
 
-from stage import DLL, GAME, HERE, MOD, PLAYER, SETTINGS, check, clone, sha
+from stage import DLL, GAME, HERE, MOD, PLAYER, SETTINGS, check, clone, compile_probe, sha
 from evaluate import OPENINGS, SEEDS, stop
 
 ARENA_MAPS = ('deep_close_combat_4', 'deep_close_combat_3', 'deep_meet_on_the_battleground')
@@ -22,27 +22,7 @@ TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'double
 
 
 def compile_arena_probe(tmp):
-    sdk = subprocess.check_output(['dotnet', '--list-sdks'], text=True).splitlines()[-1]
-    csc = Path(sdk.split('[')[1].rstrip(']')) / sdk.split()[0] / 'Roslyn/bincore/csc.dll'
-    deps = json.loads((GAME / 'DedicatedServer.deps.json').read_bytes())
-    target = deps['targets'][deps['runtimeTarget']['name']]
-    version = next(k.split('/')[1] for k in target if k.startswith('DedicatedServer/'))
-    asm_ver = '.'.join((version.split('-')[0].split('.') + ['0', '0', '0'])[:4])
-    ver_cs = tmp / 'ProbeVersion.cs'
-    ver_cs.write_text(f'[assembly: System.Reflection.AssemblyVersion("{asm_ver}")]\n')
-    refs = list((Path.home() / '.nuget/packages/microsoft.netcore.app.ref/8.0.34/ref/net8.0').glob('*.dll'))
-    refs += [GAME / (x + '.dll') for x in ('DedicatedServer', 'BarotraumaCore', 'Farseer.NetStandard', 'XNATypes', 'Lidgren.NetStandard')]
-    subprocess.run(['dotnet', csc, '-nologo', '-noconfig', '-nostdlib+', '-langversion:latest', '-optimize+',
-                    '-target:exe', '-out:Probe.dll', *['-r:' + str(p) for p in refs], HERE / 'ArenaProbe.cs', ver_cs],
-                   check=True, cwd=tmp)
-    subprocess.run(['clang', '-arch', 'x86_64', '-O2', HERE / 'host.c', '-o', 'Probe'], cwd=tmp, check=True)
-    target['Probe/1.0.0'] = {'dependencies': {'DedicatedServer': version}, 'runtime': {'Probe.dll': {}}}
-    deps['libraries']['Probe/1.0.0'] = {'type': 'project', 'serviceable': False, 'sha512': ''}
-    (tmp / 'Probe.deps.json').write_text(json.dumps(deps))
-    rc = json.loads((GAME / 'DedicatedServer.runtimeconfig.json').read_bytes())
-    rc.get('runtimeOptions', {}).get('configProperties', {}).pop('STARTUP_HOOKS', None)
-    (tmp / 'Probe.runtimeconfig.json').write_text(json.dumps(rc))
-    return version
+    return compile_probe(tmp, HERE / 'ArenaProbe.cs')
 
 
 def prepare_arena(work, dll, jobs, weight_files):

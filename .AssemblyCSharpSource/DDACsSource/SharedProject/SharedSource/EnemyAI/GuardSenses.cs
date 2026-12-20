@@ -191,13 +191,12 @@ internal static class GuardSenses
             int phase = Math.Sign(Math.Sin(anim.WalkPos));
             var foot = steps.GetOrCreateValue(c);
             bool walking = anim.OnGround && !anim.InWater && !anim.IsClimbing && Math.Abs(anim.TargetMovement.X) >= 0.08f;
-            bool landed = foot.Phase != 0 && phase != foot.Phase;
-            // UpdateStandingSimple moves the collider but omits the limb cycle. Only
-            // accumulate actual travel on the same sub; a teleport is not a stride.
+            // A walking animation against a wall is not a fresh footstep. Track actual
+            // local travel even with full physics. Teleports and changing boats reset it.
             float x = c.Position.X;
-            float dx = foot.Sub == c.Submarine && foot.LastX.HasValue ? Math.Abs(x - foot.LastX.Value) : 0f;
-            foot.Travel = anim.SimplePhysicsEnabled && walking && dx < 45f ? foot.Travel + dx : 0f;
-            if (anim.SimplePhysicsEnabled) { landed = foot.Travel >= 65f; }
+            float dx = foot.Sub == c.Submarine && foot.LastX.HasValue ? Math.Abs(x - foot.LastX.Value) : float.PositiveInfinity;
+            bool landed = GuardCombatPolicy.Footstep(ref foot.Travel, dx, walking, anim.SimplePhysicsEnabled,
+                foot.Phase != 0 && phase != foot.Phase);
             foot.LastX = x;
             foot.Sub = c.Submarine;
             foot.Phase = phase;

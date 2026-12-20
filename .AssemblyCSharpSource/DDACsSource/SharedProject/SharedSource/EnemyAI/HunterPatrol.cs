@@ -208,7 +208,7 @@ internal sealed class HunterPatrol
         received++;
     }
 
-    internal void Observe(Hull? hull, double now)
+    internal void Observe(Hull? hull, double now, StationDuty? station)
     {
         if (hull?.Submarine is not { } boat || boat != assignedBoat)
         {
@@ -238,7 +238,7 @@ internal sealed class HunterPatrol
                 Brain = new(actor, map, model, homeIdx, sectorRadius: 3);
             }
         }
-        if (Brain != null && !Brain.Observe(here, destination, now, here != room)) destination = -1;
+        if (Brain != null && !Brain.Observe(here, destination, now, here != room, station)) destination = -1;
         if (here != room && destination >= 0) deadline = now + DeadlineSpan;
         room = here;
         memory!.Arrive(room,now);
@@ -250,6 +250,16 @@ internal sealed class HunterPatrol
         {
             Brain?.Cancel();
             destination = -1;
+            // Vanilla can cross rooms while the planner is asleep. Never refresh the last
+            // observed room's timestamp from an old plan, even on the same submarine.
+            if (map == null || actor.CurrentHull is not { } here || here.Submarine != assignedBoat ||
+                !map.Index.TryGetValue(here, out int actual))
+            {
+                lastRoom = room = -1;
+                return;
+            }
+            room = actual;
+            memory!.Arrive(room, now);
         }
         if (room < 0 || now < nextBroadcast && room == lastRoom && destination == lastDest) return;
         nextBroadcast = now+1;
