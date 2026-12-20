@@ -1,3 +1,9 @@
+-- Moved to C#: SharedProject/SharedSource/NoFriendlyDamage (NoFriendlyDamagePatch + NoFriendlyDamageRules).
+-- Which item scales friendly fire is now declared with the deep_friendlydamagemultiplier item attribute, and
+-- only gunshots from the weapon holding it are scaled (medicine is never touched).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 local AH = AfflictionHelper
 
 local DEBUG = false

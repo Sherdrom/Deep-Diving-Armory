@@ -1,3 +1,8 @@
+-- Moved to C#: ClientProject/ClientSource/SightZoom/ (SightZoomPatch + SightZoomRules).
+-- Driven by item XML attributes deep_zoomoffset/deep_zoommultiplier/deep_zoomminmultiplier/deep_zoommaxmultiplier/deep_zoomstep.
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 if SERVER then return end
 
 -- 状态存储表
@@ -81,7 +86,7 @@ local function applyZoom(offset)
     Screen.Selected.Cam.OffsetAmount = offset
 end
 
-Hook.Patch("Barotrauma.Character", "ControlLocalPlayer", function(instance, ptable)
+DDAControlHub.RegisterControlLocalPlayer(function(instance, ptable)
     local currentTime = os.clock()
     if currentTime - lastWheelTime < WHEEL_COOLDOWN then return end
     
@@ -102,4 +107,4 @@ Hook.Patch("Barotrauma.Character", "ControlLocalPlayer", function(instance, ptab
     end
 
     applyZoom(offset)
-end, Hook.HookMethodType.After)
+end)

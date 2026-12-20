@@ -7,6 +7,6 @@
     <UseAppHost>false</UseAppHost>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="System.Collections.Immutable" HintPath="../../../.Tools/Refs/System.Collections.Immutable.dll" />
+    <PackageReference Include="System.Collections.Immutable" />
   </ItemGroup>
 </Project>

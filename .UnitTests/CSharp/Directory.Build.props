@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <DirectoryPackagesPropsPath>$(MSBuildThisFileDirectory)../../.AssemblyCSharpSource/Directory.Packages.props</DirectoryPackagesPropsPath>
+    <DdaBin Condition="'$(DdaBin)' == ''">$(MSBuildThisFileDirectory)../../bin</DdaBin>
+  </PropertyGroup>
+</Project>

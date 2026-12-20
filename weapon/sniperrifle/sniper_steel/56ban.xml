@@ -181,6 +181,11 @@
     <Quality>
       <QualityStat stattype="FirepowerMultiplier" value="0.05" />
     </Quality>
+    <WeaponModify>
+      <WeaponModifyStat stattype="FirepowerMultiplier" value="0.30" />
+      <WeaponModifyStat stattype="FiringRateMultiplier" value="0.10" />
+      <WeaponModifyStat stattype="RangedSpreadReduction" value="0.5" />
+    </WeaponModify>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="50" />
   </Item>

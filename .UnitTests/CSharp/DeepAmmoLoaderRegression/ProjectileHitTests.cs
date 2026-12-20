@@ -180,6 +180,7 @@ internal static class ProjectileHitTests
         shooter.CharacterHealth.Afflictions[marker] = 0; Hit(false);
         shooter.CharacterHealth.Afflictions[marker] = 0.001f; Hit(true);
         item.Prefab.ContentPackage = foreign; Hit(false);
+        item.Prefab.ContentPackage = new ContentPackage("Deep-Diving-Armory-Supporter-Pack"); Hit(true);
         item.Prefab.ContentPackage = dda;
         Tag("grenade"); Hit(false);
         Tag("riflemanbonus"); Hit(false);

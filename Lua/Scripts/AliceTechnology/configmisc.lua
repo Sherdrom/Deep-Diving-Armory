@@ -1,3 +1,6 @@
+-- 已由原生 C# 插件 DeepArmor 替代，本脚本不再执行。
+do return end
+
 -- 移植自 VCE Legacy(Lua/Scripts/configmisc.lua)。
 -- 第三方/内部配置注册接口: armorconfigs.lua 末尾 Timer.Wait 经此注册 Deep_Lua.Armors。
 -- WARN: YOU SHOULD MAKE SURE YOUR CONFIG IS CORRECT BEFORE LOADING INTO MAIN CONFIG!

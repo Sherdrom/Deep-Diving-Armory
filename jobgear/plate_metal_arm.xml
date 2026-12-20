@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Items>
   <Item name="" identifier="deep_plate_metal_arm_4" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -13,6 +13,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="41,712,128,141" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="4" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_arm" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_arm_5" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -27,6 +33,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="41,873,127,141" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="5" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_arm" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_arm_6" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -42,6 +54,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="179,714,125,139" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="6" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_arm" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_arm_7" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -58,6 +76,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="176,872,128,142" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-25" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="7" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_arm" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_arm_8" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -75,6 +99,12 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="315,714,126,139" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-30" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="8" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_arm" deep_correctionmultiplier="0.15" />
   </Item>
   <Item name="" identifier="deep_plate_metal_arm_9" subcategory="plate_metal" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate_arm,deep_travel_light_arm" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -91,5 +121,11 @@
     <Sprite texture="%ModDir%/jobgear/plate/plate_metal.png" sourcerect="316,873,124,141" depth="0.6" origin="0.5,0.5" />
     <Body width="30" height="50" density="20" />
     <Holdable slots="Any" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <DeepEquipEffects>
+      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
+        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-35" />
+      </DeepEffect>
+    </DeepEquipEffects>
+    <DeepArmor deep_type="metal" deep_level="9" deep_aftereffectmultiplier="1.0" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury_arm" deep_correctionmultiplier="0.15" />
   </Item>
 </Items>

@@ -4,9 +4,9 @@ using VCE_VirtualizedMagazine;
 
 namespace DDA.AmmoLoading;
 
-public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerializable, IServerSerializable
+public sealed partial class DeepManualMagazineLoading : ItemComponent, IClientSerializable, IServerSerializable
 {
-    private static readonly Dictionary<Character, ManualMagazineLoading> active = new();
+    private static readonly Dictionary<Character, DeepManualMagazineLoading> active = new();
     private static readonly Identifier packageTag = "deep_ammopackage".ToIdentifier();
     private static readonly Identifier weapons = "weapons".ToIdentifier();
     private VirtualizedMagazine? magazine;
@@ -21,7 +21,7 @@ public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerial
     private ItemPrefab? pendingPackage;
     private bool Unloading => owner != null && package == null;
 
-    public ManualMagazineLoading(Item item, ContentXElement element) : base(item, element)
+    public DeepManualMagazineLoading(Item item, ContentXElement element) : base(item, element)
     {
         UpdateWhenBroken = true; // An empty virtual magazine has zero condition.
         IsActive = false;
@@ -31,6 +31,11 @@ public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerial
     }
 
     public override void OnItemLoaded() => magazine = Item.GetComponent<VirtualizedMagazine>();
+
+    // Skip both Holdable's condition merge and VCE's round transfer. Inventory can still stack or swap the items.
+    internal static bool AllowCombine(Item __instance, Item item) =>
+        __instance.GetComponent<VirtualizedMagazine>() == null || item.GetComponent<VirtualizedMagazine>() == null ||
+        (__instance.GetComponent<DeepManualMagazineLoading>() == null && item.GetComponent<DeepManualMagazineLoading>() == null);
 
     private static float RoundTime(Character user) =>
         1f - 0.6f * (Math.Clamp(user.GetSkillLevel(weapons), 0f, 100f) / 100f);
@@ -66,9 +71,9 @@ public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerial
 
     private bool MoveMagazine(Character user, Inventory destination, int index, bool matchingStack = false)
     {
-        if (destination == Item.ParentInventory && destination is CharacterInventory character && HeldBy(user))
+        if (!matchingStack && destination == Item.ParentInventory && destination is CharacterInventory character && HeldBy(user))
         {
-            // Indexed TryPutItem clears every slot, including the hand holding this same item.
+            // Keep the hand during a split. Native stack insertion stows the magazine on success.
             int previous = SlotOf(Item).Index;
             if (previous < 0 || character.SlotTypes[previous] != InvSlotType.Any) { return false; }
             character.ForceToSlot(Item, index);
@@ -314,6 +319,7 @@ public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerial
             inventory.GetItemAt(index) is { } peer && peer != Item && Accessible(peer, user) &&
             inventory.CanBePutInSlot(Item, index, ignoreCondition: true) &&
             inventory.GetItemsAt(index).All(other => other != Item && other.Condition == Item.Condition &&
+                !user.HasEquippedItem(other, InvSlotType.LeftHand | InvSlotType.RightHand) &&
                 DeepAmmoLoader.SameMagazineContents(magazine!, other));
 
         if (splitFrom.Inventory is { } original && MatchesSlot(original, splitFrom.Index) &&
@@ -326,7 +332,6 @@ public sealed partial class ManualMagazineLoading : ItemComponent, IClientSerial
             return inventory?.GetItemAt(index) == peer && MatchesSlot(inventory, index);
         }
 
-        // A held magazine can only join another hotbar stack while retaining its hand slot.
         var match = user.Inventory.FindItem(MatchesPeer, recursive: !held);
         if (match != null)
         {

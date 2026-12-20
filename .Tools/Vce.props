@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <VceDir Condition="'$(VceDir)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', 'Vanilla-Components-Expanded'))</VceDir>
+  </PropertyGroup>
+</Project>

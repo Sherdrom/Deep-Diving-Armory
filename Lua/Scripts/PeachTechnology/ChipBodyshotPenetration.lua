@@ -1,3 +1,7 @@
+-- Moved to C#: SharedProject/SharedSource/ChipBodyshotPenetration/ (ChipBodyshotPenetrationPatch).
+-- Kept as a fallback reference; do not execute twice.
+do return end
+
 --[[
     ChipBodyshotPenetration.lua
     碎甲芯片(chip_bodyshot)位于枪械物品栏内时, 该枪械造成的伤害穿透 +0.1(=1 级穿甲);
@@ -30,28 +34,18 @@ local function containsChip(item)
     local contained = inventory and inventory.AllItems or item.ContainedItems
     if contained == nil then return false end
     for containedItem in contained do
-        if containedItem ~= nil and not containedItem.Removed
-            and tostring(containedItem.Prefab.Identifier) == CHIP_IDENTIFIER then
-            return true
+        if containedItem ~= nil and not containedItem.Removed then
+            local identifier = containedItem.Prefab.Identifier
+            if identifier ~= nil and identifier.Value == CHIP_IDENTIFIER then
+                return true
+            end
         end
     end
     return false
 end
 
 -- 定位攻击来源对应的枪械物品: 弹丸取 Launcher, 直射类攻击取来源物品自身
-local function findSourceGun(source)
-    if source == nil or source.Removed then return nil end
-    local projectile = source.GetComponentString("Projectile")
-    local launcher = projectile and projectile.Launcher
-    if launcher ~= nil and not launcher.Removed then
-        return launcher
-    end
-    if source.GetComponentString("SwitchableRangedWeapon") ~= nil
-        or source.GetComponentString("RangedWeapon") ~= nil then
-        return source
-    end
-    return nil
-end
+local findSourceGun = AfflictionHelper.FindSourceGun
 
 -- ApplyAttack(Before): 命中来源为装有碎甲芯片的枪械时, 注入 +0.1 穿透
 -- 仅对带 gunsmith 标签的枪械生效

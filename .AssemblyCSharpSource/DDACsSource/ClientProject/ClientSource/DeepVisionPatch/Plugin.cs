@@ -148,7 +148,7 @@ namespace DeepVisionPatch
             => instruction.opcode == OpCodes.Call || instruction.opcode == OpCodes.Callvirt;
 
         private static bool HasDdaTag(Item? item, string tag)
-            => item?.HasTag(tag.ToIdentifier()) == true && item.Prefab.ContentPackage?.Name == DeepDivingArmory.Plugin.Package.Name;
+            => item?.HasTag(tag.ToIdentifier()) == true && DeepDivingArmory.SupporterPack.Owns(item.Prefab.ContentPackage, DeepDivingArmory.Plugin.Package);
 
         private static void DrawDdaVisionOrClear(
             GraphicsDevice graphics,

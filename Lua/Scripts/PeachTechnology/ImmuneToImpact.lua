@@ -18,7 +18,20 @@ local IMPACT_AFFLICTIONS = {
     { id = "deep_immunetoimpact_100", retainFactor = 0.0 },
 }
 
+local IMPACT_CACHE_TTL = 0.5
+local impactCache = {}
+
 local function FindActiveImpactReduction(character)
+    local characterId = character.ID
+    local now
+    if characterId ~= nil then
+        now = Timer.GetTime()
+        local cached = impactCache[characterId]
+        if cached ~= nil and now < cached.expire then
+            return cached.value or nil
+        end
+    end
+
     local bestEntry = nil
     local bestStrength = 0
 
@@ -31,11 +44,20 @@ local function FindActiveImpactReduction(character)
         end
     end
 
-    if bestEntry then
-        dbg("FindActiveImpactReduction: best match - " .. bestEntry.id
-            .. " (retainFactor: " .. tostring(bestEntry.retainFactor) .. ")")
-    else
-        dbg("FindActiveImpactReduction: no impact reduction affliction found")
+    if characterId ~= nil then
+        impactCache[characterId] = {
+            value = bestEntry or false,
+            expire = now + IMPACT_CACHE_TTL,
+        }
+    end
+
+    if DEBUG then
+        if bestEntry then
+            dbg("FindActiveImpactReduction: best match - " .. bestEntry.id
+                .. " (retainFactor: " .. tostring(bestEntry.retainFactor) .. ")")
+        else
+            dbg("FindActiveImpactReduction: no impact reduction affliction found")
+        end
     end
 
     return bestEntry
@@ -79,7 +101,9 @@ Hook.Patch(
         end
 
         local reductionFactor = impactConfig.retainFactor
-        dbg("[BEFORE] active: " .. impactConfig.id .. " (factor x" .. tostring(reductionFactor) .. ")")
+        if DEBUG then
+            dbg("[BEFORE] active: " .. impactConfig.id .. " (factor x" .. tostring(reductionFactor) .. ")")
+        end
 
         local attack = ptable["attack"]
         if attack == nil then
@@ -97,8 +121,10 @@ Hook.Patch(
         }
         pendingRestorations[tostring(attack)] = originalValues
 
-        dbg("[BEFORE] saved - TargetForce: " .. tostring(originalValues.TargetForce)
-            .. " TargetImpulse: " .. tostring(originalValues.TargetImpulse))
+        if DEBUG then
+            dbg("[BEFORE] saved - TargetForce: " .. tostring(originalValues.TargetForce)
+                .. " TargetImpulse: " .. tostring(originalValues.TargetImpulse))
+        end
 
         attack.TargetForce = originalValues.TargetForce * reductionFactor
         attack.TargetImpulse = originalValues.TargetImpulse * reductionFactor
@@ -109,8 +135,10 @@ Hook.Patch(
             ptable["impulseDirection"] = originalValues.ImpulseDirection * reductionFactor
         end
 
-        dbg("[BEFORE] modified - TargetForce: " .. tostring(attack.TargetForce)
-            .. " (x" .. tostring(reductionFactor) .. ")")
+        if DEBUG then
+            dbg("[BEFORE] modified - TargetForce: " .. tostring(attack.TargetForce)
+                .. " (x" .. tostring(reductionFactor) .. ")")
+        end
     end,
     Hook.HookMethodType.Before
 )
@@ -130,6 +158,10 @@ Hook.Patch(
         "System.Single"
     },
     function(instance, ptable)
+        if instance == nil or not instance.IsPlayer then
+            return
+        end
+
         local attack = ptable["attack"]
         if attack == nil then
             return
@@ -152,7 +184,14 @@ Hook.Patch(
 
         pendingRestorations[attackKey] = nil
 
-        dbg("[AFTER] restored - TargetForce: " .. tostring(originalValues.TargetForce))
+        if DEBUG then
+            dbg("[AFTER] restored - TargetForce: " .. tostring(originalValues.TargetForce))
+        end
     end,
     Hook.HookMethodType.After
 )
+
+Hook.Add("roundEnd", "ImmuneToImpact.ResetCache", function()
+    impactCache = {}
+    pendingRestorations = {}
+end)

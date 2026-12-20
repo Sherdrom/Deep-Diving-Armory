@@ -2,6 +2,8 @@
 <Configuration>
   <Settings>
     <Setting Name="KillNotification" Type="bool" Value="true" ShowInMenus="true" />
+    <Setting Name="DeepHitmarker" Type="bool" Value="true" ShowInMenus="true" />
+    <Setting Name="CorpseRemoval" Type="bool" Value="true" ShowInMenus="true" />
     <Setting Name="NVGColorMode" Type="listString" Value="Green" ShowInMenus="true">
       <Values>
         <Value Value="Blue" />
@@ -9,5 +11,7 @@
       </Values>
     </Setting>
     <Setting Name="StopManualLoading" Type="control" Value="Escape" ShowInMenus="true" />
+    <Setting Name="MissionEnemyRadar" Type="bool" Value="true" ShowInMenus="true" />
+    <Setting Name="DynamicalParticleEmitter" Type="bool" Value="true" ShowInMenus="true" />
   </Settings>
 </Configuration>

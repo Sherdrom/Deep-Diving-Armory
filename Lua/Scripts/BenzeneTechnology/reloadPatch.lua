@@ -1,6 +1,5 @@
-LuaUserData.RegisterType("Barotrauma.Items.Components.ItemContainer+SlotRestrictions")
-LuaUserData.MakeFieldAccessible(Descriptors['Barotrauma.ItemInventory'], 'slots')
-LuaUserData.MakeFieldAccessible(Descriptors['Barotrauma.Items.Components.ItemContainer'], 'slotRestrictions')
+-- Migrated to SharedSource/MagazineReload. Kept as a reference only.
+do return end
 
 local MagState={}
 -- 按R换弹补丁，使换弹动画始终生效
@@ -36,7 +35,7 @@ local function reInputMag(handItem, character)
     end
 end
 
-Hook.Patch("Barotrauma.Character", "Control", function(instance, ptable)
+DDAControlHub.RegisterControl(function(instance, ptable)
     local character = instance
     if not character or not character.Inventory then return end
     local rightHand = character.Inventory.GetItemInLimbSlot(InvSlotType.RightHand)
@@ -54,4 +53,4 @@ Hook.Patch("Barotrauma.Character", "Control", function(instance, ptable)
             state.Mag = nil
         end
     end
-end, Hook.HookMethodType.After)
+end)

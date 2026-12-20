@@ -1,12 +1,18 @@
 using System.Numerics;
+using FarseerPhysics.Dynamics;
 using VCE_SRW;
 using VCE_VirtualizedMagazine;
 using NP = DeepDivingArmory.NoProjectileConsume;
 
 namespace Barotrauma
 {
-    public sealed class PhysicsBody { public bool Enabled; }
-    public sealed class Submarine { }
+    public struct RectStub(int x, int y, int width, int height)
+    {
+        public int X = x, Y = y, Width = width, Height = height;
+        public readonly bool Contains(Vector2 p) => p.X >= X && p.X < X + Width && p.Y >= Y && p.Y < Y + Height;
+    }
+    public sealed class PhysicsBody { public bool Enabled; public Submarine? Submarine; }
+    public sealed class Submarine { public RectStub Borders; }
     public sealed partial class Item
     {
         public Item? Container => ParentInventory?.Owner as Item;
@@ -15,9 +21,11 @@ namespace Barotrauma
         public bool HiddenInGame;
         public Submarine? Submarine;
         public Vector2 SimPosition;
+        public Vector2 Position => SimPosition * 100f;
+        public bool LastFindNewHull = true;
         public void Remove() => Removed = true;
-        public void SetTransform(Vector2 position, float rotation, Submarine? forceSubmarine = null)
-        { SimPosition = position; Submarine = forceSubmarine; }
+        public void SetTransform(Vector2 position, float rotation, bool findNewHull = true, Submarine? forceSubmarine = null)
+        { SimPosition = position; LastFindNewHull = findNewHull; Submarine = forceSubmarine; }
     }
     public sealed partial class ItemInventory
     {
@@ -29,7 +37,11 @@ namespace Barotrauma
 namespace DeepDivingArmory { internal static class Plugin { internal static ContentPackage Package = new("DDA"); } }
 namespace VCE_SRW { public sealed class SwitchableRangedWeapon(Item item) { public Item Item = item; public int CurrentSelected; } }
 namespace VCE_VirtualizedMagazine { public sealed class VirtualizedProjectile(Item item) : Projectile(item, new(new("Projectile"))) { } }
-namespace Barotrauma.Items.Components { public sealed class Turret(Item item) { public Item Item = item; } }
+namespace Barotrauma.Items.Components
+{
+    public partial class Projectile { public readonly HashSet<Body> Hits = new(); public bool RemovePending; }
+    public sealed class Turret(Item item) { public Item Item = item; }
+}
 
 internal static class NoProjectileConsumeTests
 {
@@ -66,6 +78,11 @@ internal static class NoProjectileConsumeTests
         {
             item.ParentInventory = magazine.OwnInventory;
             NP.BeginHandheld(weapon, out var previous);
+            if (i == 0)
+            {
+                NP.FindRound(weapon, false, round);
+                Check(NP.AllowDrop(item) && NP.AllowRemoval(item), "preflight must not protect a round");
+            }
             Capture(round);
             NP.BeginProjectile(round);
             Fire();
@@ -100,6 +117,9 @@ internal static class NoProjectileConsumeTests
         weapon.Item.Prefab.ContentPackage = new("foreign");
         Capture(round);
         Check(NP.AllowDrop(item), "foreign package");
+        weapon.Item.Prefab.ContentPackage = new("Deep-Diving-Armory-Supporter-Pack");
+        Capture(round);
+        Check(!NP.AllowDrop(item), "supporter pack weapon");
         weapon.Item.Prefab.ContentPackage = DeepDivingArmory.Plugin.Package;
         item.ParentInventory = new ItemInventory(1) { Owner = weapon.Item };
         Capture(round);
@@ -153,6 +173,48 @@ internal static class NoProjectileConsumeTests
         bolt.Item.body!.Enabled = true;
         Launch(true, reject: true);
         Launch(true);
+        NP.ClearRemovePending = p => p.RemovePending = false;
+        var staleBody = new Body(null);
+        var boxSub = new Submarine { Borders = new(-500, 200, 1000, 400) };
+        box.Submarine = boxSub;
+        bolt.Hits.Add(staleBody);
+        bolt.RemovePending = true;
+        Launch(true);
+        Check(bolt.Hits.Count == 0 && !bolt.RemovePending, "turret bolt clears stale hits and removePending");
+        Check(bolt.Item.body!.Submarine == boxSub && !bolt.Item.LastFindNewHull, "park syncs body submarine without FindHull");
+
+        // Turret launch drops the bolt before SetTransform(worldLaunchPos); AfterDrop must clear parked submarine.
+        bolt.Item.ParentInventory = box.OwnInventory;
+        NP.BeginTurret(turret, out var dropShot);
+        NP.CaptureBolt(turret, bolt.Item);
+        bolt.Item.Drop(null!);
+        NP.AfterDrop(bolt.Item);
+        Check(bolt.Item.Submarine == null && bolt.Item.body!.Submarine == null, "AfterDrop clears parked submarine before launch transform");
+        // Simulate turret placing bolt at world coords outside sub borders while still tagged with boxSub (e.g. edge hull hit).
+        bolt.Item.Submarine = boxSub;
+        bolt.Item.body!.Submarine = boxSub;
+        bolt.Item.SimPosition = new(10f, 0f); // (1000, 0) is outside [-500..500, -200..200]
+        NP.BeginProjectile(bolt);
+        Check(bolt.Item.Submarine == null && bolt.Item.body!.Submarine == null, "BeginProjectile clears out-of-border submarine using bottom-adjusted bounds");
+        bolt.Item.Submarine = boxSub;
+        bolt.Item.body!.Submarine = boxSub;
+        bolt.Item.SimPosition = new(0f, -1f); // (0, -100) IS inside [-500..500, -200..200] (would fail naive Borders.Contains)
+        NP.BeginProjectile(bolt);
+        Check(bolt.Item.Submarine == boxSub && bolt.Item.body!.Submarine == boxSub, "BeginProjectile preserves valid in-border submarine");
+        NP.EndTurret(dropShot);
+
+        // Handheld hitscan reuse must also clear stale hits and removePending.
+        round.Hits.Add(staleBody);
+        round.RemovePending = true;
+        item.ParentInventory = magazine.OwnInventory;
+        NP.BeginHandheld(weapon, out var hitPrev);
+        Capture(round);
+        NP.BeginProjectile(round);
+        Check(round.Hits.Count == 0 && !round.RemovePending, "handheld round clears stale hits and removePending");
+        NP.RestoreRound(round);
+        NP.EndHandheld(hitPrev, null);
+        NP.ClearRemovePending = null;
+
         NP.ClearRound();
         Check(NP.AllowDrop(bolt.Item), "round cleanup");
         NP.BeginTurret(turret, out var active);

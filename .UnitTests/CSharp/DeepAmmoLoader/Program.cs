@@ -5,9 +5,10 @@ using System.Runtime.Loader;
 using System.Xml.Linq;
 
 // Uses deployed assemblies without starting the game; no rendering, physics or network session.
-if (args.Length is < 3 or > 4 || args.Length == 4 && args[3] is not ("Client" or "Server"))
+if (args.Length is < 3 or > 5 || args.Length >= 4 && args[3] is not ("Client" or "Server") ||
+    args.Length == 5 && args[4] != "--unload-only")
 {
-    Console.Error.WriteLine("Usage: DeepAmmoLoader.Tests <game directory> <VCE directory> <DDA directory> [Client|Server]");
+    Console.Error.WriteLine("Usage: DeepAmmoLoader.Tests <game directory> <VCE directory> <DDA directory> [Client|Server [--unload-only]]");
     return 2;
 }
 string gameDirectory = Path.GetFullPath(args[0]);
@@ -18,23 +19,35 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
 };
 try
 {
-    var (context, gameObjects) = Run(args);
-    for (int i = 0; context.IsAlive && i < 10; i++)
+    // Re-load into the same host to catch stale subscriptions and references across rounds.
+    int passes = args.Length == 5 ? 3 : 1;
+    for (int pass = 0; pass < passes; pass++) { CheckUnload(args); }
+    return 0;
+}
+catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+
+static void CheckUnload(string[] args)
+{
+    var (context, gameObjects, vceContext) = Run(args);
+    for (int i = 0; (context.IsAlive || vceContext?.IsAlive == true) && i < 15; i++)
     {
         GC.Collect();
         GC.WaitForPendingFinalizers();
     }
     Assert(!context.IsAlive, "DDA's collectible load context survived native unload.");
+    if (vceContext != null)
+    {
+        Assert(!vceContext.IsAlive, "VCE's collectible load context survived combined unload.");
+        Console.WriteLine("PASS: VCE and DDA collected after event teardown.");
+    }
     GC.KeepAlive(gameObjects);
     Console.WriteLine("PASS: DDA load context collected while game objects survived.");
-    return 0;
 }
-catch (Exception error) { Console.Error.WriteLine(error); return 1; }
 
 [MethodImpl(MethodImplOptions.NoInlining)]
-static (WeakReference Context, object[] GameObjects) Run(string[] args)
+static (WeakReference Context, object[] GameObjects, WeakReference? VceContext) Run(string[] args)
 {
-    string target = args.Length == 4 ? args[3] : "Client";
+    string target = args.Length >= 4 ? args[3] : "Client";
     string dda = Path.GetFullPath(args[2]);
     Assembly game = Assembly.Load(target == "Client" ? "Barotrauma" : "DedicatedServer"), core = Assembly.Load("BarotraumaCore");
     const BindingFlags staticMethods = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
@@ -58,11 +71,77 @@ static (WeakReference Context, object[] GameObjects) Run(string[] args)
     }
     void Unload() => nativeLoader.GetMethod("UnloadPlugin", staticMethods)!.Invoke(null, [packages.Pop()]);
     var (vce, _) = Load(args[1]);
+    bool vceEvents = vce.GetType("VCE_SRW.SwitchableRangedWeapon", true)!.GetEvent("BeforeUse") != null;
+    if (target == "Client" && vceEvents)
+    {
+        nativeLoader.GetMethod("FinalizePluginLoad", staticMethods)!.Invoke(null, [packages.Peek()]);
+    }
     var (adapter, data) = Load(dda);
-    var registeredComponents = ((IEnumerable)Field(data.GetType(), "ItemComponents").GetValue(data)!).Cast<Type>();
-    Assert(registeredComponents.Select(t => t.Name).ToHashSet().SetEquals(["DeepAmmoLoader", "ManualMagazineLoading"]),
-        "Both XML components must be registered by Init.");
     Type GameType(string name) => game.GetType("Barotrauma." + name) ?? core.GetType("Barotrauma." + name, true)!;
+    if (args.Length == 5)
+    {
+        var commands = (IList)GameType("DebugConsole").GetProperty("Commands", staticMethods)!.GetValue(null)!;
+        var matches = GameType("DebugConsole+Command").GetMethod("Matches", [typeof(string)])!;
+        void CheckCorpseCommands(int expected)
+        {
+            foreach (string name in new[] { "EnableForceCorpseRemove", "DisableForceCorpseRemove", "RemoveAllCorpses" })
+            {
+                int count = commands.Cast<object>().Count(c => (bool)matches.Invoke(c, [name])!);
+                Assert(count == expected, $"Expected {expected} registrations of {name}, found {count}.");
+            }
+        }
+        try
+        {
+            CheckCorpseCommands(1);
+            var probeHarmony = Assembly.Load("0Harmony").GetType("HarmonyLib.Harmony", true)!;
+            if (vceEvents && target == "Client")
+            {
+                // OnContentLoaded creates GPU textures. Apply its weapon patches without a graphics device.
+                var probeOwner = Activator.CreateInstance(probeHarmony, adapter.FullName)!;
+                probeHarmony.GetMethod("PatchAll", [typeof(Assembly)])!.Invoke(probeOwner, [adapter]);
+                adapter.GetType("DDA.AmmoLoading.Plugin")!.GetMethod("PatchWeapons", staticMethods)!.Invoke(null, [probeOwner]);
+            }
+            ProjectilePatchChecks.Run(game, vce, adapter, probeHarmony);
+            object? session = null;
+            if (vceEvents)
+            {
+                // The lobby keeps the completed session alive, including CrewManager's last speaker.
+                session = RuntimeHelpers.GetUninitializedObject(GameType("GameSession"));
+                var crew = RuntimeHelpers.GetUninitializedObject(GameType("CrewManager"));
+                Field(session.GetType(), "CrewManager").SetValue(session, crew);
+                var npc = RuntimeHelpers.GetUninitializedObject(GameType("AICharacter"));
+                var speaker = Field(crew.GetType(), "welcomeMessageNPC");
+                speaker.SetValue(crew, npc);
+                var roundEnded = GameType("PluginData").GetMethod("GetHooks", staticMethods)!
+                    .MakeGenericMethod(GameType("PluginRoundEndedDelegate"));
+                var hooks = (IEnumerable)roundEnded.Invoke(null, null)!;
+                foreach (var hook in hooks.Cast<Delegate>().Where(d => d.Method.Module.Assembly == vce))
+                {
+                    hook.DynamicInvoke(session);
+                }
+                Assert(speaker.GetValue(crew) == null, "The lobby retained the NPC and its last damage source.");
+            }
+            var xml = XElement.Parse("<Item identifier='test_mag' deep_loadoutammo='test_round' />");
+            var element = Activator.CreateInstance(GameType("ContentXElement"), null, xml);
+            var jobItem = Activator.CreateInstance(GameType("JobPrefab+JobItem"), element, null)!;
+            adapter.GetType("DeepDivingArmory.Plugin", true)!.GetMethod("ClearRound", staticMethods)!.Invoke(null, null);
+            CheckCorpseCommands(1);
+            var context = new WeakReference(AssemblyLoadContext.GetLoadContext(adapter), trackResurrection: true);
+            Unload();
+            CheckCorpseCommands(0);
+            if (!vceEvents) { return (context, [jobItem], null); }
+            ProjectilePatchChecks.CheckEvents(vce, adapter, attached: false);
+            var vceContext = new WeakReference(AssemblyLoadContext.GetLoadContext(vce), trackResurrection: true);
+            Unload();
+            return (context, [jobItem, session!], vceContext);
+        }
+        finally { while (packages.Count > 0) { Unload(); } }
+    }
+    var registeredComponents = ((IEnumerable)Field(data.GetType(), "ItemComponents").GetValue(data)!).Cast<Type>();
+    Assert(registeredComponents.Select(t => t.Name).ToHashSet().SetEquals([
+        "DeepAmmoLoader", "DeepManualMagazineLoading", "DeepLimbDamageMultiplier", "DeepDamageFallOffAll",
+        "DeepEquipEffects", "DeepConditionTransfer", "DeepSpinningBarrels", "DeepArmor", "DeepGrenadeReload",
+        "DeepShotgunReload", "WeaponModify"]), "Init must register all DDA item components.");
     Type itemType = GameType("Item"), prefabType = GameType("ItemPrefab"), identifierType = GameType("Identifier");
     Type componentType = GameType("Items.Components.ItemComponent");
     Type loaderType = adapter.GetType("DDA.AmmoLoading.DeepAmmoLoader", true)!;
@@ -134,6 +213,8 @@ static (WeakReference Context, object[] GameObjects) Run(string[] args)
         CheckPacket("WeaponSyncFix.WeaponUseFeedback+Feedback", (ushort)517, (ushort)1, (ushort)42, ushort.MaxValue,
             3u, 0.017f, true, Activator.CreateInstance(impulseType, 1.5f, -0.125f)!, 5f);
         Assert(Patched(), "Saved-component migration was not installed.");
+        var combine = itemType.GetMethod("Combine", [itemType, GameType("Character")])!;
+        Assert(Patched(combine), "Magazine combine guard was not installed.");
         MethodInfo[] inputMethods = target == "Client" ? [GameType("Inventory").GetMethod("UpdateDragging")!,
             GameType("Inventory").GetMethod("DrawFront")!, GameType("Inventory").GetMethod("DrawSlot")!,
             GameType("PlayerInput").GetMethod("Update")!] : [];
@@ -145,26 +226,48 @@ static (WeakReference Context, object[] GameObjects) Run(string[] args)
             var registeredSettings = (System.Collections.IDictionary)settingsType.GetField("registered", hiddenStatic)!.GetValue(null)!;
             Assert(registeredSettings.Contains("KillNotification") && registeredSettings.Contains("NVGColorMode") && registeredSettings.Contains("StopManualLoading"),
                 "Config/PluginSettings.xml must register KillNotification, NVGColorMode, and StopManualLoading.");
+            var services = ((IEnumerable)GameType("PluginData").GetField("SettingsServices", staticMethods)!.GetValue(null)!).Cast<object>();
+            var ddaSettingsService = services.Single(s => ReferenceEquals(s.GetType().GetProperty("PluginAssembly")!.GetValue(s), adapter));
+            var moonSharp = Assembly.Load("MoonSharp.Interpreter");
+            var userData = moonSharp.GetType("MoonSharp.Interpreter.UserData", true)!;
+            var accessMode = moonSharp.GetType("MoonSharp.Interpreter.InteropAccessMode", true)!;
+            var registerType = userData.GetMethod("RegisterType", [typeof(Type), accessMode, typeof(string)])!;
+            var createUserData = userData.GetMethod("Create", [typeof(object)])!;
+            var serviceSettings = ((IEnumerable)ddaSettingsService.GetType().GetProperty("RegisteredSettings")!.GetValue(ddaSettingsService)!).Cast<object>().ToArray();
+            Assert(serviceSettings.Length == XDocument.Load(Path.Combine(dda, "Config/PluginSettings.xml")).Descendants("Setting").Count(),
+                "DDA SettingsService must own every configured setting.");
+            foreach (object s in serviceSettings)
+            {
+                registerType.Invoke(null, [s.GetType(), Enum.ToObject(accessMode, 7), null]);
+                createUserData.Invoke(null, [s]);
+                Assert(s.GetType().Assembly == game, $"Registered setting {s.GetType().FullName} must use a native Barotrauma type so MoonSharp cannot pin DDA's load context.");
+            }
+
+            var getString = settingsType.GetMethod("GetString", hiddenStatic)!;
             var colorSetting = registeredSettings["NVGColorMode"]!;
-            Assert(colorSetting.GetType().GetProperty("Value")!.GetValue(colorSetting)!.ToString() == "Green",
+            Assert(getString.Invoke(null, ["NVGColorMode", "Green"])!.ToString() == "Green",
                 "Expected default Green NVGColorMode.");
-            colorSetting.GetType().GetMethod("Load")!.Invoke(colorSetting, [XElement.Parse("<Setting value='Blue' />")]);
-            Assert(colorSetting.GetType().GetProperty("Value")!.GetValue(colorSetting)!.ToString() == "Blue",
-                "Saved NVGColorMode must be respected.");
+            colorSetting.GetType().GetMethod("Load")!.Invoke(colorSetting, [XElement.Parse("<Setting value='blue' />")]);
+            Assert(getString.Invoke(null, ["NVGColorMode", "Green"])!.ToString() == "Blue",
+                "Saved NVGColorMode must be respected case-insensitively.");
+            colorSetting.GetType().GetMethod("Load")!.Invoke(colorSetting, [XElement.Parse("<Setting value='Invalid' />")]);
+            Assert(getString.Invoke(null, ["NVGColorMode", "Green"])!.ToString() == "Green",
+                "Invalid NVGColorMode must fall back to default Green.");
             colorSetting.GetType().GetMethod("ResetToDefault")!.Invoke(colorSetting, null);
             Assert(colorSetting.GetType().GetProperty("Value")!.GetValue(colorSetting)!.ToString() == "Green",
                 "Reset must restore Green NVGColorMode.");
 
-            var manualType = adapter.GetType("DDA.AmmoLoading.ManualMagazineLoading", true)!;
+            var manualType = adapter.GetType("DDA.AmmoLoading.DeepManualMagazineLoading", true)!;
             var binding = manualType.GetProperty("StopKey", hiddenStatic)!;
             var setting = registeredSettings["StopManualLoading"]!;
-            Assert(setting.GetType().Assembly == adapter, "StopManualLoading must be owned by DDA, not VCE.");
             Assert(binding.GetValue(null)!.ToString() == "Escape", "Expected default Escape binding.");
             setting.GetType().GetMethod("Load")!.Invoke(setting, [XElement.Parse("<Setting value='K' />")]);
             Assert(binding.GetValue(null)!.ToString() == "K", "Saved key binding must be respected.");
             var saved = new XElement("Setting");
             setting.GetType().GetMethod("Save")!.Invoke(setting, [saved]);
             Assert(saved.Attribute("value")?.Value == "K", "Saved XML attribute must use value='K'.");
+            setting.GetType().GetMethod("Load")!.Invoke(setting, [XElement.Parse("<Setting value='NotAKey' />")]);
+            Assert(binding.GetValue(null)!.ToString() == "Escape", "Invalid key binding must fall back to Escape.");
             setting.GetType().GetMethod("ResetToDefault")!.Invoke(setting, null);
             Assert(binding.GetValue(null)!.ToString() == "Escape", "Reset must restore Escape.");
         }
@@ -302,9 +405,11 @@ static (WeakReference Context, object[] GameObjects) Run(string[] args)
         Assert(MayRemove(), "Native unload left the surviving round protected.");
         Assert(projectileMethods.All(m => !Patched(m)), "Unload must remove every projectile patch.");
         Assert(!Patched(), "Unload must remove the migration hook.");
+        Assert(!Patched(combine), "Unload must remove the magazine combine guard.");
         Assert(inputMethods.All(method => !Patched(method)), "Unload must remove the personal magazine input/drawing hooks.");
         Console.WriteLine($"PASS ({target}): game {game.GetName().Version}, {projectileMethods.Length} projectile targets installed and unloaded, isolated native VCE resolution, DDA-owned loader, network handler, six supply sources, six native package lookups, saved-stock rename, unload and XML registration.");
-        return (context, gameObjects);
+        if (vceEvents) { ProjectilePatchChecks.CheckEvents(vce, adapter, attached: false); }
+        return (context, gameObjects, vceEvents ? new WeakReference(AssemblyLoadContext.GetLoadContext(vce), trackResurrection: true) : null);
     }
     finally
     {
@@ -320,7 +425,7 @@ static void ValidateXml(string dda, Dictionary<string, string> expected)
     var component = machine.Descendants("DeepAmmoLoader").Single();
     var magazines = XDocument.Load(Path.Combine(dda, "weapon/ammo/NewMag/NewMag.xml")).Root!.Elements("Item").ToArray();
     Assert(magazines.Length > 0 && magazines.All(m => m.Element("VirtualizedMagazine") != null &&
-        m.Elements("ManualMagazineLoading").Count() == 1 && m.Elements().Last().Name == "ManualMagazineLoading"),
+        m.Elements("DeepManualMagazineLoading").Count() == 1 && m.Element("Holdable")?.ElementsAfterSelf().FirstOrDefault()?.Name == "DeepManualMagazineLoading"),
         "All virtual magazines must append manual loading without shifting saved component indices.");
     var pressClips = XDocument.Load(Path.Combine(dda, "music/music.xml")).Root!.Elements("dda_manual_press")
         .Select(e => ((string)e.Attribute("file")!).Replace("%ModDir%/", "")).ToArray();

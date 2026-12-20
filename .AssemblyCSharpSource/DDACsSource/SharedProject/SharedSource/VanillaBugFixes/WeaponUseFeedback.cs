@@ -65,12 +65,12 @@ internal static partial class WeaponUseFeedback
 
     [HarmonyTargetMethods]
     private static IEnumerable<MethodBase> TargetMethods() =>
-        AccessTools.AllTypes().Where(typeof(RangedWeapon).IsAssignableFrom)
+        AccessTools.AllTypes().Where(t => typeof(RangedWeapon).IsAssignableFrom(t) && !VceEvents.UsesEvents(t))
             .Select(t => AccessTools.DeclaredMethod(t, nameof(RangedWeapon.Use), [typeof(float), typeof(Character)]))
             .OfType<MethodInfo>().Where(m => !m.IsAbstract);
 
     [HarmonyPrefix]
-    private static void Prefix(RangedWeapon __instance, [HarmonyArgument(1)] Character? character, out UseState __state)
+    internal static void Prefix(RangedWeapon __instance, [HarmonyArgument(1)] Character? character, out UseState __state)
     {
         __state = current;
         if (current.Weapon == __instance) { return; }
@@ -82,7 +82,7 @@ internal static partial class WeaponUseFeedback
     }
 
     [HarmonyPostfix]
-    private static void Postfix(RangedWeapon __instance, bool __result, [HarmonyArgument(0)] float deltaTime,
+    internal static void Postfix(RangedWeapon __instance, bool __result, [HarmonyArgument(0)] float deltaTime,
         [HarmonyArgument(1)] Character? character, UseState __state)
     {
         // Sprayer.Use succeeds every held frame and has its own continuous spray feedback.
@@ -99,7 +99,7 @@ internal static partial class WeaponUseFeedback
     }
 
     [HarmonyFinalizer]
-    private static void Finalizer(RangedWeapon __instance, UseState __state)
+    internal static void Finalizer(RangedWeapon __instance, UseState __state)
     {
         if (__state.Weapon != __instance) { current = __state; }
     }

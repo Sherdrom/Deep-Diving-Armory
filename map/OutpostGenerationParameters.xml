@@ -31,4 +31,9 @@
     <modulecount flag="deep_outpost_fight" count="1" />
   </OutpostConfig>
 
+  <OutpostConfig identifier="deep_dlc_mobile_base" replaceinradiation="underattack" totalmodulecount="2" minhallwaylength="1000" allowedlocationtypes="deep_dlc_mobile_base" spawncrewinsideoutpost="false" removeunusedgaps="false" appendtoreachtotalmodulecount="false">
+    <modulecount flag="Deep_docking" count="1" />
+    <modulecount flag="deep_mobile_city_typhoon_docking" count="1" />
+  </OutpostConfig>
+
 </OutpostGenerationParameters>

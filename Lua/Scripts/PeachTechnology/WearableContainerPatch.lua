@@ -125,7 +125,7 @@ local function DrawContainedItemsForWearable(container, spriteBatch, itemDepth, 
         rotation = limb.Rotation
         -- limb.Dir 是 float 属性（Limb.cs L516: dir==Direction.Left ? -1.0 : 1.0，恒为正负 1），
         -- 与 C# (int)limb.Dir == -1 等价的纯数值比较；Direction 枚举不在 LuaCs 默认注册表，
-        -- 全局 Direction 为 nil（见 HumanAiFleeGrenade.lua L75 注释），不可用枚举比较
+        -- 全局 Direction 为 nil（见 EnemyBattleBehavior.lua 中 Direction 创建处注释），不可用枚举比较
         dir = (limb.Dir == -1) and -1 or 1
     else
         basePosition = picker.DrawPosition

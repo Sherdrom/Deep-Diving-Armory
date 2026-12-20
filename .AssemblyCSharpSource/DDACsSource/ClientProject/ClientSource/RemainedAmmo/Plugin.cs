@@ -68,7 +68,7 @@ namespace RemainedAmmo
         private static ItemPrefab[]? ddaItemPrefabs;
 
         private static bool IsDdaPrefab(ItemPrefab prefab)
-            => prefab.ContentPackage?.Name == DeepDivingArmory.Plugin.Package.Name;
+            => DeepDivingArmory.SupporterPack.Owns(prefab.ContentPackage, DeepDivingArmory.Plugin.Package);
 
         private static bool IsDdaItem(Item item) => IsDdaPrefab(item.Prefab);
 

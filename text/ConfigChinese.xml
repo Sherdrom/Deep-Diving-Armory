@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <infotexts language="Simplified Chinese" nowhitespace="false" translatedname="中文(简体)">
+    <Deep-Diving-Armory.DisplayCategory>深潜武装</Deep-Diving-Armory.DisplayCategory>
     <!-- KillNotification -->
     <Deep-Diving-Armory.KillNotification.DisplayCategory>深潜武装</Deep-Diving-Armory.KillNotification.DisplayCategory>
     <Deep-Diving-Armory.KillNotification.DisplayName>击杀通知</Deep-Diving-Armory.KillNotification.DisplayName>
     <Deep-Diving-Armory.KillNotification.Tooltip>是否开启击杀通知</Deep-Diving-Armory.KillNotification.Tooltip>
+    <!-- CorpseRemoval -->
+    <Deep-Diving-Armory.CorpseRemoval.DisplayCategory>深潜武装</Deep-Diving-Armory.CorpseRemoval.DisplayCategory>
+    <Deep-Diving-Armory.CorpseRemoval.DisplayName>自动清除尸体</Deep-Diving-Armory.CorpseRemoval.DisplayName>
+    <Deep-Diving-Armory.CorpseRemoval.Tooltip>角色死亡后是否自动清除尸体；多人模式下由服主或管理员切换，服务器执行</Deep-Diving-Armory.CorpseRemoval.Tooltip>
+    <!-- DynamicalParticleEmitter -->
+    <Deep-Diving-Armory.DynamicalParticleEmitter.DisplayCategory>深潜武装</Deep-Diving-Armory.DynamicalParticleEmitter.DisplayCategory>
+    <Deep-Diving-Armory.DynamicalParticleEmitter.DisplayName>动态粒子优化</Deep-Diving-Armory.DynamicalParticleEmitter.DisplayName>
+    <Deep-Diving-Armory.DynamicalParticleEmitter.Tooltip>根据帧率与粒子数量动态限制深潜枪械抛壳、枪口火光与火花特效，密集交火时自动停止生成以提升性能</Deep-Diving-Armory.DynamicalParticleEmitter.Tooltip>
     <!--NVGColorMode-->
     <Deep-Diving-Armory.NVGColorMode.DisplayCategory>深潜武装</Deep-Diving-Armory.NVGColorMode.DisplayCategory>
     <Deep-Diving-Armory.NVGColorMode.DisplayName>夜视颜色</Deep-Diving-Armory.NVGColorMode.DisplayName>

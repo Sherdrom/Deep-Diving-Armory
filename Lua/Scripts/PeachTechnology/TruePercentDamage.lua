@@ -3,14 +3,28 @@ local DEADLY_IDS = {
 	"deep_headshot_deadly_irresistible",
 }
 
+local DEADLY_SET = {
+	deep_headshot_deadly = true,
+	deep_headshot_deadly_irresistible = true,
+}
+
 local deadlyCache = setmetatable({}, { __mode = "k" })
+local deadlyPrefabCache = setmetatable({}, { __mode = "k" })
 
 local function isDeadlyAffliction(affliction)
-	local identifier = tostring(affliction.Identifier)
-	for i = 1, #DEADLY_IDS do
-		if identifier == DEADLY_IDS[i] then return true end
+	local prefab = affliction.Prefab
+	if prefab ~= nil then
+		local cached = deadlyPrefabCache[prefab]
+		if cached ~= nil then return cached end
+		local identifier = prefab.Identifier.Value
+		local result = DEADLY_SET[identifier] == true
+		deadlyPrefabCache[prefab] = result
+		return result
 	end
-	return false
+
+	local identifier = affliction.Identifier and affliction.Identifier.Value
+	if not identifier then return false end
+	return DEADLY_SET[identifier] == true
 end
 
 local function hasDeadlyAffliction(charHealth)
@@ -39,8 +53,8 @@ Hook.Add("afflictionUpdate", "VCE_TruePercentDamage_Update", function(affliction
 		return
 	end
 	if affliction.Strength > 0
-		and isHealing(affliction, charHealth)
-		and hasDeadlyAffliction(charHealth) then
+		and hasDeadlyAffliction(charHealth)
+		and isHealing(affliction, charHealth) then
 		affliction.Strength = 0
 	end
 end)
@@ -51,7 +65,7 @@ Hook.Add("character.applyAffliction", "VCE_TruePercentDamage_Block", function(ch
 		deadlyCache[charHealth] = nil
 		return
 	end
-	if not isHealing(newAffliction, charHealth) or not hasDeadlyAffliction(charHealth) then return end
+	if not hasDeadlyAffliction(charHealth) or not isHealing(newAffliction, charHealth) then return end
 	newAffliction.Strength = 0
 	return true
 end)

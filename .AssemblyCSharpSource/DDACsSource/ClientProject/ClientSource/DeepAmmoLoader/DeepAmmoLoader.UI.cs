@@ -9,7 +9,7 @@ public sealed partial class DeepAmmoLoader
     private GUIListBox? presetList, planList, previewList, stockList, actualList, checkList;
     private GUITextBox? presetName;
     private GUITextBlock? targetLabel, planLabel, draftLabel, stockSummary, presetScope, checkAmountHeader;
-    private GUIButton? loadButton, unloadButton, batchButton, presetLoadButton, saveButton, clearButton, presetDelete;
+    private GUIButton? loadButton, unloadButton, batchButton, batchUnloadButton, presetLoadButton, saveButton, clearButton, presetDelete;
     private GUIFrame? inputHolder, targetHolder, outputHolder;
     private GUINumberInput? addQuantity;
     private bool uiDirty = true, draftDirty, withdrawMode;
@@ -165,8 +165,14 @@ public sealed partial class DeepAmmoLoader
         batchButton.TextBlock.AutoScaleHorizontal = true;
         batchButton.Enabled = false;
         var unloadActions = Row(magazine, 0.08f);
-        unloadButton = Button(unloadActions, "unload", 1, 1,
+        unloadButton = Button(unloadActions, "unload", 0.49f, 1,
             () => { message = ""; RequestUnload(); uiDirty = true; });
+        batchUnloadButton = Button(unloadActions, "batchunload", 0.49f, 1, () => Send(Command.UnloadBatch));
+        unloadActions.RelativeSpacing = 0;
+        unloadActions.AbsoluteSpacing = loadActions.AbsoluteSpacing;
+        unloadButton.TextBlock.AutoScaleHorizontal = batchUnloadButton.TextBlock.AutoScaleHorizontal = true;
+        batchUnloadButton.ToolTip = L("batchunloadhint");
+        batchUnloadButton.Enabled = false;
 
         var lower = PanelRow(lowerHeight);
         var supply = Column(lower, supplyWidth, listInset);
@@ -422,9 +428,13 @@ public sealed partial class DeepAmmoLoader
 
     private void UpdateBatchButton()
     {
-        if (batchButton == null) { return; }
+        if (batchButton == null || batchUnloadButton == null) { return; }
         batchRefreshTimer = 0.25f;
         var targets = BatchTargets(Character.Controlled, Target);
+        int unloadCount = targets.Count(m => m.LoadedCount > 0);
+        batchUnloadButton.Text = L("batchunload").Value.Replace("[count]", unloadCount.ToString());
+        batchUnloadButton.Enabled = Ready && IsSynchronized && unloadCount > 0;
+        targets.RemoveAll(m => !CanBatchLoad(m, Target));
         batchButton.Text = L("batchload").Value.Replace("[count]", targets.Count.ToString());
         batchButton.ToolTip = L("batchhint");
         batchButton.Enabled = Ready && IsSynchronized && targets.Count > 0 && AmmoPlan.IsValid(draft, AmmoPlan.MaxRounds);
@@ -438,7 +448,8 @@ public sealed partial class DeepAmmoLoader
 
     private void ShowBatchResult(BatchResult result)
     {
-        message = L("batchresult").Value.Replace("[loaded]", result.Loaded.ToString()).Replace("[total]", result.Total.ToString());
+        message = L(result.Unloading ? "batchunloadresult" : "batchresult").Value
+            .Replace("[loaded]", result.Processed.ToString()).Replace("[total]", result.Total.ToString());
         if (result.Shortage) { message += " · " + L("notenough").Value; }
         uiDirty = true;
     }
@@ -580,7 +591,7 @@ public sealed partial class DeepAmmoLoader
             };
             BindStockTooltip(tile, prefab, AmmoName(p.Key), withdrawMode
                 ? () => L(!IsSynchronized ? "syncing" : WithdrawalProblem(p.Key, package)) +
-                    (package == null ? "" : $"\n{package.Name} · {Math.Min(WithdrawalAmount(p.Key), (int)package.Health)} {L("rounds")}")
+                    (package == null ? "" : $"\n{package.Name} · {WithdrawalSize(p.Key, package)} {L("rounds")}")
                 : fromSupply ? () => $"{L("stored")}: {p.Value:N0}\n{L("supplied")}: {available:N0}\n{L("supplyhint")}" : null);
             if (prefab != null && (prefab.InventoryIcon ?? prefab.Sprite) is { } icon)
             {

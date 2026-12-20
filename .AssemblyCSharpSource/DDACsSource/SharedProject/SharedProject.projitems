@@ -10,4 +10,13 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)SharedSource\**\*.cs" />
   </ItemGroup>
+  <!--
+    DLCMobileBase 已停用（暂时用不到，等接入 DLC 内容后再启用）。
+    整个目录排除编译：插件入口、Harmony 补丁（GUI.Draw / Location.ChangeType）和 DLC 反射桥接都不再进入程序集；
+    带 [HarmonyPatch] 的补丁类若只是调用处不注册，仍会被 Plugin.OnContentLoaded 的 PatchAll 自动应用，因此必须排除编译。
+    恢复方式：删除下面的 Compile Remove，并取消 Plugin.cs 中 4 处 DLCMobileBase 调用注释。
+  -->
+  <ItemGroup>
+    <Compile Remove="$(MSBuildThisFileDirectory)SharedSource\DLCMobileBase\**\*.cs" />
+  </ItemGroup>
 </Project>
