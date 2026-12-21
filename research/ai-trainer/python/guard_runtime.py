@@ -2,7 +2,7 @@
 import numpy as np
 
 
-DAMAGE_MODEL = "arena-ballistics/2"
+DAMAGE_MODEL = "arena-ballistics/3"
 
 
 def weapon_scale(calibration):
@@ -68,10 +68,10 @@ class ArenaAmmunition(Ammunition):
         return self.readiness(np.maximum(self.loaded, self.backup_loaded), np.minimum(stacks, self.visible_slots))
 
     def advance(self, dt, active):
-        # Switch to the other loaded firearm before spending a reserve. When both
-        # run dry, reload only one, from its own compatible magazines.
-        swap = (self.loaded <= 0) & ((self.backup_loaded > 0) |
-                                    ((self.spares == 0) & (self.backup_spares > 0)))
+        # Weapon reevaluation does not guarantee a swap. Native magazine traces
+        # show the preferred weapon reloading repeatedly with the pistol still full.
+        swap = active & (self.loaded <= 0) & (self.spares == 0) & (
+            (self.backup_loaded > 0) | (self.backup_spares > 0))
         if swap.any():
             self.secondary[swap] ^= True
             self.refill_cost[swap], self.backup_cost[swap] = self.backup_cost[swap], self.refill_cost[swap]

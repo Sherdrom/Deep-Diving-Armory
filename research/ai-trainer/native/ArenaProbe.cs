@@ -12,6 +12,7 @@ using System.Threading;
 using Barotrauma;
 using Barotrauma.Debugging;
 using Barotrauma.Networking;
+using HarmonyLib;
 using Microsoft.Xna.Framework;
 using File = System.IO.File;
 using Path = System.IO.Path;
@@ -51,6 +52,39 @@ static class ArenaProbe
     }
 
     static int Rounds(Item gun) => (int)ammunition.Invoke(null,new object[]{gun,0});
+
+    // Diagnostics only. A character crossing a dock can have a foreign hull
+    // or no current hull. Keep the raw ID and the native patrol graph intact.
+    static object Observation(Character actor)
+    {
+        var hull=actor.CurrentHull;
+        var relative=actor.WorldPosition-Submarine.MainSub.WorldPosition;
+        var health=actor.CharacterHealth;
+        var loss=health.GetAllAfflictions().Where(a=>a.Strength>0 && !a.Prefab.IsBuff)
+            .GroupBy(a=>a.Identifier.Value)
+            .Select(g=>(key:g.Key, value:Math.Round(g.Sum(a=>a.GetVitalityDecrease(health)),3)))
+            .Where(pair=>pair.value>0).ToDictionary(pair=>pair.key,pair=>pair.value);
+        return new { id=actor.ID, x=relative.X, y=relative.Y, vitality=actor.Vitality, max=actor.MaxVitality,
+            scope=hull==null ? "none" : hull.Submarine==Submarine.MainSub ? "main" : "external",
+            hull=hull?.ID ?? 0, loss };
+    }
+
+    // Observe the original per-limb hit before the mod can block or scale it.
+    // Do not consume a lazy enumerable or change any arguments or return values.
+    static List<object> impacts;
+    static void ObserveImpact(Character __instance, Limb hitLimb, Character attacker, IEnumerable<Affliction> afflictions,
+                              float penetration, float damageMultiplier)
+    {
+        if(impacts==null || hitLimb==null || attacker==null || attacker==__instance ||
+           afflictions is not ICollection<Affliction> affs) return;
+        foreach(var aff in affs)
+        {
+            if(aff.Identifier.Value is not ("gunshotwound" or "lacerations")) continue;
+            impacts.Add(new { target=__instance.ID, source=attacker.ID, limb=hitLimb.type.ToString(),
+                simple=__instance.AnimController.SimplePhysicsEnabled, kind=aff.Identifier.Value,
+                strength=aff.Strength, penetration, damageMultiplier });
+        }
+    }
 
     static object Firearm(Item gun, Character owner)
     {
@@ -129,6 +163,13 @@ static class ArenaProbe
         settings=Engine.GetType("Barotrauma.Plugins.SettingsService").GetMethod("Update",Flags).CreateDelegate<Action>();
         var ai=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetType("DDA.EnemyAI.GuardSystem")!=null);
         Need(Hash(ai.Location)==plan.GetProperty("dll").GetString(),"unexpected DDA build");
+        if(plan.GetProperty("jobs").EnumerateArray().Any(j=>j.TryGetProperty("recordTraj",out var t) && t.GetBoolean()))
+        {
+            var damage=typeof(Character).GetMethods(Flags).Single(m=>m.Name=="DamageLimb" &&
+                m.GetParameters().Length==14 && m.GetParameters()[2].ParameterType==typeof(IEnumerable<Affliction>));
+            new Harmony("DDA.Research.ArenaObserver").Patch(damage,
+                prefix:new HarmonyMethod(typeof(ArenaProbe),nameof(ObserveImpact)) { priority=Priority.First });
+        }
         var tactics=ai.GetType("DDA.EnemyAI.GuardCombatTactics",true);
         liveAmmo=tactics.GetMethod("LiveAmmo",Flags).CreateDelegate<Func<Item,bool>>();
         fits=tactics.GetMethod("Fits",Flags).CreateDelegate<Func<Item,Item,bool>>();
@@ -383,6 +424,9 @@ static class ArenaProbe
                 frag=c.Inventory.AllItems.Count(it=>grenade(it) && !smokeGrenade(it)),
                 smoke=c.Inventory.AllItems.Count(smokeGrenade),
                 maxVitality=c.MaxVitality,
+                // Passive stats can still be pending while the actor is frozen.
+                talents=TalentPrefab.TalentPrefabs.Where(t=>c.HasTalent(t.Identifier))
+                    .Select(t=>t.Identifier.Value).OrderBy(id=>id,StringComparer.Ordinal).ToArray(),
                 firearms=weapons[i].Select(it=>Firearm(it,c)).ToArray(),
                 suit=c.Inventory.GetItemInLimbSlot(InvSlotType.InnerClothes)?.Prefab.Identifier.Value,
                 body=Protection(c.Inventory.GetItemInLimbSlot(InvSlotType.OuterClothes)),
@@ -422,6 +466,7 @@ static class ArenaProbe
         int frames=0;
         string winner="timeout";
         var trajFrames=new List<object>();
+        impacts=recordTraj ? new List<object>() : null;
         while(frames<maxFrames)
         {
             Pump(true);
@@ -431,13 +476,16 @@ static class ArenaProbe
                 var snap=Command("arenastate").Where(s=>s.StartsWith("DDAARENA ")).Select(Fields).ToArray();
                 // Referee telemetry only. Positive deltas include reloads and are not shots.
                 var rounds=weapons.Select(group=>group.Select(Rounds).ToArray()).ToArray();
-                trajFrames.Add(new { t=Math.Round(frames/60d,2), units=snap, rounds });
+                var observations=all.Where(c=>!c.Removed).Select(Observation).ToArray();
+                trajFrames.Add(new { t=Math.Round(frames/60d,2), units=snap, rounds, observations, impacts=impacts.ToArray() });
+                impacts.Clear();
             }
             int alive0=team0.Count(c=>!c.IsDead && !c.IsIncapacitated);
             int alive1=team1.Count(c=>!c.IsDead && !c.IsIncapacitated);
             if(alive1==0) { winner="team0"; break; }
             if(alive0==0) { winner="team1"; break; }
         }
+        impacts=null;
         int finalAlive0=team0.Count(c=>!c.IsDead && !c.IsIncapacitated);
         int finalAlive1=team1.Count(c=>!c.IsDead && !c.IsIncapacitated);
         var rolesAlive0=Enumerable.Range(0,5).Where(i=>!team0[i].IsDead && !team0[i].IsIncapacitated).Select(i=>sq0[i].Slot).ToArray();

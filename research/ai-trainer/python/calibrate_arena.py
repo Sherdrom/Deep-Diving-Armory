@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 from guard_runtime import DAMAGE_MODEL
-from sim_env import library
+from sim_env import Layout, library
+from maps import build
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TRAJ = ROOT / "runs/arena_5v5_trajectories.jsonl"
@@ -22,6 +23,43 @@ def _load_layout_index():
         by_name[m.name] = info
         by_name[m.ship] = info
     return by_name
+
+
+def opening_layout(job, opening):
+    """Match HunterPatrol's per-submarine graph. Never add a node from a later frame."""
+    ship = ROOT.parents[1] / "sub" / (job["map"] + ".sub")
+    return next(Layout(row) for row in build(ship, opening)
+                if job["home"] in row["ids"] and job["target"] in row["ids"])
+
+
+def hull_samples(ep, ids):
+    """Keep raw off-graph counts, with separate reasons for known transitions."""
+    counts = dict(aliveSamples=0, outsideLayoutSamples=0, noHullSamples=0,
+                  externalHullSamples=0, nonPathSamples=0, unknownHullSamples=0)
+    physical = {h["id"] for h in (ep.get("opening") or {}).get("hulls", [])}
+    graph = set(ids)
+    for frame in ep["frames"]:
+        observed = {str(x["id"]): x for x in frame.get("observations", [])}
+        for unit in frame["units"]:
+            if unit["alive"] != "1":
+                continue
+            counts["aliveSamples"] += 1
+            hull = int(unit["hull"])
+            info = observed.get(str(unit["id"]))
+            if info and info["hull"] != hull:
+                raise ValueError("inconsistent hull observation")
+            if hull in graph:
+                continue
+            counts["outsideLayoutSamples"] += 1
+            if not hull:
+                counts["noHullSamples"] += 1
+            elif info and info["scope"] == "external":
+                counts["externalHullSamples"] += 1
+            elif hull in physical:
+                counts["nonPathSamples"] += 1
+            else:
+                counts["unknownHullSamples"] += 1
+    return counts
 
 
 def round_drops(ep):
@@ -53,7 +91,7 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
     dt = 0.5  # ArenaProbe samples every 30 frames (0.5s)
     layouts = _load_layout_index()
     role_stats = {r: defaultdict(float) for r in ROLES}
-    topo = defaultdict(float)
+    topo = defaultdict(float, outsideLayoutSamples=0)
     ep_durations, decisive = [], 0
     team0_wins = team1_wins = 0
     hp_lost = hp_recovered = 0.
@@ -77,6 +115,13 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
         layout_info = layouts.get(ship)
         if layout_info is None and (ship or out_path.resolve() == DEFAULT_OUT.resolve()):
             raise ValueError(f"calibration requires a known training ship, got {ship!r}")
+        opening = ep.get("opening") or {}
+        if layout_info and "hulls" in opening:
+            m = opening_layout(ep["job"], opening)
+            layout_info = m, {str(hid): idx for idx, hid in enumerate(m.ids)}
+        if layout_info:
+            for key, count in hull_samples(ep, layout_info[0].ids).items():
+                topo[key] += count
         prev = {}
         last_seen = {}
         for frame in ep["frames"]:
@@ -89,8 +134,9 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
                 ammo = float(u["ammo"])
                 hull = str(u["hull"])
                 st = role_stats[role]
-                if alive and hull != "0" and layout_info is not None and hull not in layout_info[1]:
-                    topo["outsideLayoutSamples"] += 1
+                # A gap, docked sub or room without a path node is not a patrol move.
+                if layout_info and hull not in layout_info[1]:
+                    hull = "0"
                 if alive:
                     st["aliveSec"] += dt
                     if eng:
@@ -187,7 +233,7 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
     hub_mult = hub_drain / max(1e-5, choke_drain) if choke_drain > 1e-5 and hub_drain > 1e-5 else 1.0
 
     topo_out = dict(
-        outsideLayoutSamples=int(topo["outsideLayoutSamples"]),
+        **{k: int(v) for k, v in topo.items() if k.endswith("Samples")},
         horizMoves=int(topo["horizMoves"]),
         vertMoves=int(topo["vertMoves"]),
         verticalSpeedRatio=round(max(0.55, min(1.05, v_rate / max(0.05, h_rate))), 4),

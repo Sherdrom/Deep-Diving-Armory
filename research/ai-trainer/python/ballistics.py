@@ -6,24 +6,12 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[3]
-# Six N7 training starts (28711–12). Forward differences in the 0.5 s magazine
-# samples give a lower bound on shots. The residual is native/sim HP loss per
-# contact-second on those same starts, before applying any weaponScale.
+# Half-second magazine drops from the original N7 contact calibration.
 ROUNDS_PER_CONTACT_SECOND = 6004 / 2252.5
-BASE_DAMAGE_SCALE = .781533
-
-
-def fire_profile(factions):
-    # Burst duty and HP per spent round from separate training openings.
-    # Ghost and Grizzly mirrors share a pooled estimate (28801–03 on two
-    # training ships). No map, outcome, or individual job enters the runtime.
-    burst, scale = 1.25, BASE_DAMAGE_SCALE
-    if factions and all(f in ("ghost", "grizzly") for f in factions):
-        native_rounds, native_exposure, native_loss = 15123, 7931., 129.02
-        sim_rounds, sim_exposure, sim_loss = 9836, 2513.6, 103.13287
-        burst *= (native_rounds / native_exposure) / (sim_rounds / sim_exposure)
-        scale *= (native_loss / native_rounds) / (sim_loss / sim_rounds)
-    return burst, scale
+# Enemy projectile contacts (excluding friendly hits), divided by spent rounds
+# on deep_close_combat_4, seeds 29141-49. HP samples miss capped armor hits.
+# Count the 14 nine-pellet shells separately and exclude the seven GL40 launches.
+NPC_IMPACTS_PER_PELLET = (1429 + 1130 + 2354) / (2969 + 2565 + 14 * 9 + 5360)
 
 
 ROSTERS = {
@@ -55,11 +43,61 @@ def catalog():
         else:
             for item in tree.iter("item"):
                 if item.get("identifier") and (item.get("deep_adjustpenetration") or
+                        item.get("identifier").startswith("deep_talent_") or
+                        item.get("subcategory") == "deep_grenade" or
                         item.get("identifier") in ("deep_medical_kit_small", "deep_knife") or any(
                         c.tag in ("projectile", "virtualizedmagazine", "wearable", "deeparmor")
                         or c.tag.endswith("rangedweapon") for c in item)):
                     items[item.get("identifier")] = item
     return items, sets
+
+
+@lru_cache(maxsize=1)
+def passive_stats():
+    """Only unconditional passive stats. Never use post-release health as input."""
+    bonuses = {}
+    for entry in ET.parse(ROOT / "filelist.xml").getroot():
+        if entry.tag.lower() != "talents":
+            continue
+        for talent in ET.parse(ROOT / entry.get("file").replace("%ModDir%/", "")).getroot():
+            for effect in talent.findall("./AbilityGroupEffect[@abilityeffecttype='None']"):
+                if effect.find("Conditions") is not None:
+                    continue
+                for stat in effect.findall("./Abilities/CharacterAbilityGiveStat"):
+                    key = talent.get("identifier").lower(), stat.get("stattype")
+                    bonuses[key] = bonuses.get(key, 0.) + float(stat.get("value"))
+    return bonuses
+
+
+@lru_cache(maxsize=None)
+def roster_talents(faction, slot):
+    # Older probes captured inventory after the one-shot grant item had disappeared.
+    # Only infer talents shared by every possible ItemSet for this slot.
+    items, sets = catalog()
+    choices = []
+    for group in sets["deep_" + ROSTERS[faction][slot]]:
+        grants = set()
+        for item in group.findall("item"):
+            key = item.get("identifier", "")
+            if key.startswith("deep_talent_") and key in items:
+                for tag in items[key].iter("givetalentinfo"):
+                    if tag.get("giverandom") == "false":
+                        grants.update(x.strip() for x in tag.get("talentidentifiers").split(","))
+        choices.append(grants)
+    return frozenset.intersection(*(frozenset(c) for c in choices))
+
+
+def passive_multiplier(faction, slot, unit, stat):
+    talents = ({name.lower() for name in unit["talents"]} if unit and "talents" in unit else roster_talents(faction, slot))
+    return 1. + sum(passive_stats().get((t, stat), 0.) for t in talents)
+
+
+def effective_vitality(faction, slot, unit):
+    # In the arena all humans start at 100. An already adjusted snapshot takes precedence.
+    base = float(unit.get("maxVitality", 100))
+    if base != 100.:
+        return base
+    return base * passive_multiplier(faction, slot, unit, "MaximumHealthMultiplier")
 
 
 @lru_cache(maxsize=None)
@@ -73,8 +111,77 @@ def knife_profile():
     weapon = catalog()[0]["deep_knife"].find("meleeweapon")
     attack = weapon.find("attack")
     aff = {a.get("identifier"): float(a.get("strength")) for a in attack.findall("affliction")}
-    return (float(weapon.get("range")), float(weapon.get("reload")), float(attack.get("penetration")),
+    return (float(weapon.get("range")), float(weapon.get("reload")), float(weapon.get("combatpriority")),
+            float(attack.get("penetration")),
             aff["lacerations"], aff["bleeding"])
+
+
+@dataclass(frozen=True)
+class Grenade:
+    radius: float
+    fragments: float
+    blast: float
+    stun: float
+    fuse: float
+    charge: float
+    direct: float = 0.
+
+
+@lru_cache(maxsize=None)
+def grenade_profile(name):
+    items, _ = catalog()
+    item = items.get(name)
+    if item is None or item.get("subcategory") != "deep_grenade":
+        return None
+    container = item.find("itemcontainer[@spawnwithid]")
+    if container is None:
+        return None
+    ammo = items.get(container.get("spawnwithid"))
+    weapon = item.find("rangedweapon")
+    if weapon is None:
+        return None
+    charge = float(weapon.get("maxchargetime", 0))
+    if name == "deep_m18_weapon":
+        return Grenade(0., 0., 0., 0., 0., charge)
+    explosion = ammo.find(".//explosion") if ammo is not None else None
+    if explosion is None:
+        return None
+    aff = {a.get("identifier"): float(a.get("strength")) for a in explosion.findall("affliction")}
+    if not ("shrapnel_residue" in aff or "blind_hard" in aff):
+        return None
+    timer = ammo.find(".//statuseffect[@type='onnotcontained'][@condition='0'][@delay]")
+    return Grenade(float(explosion.get("range")), aff.get("shrapnel_residue", 0.),
+                   aff.get("explosiondamage", 0.), aff.get("stun", 0.),
+                   float(timer.get("delay")) if timer is not None else 0., charge)
+
+
+def loaded_launcher(unit):
+    # A GL40 shares neither rifle magazines nor the throwable action. A loose
+    # compatible round in inventory does not establish a successful reload.
+    for gun in (unit or {}).get("firearms", ()):
+        if gun["id"].lower() != "deep_gl40" or not gun["rounds"]:
+            continue
+        items, _ = catalog()
+        projectile = items[gun["ammo"].lower()].find("projectile")
+        burst = projectile.find("statuseffect[@type='onimpact']/explosion")
+        direct = projectile.find("attack/affliction[@identifier='explosiondamage']")
+        if burst is None or direct is None:
+            continue
+        aff = {a.get("identifier"): float(a.get("strength")) for a in burst.findall("affliction")}
+        weapon = items["deep_gl40"].find("switchablerangedweapon")
+        return Grenade(float(burst.get("range")), aff.get("shrapnel_residue", 0.),
+                       aff.get("explosiondamage", 0.), aff.get("stun", 0.), 0., 0.,
+                       float(direct.get("strength")) * float(weapon.get("weapondamagemodifier", 1)))
+    return None
+
+
+def grenades(faction, slot, unit):
+    if unit:
+        inventory = unit["items"]
+    else:
+        group = catalog()[1]["deep_" + ROSTERS[faction][slot]][0]
+        inventory = [x.get("identifier", "") for x in group.findall("item")]
+    return tuple(g for name in inventory if (g := grenade_profile(name.lower())) is not None and g.radius > 0)
 
 
 @lru_cache(maxsize=None)
@@ -104,6 +211,7 @@ class Gun:
     interval: float
     spread: float
     pellets: int
+    strength: float
     damage: float
     bleed: float
     head: float
@@ -155,7 +263,7 @@ def gun_profile(name, ammo, capacity, attachments=(), loose=False):
     head_id = "deep_headshot_deadly_irresistible" if "deep_headshot_deadly_irresistible" in aff else "deep_headshot_deadly"
     return Gun(name, ammo, capacity, float(weapon.get("combatpriority", 0)), loose, interval,
                math.hypot(float(weapon.get("spread", 0)), float(projectile.get("spread", 0))),
-               int(projectile.get("hitscancount", 1)), damage * aff["gunshotwound"],
+               int(projectile.get("hitscancount", 1)), aff["gunshotwound"], damage * aff["gunshotwound"],
                damage * aff.get("bleeding", 0), damage * aff.get(head_id, 0), head_id,
                math.floor((pen + .00001) * 10), layers,
                float(f.get("deep_falloffstartdistance", 0)), float(f.get("deep_falloffenddistance", 0)),
@@ -218,7 +326,7 @@ def injuries():
     rules = {}
     for aff in ET.parse(ROOT / "Afflictions/afflictions.xml").iter("InternalDamage"):
         name = aff.get("identifier", "")
-        if not name.startswith(("deep_bullet_injury", "deep_headshot_deadly")):
+        if name != "Shrapnel_residue" and not name.startswith(("deep_bullet_injury", "deep_headshot_deadly")):
             continue
         effect = aff.find("Effect")
         limit = float(effect.get("maxvitalitydecrease"))
@@ -256,60 +364,92 @@ class Protection:
         self.corrections[key] = after
         return after - before
 
-    def recover(self, dt):
+    def recover(self, dt, weapon_scale=1.):
         restored = 0.
         for key, amount in tuple(self.corrections.items()):
             change = min(amount, injuries()[key[1]][2] * dt)
-            restored += change
+            restored += change if key[1] == "Shrapnel_residue" else change * weapon_scale
             if amount <= change:
                 del self.corrections[key]
             else:
                 self.corrections[key] -= change
         return restored
 
-    def slash(self):
-        # Approximate a torso strike. DeepArmor bullet plates do not intercept cuts.
-        _, _, pen, wound, bleed = knife_profile()
+    @staticmethod
+    def _modifier(mod, penetration):
+        # Limb.AddDamage applies penetration only to deflecting protection.
+        factor = float(mod.get("damagemultiplier", 1))
+        if factor < 1. and mod.get("deflectprojectiles") == "true":
+            factor += (1. - factor) * min(1., penetration)
+        return factor
+
+    def explosion(self, grenade, distance, direct=False):
+        # Explosion.DamageCharacters apportions strength across affected limbs.
+        # Approximate their combined exposure at the torso. Character.AddDamage
+        # receives no penetration here, even for a penetrating explosion.
+        exposure = max(0., 1. - distance / grenade.radius)
+        fragments = grenade.fragments
+        blast = grenade.blast + (grenade.direct if direct else 0.)
         for item in (self.slots["body"][0], self.suit):
             if not item:
                 continue
             for mod in item.modifiers:
                 ids = mod.get("afflictionidentifiers", "").split(",")
-                factor = pen + (1. - pen) * float(mod.get("damagemultiplier", 1))
+                if "shrapnel_residue" in ids:
+                    fragments *= self._modifier(mod, 0.)
+                if "explosiondamage" in ids:
+                    blast *= self._modifier(mod, 0.)
+        scale = exposure / self.vitality
+        shrapnel = self._injury("torso", "Shrapnel_residue", fragments * scale * 100.)
+        return shrapnel + blast * scale, grenade.stun * .1 * exposure
+
+    def slash(self, multiplier=1., simple=False):
+        # Approximate a torso strike. DeepArmor bullet plates do not intercept cuts.
+        _, _, _, pen, wound, bleed = knife_profile()
+        for item in (self.slots["body"][0], self.suit):
+            if not item:
+                continue
+            for mod in item.modifiers:
+                ids = mod.get("afflictionidentifiers", "").split(",")
+                factor = self._modifier(mod, 0. if simple else pen)
                 if "lacerations" in ids:
                     wound *= factor
                 if "bleeding" in ids or "bleeding" in mod.get("afflictiontypes", "").split(","):
                     bleed *= factor
-        return wound / self.vitality, bleed
+        # HumanDefaultRagdoll.xml applies these non-deflecting modifiers on every limb.
+        return .5 * wound * multiplier / self.vitality, .75 * bleed * multiplier * 100. / self.vitality
 
-    def impact(self, gun, limb, rng, scale=1., smoke=False):
+    def impact(self, gun, limb, rng, scale=1., smoke=False, simple=False):
         """Return normalized vitality loss and bleeding strength for a single pellet."""
+        # Projectile.HandleCollision -> Attack.DoDamage(Character) has neither
+        # a limb fixture nor projectile penetration. DoDamageToLimb has both.
+        if simple:
+            limb = "torso"
         shell, plates = self.slots["body"]
         if limb == "head" and (not shell or "head" not in shell.coverage):
             shell, plates = self.slots["head"]
         index = 0 if limb in ("head", "torso", "waist") else (
             1 if limb.endswith(("arm", "hand")) else 2 if limb.endswith("thigh") else -1)
-        pen, mult = gun.penetration, 1.
+        pen, mult = (0 if simple else gun.penetration), 1.
         plate = plates[index] if index >= 0 else None
         if any(part and part.rule.get("clamppen") == "true" for part in (plate, shell)):
             pen = min(10, max(0, pen))
         for part in (plate, shell if shell and limb in shell.coverage else None):
             if not part or not part.rule:
                 continue
-            pen, passed, corr = part.apply(gun.damage, pen, rng)
+            pen, passed, corr = part.apply(gun.strength, pen, rng)
             if passed == 0:
-                return self._injury(limb, part.rule.get("correctionaffliction"), gun.damage * corr * mult), 0.
+                return self._injury(limb, part.rule.get("correctionaffliction"), gun.strength * corr * mult), 0.
             mult *= passed
-        wound = gun.damage * gun.limbs.get(limb, 1.) / self.vitality
+        wound = .5 * gun.damage * gun.limbs.get(limb, 1.) / self.vitality
         head = gun.head if limb == "head" else 0.
-        bleed = gun.bleed
+        bleed = .75 * gun.bleed
         for item in (shell, self.suit if limb != "head" else None):
             if not item:
                 continue
             for mod in item.modifiers:
                 ids = mod.get("afflictionidentifiers", "").split(",")
-                factor = float(mod.get("damagemultiplier", 1))
-                factor += (1. - factor) * min(1., pen * .1)
+                factor = self._modifier(mod, pen * .1)
                 if "gunshotwound" in ids or gun.head_id in ids:
                     if "probabilitymultiplier" in mod and rng.random() >= float(mod["probabilitymultiplier"]):
                         factor = 0.
@@ -324,7 +464,7 @@ class Protection:
             if gun.head_id == "deep_headshot_deadly":
                 head *= .5
         extra = self._injury(limb, gun.head_id, head * mult * scale)
-        return wound * mult * scale + extra, bleed * mult * scale
+        return wound * mult * scale + extra, bleed * mult * scale * 100. / self.vitality
 
 
 def _spawn_items(faction, slot, unit, rng):
@@ -414,4 +554,4 @@ def loadout(faction, slot, unit, rng):
     if not guns:
         raise ValueError(f"missing loaded firearm: {faction}/{slot} {unit.get('guns')}")
     return guns, Protection(unit.get("body", armor.get("body")), unit.get("head", armor.get("head")),
-                            unit.get("maxVitality", 100), unit.get("suit", armor.get("suit")))
+                            effective_vitality(faction, slot, unit), unit.get("suit", armor.get("suit")))

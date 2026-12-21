@@ -231,6 +231,7 @@ def native_tempo(ep):
 
 def paired_arena(path):
     """Replay mirror starts with deployed weights. Frame data never enters the simulator."""
+    from calibrate_arena import opening_layout, hull_samples
     from selfplay_train import eval_5v5
     (defender, command, attacker, modules, combat, tactics), _ = deployed_stack()
     layouts = [m for split in ("train", "validation", "holdout") for m in library(split)]
@@ -248,9 +249,7 @@ def paired_arena(path):
             m = next(m for m in layouts if m.ship == j["map"])
             opening = ep.get("opening")
             if opening and "hulls" in opening:
-                from maps import build, ROOT
-                ship = ROOT.parents[1] / "sub" / (m.ship + ".sub")
-                m = next(Layout(row) for row in build(ship, opening) if home in row["ids"] and entry in row["ids"])
+                m = opening_layout(j, opening)
             else:
                 m = next(m for m in layouts if m.ship == j["map"] and home in m.ids and entry in m.ids)
             result = eval_5v5([m], defender, command, attacker, 1, j["seed"],
@@ -261,17 +260,15 @@ def paired_arena(path):
                               factions=(j["team0Faction"], j["team1Faction"]))
             winner = "team0" if result["defWinRate"] else "team1" if result["atkWinRate"] else "timeout"
             # Outcome frames are used only below, after the simulation has finished.
-            samples = [u for f in ep.get("frames", []) for u in f["units"] if u["alive"] == "1"]
-            outside = sum(int(u["hull"]) not in m.ids for u in samples)
             rows.append(dict(map=m.ship, seed=j["seed"], home=home, entry=entry, tier=j.get("tier", 7),
                              layout="native" if opening and "hulls" in opening else "authored",
-                             hulls=m.n, edges=len(m.passages), outsideLayoutSamples=outside, aliveSamples=len(samples),
+                             hulls=m.n, edges=len(m.passages), **hull_samples(ep, m.ids),
                              patrolDecisions=result["patrolDecisions"], combatDecisions=result["combatDecisions"],
                              hpLost=result["hpLost"], contactSeconds=result["contactSeconds"],
                              simInjury=result["firstInjurySeconds"] if result["injuryGames"] else None,
                              simDown=result["firstDownSeconds"] if result["downGames"] else None,
                              roundsFired=result["roundsFired"], impacts=result["impacts"],
-                             knifeHits=result["knifeHits"], **native_tempo(ep),
+                             launcherShots=result["launcherShots"], knifeHits=result["knifeHits"], **native_tempo(ep),
                              sim=winner, simSeconds=result["meanSeconds"],
                              native=ep["winner"], nativeSeconds=ep["seconds"]))
     if not rows:
@@ -281,7 +278,9 @@ def paired_arena(path):
     report = dict(games=len(rows), rows=rows, damageModel=DAMAGE_MODEL, weaponScale=weapon_scale(load_arena_cal()))
     report["outcomeMatches"] = sum(r["native"] == r["sim"] for r in rows)
     report["secondsMAE"] = round(float(np.mean([abs(r["nativeSeconds"] - r["simSeconds"]) for r in rows])), 2)
-    report["outsideLayoutSamples"] = sum(r["outsideLayoutSamples"] for r in rows)
+    for key in rows[0]:
+        if key.endswith("Samples"):
+            report[key] = sum(r[key] for r in rows)
     measured = [r for r in rows if r["nativeRoundDrops"] is not None]
     if measured:
         def rate(shots, seconds):

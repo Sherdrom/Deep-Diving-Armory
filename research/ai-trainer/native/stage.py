@@ -93,6 +93,8 @@ def compile_probe(tmp, source=HERE / 'Probe.cs'):
     ver_cs.write_text(f'[assembly: System.Reflection.AssemblyVersion("{asm_ver}")]\n')
     refs = list((Path.home() / '.nuget/packages/microsoft.netcore.app.ref/8.0.34/ref/net8.0').glob('*.dll'))
     refs += [GAME / (x + '.dll') for x in ('DedicatedServer', 'BarotraumaCore', 'Farseer.NetStandard', 'XNATypes', 'Lidgren.NetStandard')]
+    if source.name == 'ArenaProbe.cs':
+        refs.append(GAME / '0Harmony.dll')
     subprocess.run(['dotnet', csc, '-nologo', '-noconfig', '-nostdlib+', '-langversion:latest', '-optimize+',
                     '-target:exe', '-out:Probe.dll', *['-r:' + str(p) for p in refs], source, ver_cs],
                    check=True, cwd=tmp)

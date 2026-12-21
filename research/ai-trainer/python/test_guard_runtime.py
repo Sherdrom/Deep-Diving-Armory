@@ -8,6 +8,7 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
+from ballistics import grenade_profile, loaded_launcher
 from calibrate_arena import calibrate
 from eval_sim import decode, logits, next_memory, tensors
 from graph_torch import CombatHead, choose
@@ -347,6 +348,7 @@ class GuardRuntimeTests(unittest.TestCase):
         e.hp[1, 0, 1] *= .6
         e.medicine.fill(0)
         e.smoke[0, 0] = 5.
+        e.speed.fill(0.)  # Isolate target selection from the fallback retreat out of smoke range.
         e._sense_both()
         hp = e.hp.copy()
         e._substep()
@@ -394,6 +396,79 @@ class GuardRuntimeTests(unittest.TestCase):
         e._substep()
         self.assertEqual(e.frags[0, 0, 0], 1)
 
+    def test_native_retreat_respects_hold_and_spacing_respects_actor_order(self):
+        e = self.duel()
+        e.local_x[1] = 180.
+        e._sense_both()
+        e._advance_units(0, 0.)
+        self.assertLess(e.local_x[0, 0, 0], 0.)
+        e = self.duel()
+        e.local_x[1] = 180.
+        e._sense_both()
+        e._set_combat(0, np.array([0]))
+        e._advance_units(0, 0.)
+        self.assertEqual(e.local_x[0, 0, 0], 0.)
+        e = self.duel(n0=3)
+        e.spacing_retry.fill(0.)
+        e.spacing_until.fill(0.)
+        e.actor_id[0, 0] = [3, 1, 2]
+        e._sense_both()
+        np.testing.assert_array_equal(e.spacing_until[0, 0], [.85, 0., .85])
+        self.assertEqual(e.spacing_x[0, 0, 0], -140.)
+
+    def test_charge_loses_progress_without_a_safe_target(self):
+        e = self.duel()
+        i = 0, 0, 0
+        g = grenade_profile("deep_f1_weapon")
+        e.grenades[i] = (g,)
+        e._set_combat(0, np.array([3]))
+        e._substep()
+        self.assertEqual(e.throw_charge[(*i, 0)], e.dt)
+        self.assertEqual(e.frags[i], 1)
+        e._set_combat(0, np.array([0]))
+        e._substep()
+        self.assertEqual(e.throw_charge[(*i, 0)], 0.)
+        self.assertEqual(e.frags[i], 1)
+        for _ in range(2):
+            e._set_combat(0, np.array([3]))
+            e._substep()
+        self.assertEqual(e.frags[i], 0)
+        self.assertEqual(len(e.live_grenades), 1)
+        due = e.live_grenades[0][0]
+        self.assertEqual(due, e.t * e.dt + 4.)
+        e.alive[i] = False
+        xy = e._positions()
+        e._grenade_effects(due - .5, xy)
+        self.assertGreater(e.escape_until[1, 0, 0], due - .5)
+        before = e.hp[1, 0, 0]
+        e._grenade_effects(due, xy)
+        self.assertLess(e.hp[1, 0, 0], before)
+        self.assertFalse(e.live_grenades)
+
+    def test_launcher_fires_once_and_does_not_spend_a_rifle_magazine(self):
+        e = self.duel()
+        i = 0, 0, 0
+        shell = dict(id="deep_gl40", ammo="deep_40mmgrenade_he", rounds=1, spares=4)
+        self.assertIsNone(loaded_launcher(dict(firearms=[dict(shell, rounds=0)])))
+        e.launcher[i] = loaded_launcher(dict(firearms=[shell]))
+        self.assertEqual((e.launcher[i].direct, e.launcher[i].fragments), (300., 350.))
+        before = e.mag.loaded[i]
+        e._substep()
+        self.assertTrue(e.shot[i])
+        self.assertEqual(e.mag.loaded[i], before)
+        self.assertIsNone(e.launcher[i])
+        e._substep()
+        self.assertEqual(e.metrics["launcherShots"], 1)
+        self.assertFalse(e.live_grenades)
+        self.assertIn(("torso", "Shrapnel_residue"), e.armor[1, 0, 0].corrections)
+
+    def test_holstered_round_counts_as_available_for_combat_head(self):
+        e = self.duel()
+        e.mag.loaded[0] = 0.
+        e.mag.backup_loaded[0] = 1.
+        f, legal, _ = e.combat_features(0)
+        self.assertTrue(f[0, 2] and legal[0, 1])
+
     def test_empty_gun_is_not_a_spare_and_cannot_shoot(self):
         e = self.duel()
         e.mag.loaded[0] = e.mag.backup_loaded[0] = 0.
@@ -422,18 +497,26 @@ class GuardRuntimeTests(unittest.TestCase):
         self.assertEqual(mag.ratio[i], .65)
         mag.loaded[i] = 0.
         self.assertEqual(mag.ratio[i], .65)
+        for _ in range(4):
+            mag.advance(.5, e.alive)
+        self.assertEqual((mag.loaded[i], mag.backup_loaded[i]), (1., 1.))
+        self.assertEqual((mag.spares[i], mag.backup_spares[i]), (3, 1))
+        self.assertFalse(mag.secondary[i])
+        mag.spares[i] = 0
+        mag.loaded[i] = 0.
         mag.advance(.5, e.alive)
+        self.assertTrue(mag.secondary[i])
         self.assertEqual((mag.loaded[i], mag.backup_loaded[i]), (1., 0.))
-        self.assertEqual((mag.spares[i], mag.backup_spares[i]), (1, 4))
+        self.assertEqual((mag.spares[i], mag.backup_spares[i]), (1, 0))
         mag.loaded[i] = 0.
         self.assertEqual(mag.ratio[i], 0.)
         for _ in range(4):
             mag.advance(.5, e.alive)
-        self.assertEqual((mag.loaded[i], mag.spares[i], mag.backup_spares[i]), (1., 0, 4))
+        self.assertEqual((mag.loaded[i], mag.spares[i], mag.backup_spares[i]), (1., 0, 0))
         mag.loaded[i] = 0.
         for _ in range(4):
             mag.advance(.5, e.alive)
-        self.assertEqual((mag.loaded[i], mag.spares[i], mag.backup_spares[i]), (1., 3, 0))
+        self.assertEqual((mag.loaded[i], mag.spares[i], mag.backup_spares[i]), (0., 0, 0))
 
     def test_empty_squad_cannot_accumulate_fire_in_hunt_or_sector(self):
         for mode in ("hunt", "sector"):
@@ -644,7 +727,8 @@ class GuardRuntimeTests(unittest.TestCase):
         treated = e.hp[i]
         self.assertGreater(treated, .4)
         e._treat_injuries(e.live, 12., e.hp.copy())
-        self.assertEqual(e.hp[i], treated)
+        # No second dose. Only the natural decay of the remaining bleeding recovers HP.
+        self.assertAlmostEqual(e.hp[i] - treated, .1 * e.dt * .1 / e.vitality[i])
 
     def test_seal_only_closes_real_operable_doors(self):
         for door in (False, True):

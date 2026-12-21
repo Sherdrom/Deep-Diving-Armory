@@ -5,8 +5,9 @@ from unittest.mock import Mock
 
 import numpy as np
 
-from ballistics import Protection, field_kit, gun_profile, layer, loadout
-from calibrate_arena import round_drops
+from ballistics import (Protection, effective_vitality, field_kit, grenade_profile, grenades,
+                        gun_profile, layer, loadout, passive_multiplier)
+from calibrate_arena import hull_samples, round_drops
 from guard_runtime import weapon_scale
 from selfplay_env import Arena5v5
 from verify_sim import lock_layout, native_tempo
@@ -74,7 +75,7 @@ class BallisticTests(unittest.TestCase):
         self.assertAlmostEqual(p.impact(self.pistol, "torso", self.rng)[0], .03)
         self.assertAlmostEqual(sum(p.impact(self.pistol, "leftarm", self.rng)[0] for _ in range(8)), .10)
         self.assertGreater(p.impact(self.pistol, "rightarm", self.rng)[0], 0.)
-        self.assertGreater(p.impact(self.pistol, "leftleg", self.rng)[0], .1)
+        self.assertAlmostEqual(p.impact(self.pistol, "leftleg", self.rng)[0], .0825)
         self.assertEqual(p.slots["body"][1][0].condition, 100.)
         smg = gun_profile("deep_mac10", "45acpround_tit", 30)
         naked = Protection(None, None)
@@ -134,13 +135,14 @@ class BallisticTests(unittest.TestCase):
             self.assertEqual(e._trigger(i, 12.), 3 if tier == 7 else 1)
             self.assertEqual(e._trigger(i, 12.), 0)
 
-    def test_sniper_cannot_fire_during_burst_recovery(self):
+    def test_sniper_uses_xml_interval_without_an_extra_burst_delay(self):
         i = (0, 0, 0)
         for tier in (7, 9):
             e = self.arena(tier)
             e.armament[i] = (gun_profile("deep_awm", "338lmround_tit", 10), self.pistol)
             self.assertEqual(e._trigger(i, 0.), 1)
-            self.assertEqual(e._trigger(i, 1.5), 0)
+            self.assertEqual(e._trigger(i, 1.), 0)
+            self.assertEqual(e._trigger(i, 1.4), 1)
             self.assertEqual(e._trigger(i, 3.), 1)
 
     def test_field_kit_spends_condition_and_continues_after_recontact(self):
@@ -162,6 +164,7 @@ class BallisticTests(unittest.TestCase):
     def test_sidearm_switch_and_last_round(self):
         e, i = self.arena(), (0, 0, 0)
         e.armament[i] = (self.rifle, self.pistol)
+        e.mag.spares[i] = 0
         e.mag.loaded[i] = 1. / 30
         self.assertEqual(e._trigger(i, 0.), 1)
         self.assertEqual(e._trigger(i, .25), 0)
@@ -189,7 +192,10 @@ class BallisticTests(unittest.TestCase):
         e.armor[1, 0, 0] = Protection(vest("deep_plate_metal_9"), None)
         e._substep()
         self.assertEqual(e.metrics["knifeHits"], 1)
-        self.assertAlmostEqual(e.hp[1, 0, 0], .875)
+        # 20 x 11, then the vest and human ragdoll, plus bleeding vitality loss.
+        self.assertAlmostEqual(e.weapon_loss[1, 0, 0], .275)
+        self.assertAlmostEqual(e.weapon_bleed[1, 0, 0], 24.75)
+        self.assertLess(e.hp[1, 0, 0], .725)
         self.assertEqual(e.armor[1, 0, 0].slots["body"][1][0].condition, 100.)
         for _ in range(3):
             e._substep()
@@ -200,10 +206,10 @@ class BallisticTests(unittest.TestCase):
         self.assertFalse(e.shot.any() or e.ammo.any())
         self.assertFalse(np.isfinite(e.reload_since).any())
 
-    def test_no_knife_through_doors_at_distance_or_with_reserves(self):
+    def test_no_knife_through_doors_at_distance_or_while_reloading_out_of_reach(self):
         for case in ("hidden", "wall", "far", "reload", "missing"):
             with self.subTest(case=case):
-                e = self.dry_duel(350. if case == "far" else 30.)
+                e = self.dry_duel(350. if case in ("far", "reload") else 30.)
                 if case == "hidden":
                     e.visual[:] = -1
                 elif case == "wall":
@@ -227,6 +233,82 @@ class BallisticTests(unittest.TestCase):
             e.mag.advance(2., e.alive)
             self.assertEqual(e.mag.loaded[i], expected)
         self.assertEqual(e.mag.spares[i], 0)
+
+    def test_passive_talents_use_opening_not_post_release_hp(self):
+        self.assertEqual([effective_vitality("ghost", i, {}) for i in range(5)], [250, 250, 270, 250, 270])
+        self.assertEqual(effective_vitality("grizzly", 1, {"maxVitality": 100}), 270.)
+        self.assertEqual(effective_vitality("grizzly", 1, {"talents": []}), 100.)
+        self.assertEqual(effective_vitality("ghost", 0, {"talents": ["DEEP_TALENT_GHOST_LEADER"]}), 250.)
+        self.assertEqual(effective_vitality("ghost", 0, {"maxVitality": 250}), 250.)
+        self.assertEqual(passive_multiplier("sep", 3, None, "MeleeAttackMultiplier"), 11.)
+
+    def test_simple_collider_and_limb_use_different_penetration(self):
+        armor = Protection(vest("deep_plate_composite_6"), None, 250.)
+        _, plates = armor.slots["body"]
+        damage, bleed = armor.impact(self.rifle, "leftleg", self.rng, simple=True)
+        self.assertGreater(damage, 0.)
+        self.assertIn(("torso", "deep_bullet_injury"), armor.corrections)
+        self.assertEqual((bleed, plates[0].condition), (0., 100.))
+        _, bleed = armor.impact(self.rifle, "torso", self.rng)
+        self.assertLess(plates[0].condition, 100.)
+        self.assertGreater(bleed, 0.)
+        self.assertTrue(self.arena().simple_physics)
+        self.assertFalse(Arena5v5(lock_layout(), 1, 1, "player_replay", n0=1, n1=1, replays=[dict(events=[])],
+                                 openings=[(1, 6)]).simple_physics)
+
+    def test_grenade_kind_falloff_and_fragment_cap(self):
+        flash, frag = grenades("co", 0, {"items": ["deep_stun_grenade_weapon", "deep_m18_weapon", "deep_F1_weapon"]})
+        self.assertEqual(frag, grenade_profile("deep_f1_weapon"))
+        a = Protection(None, None, 250.)
+        self.assertEqual(a.explosion(flash, 0.), (0., 3.))
+        self.assertEqual(a.explosion(frag, frag.radius), (0., 0.))
+        self.assertAlmostEqual(a.explosion(frag, 0.)[0], 1.2)
+        self.assertAlmostEqual(a.explosion(frag, 0.)[0], .8)
+        self.assertAlmostEqual(a.recover(2.), .004)
+        self.assertAlmostEqual(Protection(vest("deep_plate_metal_9"), None, 250., "grizzlies_suit").explosion(frag, 0.)[0], .68)
+
+    def test_close_melee_does_not_spend_loaded_or_holstered_ammo(self):
+        e = self.dry_duel(30.)
+        e.mag.loaded[0] = e.mag.backup_loaded[0] = 1.
+        e._substep()
+        self.assertEqual((e.metrics["knifeHits"], e.metrics["roundsFired"]), (1, 0))
+        self.assertEqual(e.mag.loaded[0, 0, 0], 1.)
+        self.assertEqual(e.mag.backup_loaded[0, 0, 0], 1.)
+        e = self.dry_duel(180.)
+        e.mag.secondary[0] = e.knife_before_backup[0] = True
+        e.mag.loaded[0] = 1.
+        e._substep()
+        self.assertTrue(e.melee[0, 0, 0])
+        self.assertEqual(e.metrics["roundsFired"], 0)
+
+    def test_blood_loss_and_reversible_down(self):
+        e, i = self.arena(), (0, 0, 0)
+        e.blood_loss[i] = 45.
+        e._treat_injuries(e.live, 1., e.hp.copy())
+        self.assertAlmostEqual(e.hp[i], 1. - .75 * (40. - .1 * e.dt) / 40.)
+        e, i = self.arena(), (0, 0, 0)
+        e.hp[i] = -.001
+        e._treat_injuries(e.live, 1., e.hp.copy())
+        self.assertTrue(e.unconscious[i])
+        self.assertFalse(e.alive[i])
+        e.hp[i] += .002
+        e._treat_injuries(e.live, 2., e.hp.copy())
+        self.assertTrue(e.alive[i])
+        e.hp[i] = -1.
+        e._treat_injuries(e.live, 3., e.hp.copy())
+        e.hp[i] = 1.
+        e._treat_injuries(e.live, 4., e.hp.copy())
+        self.assertFalse(e.alive[i])
+
+    def test_off_graph_samples_retain_unknown_and_external_hulls(self):
+        units = [dict(id=str(i), hull=str(i), alive="1") for i in range(5)]
+        ep = dict(opening=dict(hulls=[dict(id=1), dict(id=2)]),
+                  frames=[dict(units=units, observations=[dict(id=3, hull=3, scope="external")])])
+        self.assertEqual(hull_samples(ep, [1]), dict(aliveSamples=5, outsideLayoutSamples=4,
+                         noHullSamples=1, externalHullSamples=1, nonPathSamples=1, unknownHullSamples=1))
+        ep["frames"][0]["observations"][0]["hull"] = 2
+        with self.assertRaisesRegex(ValueError, "inconsistent hull"):
+            hull_samples(ep, [1])
 
     def test_legacy_scaling_and_censored_events(self):
         self.assertEqual(weapon_scale(dict(damageModel="individual-fire/1", weaponScale=.1)), 1.)
