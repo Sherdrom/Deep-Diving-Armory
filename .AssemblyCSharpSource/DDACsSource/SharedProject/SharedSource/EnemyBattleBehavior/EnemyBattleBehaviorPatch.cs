@@ -1,8 +1,6 @@
 using System.Runtime.CompilerServices;
 using Barotrauma.Items.Components;
 
-using DeepDivingArmory.Quests;
-
 namespace EnemyBattleBehavior;
 
 /// <summary>
@@ -28,7 +26,6 @@ internal static class EnemyBattleBehaviorPatch
     private const float GrenadeRefreshInterval = 0.2f;
     private const float GrenadeRecheckInterval = 0.2f;
     private const float OrderRecheckInterval = 1.0f;
-    private const double CounterAttackBypassSeconds = 1.0;
 
     private const int RandomWeaponMinCount = 2;
     private const float RandomWeaponMinPriority = 30f;
@@ -351,12 +348,11 @@ internal static class EnemyBattleBehaviorPatch
         Character? character = __instance?.Character;
         if (character is null || character.Removed || character.IsDead || character.IsIncapacitated) { return; }
 
-        // 2a. Prevent crouching for jobs with deep_nocrouch="true" (and deep enemy jobs).
+        // 2a. Prevent crouching for jobs with deep_nocrouch="true".
         AnimController? anim = character.AnimController;
         if (anim is HumanoidAnimController { Crouching: true } humanAnim)
         {
-            if ((TryGetJobRule(character, out EnemyJobRule jobRule) && jobRule.NoCrouch) ||
-                ContractEnemyEffects.IsDeepEnemy(character))
+            if (TryGetJobRule(character, out EnemyJobRule jobRule) && jobRule.NoCrouch)
             {
                 humanAnim.Crouching = false;
             }
@@ -663,10 +659,11 @@ internal static class EnemyBattleBehaviorPatch
         // Job-based ranged weapon distance limit (NFF-compatible).
         if (!TryGetJobRule(character, out EnemyJobRule rule) || rule.AttackDistanceLimitSqr <= 0f) { return true; }
 
-        // Being attacked lifts the distance limit for 1s so enemies can return fire immediately
-        // without the retired deep_enemy_attacked_result affliction.
-        if (States.TryGetValue(character, out AiState? attackedState) &&
-            Timing.TotalTime - attackedState.LastAttackedTime <= CounterAttackBypassSeconds)
+        // Being attacked lifts the distance limit for deep_counterattackbypassseconds (default 1s)
+        // so enemies can return fire immediately without the retired deep_enemy_attacked_result affliction.
+        if (rule.CounterAttackBypassSeconds > 0.0 &&
+            States.TryGetValue(character, out AiState? attackedState) &&
+            Timing.TotalTime - attackedState.LastAttackedTime <= rule.CounterAttackBypassSeconds)
         {
             return true;
         }

@@ -46,9 +46,9 @@
     </Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
+      <DeepEffect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-15" />
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -74,9 +74,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -102,9 +102,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -130,9 +130,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum_heavy" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-30" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
+      <DeepEffect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-30" />
+        <DeepStat stattype="MovementSpeed" value="-0.2" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -158,9 +158,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum_heavy" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-30" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
+      <DeepEffect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-30" />
+        <DeepStat stattype="MovementSpeed" value="-0.2" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -231,9 +231,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
+      <DeepEffect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-15" />
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -259,9 +259,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -287,9 +287,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum_heavy" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-30" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
+      <DeepEffect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-30" />
+        <DeepStat stattype="MovementSpeed" value="-0.2" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -338,9 +338,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -366,9 +366,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum_heavy" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-30" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
+      <DeepEffect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-30" />
+        <DeepStat stattype="MovementSpeed" value="-0.2" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -439,9 +439,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
+      <DeepEffect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-15" />
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -467,9 +467,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -495,9 +495,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -523,9 +523,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -574,9 +574,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag_light" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.05" />
+      <DeepEffect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
+        <DeepStat stattype="MovementSpeed" value="-0.05" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -602,9 +602,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
+      <DeepEffect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-15" />
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -630,9 +630,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag_light" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.05" />
+      <DeepEffect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
+        <DeepStat stattype="MovementSpeed" value="-0.05" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -680,9 +680,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag_light" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.05" />
+      <DeepEffect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
+        <DeepStat stattype="MovementSpeed" value="-0.05" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -708,9 +708,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -758,9 +758,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -831,9 +831,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag_light" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.05" />
+      <DeepEffect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
+        <DeepStat stattype="MovementSpeed" value="-0.05" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1015,9 +1015,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1043,9 +1043,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum_heavy" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-30" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
+      <DeepEffect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-30" />
+        <DeepStat stattype="MovementSpeed" value="-0.2" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1163,9 +1163,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag_light" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.05" />
+      <DeepEffect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
+        <DeepStat stattype="MovementSpeed" value="-0.05" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1191,9 +1191,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag_light" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.05" />
+      <DeepEffect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
+        <DeepStat stattype="MovementSpeed" value="-0.05" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1243,9 +1243,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
+      <DeepEffect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-15" />
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1339,9 +1339,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum_heavy" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-30" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
+      <DeepEffect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-30" />
+        <DeepStat stattype="MovementSpeed" value="-0.2" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1434,9 +1434,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
+      <DeepEffect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-15" />
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1484,9 +1484,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
+      <DeepEffect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-15" />
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1512,9 +1512,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1608,9 +1608,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag_light" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.05" />
+      <DeepEffect source="weapon" statskey="expansion_mag_light" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
+        <DeepStat stattype="MovementSpeed" value="-0.05" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1702,9 +1702,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
+      <DeepEffect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-15" />
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1752,9 +1752,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1780,9 +1780,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum_heavy" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-30" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
+      <DeepEffect source="weapon" statskey="expansion_drum_heavy" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-30" />
+        <DeepStat stattype="MovementSpeed" value="-0.2" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1831,9 +1831,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_mag" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-15" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
+      <DeepEffect source="weapon" statskey="expansion_mag" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-15" />
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -1998,9 +1998,9 @@
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
     <DeepManualMagazineLoading />
     <DeepEquipEffects>
-      <DeepEffect deep_source="weapon" deep_statskey="expansion_drum" deep_blockedbydeepenemy="true">
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-20" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.15" />
+      <DeepEffect source="weapon" statskey="expansion_drum" blockedbydeepenemy="true">
+        <DeepStat stattype="WeaponsSkillBonus" value="-20" />
+        <DeepStat stattype="MovementSpeed" value="-0.15" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

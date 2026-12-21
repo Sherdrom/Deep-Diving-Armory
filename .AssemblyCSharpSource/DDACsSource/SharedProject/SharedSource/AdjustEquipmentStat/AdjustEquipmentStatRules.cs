@@ -311,23 +311,23 @@ internal static class AdjustEquipmentStatRules
     private const string EffectsElement = "DeepEquipEffects";
     private const string EffectElement = "DeepEffect";
 
-    private const string StatGroupAttribute = "deep_statgroup";
-    private const string StatsKeyAttribute = "deep_statskey";
-    private const string SourceAttribute = "deep_source";
-    private const string BlockedGroupsAttribute = "deep_blockstatgroups";
-    private const string ConditionAttribute = "deep_condition";
-    private const string IntervalAttribute = "deep_interval";
-    private const string BlockedByDeepEnemyAttribute = "deep_blockedbydeepenemy";
-    private const string TargetAttribute = "deep_target";
-    private const string RangeAttribute = "deep_range";
-    private const string FabricationRefundAttribute = "deep_fabricaterefund";
-    private const string FabricationRefundTagsAttribute = "deep_fabricaterefundtags";
-    private const string EmergencyDefibrillationAttribute = "deep_emergencydefibrillation";
-    private const string UniqueGroupAttribute = "deep_uniquegroup";
-    private const string UniquePriorityAttribute = "deep_uniquepriority";
-    private const string StackAttribute = "deep_stacks";
-    private const string MaxStacksAttribute = "deep_maxstacks";
-    private const string AllowStackingAttribute = "deep_allow_stacking";
+    private const string StatGroupAttribute = "statgroup";
+    private const string StatsKeyAttribute = "statskey";
+    private const string SourceAttribute = "source";
+    private const string BlockedGroupsAttribute = "blockstatgroups";
+    private const string ConditionAttribute = "condition";
+    private const string IntervalAttribute = "interval";
+    private const string BlockedByDeepEnemyAttribute = "blockedbydeepenemy";
+    private const string TargetAttribute = "target";
+    private const string RangeAttribute = "range";
+    private const string FabricationRefundAttribute = "fabricaterefund";
+    private const string FabricationRefundTagsAttribute = "fabricaterefundtags";
+    private const string EmergencyDefibrillationAttribute = "emergencydefibrillation";
+    private const string UniqueGroupAttribute = "uniquegroup";
+    private const string UniquePriorityAttribute = "uniquepriority";
+    private const string StackAttribute = "stacks";
+    private const string MaxStacksAttribute = "maxstacks";
+    private const string AllowStackingAttribute = "allow_stacking";
 
     private const float DefaultInterval = 0.5f;
 
@@ -600,7 +600,7 @@ internal static class AdjustEquipmentStatRules
             }
             else if (name.Equals("DeepTalentMarker", StringComparison.OrdinalIgnoreCase))
             {
-                if (!TryParseIdentifier(child, "deep_name", out Identifier marker, out reason)) { return false; }
+                if (!TryParseIdentifier(child, "name", out Identifier marker, out reason)) { return false; }
                 markers.Add(marker);
             }
             else if (name.Equals("DeepResistance", StringComparison.OrdinalIgnoreCase))
@@ -641,12 +641,12 @@ internal static class AdjustEquipmentStatRules
                 afflictionModifiers.Count > 0 || onHitAfflictions.Count > 0 || fabricationRefundChance > 0f ||
                 emergencyDefibrillation || hasStackScaling)
             {
-                reason = "\"deep_target=allies\" only supports <DeepAffliction> children";
+                reason = "\"target=allies\" only supports <DeepAffliction> children";
                 return false;
             }
             if (afflictions.Count == 0)
             {
-                reason = "\"deep_target=allies\" declares no <DeepAffliction>";
+                reason = "\"target=allies\" declares no <DeepAffliction>";
                 return false;
             }
         }
@@ -714,18 +714,18 @@ internal static class AdjustEquipmentStatRules
         stat = default;
         reason = string.Empty;
 
-        string? raw = ReadString(element, "deep_stattype");
+        string? raw = ReadString(element, "stattype");
         if (raw is null)
         {
-            reason = "<DeepStat> is missing \"deep_stattype\"";
+            reason = "<DeepStat> is missing \"stattype\"";
             return false;
         }
         if (!Enum.TryParse(raw, true, out StatTypes statType) || !Enum.IsDefined(statType))
         {
-            reason = $"\"deep_stattype\" is \"{raw}\", not a StatTypes member";
+            reason = $"\"stattype\" is \"{raw}\", not a StatTypes member";
             return false;
         }
-        if (!TryReadFloat(element, "deep_value", out float value, out reason)) { return false; }
+        if (!TryReadFloat(element, "value", out float value, out reason)) { return false; }
 
         stat = new StatDelta(statType, value);
         return true;
@@ -736,15 +736,15 @@ internal static class AdjustEquipmentStatRules
         flag = default;
         reason = string.Empty;
 
-        string? raw = ReadString(element, "deep_name");
+        string? raw = ReadString(element, "name");
         if (raw is null)
         {
-            reason = "<DeepFlag> is missing \"deep_name\"";
+            reason = "<DeepFlag> is missing \"name\"";
             return false;
         }
         if (!Enum.TryParse(raw, true, out flag) || !Enum.IsDefined(flag))
         {
-            reason = $"\"deep_name\" is \"{raw}\", not an AbilityFlags member";
+            reason = $"\"name\" is \"{raw}\", not an AbilityFlags member";
             return false;
         }
         return true;
@@ -755,15 +755,15 @@ internal static class AdjustEquipmentStatRules
         resistance = default;
         reason = string.Empty;
 
-        if (!TryParseIdentifier(element, "deep_id", out Identifier id, out reason)) { return false; }
-        if (!TryReadFloat(element, "deep_multiplier", out float multiplier, out reason)) { return false; }
+        if (!TryParseIdentifier(element, "id", out Identifier id, out reason)) { return false; }
+        if (!TryReadFloat(element, "multiplier", out float multiplier, out reason)) { return false; }
         if (multiplier < 0f)
         {
-            reason = $"\"deep_multiplier\" must not be negative, got {Format(multiplier)}";
+            reason = $"\"multiplier\" must not be negative, got {Format(multiplier)}";
             return false;
         }
 
-        string source = ReadString(element, "deep_source") ?? id.Value;
+        string source = ReadString(element, "source") ?? id.Value;
         resistance = new ResistanceDelta(new TalentResistanceIdentifier(id, new Identifier(source)), multiplier);
         return true;
     }
@@ -774,7 +774,7 @@ internal static class AdjustEquipmentStatRules
         reason = string.Empty;
         deferred = false;
 
-        if (!TryParseIdentifier(element, "deep_id", out Identifier id, out reason)) { return false; }
+        if (!TryParseIdentifier(element, "id", out Identifier id, out reason)) { return false; }
         if (!AfflictionPrefab.Prefabs.ContainsKey(id))
         {
             if (!contentFinal)
@@ -787,13 +787,13 @@ internal static class AdjustEquipmentStatRules
         }
 
         float strength = 1f;
-        XAttribute? attribute = element.GetAttribute("deep_strength");
+        XAttribute? attribute = element.GetAttribute("strength");
         if (attribute is not null)
         {
             if (!float.TryParse(attribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out strength) ||
                 !float.IsFinite(strength) || !(strength > 0f))
             {
-                reason = $"\"deep_strength\" is \"{attribute.Value}\", expected a positive finite number";
+                reason = $"\"strength\" is \"{attribute.Value}\", expected a positive finite number";
                 return false;
             }
         }
@@ -808,7 +808,7 @@ internal static class AdjustEquipmentStatRules
         reason = string.Empty;
         deferred = false;
 
-        if (!TryParseIdentifier(element, "deep_id", out Identifier id, out reason)) { return false; }
+        if (!TryParseIdentifier(element, "id", out Identifier id, out reason)) { return false; }
         if (!AfflictionPrefab.Prefabs.ContainsKey(id))
         {
             if (!contentFinal)
@@ -821,36 +821,36 @@ internal static class AdjustEquipmentStatRules
         }
 
         float addedMultiplier = 0f;
-        XAttribute? addedAttribute = element.GetAttribute("deep_addedmultiplier");
+        XAttribute? addedAttribute = element.GetAttribute("addedmultiplier");
         if (addedAttribute is not null)
         {
             if (!float.TryParse(addedAttribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out addedMultiplier) ||
                 !float.IsFinite(addedMultiplier) || !(addedMultiplier > -1f))
             {
-                reason = $"\"deep_addedmultiplier\" is \"{addedAttribute.Value}\", expected a finite number greater than -1";
+                reason = $"\"addedmultiplier\" is \"{addedAttribute.Value}\", expected a finite number greater than -1";
                 return false;
             }
         }
 
         float directMultiplier = 1f;
-        XAttribute? directAttribute = element.GetAttribute("deep_multiplier");
+        XAttribute? directAttribute = element.GetAttribute("multiplier");
         if (directAttribute is not null)
         {
             if (!float.TryParse(directAttribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out directMultiplier) ||
                 !float.IsFinite(directMultiplier) || !(directMultiplier > 0f))
             {
-                reason = $"\"deep_multiplier\" is \"{directAttribute.Value}\", expected a positive finite number";
+                reason = $"\"multiplier\" is \"{directAttribute.Value}\", expected a positive finite number";
                 return false;
             }
         }
         if (addedAttribute is null && directAttribute is null)
         {
-            reason = "<DeepAfflictionModifier> is missing \"deep_addedmultiplier\" or \"deep_multiplier\"";
+            reason = "<DeepAfflictionModifier> is missing \"addedmultiplier\" or \"multiplier\"";
             return false;
         }
 
         LimbType[]? targetLimbs = null;
-        XAttribute? limbsAttribute = element.GetAttribute("deep_targetlimbs");
+        XAttribute? limbsAttribute = element.GetAttribute("targetlimbs");
         if (limbsAttribute is not null)
         {
             if (!TryParseTargetLimbs(limbsAttribute.Value, out targetLimbs, out reason)) { return false; }
@@ -878,14 +878,14 @@ internal static class AdjustEquipmentStatRules
             if (!Enum.TryParse(token, true, out LimbType limb) || !Enum.IsDefined(limb) ||
                 limb == LimbType.None || !string.Equals(limb.ToString(), token, StringComparison.OrdinalIgnoreCase))
             {
-                reason = $"\"deep_targetlimbs\" contains unknown limb \"{token}\"";
+                reason = $"\"targetlimbs\" contains unknown limb \"{token}\"";
                 return false;
             }
             if (!parsed.Contains(limb)) { parsed.Add(limb); }
         }
         if (parsed.Count == 0)
         {
-            reason = "\"deep_targetlimbs\" is empty";
+            reason = "\"targetlimbs\" is empty";
             return false;
         }
         limbs = parsed.ToArray();
@@ -898,7 +898,7 @@ internal static class AdjustEquipmentStatRules
         reason = string.Empty;
         deferred = false;
 
-        if (!TryParseIdentifier(element, "deep_id", out Identifier id, out reason)) { return false; }
+        if (!TryParseIdentifier(element, "id", out Identifier id, out reason)) { return false; }
         if (!AfflictionPrefab.Prefabs.ContainsKey(id))
         {
             if (!contentFinal)
@@ -911,13 +911,13 @@ internal static class AdjustEquipmentStatRules
         }
 
         float strength = 100f;
-        XAttribute? attribute = element.GetAttribute("deep_strength");
+        XAttribute? attribute = element.GetAttribute("strength");
         if (attribute is not null)
         {
             if (!float.TryParse(attribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out strength) ||
                 !float.IsFinite(strength) || !(strength > 0f))
             {
-                reason = $"\"deep_strength\" is \"{attribute.Value}\", expected a positive finite number";
+                reason = $"\"strength\" is \"{attribute.Value}\", expected a positive finite number";
                 return false;
             }
         }
@@ -1097,13 +1097,13 @@ internal static class AdjustEquipmentStatRules
             return true;
         }
 
-        if (name.Equals("deep_enemytier", StringComparison.OrdinalIgnoreCase))
+        if (name.Equals("enemytier", StringComparison.OrdinalIgnoreCase))
         {
             string trimmed = text.Trim();
             if (!trimmed.Equals("common", StringComparison.OrdinalIgnoreCase) &&
                 !trimmed.Equals("elite", StringComparison.OrdinalIgnoreCase))
             {
-                reason = $"<DeepConditional> \"deep_enemytier\" is \"{raw}\", expected common or elite";
+                reason = $"<DeepConditional> \"enemytier\" is \"{raw}\", expected common or elite";
                 return false;
             }
             term = new ConditionTerm(EffectConditionKind.DeepEnemyTier, identifier: new Identifier(trimmed.ToLowerInvariant()));
@@ -1329,7 +1329,7 @@ internal static class AdjustEquipmentStatRules
             term = new ConditionTerm(EffectConditionKind.Projectile, intValue: projectile);
             return true;
         }
-        if (TrySplitString(text, "deep_enemytier=", out string enemyTier))
+        if (TrySplitString(text, "enemytier=", out string enemyTier))
         {
             string trimmed = enemyTier.Trim();
             if (trimmed.Equals("common", StringComparison.OrdinalIgnoreCase) ||

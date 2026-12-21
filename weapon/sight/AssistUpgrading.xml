@@ -16,8 +16,8 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="SkillGainSpeed" deep_value="1" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="SkillGainSpeed" value="1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -39,13 +39,13 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="SkillGainSpeed" deep_value="2" />
-        <DeepStat deep_stattype="HelmSkillOverride" deep_value="60" />
-        <DeepStat deep_stattype="MedicalSkillOverride" deep_value="60" />
-        <DeepStat deep_stattype="WeaponsSkillOverride" deep_value="60" />
-        <DeepStat deep_stattype="ElectricalSkillOverride" deep_value="60" />
-        <DeepStat deep_stattype="MechanicalSkillOverride" deep_value="60" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="SkillGainSpeed" value="2" />
+        <DeepStat stattype="HelmSkillOverride" value="60" />
+        <DeepStat stattype="MedicalSkillOverride" value="60" />
+        <DeepStat stattype="WeaponsSkillOverride" value="60" />
+        <DeepStat stattype="ElectricalSkillOverride" value="60" />
+        <DeepStat stattype="MechanicalSkillOverride" value="60" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -67,14 +67,14 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="SkillGainSpeed" deep_value="3" />
-        <DeepStat deep_stattype="HelmSkillOverride" deep_value="80" />
-        <DeepStat deep_stattype="MedicalSkillOverride" deep_value="80" />
-        <DeepStat deep_stattype="WeaponsSkillOverride" deep_value="80" />
-        <DeepStat deep_stattype="ElectricalSkillOverride" deep_value="80" />
-        <DeepStat deep_stattype="MechanicalSkillOverride" deep_value="80" />
-        <DeepFlag deep_name="GainSkillPastMaximum" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="SkillGainSpeed" value="3" />
+        <DeepStat stattype="HelmSkillOverride" value="80" />
+        <DeepStat stattype="MedicalSkillOverride" value="80" />
+        <DeepStat stattype="WeaponsSkillOverride" value="80" />
+        <DeepStat stattype="ElectricalSkillOverride" value="80" />
+        <DeepStat stattype="MechanicalSkillOverride" value="80" />
+        <DeepFlag name="GainSkillPastMaximum" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -95,13 +95,13 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="MechanicalSkillGainSpeed" deep_value="1" />
-        <DeepStat deep_stattype="MechanicalRepairSpeed" deep_value="0.3" />
-        <DeepStat deep_stattype="RepairToolStructureRepairMultiplier" deep_value="0.3" />
-        <DeepStat deep_stattype="RepairToolStructureDamageMultiplier" deep_value="0.3" />
-        <DeepStat deep_stattype="RepairToolDeattachTimeMultiplier" deep_value="0.3" />
-        <DeepStat deep_stattype="FlowResistance" deep_value="0.5" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="MechanicalSkillGainSpeed" value="1" />
+        <DeepStat stattype="MechanicalRepairSpeed" value="0.3" />
+        <DeepStat stattype="RepairToolStructureRepairMultiplier" value="0.3" />
+        <DeepStat stattype="RepairToolStructureDamageMultiplier" value="0.3" />
+        <DeepStat stattype="RepairToolDeattachTimeMultiplier" value="0.3" />
+        <DeepStat stattype="FlowResistance" value="0.5" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -122,17 +122,17 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="MechanicalSkillGainSpeed" deep_value="2" />
-        <DeepStat deep_stattype="MechanicalSkillOverride" deep_value="55" />
-        <DeepStat deep_stattype="MechanicalRepairSpeed" deep_value="0.5" />
-        <DeepStat deep_stattype="RepairToolStructureRepairMultiplier" deep_value="0.5" />
-        <DeepStat deep_stattype="RepairToolStructureDamageMultiplier" deep_value="0.5" />
-        <DeepStat deep_stattype="RepairToolDeattachTimeMultiplier" deep_value="0.5" />
-        <DeepStat deep_stattype="DeconstructorSpeedMultiplier" deep_value="0.5" />
-        <DeepStat deep_stattype="FabricationSpeed" deep_value="0.5" />
-        <DeepStat deep_stattype="IncreaseFabricationQuality" deep_value="1" />
-        <DeepStat deep_stattype="FlowResistance" deep_value="0.8" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="MechanicalSkillGainSpeed" value="2" />
+        <DeepStat stattype="MechanicalSkillOverride" value="55" />
+        <DeepStat stattype="MechanicalRepairSpeed" value="0.5" />
+        <DeepStat stattype="RepairToolStructureRepairMultiplier" value="0.5" />
+        <DeepStat stattype="RepairToolStructureDamageMultiplier" value="0.5" />
+        <DeepStat stattype="RepairToolDeattachTimeMultiplier" value="0.5" />
+        <DeepStat stattype="DeconstructorSpeedMultiplier" value="0.5" />
+        <DeepStat stattype="FabricationSpeed" value="0.5" />
+        <DeepStat stattype="IncreaseFabricationQuality" value="1" />
+        <DeepStat stattype="FlowResistance" value="0.8" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -153,13 +153,13 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="ElectricalSkillGainSpeed" deep_value="1" />
-        <DeepStat deep_stattype="MaxRepairConditionMultiplierElectrical" deep_value="0.3" />
-        <DeepStat deep_stattype="RepairSpeed" deep_value="0.5" />
-        <DeepStat deep_stattype="FlowResistance" deep_value="0.5" />
-        <DeepResistance deep_id="burn" deep_multiplier="0.5" />
-        <DeepResistance deep_id="electricshock" deep_multiplier="0.5" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="ElectricalSkillGainSpeed" value="1" />
+        <DeepStat stattype="MaxRepairConditionMultiplierElectrical" value="0.3" />
+        <DeepStat stattype="RepairSpeed" value="0.5" />
+        <DeepStat stattype="FlowResistance" value="0.5" />
+        <DeepResistance id="burn" multiplier="0.5" />
+        <DeepResistance id="electricshock" multiplier="0.5" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -180,17 +180,17 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="ElectricalSkillGainSpeed" deep_value="2" />
-        <DeepStat deep_stattype="ElectricalSkillOverride" deep_value="55" />
-        <DeepStat deep_stattype="MaxRepairConditionMultiplierElectrical" deep_value="0.5" />
-        <DeepStat deep_stattype="RepairSpeed" deep_value="0.7" />
-        <DeepStat deep_stattype="DeconstructorSpeedMultiplier" deep_value="0.5" />
-        <DeepStat deep_stattype="FabricationSpeed" deep_value="0.5" />
-        <DeepStat deep_stattype="IncreaseFabricationQuality" deep_value="1" />
-        <DeepStat deep_stattype="FlowResistance" deep_value="0.8" />
-        <DeepResistance deep_id="burn" deep_multiplier="0.7" />
-        <DeepResistance deep_id="electricshock" deep_multiplier="0.7" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="ElectricalSkillGainSpeed" value="2" />
+        <DeepStat stattype="ElectricalSkillOverride" value="55" />
+        <DeepStat stattype="MaxRepairConditionMultiplierElectrical" value="0.5" />
+        <DeepStat stattype="RepairSpeed" value="0.7" />
+        <DeepStat stattype="DeconstructorSpeedMultiplier" value="0.5" />
+        <DeepStat stattype="FabricationSpeed" value="0.5" />
+        <DeepStat stattype="IncreaseFabricationQuality" value="1" />
+        <DeepStat stattype="FlowResistance" value="0.8" />
+        <DeepResistance id="burn" multiplier="0.7" />
+        <DeepResistance id="electricshock" multiplier="0.7" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -212,17 +212,17 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="WeaponsSkillGainSpeed" deep_value="1" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="0.1" />
-        <DeepStat deep_stattype="MaximumHealthMultiplier" deep_value="0.1" />
-        <DeepStat deep_stattype="MeleeAttackMultiplier" deep_value="0.2" />
-        <DeepStat deep_stattype="MeleeAttackSpeed" deep_value="0.2" />
-        <DeepStat deep_stattype="BuffDurationMultiplier" deep_value="0.2" />
-        <DeepStat deep_stattype="DebuffDurationMultiplier" deep_value="0.2" />
-        <DeepStat deep_stattype="FlowResistance" deep_value="0.5" />
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.2" />
-        <DeepStat deep_stattype="TurretAttackSpeed" deep_value="0.1" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="WeaponsSkillGainSpeed" value="1" />
+        <DeepStat stattype="MovementSpeed" value="0.1" />
+        <DeepStat stattype="MaximumHealthMultiplier" value="0.1" />
+        <DeepStat stattype="MeleeAttackMultiplier" value="0.2" />
+        <DeepStat stattype="MeleeAttackSpeed" value="0.2" />
+        <DeepStat stattype="BuffDurationMultiplier" value="0.2" />
+        <DeepStat stattype="DebuffDurationMultiplier" value="0.2" />
+        <DeepStat stattype="FlowResistance" value="0.5" />
+        <DeepStat stattype="RangedSpreadReduction" value="0.2" />
+        <DeepStat stattype="TurretAttackSpeed" value="0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -243,19 +243,19 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="WeaponsSkillGainSpeed" deep_value="2" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="0.2" />
-        <DeepStat deep_stattype="MaximumHealthMultiplier" deep_value="0.2" />
-        <DeepStat deep_stattype="MeleeAttackMultiplier" deep_value="0.4" />
-        <DeepStat deep_stattype="MeleeAttackSpeed" deep_value="0.4" />
-        <DeepStat deep_stattype="BuffDurationMultiplier" deep_value="0.4" />
-        <DeepStat deep_stattype="DebuffDurationMultiplier" deep_value="0.4" />
-        <DeepStat deep_stattype="FlowResistance" deep_value="0.8" />
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.25" />
-        <DeepStat deep_stattype="TurretAttackSpeed" deep_value="0.15" />
-        <DeepStat deep_stattype="TeamAttackMultiplier" deep_value="-0.5" />
-        <DeepStat deep_stattype="TurretPowerCostReduction" deep_value="0.2" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="WeaponsSkillGainSpeed" value="2" />
+        <DeepStat stattype="MovementSpeed" value="0.2" />
+        <DeepStat stattype="MaximumHealthMultiplier" value="0.2" />
+        <DeepStat stattype="MeleeAttackMultiplier" value="0.4" />
+        <DeepStat stattype="MeleeAttackSpeed" value="0.4" />
+        <DeepStat stattype="BuffDurationMultiplier" value="0.4" />
+        <DeepStat stattype="DebuffDurationMultiplier" value="0.4" />
+        <DeepStat stattype="FlowResistance" value="0.8" />
+        <DeepStat stattype="RangedSpreadReduction" value="0.25" />
+        <DeepStat stattype="TurretAttackSpeed" value="0.15" />
+        <DeepStat stattype="TeamAttackMultiplier" value="-0.5" />
+        <DeepStat stattype="TurretPowerCostReduction" value="0.2" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -277,15 +277,15 @@
     </Holdable>
     <DeepEquipEffects>
       <!-- Captain team economy: temporary stats while this holder is the unique Team1 captain winner. -->
-      <DeepEffect deep_source="wearable" deep_uniquegroup="captain" deep_uniquepriority="1">
-        <DeepStat deep_stattype="HelmSkillGainSpeed" deep_value="1" />
-        <DeepStat deep_stattype="ReputationGainMultiplier" deep_value="0.1" />
-        <DeepStat deep_stattype="MissionMoneyGainMultiplier" deep_value="0.1" />
-        <DeepStat deep_stattype="ExperienceGainMultiplier" deep_value="0.1" />
-        <DeepStat deep_stattype="ExtraMissionCount" deep_value="1" />
-        <DeepStat deep_stattype="ExtraSpecialSalesCount" deep_value="3" />
-        <DeepStat deep_stattype="StoreSellMultiplier" deep_value="0.1" />
-        <DeepStat deep_stattype="StoreBuyMultiplier" deep_value="0.1" />
+      <DeepEffect source="wearable" uniquegroup="captain" uniquepriority="1">
+        <DeepStat stattype="HelmSkillGainSpeed" value="1" />
+        <DeepStat stattype="ReputationGainMultiplier" value="0.1" />
+        <DeepStat stattype="MissionMoneyGainMultiplier" value="0.1" />
+        <DeepStat stattype="ExperienceGainMultiplier" value="0.1" />
+        <DeepStat stattype="ExtraMissionCount" value="1" />
+        <DeepStat stattype="ExtraSpecialSalesCount" value="3" />
+        <DeepStat stattype="StoreSellMultiplier" value="0.1" />
+        <DeepStat stattype="StoreBuyMultiplier" value="0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -307,19 +307,19 @@
     </Holdable>
     <DeepEquipEffects>
       <!-- Same captain group at higher priority: only the winning Team1 chip applies. -->
-      <DeepEffect deep_source="wearable" deep_uniquegroup="captain" deep_uniquepriority="2">
-        <DeepStat deep_stattype="HelmSkillGainSpeed" deep_value="2" />
-        <DeepStat deep_stattype="ReputationGainMultiplier" deep_value="0.15" />
-        <DeepStat deep_stattype="MissionMoneyGainMultiplier" deep_value="0.15" />
-        <DeepStat deep_stattype="ExperienceGainMultiplier" deep_value="0.15" />
-        <DeepStat deep_stattype="ExtraMissionCount" deep_value="2" />
-        <DeepStat deep_stattype="ExtraSpecialSalesCount" deep_value="6" />
-        <DeepStat deep_stattype="StoreSellMultiplier" deep_value="0.15" />
-        <DeepStat deep_stattype="StoreBuyMultiplier" deep_value="0.15" />
+      <DeepEffect source="wearable" uniquegroup="captain" uniquepriority="2">
+        <DeepStat stattype="HelmSkillGainSpeed" value="2" />
+        <DeepStat stattype="ReputationGainMultiplier" value="0.15" />
+        <DeepStat stattype="MissionMoneyGainMultiplier" value="0.15" />
+        <DeepStat stattype="ExperienceGainMultiplier" value="0.15" />
+        <DeepStat stattype="ExtraMissionCount" value="2" />
+        <DeepStat stattype="ExtraSpecialSalesCount" value="6" />
+        <DeepStat stattype="StoreSellMultiplier" value="0.15" />
+        <DeepStat stattype="StoreBuyMultiplier" value="0.15" />
       </DeepEffect>
       <!-- The winning carrier periodically refreshes the ally buff on friendly crew within 600 units, including self. -->
-      <DeepEffect deep_source="wearable" deep_target="allies" deep_range="600" deep_uniquegroup="captain" deep_uniquepriority="2">
-        <DeepAffliction deep_id="chip_captain_2_talent" deep_strength="100" />
+      <DeepEffect source="wearable" target="allies" range="600" uniquegroup="captain" uniquepriority="2">
+        <DeepAffliction id="chip_captain_2_talent" strength="100" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -340,13 +340,13 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="MedicalSkillGainSpeed" deep_value="1" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="0.1" />
-        <DeepStat deep_stattype="PoisonMultiplier" deep_value="0.2" />
-        <DeepStat deep_stattype="CPRBoost" deep_value="0.5" />
-        <DeepStat deep_stattype="GeneticMaterialRefineBonus" deep_value="0.1" />
-        <DeepStat deep_stattype="GeneticMaterialTaintedProbabilityReductionOnCombine" deep_value="0.5" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="MedicalSkillGainSpeed" value="1" />
+        <DeepStat stattype="MovementSpeed" value="0.1" />
+        <DeepStat stattype="PoisonMultiplier" value="0.2" />
+        <DeepStat stattype="CPRBoost" value="0.5" />
+        <DeepStat stattype="GeneticMaterialRefineBonus" value="0.1" />
+        <DeepStat stattype="GeneticMaterialTaintedProbabilityReductionOnCombine" value="0.5" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -367,13 +367,13 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="MedicalSkillGainSpeed" deep_value="2" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="0.2" />
-        <DeepStat deep_stattype="PoisonMultiplier" deep_value="0.3" />
-        <DeepStat deep_stattype="CPRBoost" deep_value="0.7" />
-        <DeepStat deep_stattype="GeneticMaterialRefineBonus" deep_value="0.2" />
-        <DeepStat deep_stattype="GeneticMaterialTaintedProbabilityReductionOnCombine" deep_value="0.7" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="MedicalSkillGainSpeed" value="2" />
+        <DeepStat stattype="MovementSpeed" value="0.2" />
+        <DeepStat stattype="PoisonMultiplier" value="0.3" />
+        <DeepStat stattype="CPRBoost" value="0.7" />
+        <DeepStat stattype="GeneticMaterialRefineBonus" value="0.2" />
+        <DeepStat stattype="GeneticMaterialTaintedProbabilityReductionOnCombine" value="0.7" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -394,12 +394,12 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="SkillGainSpeed" deep_value="0.5" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="0.1" />
-        <DeepResistance deep_id="oxygenlow" deep_multiplier="0" />
-        <DeepAffliction deep_id="clownpower" deep_strength="10" />
-        <DeepAffliction deep_id="psychosis" deep_strength="10" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="SkillGainSpeed" value="0.5" />
+        <DeepStat stattype="MovementSpeed" value="0.1" />
+        <DeepResistance id="oxygenlow" multiplier="0" />
+        <DeepAffliction id="clownpower" strength="10" />
+        <DeepAffliction id="psychosis" strength="10" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>
@@ -420,12 +420,12 @@
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable">
-        <DeepStat deep_stattype="SkillGainSpeed" deep_value="1" />
-        <DeepStat deep_stattype="MovementSpeed" deep_value="0.2" />
-        <DeepResistance deep_id="oxygenlow" deep_multiplier="0" />
-        <DeepAffliction deep_id="chip_assistant_2" deep_strength="2" />
-        <DeepAffliction deep_id="clownpower" deep_strength="10" />
+      <DeepEffect source="wearable">
+        <DeepStat stattype="SkillGainSpeed" value="1" />
+        <DeepStat stattype="MovementSpeed" value="0.2" />
+        <DeepResistance id="oxygenlow" multiplier="0" />
+        <DeepAffliction id="chip_assistant_2" strength="2" />
+        <DeepAffliction id="clownpower" strength="10" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

@@ -183,6 +183,7 @@ public sealed class Plugin : IBarotraumaPlugin
         GrenadeReload.GrenadeReloadRules.Warm();
         ShotgunReload.ShotgunReloadRules.Warm();
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
+        TalentsEnemy.EnemyJobProfileRules.Warm();
         DeepArmor.DeepArmorRules.Warm();
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
         // Rebuild the deep_ragdollseconds/deep_flashseconds explosion rule table.
@@ -244,6 +245,7 @@ public sealed class Plugin : IBarotraumaPlugin
         GrenadeReload.GrenadeReloadRules.Warm();
         ShotgunReload.ShotgunReloadRules.Warm();
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
+        TalentsEnemy.EnemyJobProfileRules.Warm();
         DeepArmor.DeepArmorRules.Warm(contentFinal: true);
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
         StunGrenadeRagdoll.StunGrenadeRagdollRules.Warm();
@@ -330,6 +332,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DamageFallOff.DamageFallOffPatch.Dispose();
         TalentsTeam1.TalentsTeam1Patch.Dispose();
         TalentsEnemy.EnemyTalentsPatch.Dispose();
+        TalentsEnemy.EnemyJobProfileRules.Clear();
         Quests.ContractRestrictions.Clear();
         Quests.ContractEnemyEffects.Dispose();
         DDA.AmmoLoading.Plugin.Dispose();

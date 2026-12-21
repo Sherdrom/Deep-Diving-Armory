@@ -153,11 +153,11 @@
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="80" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="worn">
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.2" />
+      <DeepEffect source="worn">
+        <DeepStat stattype="MovementSpeed" value="-0.2" />
       </DeepEffect>
-      <DeepEffect deep_source="held">
-        <DeepTalentMarker deep_name="deep_shotgun_damgage_balance" />
+      <DeepEffect source="held">
+        <DeepTalentMarker name="deep_shotgun_damgage_balance" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

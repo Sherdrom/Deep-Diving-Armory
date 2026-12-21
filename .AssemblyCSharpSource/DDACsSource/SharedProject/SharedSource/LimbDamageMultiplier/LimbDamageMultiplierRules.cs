@@ -23,10 +23,10 @@ internal static class LimbDamageMultiplierRules
     private const string LogPrefix = "[LimbDamageMultiplier] ";
     private const string BlockElement = "DeepLimbDamageMultiplier";
     private const string RowElement = "DeepLimbDamage";
-    private const string LimbsAttribute = "deep_targetlimbs";
-    private const string AfflictionsAttribute = "deep_targetafflictions";
-    private const string MultiplierAttribute = "deep_multiplier";
-    private const string EliteMultiplierAttribute = "deep_multiplier_elite";
+    private const string LimbsAttribute = "targetlimbs";
+    private const string AfflictionsAttribute = "targetafflictions";
+    private const string MultiplierAttribute = "multiplier";
+    private const string EliteMultiplierAttribute = "multiplier_elite";
     private const string DefaultAffliction = "gunshotwound";
 
     // Pre-conversion hardcoded profile: four SMGs, the six lower-body limbs, gunshot wounds. Only

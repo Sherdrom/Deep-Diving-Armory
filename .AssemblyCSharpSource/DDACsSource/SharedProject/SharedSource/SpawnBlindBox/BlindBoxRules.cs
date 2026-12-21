@@ -28,8 +28,8 @@ internal static class BlindBoxRules
     internal const string LogPrefix = "[SpawnBlindBox] ";
     internal const string BlindBoxElement = "DeepBlindBox";
     internal const string PrizeElement = "DeepPrize";
-    internal const string RollsAttribute = "deep_rolls";
-    internal const string WeightAttribute = "deep_weight";
+    internal const string RollsAttribute = "rolls";
+    internal const string WeightAttribute = "weight";
 
     private static ConditionalWeakTable<HumanPrefab, Sheet> _sheets = new();
     private static string _lastSignature = string.Empty;

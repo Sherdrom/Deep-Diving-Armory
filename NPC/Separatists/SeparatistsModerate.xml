@@ -3,7 +3,7 @@
 	<npcset identifier="deep_separatists_moderate">
 		<npc identifier="deep_separatist_soldier_moderate" commonness="0" tags="bandit,dda_separatist" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--6穿武器，2甲，6金属板   由SpawnBlindBox脚本发放制定的随机装备,简化NPC配置-->
 			<ItemSet commonness="0.5">
@@ -32,7 +32,7 @@
 
 		<npc identifier="deep_separatist_striker_moderate" commonness="0" tags="bandit,dda_separatist" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--1穿武器，2甲，5金属板-->
 			<ItemSet commonness="0.5">
@@ -86,7 +86,7 @@
 
 		<npc identifier="deep_separatist_heavy_moderate" commonness="0" tags="bandit,dda_separatist" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--5穿武器，3甲，6金属板-->
 			<ItemSet commonness="0.5">
@@ -138,7 +138,7 @@
 
 		<npc identifier="deep_separatist_sniper_moderate" commonness="0" tags="bandit,dda_separatist" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--7穿武器，0甲，6陶瓷板-->
 			<ItemSet commonness="0.5">
@@ -195,7 +195,7 @@
 
 		<npc identifier="deep_separatist_grenadier_moderate" commonness="0" tags="bandit,dda_separatist" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--5穿武器，2甲，6级陶瓷板-->
 			<ItemSet commonness="0.5">
@@ -251,7 +251,7 @@
 
 		<npc identifier="deep_separatist_blaster_moderate" commonness="0" tags="bandit,dda_separatist" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--5穿武器，2甲，6级陶瓷板-->
 			<ItemSet commonness="0.5">

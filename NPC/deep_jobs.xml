@@ -1,6 +1,13 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <Jobs>
-  <Job identifier="deep_securityofficer_enemy" minkarma="0" uicolor="0.57,0.48,0.43" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Patrol" hiddenjob="true" deep_attackdistancelimit="1100" deep_canreport="false" deep_forceoffensive="true" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true">
+  <Job identifier="deep_securityofficer_enemy" minkarma="0" uicolor="0.57,0.48,0.43" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Patrol" hiddenjob="true" deep_attackdistancelimit="1100" deep_counterattackbypassseconds="1.0" deep_canreport="false" deep_forceoffensive="true" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true" deep_enemytier="common" deep_monsterattackbonus="1" deep_upperlimb_gunshot_mult="0.5" deep_lowerlimb_gunshot_mult="0.3" deep_suppressstun="true" deep_ignorenofriendlyfire="true">
+    <DeepAbilityModify>
+      <DeepCharacterAbilityModifyStat stattype="RangedSpreadReduction" value="10" />
+      <DeepCharacterAbilityModifyResistance resistanceid="alieninfection" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="poison" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="blunttrauma" multiplier="0" />
+    </DeepAbilityModify>
+    <DeepDownedResistance afflictions="damage,Shrapnel_residue" delta="-1.0" />
     <Jobicon>
       <sprite texture="Content/UI/MainIconsAtlas.png" sourcerect="256,256,128,128" origin="0.5,0.5"/>
     </Jobicon>
@@ -22,7 +29,14 @@
     </AppropriateOrders>
   </Job>
 
-  <Job identifier="deep_medicaldoctor_enemy" minkarma="0" uicolor="0.81,0.31,0.19" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Active" hiddenjob="true" deep_attackdistancelimit="1100" deep_canreport="false" deep_forceoffensive="false" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true">
+  <Job identifier="deep_medicaldoctor_enemy" minkarma="0" uicolor="0.81,0.31,0.19" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Active" hiddenjob="true" deep_attackdistancelimit="1100" deep_counterattackbypassseconds="1.0" deep_canreport="false" deep_forceoffensive="false" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true" deep_enemytier="common" deep_monsterattackbonus="1" deep_upperlimb_gunshot_mult="0.5" deep_lowerlimb_gunshot_mult="0.3" deep_suppressstun="true" deep_ignorenofriendlyfire="true">
+    <DeepAbilityModify>
+      <DeepCharacterAbilityModifyStat stattype="RangedSpreadReduction" value="10" />
+      <DeepCharacterAbilityModifyResistance resistanceid="alieninfection" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="poison" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="blunttrauma" multiplier="0" />
+    </DeepAbilityModify>
+    <DeepDownedResistance afflictions="damage,Shrapnel_residue" delta="-1.0" />
     <Jobicon>
       <sprite texture="Content/UI/MainIconsAtlas.png" sourcerect="512,256,128,128" origin="0.5,0.5"/>
     </Jobicon>
@@ -44,7 +58,22 @@
     </AppropriateOrders>
   </Job>
 
-  <Job identifier="deep_securityofficer_enemy_elite" minkarma="0" uicolor="0.57,0.48,0.43" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Patrol" hiddenjob="true" deep_attackdistancelimit="1100" deep_canreport="false" deep_forceoffensive="true" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true">
+  <Job identifier="deep_securityofficer_enemy_elite" minkarma="0" uicolor="0.57,0.48,0.43" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Patrol" hiddenjob="true" deep_attackdistancelimit="1100" deep_counterattackbypassseconds="1.0" deep_canreport="false" deep_forceoffensive="true" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true" deep_enemytier="elite" deep_monsterattackbonus="1" deep_upperlimb_gunshot_mult="0.5" deep_lowerlimb_gunshot_mult="0.3" deep_suppressstun="true" deep_ignorenofriendlyfire="true">
+    <DeepAbilityModify>
+      <DeepCharacterAbilityModifyStat stattype="RangedSpreadReduction" value="10" />
+      <DeepCharacterAbilityModifyResistance resistanceid="alieninfection" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="poison" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="blunttrauma" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="fractures" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="t_amputation" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="arterialcut" multiplier="0" />
+    </DeepAbilityModify>
+    <DeepDownedResistance afflictions="damage,Shrapnel_residue" delta="-1.0" />
+    <DeepNearbyResistance range="2000" cacheinterval="0.9">
+      <DeepAffliction id="damage" matchtype="true" tiers="2:0.2, 3:0.4, 4:0.6, 5:0.7" />
+      <DeepAffliction id="deep_bullet_injury_head" tiers="2:0.2, 3:0.4, 4:0.5, 5:0.6" />
+      <DeepAffliction id="Shrapnel_residue" tiers="3:0.2, 4:0.3, 5:0.4" />
+    </DeepNearbyResistance>
     <Jobicon>
       <sprite texture="Content/UI/MainIconsAtlas.png" sourcerect="256,256,128,128" origin="0.5,0.5"/>
     </Jobicon>
@@ -66,7 +95,22 @@
     </AppropriateOrders>
   </Job>
 
-  <Job identifier="deep_medicaldoctor_enemy_elite" minkarma="0" uicolor="0.81,0.31,0.19" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Active" hiddenjob="true" deep_attackdistancelimit="1100" deep_canreport="false" deep_forceoffensive="false" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true">
+  <Job identifier="deep_medicaldoctor_enemy_elite" minkarma="0" uicolor="0.81,0.31,0.19" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Active" hiddenjob="true" deep_attackdistancelimit="1100" deep_counterattackbypassseconds="1.0" deep_canreport="false" deep_forceoffensive="false" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true" deep_enemytier="elite" deep_monsterattackbonus="1" deep_upperlimb_gunshot_mult="0.5" deep_lowerlimb_gunshot_mult="0.3" deep_suppressstun="true" deep_ignorenofriendlyfire="true">
+    <DeepAbilityModify>
+      <DeepCharacterAbilityModifyStat stattype="RangedSpreadReduction" value="10" />
+      <DeepCharacterAbilityModifyResistance resistanceid="alieninfection" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="poison" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="blunttrauma" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="fractures" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="t_amputation" multiplier="0" />
+      <DeepCharacterAbilityModifyResistance resistanceid="arterialcut" multiplier="0" />
+    </DeepAbilityModify>
+    <DeepDownedResistance afflictions="damage,Shrapnel_residue" delta="-1.0" />
+    <DeepNearbyResistance range="2000" cacheinterval="0.9">
+      <DeepAffliction id="damage" matchtype="true" tiers="2:0.2, 3:0.4, 4:0.6, 5:0.7" />
+      <DeepAffliction id="deep_bullet_injury_head" tiers="2:0.2, 3:0.4, 4:0.5, 5:0.6" />
+      <DeepAffliction id="Shrapnel_residue" tiers="3:0.2, 4:0.3, 5:0.4" />
+    </DeepNearbyResistance>
     <Jobicon>
       <sprite texture="Content/UI/MainIconsAtlas.png" sourcerect="512,256,128,128" origin="0.5,0.5"/>
     </Jobicon>

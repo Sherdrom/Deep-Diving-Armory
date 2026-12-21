@@ -50,7 +50,7 @@
         <Conditional hastag="eq door" />
       </StatusEffect>
     </Projectile>
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="ptrd_145mm_lead" subcategory="deep_special_ammo" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,deep_round,deep_sniper_round,deep_headshot_gunshotwound_4,ptrd_145mm" maxstacksize="32" maxstacksizecharacterinventory="4" Scale="0.5" category="Weapon" impactsoundtag="impact_metal_light">
     <Price baseprice="300" sold="false" buyingpricemultiplier="2.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
@@ -98,7 +98,7 @@
         <Conditional hastag="eq door" />
       </StatusEffect>
     </Projectile>
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="ptrd_145mm_tit" subcategory="deep_special_ammo" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,deep_round,deep_sniper_round,deep_headshot_gunshotwound_4,ptrd_145mm" maxstacksize="32" maxstacksizecharacterinventory="4" Scale="0.5" category="Weapon" impactsoundtag="impact_metal_light">
     <Price baseprice="350" sold="false" buyingpricemultiplier="2.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
@@ -146,7 +146,7 @@
         <Conditional hastag="eq door" />
       </StatusEffect>
     </Projectile>
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="ptrd_145mm_phy" subcategory="deep_special_ammo" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,deep_round,deep_sniper_round,deep_headshot_gunshotwound_4,ptrd_145mm" maxstacksize="32" maxstacksizecharacterinventory="4" Scale="0.5" category="Weapon" impactsoundtag="impact_metal_light">
     <Price baseprice="400" sold="false" buyingpricemultiplier="2.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
@@ -194,7 +194,7 @@
         <Conditional hastag="eq door" />
       </StatusEffect>
     </Projectile>
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="ptrd_145mm_fu" subcategory="deep_special_ammo" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,deep_round,deep_sniper_round,deep_headshot_gunshotwound_4,ptrd_145mm" maxstacksize="32" maxstacksizecharacterinventory="4" Scale="0.5" category="Weapon" impactsoundtag="impact_metal_light">
     <Price baseprice="450" sold="false" buyingpricemultiplier="2.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
@@ -242,7 +242,7 @@
         <Conditional hastag="eq door" />
       </StatusEffect>
     </Projectile>
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="ptrd_145mm_ap" subcategory="deep_special_ammo" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,deep_round,deep_sniper_round,deep_headshot_gunshotwound_4,ptrd_145mm" maxstacksize="32" maxstacksizecharacterinventory="4" Scale="0.5" category="Weapon" impactsoundtag="impact_metal_light">
     <Price baseprice="550" sold="false" buyingpricemultiplier="2.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
@@ -290,7 +290,7 @@
         <Conditional hastag="eq door" />
       </StatusEffect>
     </Projectile>
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="ptrd_145mm_du" subcategory="deep_special_ammo" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,deep_round,deep_sniper_round,deep_headshot_gunshotwound_4,ptrd_145mm" maxstacksize="32" maxstacksizecharacterinventory="4" Scale="0.5" category="Weapon" impactsoundtag="impact_metal_light">
     <Price baseprice="350" sold="false" buyingpricemultiplier="2.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
@@ -338,6 +338,6 @@
         <Conditional hastag="eq door" />
       </StatusEffect>
     </Projectile>
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
 </Items>

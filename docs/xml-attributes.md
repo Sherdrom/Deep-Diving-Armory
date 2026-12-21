@@ -5,12 +5,16 @@
 >
 > 命名约定见 §1；属性登记总表见 §10。
 >
-> 最后更新：2026-12-16
+> 最后更新：2026-12-21
 
 ## 1. 通用约定
 
-- **命名约定（2026-12-16 起）**：本模组 C# 插件自定义的 XML 属性一律 `deep_` 前缀 + 小写名（如 `deep_onlyaffectcharacter`、`deep_falloffstartdistance`、`deep_adjustpenetration`）；自定义 XML 元素一律 `Deep` 前缀 + PascalCase（如 `<DeepEquipEffects>`、`<DeepResistanceLimit>`、`<DeepSpinningBarrels>`；`<DeepArmor>` / `<DeepAmmoLoader>` 原本已带前缀；`<DeepManualMagazineLoading>` 是本次新增 `Deep` 前缀的自定义元素）。`<DeepSlotExpandeds>`（`DeepSlotExpandedSlots.xml`）与 `Config/PluginSettings.xml` 是私有配置文件，其元素/属性不在本表登记与改名范围内。原版、其他插件或其他机制的元素/属性保持原名，不加前缀：如 `identifier`、`amount`、`equip`、`tags`、`blocksplayers`、`wreckTags`、`texture`/`sourcerect`/`origin`（原版 `Sprite`）、`targetlimbs`（原版 `StatusEffect`）、VCE 的 `ProjectileIdentifier`、`<DeepAmmoLoader>` 的 `[Serialize]` 属性（`inputcontainerindex` 等）、`<DeepSpinningBarrels>` 内沿用原版 `Sprite` 语义的 `texture`/`sourcerect`/`origin`、`Conditional` 中作为 affliction 标识的 `deep_*` 属性（如 `deep_*_detect`、`deep_enemy_affliction_resistance`、`deep_temporary_reinforcement`、`deep_chip_blaster` 等）。自定义元素名与 C# 宿主组件类名一致（如 `<DeepEquipEffects>` ↔ `DeepEquipEffects`、`<DeepLimbDamageMultiplier>` ↔ `DeepLimbDamageMultiplier`）；模块目录名、规则类名与日志前缀（`[LimbDamageMultiplier]`、`[GrenadeReload]` 等）不随元素改名。
-- **2026-12-16 改名说明**：本次把此前定义的全部自定义属性/元素、宿主类名及日志/错误文案统一为上述前缀（只改名字；语义、数值、缓存键与性能不变）。2026-12-16 之前的验收记录来自改名前的构建，文中名称已同步为新名，测试日期、数值与结论保持原样；改名后的构建 / XML / 单测 / 无头专服日志与组件名验收见 §29（客户端渲染与输入、战役端到端未在本次改名验收中重测）。
+- **命名约定（2026-12-21 更新）**：
+  - **原版元素上的自定义属性**：一律保留 `deep_` 前缀 + 小写名（如 `<Item deep_...>`、`<Job deep_enemytier="..." ...>`、`<Affliction deep_onlyaffectcharacter="...">`、`<Mission deep_conflictteam="...">`、`<Explosion deep_ragdollseconds="...">`），防止与 Barotrauma 更新或其他 Mod 撞名。
+  - **自定义 `<Deep*>` 元素及其内部子元素的属性**：一律**不带** `deep_` 前缀（如 `<DeepLimbDamage targetlimbs="..." multiplier="..." />`、`<DeepEffect source="weapon" statskey="...">`、`<DeepArmor type="metal" level="6" />`、`<DeepDamageFallOffAll falloffstartdistance="600" />`、`<DeepDownedResistance afflictions="..." delta="-1.0" />`、`<DeepNearbyResistance range="2000" cacheinterval="0.9"><DeepAffliction id="damage" matchtype="true" tiers="2:0.2, 3:0.4" /></DeepNearbyResistance>`），原版引擎不解析这些块，零冲突且更简洁美观。
+  - 自定义 XML 元素一律 `Deep` 前缀 + PascalCase（如 `<DeepEquipEffects>`、`<DeepResistanceLimit>`、`<DeepSpinningBarrels>`），C# 宿主组件类名与元素一致；模块目录名、规则类名与日志前缀（`[LimbDamageMultiplier]`、`[GrenadeReload]` 等）不随元素改名。
+- **2026-12-21 块内属性去前缀说明**：本次全仓移除所有 `<Deep*>` 自定义块内部属性的 `deep_` 前缀（主包与 SupporterPack 共 171 个 XML 文件 / 4035 处属性 + 11 个 C# 解析器，零旧名兼容）；挂在原版元素上的 `deep_*` 属性（1498 处）全部保留。
+- **2026-12-16 改名说明**：此前定义的全部自定义属性/元素、宿主类名及日志/错误文案曾统一为 `deep_` / `Deep` 前缀；下文部分 2026-12-16 历史章节与验收记录保留旧书写，最新规则以本节与当前 XML/C# 源码为准。
 - 属性名**大小写不敏感**；推荐全部小写，和原版 XML 风格一致。
 - 多值属性用英文逗号分隔，允许空格，例如 `Human, Mudraptor`。
 - 属性缺省 = 该维度不限制；属性存在但值无法解析（空列表、未知 `LimbType`）= **fail-closed**（该 affliction 不生效，并在控制台报错），避免配置笔误把致命伤害放到预期外的角色或肢体上。未知 species 不报错，但永远不会匹配，效果等同拦截。`deep_conflictteam`、`deep_cleanwreck`、`deep_allowclaim`、`deep_adjustpenetration` 与 `deep_fixroundspawn` 的失败策略都是忽略该条配置并报错（见 §5.2、§6.2、§7.2、§8.2、§9.2、§11.2），各属性的具体策略以对应章节为准。`<DeepLimbDamage>` 行的 `deep_targetafflictions` 是唯一例外：**缺省不是「不限制」，而是 `gunshotwound`**（保持改造前硬编码效果，见 §11.1）。
@@ -622,7 +626,8 @@ deep_adjustpenetration="0"
 | `deep_autoarmmode` / `deep_autoarmwidth` / `deep_autoarmheight` / `deep_autoarmcondition` / `deep_autoarminterval` | `<Item>` 元素本身（地雷类物品，`weapon/explosive/explosive.xml`） | 见 §20.1：`deep_autoarmmode` 取 `nonteam1` / `team1` / `any`；其余为正/有限浮点（世界像素或秒） | 已布置地雷在近距按阵营自动引爆（把耐久写成 `deep_autoarmcondition` 以触发 `OnBroken`）；不写 `deep_autoarmmode` = 不启用 | `ClaymoreAutoArm` |
 | `deep_conditiontransfer` / `deep_conditiontransferinterval` | `<Item>` 元素本身（容器类物品，如 `deep_plate_repairtable`） | `true` / `false`；正有限浮点秒（默认 `0.25`） | `deep_conditiontransfer="true"` 标记允许执行同容器耐久转移的容器；`deep_conditiontransferinterval` 可调步进周期（下限 `0.05` 秒）；不写 = 不启用 | `ConditionTransfer` |
 | `<DeepConditionTransfer>` / `<DeepTransfer>` | `<Item>` 子元素 / `<DeepConditionTransfer>` 子元素 | 见 §21.1：`deep_interval`、`deep_containeronly`；`<DeepTransfer>` 的 `deep_target`（必填）、`deep_source`、`deep_gain`（必填）、`deep_drain`、`deep_full` | 配方声明块：把来源物品的耐久按 `deep_drain / deep_gain` 比例转移给目标物品（`deep_target` 可写物品 identifier 或 tag） | `ConditionTransfer` |
-| `deep_attackdistancelimit` / `deep_attackdistancelimitbypassaffliction` / `deep_canreport` / `deep_forceoffensive` / `deep_targetupdatetimemultiplier` / `deep_spotenemiesinterval` / `deep_nocrouch` / `deep_visionfov` / `deep_randomweaponswitch` / `deep_weaponswitchinterval` | `<Job>` 定义元素（`NPC/deep_jobs.xml` 已标注两深潜敌人职业） | 见 §22.1：正有限浮点 / `true` / `false` / 伤病 identifier | 敌对职业 AI 战斗行为：射程限制（受击 1s 内自动放开反击）、呼救与反击、目标扫描节流、视野 FOV、随机换武器等；不写 = 原版行为 | `EnemyBattleBehavior` |
+| `deep_attackdistancelimit` / `deep_counterattackbypassseconds` / `deep_attackdistancelimitbypassaffliction` / `deep_canreport` / `deep_forceoffensive` / `deep_targetupdatetimemultiplier` / `deep_spotenemiesinterval` / `deep_nocrouch` / `deep_visionfov` / `deep_randomweaponswitch` / `deep_weaponswitchinterval` | `<Job>` 定义元素（`NPC/deep_jobs.xml` 已标注四深潜敌人职业） | 见 §22.1：正/非负有限浮点 / `true` / `false` / 伤病 identifier | 敌对职业 AI 战斗行为：射程限制（受击后 `deep_counterattackbypassseconds` 内自动放开反击，默认 `1.0`）、呼救与反击、目标扫描节流、视野 FOV、随机换武器等；不写 = 原版行为 | `EnemyBattleBehavior` |
+| `deep_enemytier` / `deep_monsterattackbonus` / `deep_upperlimb_gunshot_mult` / `deep_lowerlimb_gunshot_mult` / `deep_suppressstun` / `deep_ignorenofriendlyfire` / `<DeepAbilityModify>` / `<DeepDownedResistance>` / `<DeepNearbyResistance>` / `<DeepAffliction>` | `<Job>` 定义元素及子元素（`NPC/deep_jobs.xml` 已配置四深潜敌人职业） | 见 §34：`common`/`elite`、有限/正有限浮点、`true`/`false`、`StatTypes`、`人数:增量` 档位串（块内属性无 `deep_` 前缀） | XML 驱动敌人职业属性（任意 `StatTypes` 加算与 `AbilityResistance` 乘算）、四肢枪伤倍率、眩晕抑制、友伤芯片豁免、倒地与周围敌人动态抗性曲线；`deep_enemytier` 同时供雷达、回收站、合约及 `<DeepConditional enemytier>` 复用 | `EnemyTalents` |
 | `deep_aiorder` / `deep_aiforceorder` / `deep_aimlimb` / `deep_executeplayers` | affliction 定义元素（`Afflictions/afflictions.xml`） | 见 §22.2：`deep_aiorder`（`dismiss` 或 `OrderPrefab` identifier）、`deep_aiforceorder`（`true`/`false`）、`deep_aimlimb`（`head`/`thigh`/`legs`/`torso`）、`deep_executeplayers`（`true`/`false`） | 伤病触发 AI 指令、强制瞄准目标肢体、不放弃未死玩家；不写 = 不启用 | `EnemyBattleBehavior` |
 | `deep_aifleerange` / `deep_aifleethreshold` | `<Item>` 元素本身（手雷等威胁物品，`weapon/explosive/explosive.xml`） | 正有限浮点（世界像素）/ 有限浮点（默认 `90`） | 人类 AI 感知并倒退逃离该威胁物品的半径与触发阈值（`Item.Condition < deep_aifleethreshold` 视为已激活）；不写 `deep_aifleerange` = 不启用 | `EnemyBattleBehavior` |
 | `<DeepShotgunReload>` | `<Item>` 下的自闭合子元素（已注册原生 `ItemComponent`） | 见 §28.1：`deep_style`（`pump`\|`semiauto`\|`lever`）、`deep_ammo`、`deep_hangtime` / `deep_inserttime` / `deep_closetime`、`deep_cycledelay` / `deep_cycletime`、`deep_interruptible`、`deep_fastreloadtag` / `deep_fastreloadbatch`、`deep_opensourcerect`、`deep_hangsound` / `deep_insertsound`、`deep_volume` / `deep_range` / `deep_frequencymultiplier` | 霰弹枪真实装填与射后循环状态机（空仓挂机→逐发/弹药带快装→闭锁，射后抽拉/拨杆/枪机循环）；不写 = 原版行为 | `ShotgunReload` |
@@ -1402,18 +1407,19 @@ deep_adjustpenetration="0"
 
 | 属性名 | 取值 | 缺省 | 语义 |
 |---|---|---|---|
-| `deep_attackdistancelimit` | 正有限浮点（世界像素） | 不限制 | 远程武器最大开火距离（拦截 `AIObjectiveCombat.UseWeapon`，兼容 NFF；受击后 1s 内经 `AiState.LastAttackedTime` 自动放开以立即反击） |
+| `deep_attackdistancelimit` | 正有限浮点（世界像素） | 不限制 | 远程武器最大开火距离（拦截 `AIObjectiveCombat.UseWeapon`，兼容 NFF；受击后 `deep_counterattackbypassseconds` 内经 `AiState.LastAttackedTime` 自动放开以立即反击） |
+| `deep_counterattackbypassseconds` | 非负有限浮点（秒） | `1.0` | 受击后临时放开 `deep_attackdistancelimit` 以允许立即反击的时间窗口；`0` 表示关闭 |
 | `deep_attackdistancelimitbypassaffliction` | 伤病 `identifier` | 空 | 拥有该伤病（强度 > 0.1）时临时解除射程限制 |
 | `deep_canreport` | `true` / `false` | `true` | `false` 时拦截 `HumanAIController.RespondToAttack` 不向同伴呼救，改为立即对非友军攻击者添加 `CombatMode.Offensive` 反击 |
 | `deep_forceoffensive` | `true` / `false` | `false` | `true` 时在 `Character.get_ForceOffensiveCombatBehavior` 按需返回 `true`（零定时轮询） |
 | `deep_targetupdatetimemultiplier` | 正有限浮点 | 原版 `0.2` | 覆写 `AIObjectiveFightIntruders.TargetUpdateTimeMultiplier`（如 `1.0` 降低 80% 扫描频率） |
 | `deep_spotenemiesinterval` | 正有限浮点（秒） | 原版无节流 | 节流 `HumanAIController.SpotEnemies()` 最小执行间隔 |
-| `deep_nocrouch` | `true` / `false` | `false` | `true` 时禁止该职业 AI 蹲姿（兼容旧 `deep_enemy_affliction_resistance` 伤病） |
+| `deep_nocrouch` | `true` / `false` | `false` | `true` 时禁止该职业 AI 蹲姿 |
 | `deep_visionfov` | 正有限浮点（度） | `180` | 敌对 HumanAI 对玩家队伍的身体朝向水平视野角；`>= 360` 表示不限制 |
 | `deep_randomweaponswitch` | `true` / `false` | `true` | 是否允许该职业 AI 在 `TryArm` 战斗中周期性随机切换武器（优先级 >= 30，> 1000 锁定） |
 | `deep_weaponswitchinterval` | 正有限浮点（秒） | `4` | 随机切换武器冷却间隔 |
 
-当前仓库的 `NPC/deep_jobs.xml` / `NPC/Jobs.xml` 未标注这些属性（按代码逻辑 `loaded 0 job rule(s)`）；需要启用时在对应 `<Job>` 元素上加属性即可。`<Affliction>` / `<Item>` 两部分（§22.2 / §22.3）当前已配置。
+当前仓库的 `NPC/deep_jobs.xml` 已为 4 个深潜敌人职业配置上述 AI 属性（`deep_attackdistancelimit="1100"`、`deep_counterattackbypassseconds="1.0"`、`deep_canreport="false"`、`deep_forceoffensive` 安保 `true` / 医生 `false`、`deep_targetupdatetimemultiplier="1.0"`、`deep_spotenemiesinterval="0.5"`、`deep_nocrouch="true"`）。`<Affliction>` / `<Item>` 两部分（§22.2 / §22.3）同样已配置。
 
 ### 22.2 `<Affliction>` 属性（`Afflictions/afflictions.xml`）
 
@@ -1829,12 +1835,29 @@ DDA 主包与 Supporter-Pack 中重复的 `deep_saintpredator` 均已同步更�
   - 热路径用 `uint -> ulong` 位掩码表预解析（零 `Item.Tags` 分配、无激活禁用合约时一次整数判零短路）；支持最多 64 个 distinct tag。
   - `no_high_penetration` 继续由既有 `ContractNoHighPenetration` 插件阻止 ≥0.9 穿伤害（仅将其激活检测源从 `deep_contract_no_high_penetration_detect` 切换为 `ContractRuntime.IsContractActive("no_high_penetration") && attacker.IsOnPlayerTeam`，未改动伤害计算/穿透拦截逻辑）。
 
-## 34. 敌人四职业分级（普通 / 精英）与 `<DeepConditional deep_enemytier>`
+## 34. 敌人四职业分级（普通 / 精英）、`<Job>` XML 档案与 `<DeepConditional deep_enemytier>`
 
-- **背景（2026-12-21）**：`Talents/talents_all.xml`（`deep_talent_all`）、`Talents/talent_common_enemy.xml`（`deep_talent_common_enemy`）、`Talents/talent_elite_enemy.xml`（`deep_talent_elite_enemy`）已彻底删除（同步移除 `filelist.xml` 注册、`Talents/*/*_item.xml` 共 116 处引用、`GunSmith/` 3 处 `deep_talent_all` 与中英文词条）。
+- **背景（2026-12-21）**：`Talents/talents_all.xml`（`deep_talent_all`）、`Talents/talent_common_enemy.xml`（`deep_talent_common_enemy`）、`Talents/talent_elite_enemy.xml`（`deep_talent_elite_enemy`）已彻底删除；随后将 `EnemyTalentsPatch` 中硬编码的职业列表、属性数值、免疫、四肢枪伤倍率、倒地与动态抗性曲线全部迁入 `NPC/deep_jobs.xml`，实现免重编 DLL 调参。
 - **四职业划分（`NPC/deep_jobs.xml`，单源真相，无需在 `<npc>` 上重复标属性）**：
-  - 普通敌人：`deep_securityofficer_enemy`、`deep_medicaldoctor_enemy`
-  - 精英敌人：`deep_securityofficer_enemy_elite`、`deep_medicaldoctor_enemy_elite`（主包 + 支持包 99 个精英 `<npc>` 已全部切换；`Talents/DeepTalenttrees.xml`、`Missions/event.xml`、`MissionEnemyRadar`、`RecyclerShared`、`text/{chinese,English}.xml` 均已同步）。
-- **实现**：`SharedProject/SharedSource/TalentsEnemy/EnemyTalentsPatch.cs` 直接以 4 个 `Identifier` 常量做 O(1) 职业判别（无 `Dictionary` 与 `Warm()`），统一提供 `IsCommon` / `IsElite` / `IsAnyDeepEnemy` 供 `ContractEnemyEffects` 与 `AdjustEquipmentStat` 复用；精度 `+10`、毒/感染/钝伤/骨折/断肢/动脉切割免疫、倒地 `-100%` 抗性、霰弹腿伤 `1.5x`、2000 范围动态抗性 `0.9s` 懒缓存、攻击怪物取消友伤、四肢枪伤减免、开枪不压制玩家全部由 C# 直算。
-- **`<DeepConditional deep_enemytier="common|elite" />`**：`AdjustEquipmentStat` 支持 `EffectConditionKind.DeepEnemyTier`（复用 `EnemyTalentsPatch.IsCommon/IsElite`），取代 `SupporterPack/Weapon/melee/wuchuan.xml` 的 `hastalent="deep_talent_elite_enemy"`。
+  - 普通敌人：`deep_securityofficer_enemy`、`deep_medicaldoctor_enemy`（`deep_enemytier="common"`）
+  - 精英敌人：`deep_securityofficer_enemy_elite`、`deep_medicaldoctor_enemy_elite`（`deep_enemytier="elite"`）
+- **实现**：`SharedProject/SharedSource/TalentsEnemy/EnemyJobProfileRules.cs` 在 `OnContentLoaded()` 与 `RoundStarted()` 扫描 `JobPrefab.Prefabs`，预解析并按 `JobPrefab.UintIdentifier` 提供 O(1) 查表；`EnemyTalentsPatch.cs` 统一提供 `IsCommon` / `IsElite` / `IsAnyDeepEnemy` / `IgnoreNoFriendlyFire`，供 `ContractEnemyEffects`、`AdjustEquipmentStat`、`LimbDamageMultiplier`、`NoFriendlyDamageRules`、`MissionEnemyRadar`、`RecyclerServer` 复用（不再各自硬编码职业名单）。原版 `JobPrefab` 静默忽略未知 `<Deep*>` 子元素，无需注册宿主组件。
+- **`<Job>` 属性**：
+
+| 属性名 | 取值 | 缺省 | 语义 |
+|---|---|---|---|
+| `deep_enemytier` | `common` / `elite` / `none` | `none` | 声明深潜敌人分级；非 `none` 自动纳入雷达追踪、回收站识别、合约目标与 `<DeepConditional deep_enemytier>` |
+| `deep_monsterattackbonus` | 有限浮点 | `0` | 攻击同阵营非人类非宠物怪物时叠加至 `StatTypes.TeamAttackMultiplier`（当前四职业均 `1`） |
+| `deep_upperlimb_gunshot_mult` | 正有限浮点 | `1` | 命中上肢（双臂/前臂/手）时的 `gunshotwound` 倍率（当前四职业均 `0.5`） |
+| `deep_lowerlimb_gunshot_mult` | 正有限浮点 | `1` | 命中下肢（腰/大腿/小腿/脚）时的 `gunshotwound` 倍率（当前四职业均 `0.3`） |
+| `deep_suppressstun` | `true` / `false` | `false` | `true` 时对非友军目标清除 `stun` / `incrementalstun` / `progressivestun`（当前四职业均 `true`） |
+| `deep_ignorenofriendlyfire` | `true` / `false` | `false` | `true` 时忽略武器内 `deep_friendlydamagemultiplier` 友伤芯片（当前四职业均 `true`） |
+
+- **`<Job>` 子元素**：
+  - `<DeepAbilityModify>`（仿原版 Talent 语法，免编译自由扩展任意属性与抗性）：
+    - `<DeepCharacterAbilityModifyStat stattype="RangedSpreadReduction" value="10" />`：解析任意原版 `StatTypes` 枚举（大小写不敏感），加算至 `CharacterHealth.GetStatValue`（以活跃枚举布尔掩码快速短路）。
+    - `<DeepCharacterAbilityModifyResistance resistanceid="alieninfection" multiplier="0" />`：与原版 `Character.GetAbilityResistance` 一致，对匹配 `Identifier` 或 `AfflictionType` 的伤病乘算 `multiplier`（`0` 即完全免疫；`0.5` 减半；`1.5` 易伤）。
+  - `<DeepDownedResistance afflictions="damage,Shrapnel_residue" delta="-1.0" />`：角色 `Vitality <= 0` 时对列出的伤病（匹配 `Identifier` 或 `AfflictionType`）叠加抗性偏移（可出现多条；当前四职业均已配置）。
+  - `<DeepNearbyResistance range="2000" cacheinterval="0.9">`：内含 `<DeepAffliction id="damage" matchtype="true" tiers="2:0.2, 3:0.4, 4:0.6, 5:0.7" />`（每条伤病一行，`tiers` 为逗号分隔的 `人数:抗性增量`）；仅在对应伤病触发 `GetResistance` 查询时懒计算同潜艇存活非友军数（达最高人数提前终止扫图），按 `cacheinterval` 秒缓存于 `ConditionalWeakTable`（`ClearRound`/`Dispose` 清空）。`matchtype` 缺省 `false`（仅匹配 `Identifier`），`true` 时同时匹配 `AfflictionType`。
+- **`<DeepConditional enemytier="common|elite" />`**：`AdjustEquipmentStat` 支持 `EffectConditionKind.DeepEnemyTier`（复用 `EnemyTalentsPatch.IsCommon/IsElite`），取代 `SupporterPack/Weapon/melee/wuchuan.xml` 的 `hastalent="deep_talent_elite_enemy"`。
 

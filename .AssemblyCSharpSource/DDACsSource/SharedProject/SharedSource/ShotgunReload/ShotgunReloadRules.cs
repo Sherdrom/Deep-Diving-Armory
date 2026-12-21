@@ -156,7 +156,7 @@ internal static class ShotgunReloadRules
         string name = prefab.Identifier.Value;
 
         ShotgunReloadStyle style = ShotgunReloadStyle.Pump;
-        string? styleRaw = GetAttribute(xel, "deep_style");
+        string? styleRaw = GetAttribute(xel, "style");
         if (!string.IsNullOrWhiteSpace(styleRaw))
         {
             switch (styleRaw.Trim().ToLowerInvariant())
@@ -184,7 +184,7 @@ internal static class ShotgunReloadRules
 
         bool isSemi = style == ShotgunReloadStyle.SemiAuto;
 
-        string? fastTagRaw = GetAttribute(xel, "deep_fastreloadtag");
+        string? fastTagRaw = GetAttribute(xel, "fastreloadtag");
         Identifier fastReloadTag = fastTagRaw is null
             ? new Identifier(DefaultFastReloadTag)
             : (string.IsNullOrWhiteSpace(fastTagRaw) ? Identifier.Empty : new Identifier(fastTagRaw.Trim()));
@@ -194,28 +194,28 @@ internal static class ShotgunReloadRules
             PrefabUintId = prefab.UintIdentifier,
             PrefabId = prefab.Identifier,
             Style = style,
-            HangTime = ParseNonNegativeFloat(xel, "deep_hangtime", DefaultHangTime, name, errors),
-            InsertTime = ParseNonNegativeFloat(xel, "deep_inserttime", DefaultInsertTime, name, errors),
-            CloseTime = ParseNonNegativeFloat(xel, "deep_closetime", DefaultCloseTime, name, errors),
-            CycleDelay = ParseNonNegativeFloat(xel, "deep_cycledelay", isSemi ? SemiAutoCycleDelay : PumpCycleDelay, name, errors),
-            CycleTime = ParseNonNegativeFloat(xel, "deep_cycletime", isSemi ? SemiAutoCycleTime : PumpCycleTime, name, errors),
-            Interruptible = ParseBool(xel, "deep_interruptible", defaultValue: true, name, errors),
+            HangTime = ParseNonNegativeFloat(xel, "hangtime", DefaultHangTime, name, errors),
+            InsertTime = ParseNonNegativeFloat(xel, "inserttime", DefaultInsertTime, name, errors),
+            CloseTime = ParseNonNegativeFloat(xel, "closetime", DefaultCloseTime, name, errors),
+            CycleDelay = ParseNonNegativeFloat(xel, "cycledelay", isSemi ? SemiAutoCycleDelay : PumpCycleDelay, name, errors),
+            CycleTime = ParseNonNegativeFloat(xel, "cycletime", isSemi ? SemiAutoCycleTime : PumpCycleTime, name, errors),
+            Interruptible = ParseBool(xel, "interruptible", defaultValue: true, name, errors),
             FastReloadTag = fastReloadTag,
-            FastReloadBatch = ParsePositiveInt(xel, "deep_fastreloadbatch", DefaultFastReloadBatch, name, errors),
-            OpenSourceRect = ParseOptionalRect(xel, "deep_opensourcerect", name, errors),
-            HangSound = ResolveSoundPath(xel, "deep_hangsound", package, name, errors),
-            InsertSound = ResolveSoundPath(xel, "deep_insertsound", package, name, errors),
-            Volume = ParseNonNegativeFloat(xel, "deep_volume", DefaultVolume, name, errors),
-            Range = ParseNonNegativeFloat(xel, "deep_range", DefaultRange, name, errors),
-            FrequencyMultiplier = ParsePositiveFloat(xel, "deep_frequencymultiplier", DefaultFrequencyMultiplier, name, errors),
+            FastReloadBatch = ParsePositiveInt(xel, "fastreloadbatch", DefaultFastReloadBatch, name, errors),
+            OpenSourceRect = ParseOptionalRect(xel, "opensourcerect", name, errors),
+            HangSound = ResolveSoundPath(xel, "hangsound", package, name, errors),
+            InsertSound = ResolveSoundPath(xel, "insertsound", package, name, errors),
+            Volume = ParseNonNegativeFloat(xel, "volume", DefaultVolume, name, errors),
+            Range = ParseNonNegativeFloat(xel, "range", DefaultRange, name, errors),
+            FrequencyMultiplier = ParsePositiveFloat(xel, "frequencymultiplier", DefaultFrequencyMultiplier, name, errors),
         };
 
-        string? ammoRaw = GetAttribute(xel, "deep_ammo");
+        string? ammoRaw = GetAttribute(xel, "ammo");
         if (ammoRaw is not null)
         {
             if (string.IsNullOrWhiteSpace(ammoRaw))
             {
-                errors.Add($"item \"{name}\" <{ElementName}> deep_ammo attribute must not be empty; rule ignored.");
+                errors.Add($"item \"{name}\" <{ElementName}> ammo attribute must not be empty; rule ignored.");
             }
             else
             {

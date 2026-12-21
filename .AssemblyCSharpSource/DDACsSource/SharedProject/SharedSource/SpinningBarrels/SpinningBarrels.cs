@@ -291,15 +291,15 @@ internal sealed class DeepSpinningBarrels : ItemComponent
         }
 
         var sprite = new Sprite(element, lazyLoad: true);
-        int barrelCount = Math.Clamp(ParseInt(GetAttribute(xel, "deep_barrelcount"), 6), 1, 32);
-        bool muzzleAtTop = ParseBool(GetAttribute(xel, "deep_muzzleattop"), false);
-        Vector2 pivot = ParseVector2(GetAttribute(xel, "deep_pivot"), Vector2.Zero);
-        float spinDistance = ParseFloat(GetAttribute(xel, "deep_spindistance"), 45f, minValue: 0f);
-        float depthDelta = ParseFloat(GetAttribute(xel, "deep_depthdelta"), 0f, minValue: -0.5f);
-        float maxSpinSpeed = ParseFloat(GetAttribute(xel, "deep_maxspinspeed"), 1800f, minValue: 0f);
-        float spinUpAccel = ParseFloat(GetAttribute(xel, "deep_spinupaccel"), 2700f, minValue: 1f);
-        float spinDownAccel = ParseFloat(GetAttribute(xel, "deep_spindownaccel"), 900f, minValue: 1f);
-        float triggerTimeout = ParseFloat(GetAttribute(xel, "deep_triggertimeout"), 0.1f, minValue: 0.01f);
+        int barrelCount = Math.Clamp(ParseInt(GetAttribute(xel, "barrelcount"), 6), 1, 32);
+        bool muzzleAtTop = ParseBool(GetAttribute(xel, "muzzleattop"), false);
+        Vector2 pivot = ParseVector2(GetAttribute(xel, "pivot"), Vector2.Zero);
+        float spinDistance = ParseFloat(GetAttribute(xel, "spindistance"), 45f, minValue: 0f);
+        float depthDelta = ParseFloat(GetAttribute(xel, "depthdelta"), 0f, minValue: -0.5f);
+        float maxSpinSpeed = ParseFloat(GetAttribute(xel, "maxspinspeed"), 1800f, minValue: 0f);
+        float spinUpAccel = ParseFloat(GetAttribute(xel, "spinupaccel"), 2700f, minValue: 1f);
+        float spinDownAccel = ParseFloat(GetAttribute(xel, "spindownaccel"), 900f, minValue: 1f);
+        float triggerTimeout = ParseFloat(GetAttribute(xel, "triggertimeout"), 0.1f, minValue: 0.01f);
 
         float spriteSpan = MathF.Max(sprite.SourceRect.Width, sprite.SourceRect.Height);
         float drawExtent = (MathF.Abs(pivot.X) + MathF.Abs(pivot.Y) + spinDistance + spriteSpan) * 2f;

@@ -44,7 +44,7 @@
       </StatusEffect>
     </Projectile>
     <DeepLimbDamageMultiplier>
-      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
     </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
@@ -94,7 +94,7 @@
       </StatusEffect>
     </Projectile>
     <DeepLimbDamageMultiplier>
-      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
     </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
@@ -144,7 +144,7 @@
       </StatusEffect>
     </Projectile>
     <DeepLimbDamageMultiplier>
-      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
     </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
@@ -194,7 +194,7 @@
       </StatusEffect>
     </Projectile>
     <DeepLimbDamageMultiplier>
-      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
     </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
@@ -478,7 +478,7 @@
       </StatusEffect>
     </Projectile>
     <DeepLimbDamageMultiplier>
-      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
     </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>

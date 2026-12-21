@@ -152,11 +152,11 @@
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="30" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="held" deep_statskey="deep_pistol_mozambique_aff" deep_blockedbydeepenemy="true">
+      <DeepEffect source="held" statskey="deep_pistol_mozambique_aff" blockedbydeepenemy="true">
         <DeepConditional team1="true" />
         <DeepConditional vitalityratio="lte 0.5" />
-        <DeepStat deep_stattype="AttackMultiplier" deep_value="0.5" />
-        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.1" />
+        <DeepStat stattype="AttackMultiplier" value="0.5" />
+        <DeepStat stattype="RangedAttackSpeed" value="0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

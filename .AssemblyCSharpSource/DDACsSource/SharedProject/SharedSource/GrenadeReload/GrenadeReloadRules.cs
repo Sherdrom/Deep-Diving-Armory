@@ -153,7 +153,7 @@ internal static class GrenadeReloadRules
         string name = prefab.Identifier.Value;
 
         GrenadeReloadStyle style = GrenadeReloadStyle.Revolver;
-        string? styleRaw = GetAttribute(xel, "deep_style");
+        string? styleRaw = GetAttribute(xel, "style");
         if (!string.IsNullOrWhiteSpace(styleRaw))
         {
             switch (styleRaw.Trim().ToLowerInvariant())
@@ -179,30 +179,30 @@ internal static class GrenadeReloadRules
             PrefabUintId = prefab.UintIdentifier,
             PrefabId = prefab.Identifier,
             Style = style,
-            OpenTime = ParseNonNegativeFloat(xel, "deep_opentime", isRevolver ? RevolverOpenTime : BreakActionOpenTime, name, errors),
-            InsertTime = ParseNonNegativeFloat(xel, "deep_inserttime", isRevolver ? RevolverInsertTime : BreakActionInsertTime, name, errors),
-            CloseTime = ParseNonNegativeFloat(xel, "deep_closetime", isRevolver ? RevolverCloseTime : BreakActionCloseTime, name, errors),
-            Interruptible = ParseBool(xel, "deep_interruptible", defaultValue: isRevolver, name, errors),
-            OpenSourceRect = ParseOptionalRect(xel, "deep_opensourcerect", name, errors),
-            OpenSound = ResolveSoundPath(xel, "deep_opensound", package, name, errors),
-            InsertSound = ResolveSoundPath(xel, "deep_insertsound", package, name, errors),
-            CloseSound = ResolveSoundPath(xel, "deep_closesound", package, name, errors),
-            EjectSound = ResolveSoundPath(xel, "deep_ejectsound", package, name, errors),
-            EjectDelay = ParseNonNegativeFloat(xel, "deep_ejectdelay", DefaultEjectDelay, name, errors),
-            EjectParticle = GetTrimmedOrNull(xel, "deep_ejectparticle"),
-            EjectSmoke = ParseBool(xel, "deep_ejectsmoke", defaultValue: false, name, errors),
-            Volume = ParseNonNegativeFloat(xel, "deep_volume", DefaultVolume, name, errors),
-            Range = ParseNonNegativeFloat(xel, "deep_range", DefaultRange, name, errors),
-            FrequencyMultiplier = ParsePositiveFloat(xel, "deep_frequencymultiplier", DefaultFrequencyMultiplier, name, errors),
+            OpenTime = ParseNonNegativeFloat(xel, "opentime", isRevolver ? RevolverOpenTime : BreakActionOpenTime, name, errors),
+            InsertTime = ParseNonNegativeFloat(xel, "inserttime", isRevolver ? RevolverInsertTime : BreakActionInsertTime, name, errors),
+            CloseTime = ParseNonNegativeFloat(xel, "closetime", isRevolver ? RevolverCloseTime : BreakActionCloseTime, name, errors),
+            Interruptible = ParseBool(xel, "interruptible", defaultValue: isRevolver, name, errors),
+            OpenSourceRect = ParseOptionalRect(xel, "opensourcerect", name, errors),
+            OpenSound = ResolveSoundPath(xel, "opensound", package, name, errors),
+            InsertSound = ResolveSoundPath(xel, "insertsound", package, name, errors),
+            CloseSound = ResolveSoundPath(xel, "closesound", package, name, errors),
+            EjectSound = ResolveSoundPath(xel, "ejectsound", package, name, errors),
+            EjectDelay = ParseNonNegativeFloat(xel, "ejectdelay", DefaultEjectDelay, name, errors),
+            EjectParticle = GetTrimmedOrNull(xel, "ejectparticle"),
+            EjectSmoke = ParseBool(xel, "ejectsmoke", defaultValue: false, name, errors),
+            Volume = ParseNonNegativeFloat(xel, "volume", DefaultVolume, name, errors),
+            Range = ParseNonNegativeFloat(xel, "range", DefaultRange, name, errors),
+            FrequencyMultiplier = ParsePositiveFloat(xel, "frequencymultiplier", DefaultFrequencyMultiplier, name, errors),
         };
 
-        string? ammoRaw = GetAttribute(xel, "deep_ammo");
+        string? ammoRaw = GetAttribute(xel, "ammo");
         if (ammoRaw is not null)
         {
             string[] parts = ammoRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (parts.Length == 0)
             {
-                errors.Add($"item \"{name}\" <{ElementName}> has empty deep_ammo attribute; rule ignored.");
+                errors.Add($"item \"{name}\" <{ElementName}> has empty ammo attribute; rule ignored.");
             }
             else
             {

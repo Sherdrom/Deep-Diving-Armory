@@ -23,14 +23,6 @@ internal static class EnemyRadar
         "deep_destory_pigcatteam_nightmare_first"
     };
 
-    private static readonly string[] TargetJobIds =
-    {
-        "deep_medicaldoctor_enemy",
-        "deep_securityofficer_enemy",
-        "deep_medicaldoctor_enemy_elite",
-        "deep_securityofficer_enemy_elite"
-    };
-
     private const int MaxRemaining = 2;
     private const float ScanInterval = 0.5f;
 
@@ -94,8 +86,7 @@ internal static class EnemyRadar
             // 排除玩家队伍（Team1），只统计任务敌方阵营。
             if (character.TeamID == CharacterTeamType.Team1) { continue; }
 
-            Identifier jobId = character.Info?.Job?.Prefab?.Identifier ?? Identifier.Empty;
-            if (jobId.IsEmpty || !IsTargetJob(jobId.Value)) { continue; }
+            if (!TalentsEnemy.EnemyTalentsPatch.IsAnyDeepEnemy(character)) { continue; }
 
             trackedEnemies.Add(character);
         }
@@ -132,16 +123,6 @@ internal static class EnemyRadar
         foreach (string target in TargetMissionIds)
         {
             if (string.Equals(missionId, target, StringComparison.OrdinalIgnoreCase)) { return true; }
-        }
-
-        return false;
-    }
-
-    private static bool IsTargetJob(string jobId)
-    {
-        foreach (string target in TargetJobIds)
-        {
-            if (string.Equals(jobId, target, StringComparison.OrdinalIgnoreCase)) { return true; }
         }
 
         return false;

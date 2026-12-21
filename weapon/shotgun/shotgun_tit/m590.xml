@@ -110,10 +110,10 @@
         <Containable tags="deep_chip" excludedidentifiers="chip_light_mag" hide="true" itempos="26,-1.5" setactive="true" containedspritedepth="0.45" depth="0.55" />
       </SubContainer>
     </ItemContainer>
-    <DeepShotgunReload deep_style="pump"
-                   deep_opensourcerect="20,123,533,114"
-                   deep_hangsound="%ModDir%/weapon/ammo/m870Hang.ogg"
-                   deep_insertsound="%ModDir%/weapon/ammo/m870Insert.ogg" />
+    <DeepShotgunReload style="pump"
+                   opensourcerect="20,123,533,114"
+                   hangsound="%ModDir%/weapon/ammo/m870Hang.ogg"
+                   insertsound="%ModDir%/weapon/ammo/m870Insert.ogg" />
     <aitarget sightrange="3000" soundrange="5000" fadeouttime="5" />
     <Quality>
       <QualityStat stattype="FirepowerMultiplier" value="0.1" />
@@ -125,8 +125,8 @@
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="70" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="held">
-        <DeepTalentMarker deep_name="deep_shotgun_damgage_balance" />
+      <DeepEffect source="held">
+        <DeepTalentMarker name="deep_shotgun_damgage_balance" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
 
-using DeepDivingArmory.Quests;
-
 namespace NoFriendlyDamage;
 
 /// <summary>
@@ -50,9 +48,9 @@ internal static class NoFriendlyDamageRules
         return found;
     }
 
-    /// <summary>Deep enemy jobs ignore friendly-fire accessory multipliers.</summary>
+    /// <summary>Jobs declaring deep_ignorenofriendlyfire="true" ignore friendly-fire accessory multipliers.</summary>
     internal static bool IsBlocked(Character attacker)
-        => ContractEnemyEffects.IsDeepEnemy(attacker);
+        => TalentsEnemy.EnemyTalentsPatch.IgnoreNoFriendlyFire(attacker);
 
     /// <summary>
     /// Rebuilds the cache. Called after content load and at every round start: OnContentLoaded fires
