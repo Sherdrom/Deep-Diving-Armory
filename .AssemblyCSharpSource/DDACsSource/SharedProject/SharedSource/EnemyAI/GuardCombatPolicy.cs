@@ -78,14 +78,21 @@ internal sealed class GuardTacticsConfig
 // Pure CQB combat micro-tactics rules shared between the game runtime and unit tests.
 internal static class GuardCombatPolicy
 {
-    internal static void WeaponMask(Span<bool> legal, bool visible, double distance, bool canSwitch,
-        bool loaded, bool otherLoaded, bool reserve, bool otherReserve, bool melee)
+    internal static bool InMeleeReach(float dx, float dy, float reach, bool inWater) =>
+        reach > 0 && (inWater ? dx * dx + dy * dy <= reach * reach :
+            Math.Abs(dx) <= reach && Math.Abs(dy) <= Math.Max(reach, 100));
+
+    internal static bool CanCloseForMelee(float dx, float dy, float reach, bool canWalk) =>
+        canWalk && reach > 0 && Math.Abs(dy) <= Math.Max(reach, 100) && dx * dx + dy * dy <= 160 * 160;
+
+    internal static void WeaponMask(Span<bool> legal, bool visible, bool cooldownReady,
+        bool loaded, bool otherLoaded, bool reserve, bool otherReserve, bool canEquipOther, bool canStrike,
+        bool fallback = false)
     {
-        legal[6] = visible && otherLoaded && (!loaded || canSwitch);
+        legal[6] = visible && canEquipOther && otherLoaded && (!loaded || cooldownReady);
         legal[7] = visible && !loaded && (reserve || (!otherLoaded && otherReserve));
-        legal[8] = visible && melee && (distance <= 160 ||
-            (!loaded && !otherLoaded && !reserve && !otherReserve));
-        if (!loaded)
+        legal[8] = visible && canStrike;
+        if (!loaded && !fallback)
         {
             legal[0] = legal[1] = legal[5] = false;
             legal[2] = legal[2] && !(legal[6] || legal[7] || legal[8]);

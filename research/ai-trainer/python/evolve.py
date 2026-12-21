@@ -91,6 +91,8 @@ def candidate_actions(rows):
             if any(k not in telemetry for k in keys):
                 return None  # Older DLLs have no execution counters.
             totals.update({k: int(telemetry[k]) for k in keys})
+            optional = ("switchAbort", "meleeAbort", "nativeSwaps", "nativeReloads", "nativeSwings")
+            totals.update({k: int(telemetry[k]) for k in optional if k in telemetry})
     return dict(totals) if totals else None
 
 
@@ -175,7 +177,7 @@ def human_verdict(path, weights, max_regression, max_timeout_rate):
     return dict(passed=passed, bySide=roles, pairs=len(ids), sha256=sha256_file(path))
 
 
-def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll=None):
+def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll=None, record_traj=True):
     if not set(GATE_MAPS) <= {m.ship for m in library("train")}:
         raise ValueError("native gate cannot use holdout ships")
     report, traj = output / f"{label}.json", output / f"{label}.jsonl"
@@ -185,6 +187,8 @@ def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll
     if server_dll is not None:
         dll_hash = sha256_file(server_dll)
         cmd.extend(["--server-dll", str(server_dll)])
+    if not record_traj:
+        cmd.append("--no-traj")
     for key, path in files.items():
         side, kind = key.split("_")
         kind = {"cmb": "combat", "tac": "tactics"}.get(kind, kind)
@@ -203,7 +207,7 @@ def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll
     if (data["maps"] != list(GATE_MAPS) or data["seeds"] != seeds or data["weights"] != digests or
             any(sha256_file(v) != digests[k] for k, v in expected.items())):
         raise ValueError("native inputs changed during evaluation")
-    return data, traj
+    return data, traj if record_traj else None
 
 
 def run_live_server_gate(gen, before, proposal, args, output):

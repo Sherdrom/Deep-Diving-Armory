@@ -76,6 +76,8 @@ internal static class GuardSystem
         internal long CombatHoldFrames, CombatPushFrames, CombatStopFrames;
         internal long CombatDecisions, CombatFrags, CombatSmokes, CombatCovers, NeuralBreaches;
         internal long SwitchDec, ReloadDec, MeleeDec, SwitchDone, ReloadDone, MeleeDone, ThrowDone;
+        internal long SwitchAbort, MeleeAbort;
+        internal long NativeSwaps, NativeReloads, NativeSwings;
     }
     internal static NeuralCounters Neural;
     private static readonly NeuralCounters[] teamCounters = new NeuralCounters[2];
@@ -139,6 +141,9 @@ internal static class GuardSystem
             SwitchDec = a.SwitchDec + b.SwitchDec, ReloadDec = a.ReloadDec + b.ReloadDec, MeleeDec = a.MeleeDec + b.MeleeDec,
             SwitchDone = a.SwitchDone + b.SwitchDone, ReloadDone = a.ReloadDone + b.ReloadDone,
             MeleeDone = a.MeleeDone + b.MeleeDone, ThrowDone = a.ThrowDone + b.ThrowDone,
+            SwitchAbort = a.SwitchAbort + b.SwitchAbort, MeleeAbort = a.MeleeAbort + b.MeleeAbort,
+            NativeSwaps = a.NativeSwaps + b.NativeSwaps, NativeReloads = a.NativeReloads + b.NativeReloads,
+            NativeSwings = a.NativeSwings + b.NativeSwings,
         };
     }
     private static readonly List<StationDuty> idleOrdinaryScratch = new();
@@ -241,6 +246,7 @@ internal static class GuardSystem
                     guards.Remove(pair.Key);
                     Release(pair.Value);
                 }
+                else if (pair.Key.IsIncapacitated) pair.Value.CancelWeapon();
             }
             if (missionTable != null)
             {
@@ -793,13 +799,40 @@ internal static class GuardSystem
         }
     }
 
-    [HarmonyPatch(typeof(AIObjectiveCombat), "Equip")]
-    private static class ObserveEquip
+    // TryArm can reject an ignored or newly unusable item before Equip runs.
+    [HarmonyPatch(typeof(AIObjectiveCombat), "TryArm")]
+    private static class ObserveArm
     {
         private static void Postfix(AIObjectiveCombat __instance, bool __result)
         {
-            if (__result && Authority && guards.TryGetValue(__instance.character, out var guard) && guard.Controls(__instance))
-                guard.Equipped(__instance.Weapon);
+            if (Authority && guards.TryGetValue(__instance.character, out var guard) && guard.Controls(__instance) &&
+                (!__result || !guard.Wants(__instance.Weapon))) guard.RejectWeapon();
+        }
+    }
+
+    [HarmonyPatch(typeof(AIObjectiveCombat), "Equip")]
+    private static class ObserveEquip
+    {
+        // A failed native equip can clear Weapon before the postfix.
+        private static void Prefix(AIObjectiveCombat __instance, out (Item? weapon, bool nativeSwap) __state)
+        {
+            var actor = __instance.character;
+            var weapon = __instance.Weapon;
+            __state = (weapon, false);
+            if (!Authority || weapon == null || actor.Inventory == null ||
+                !guards.TryGetValue(actor, out var guard) || !guard.NativeWeapons ||
+                GuardCombatTactics.InHand(actor, weapon) || weapon.GetComponent<RangedWeapon>() == null ||
+                GuardCombatTactics.IsGrenadeWeapon(weapon)) return;
+            for (int hand = 0; hand < 2; hand++)
+                if (GuardCombatTactics.Hand(actor, hand) is { } held && held.GetComponent<RangedWeapon>() != null &&
+                    !GuardCombatTactics.IsGrenadeWeapon(held)) __state.nativeSwap = true;
+        }
+        private static void Postfix(AIObjectiveCombat __instance, (Item? weapon, bool nativeSwap) __state, bool __result)
+        {
+            if (!Authority || !guards.TryGetValue(__instance.character, out var guard)) return;
+            if (guard.Controls(__instance)) guard.Equipped(__state.weapon, __result);
+            else if (__state.nativeSwap && __result && GuardCombatTactics.InHand(__instance.character, __state.weapon))
+                Counters(__instance.character).NativeSwaps++;
         }
     }
 
@@ -809,9 +842,14 @@ internal static class GuardSystem
         private static bool Prefix(AIObjectiveCombat __instance, ref bool seekAmmo, out Item? __state)
         {
             __state = null;
-            if (!Authority || !guards.TryGetValue(__instance.character, out var guard) || !guard.Controls(__instance) ||
+            if (!Authority || !guards.TryGetValue(__instance.character, out var guard) ||
                 __instance.Weapon is not { } gun || gun.GetComponent<RangedWeapon>() == null ||
                 GuardCombatTactics.IsGrenadeWeapon(gun) || GuardCombatTactics.HasLoadedRound(gun)) return true;
+            if (!guard.Controls(__instance))
+            {
+                if (guard.NativeWeapons) __state = gun;
+                return true;
+            }
             if (!guard.WantsReload(gun)) return false;
             seekAmmo = false;
             __state = gun;
@@ -822,7 +860,10 @@ internal static class GuardSystem
         {
             if (__result && __state != null && GuardCombatTactics.HasLoadedRound(__state) &&
                 guards.TryGetValue(__instance.character, out var guard))
-                guard.Reloaded(__state);
+            {
+                if (guard.Controls(__instance)) guard.Reloaded(__state);
+                else if (guard.NativeWeapons) Counters(__instance.character).NativeReloads++;
+            }
         }
     }
 
@@ -834,9 +875,24 @@ internal static class GuardSystem
         private static void Postfix(MeleeWeapon __instance, Character character, bool ___hitting, bool __state)
         {
             if (__state || !___hitting || character == null || !Authority ||
-                !guards.TryGetValue(character, out var guard) || !guard.ControlsWeapon ||
-                guard.NeuralCombatAction != GuardCombatAction.Melee || !guard.Wants(__instance.Item)) return;
-            guard.Swung();
+                !guards.TryGetValue(character, out var guard)) return;
+            if (guard.NativeWeapons) Counters(character).NativeSwings++;
+            else if (guard.ControlsWeapon && guard.NeuralCombatAction == GuardCombatAction.Melee &&
+                     guard.Wants(__instance.Item)) guard.SwingStarted(__instance.Item);
+        }
+    }
+
+    // Observe animation completion during Update. Drop also calls EndHit and is not a completion.
+    [HarmonyPatch(typeof(MeleeWeapon), nameof(MeleeWeapon.Update))]
+    private static class ObserveSwingEnd
+    {
+        private static void Prefix(MeleeWeapon __instance, out Character? __state) =>
+            __state = __instance.Hitting ? __instance.User : null;
+        private static void Postfix(MeleeWeapon __instance, Character? __state)
+        {
+            if (__state != null && __instance.User == __state && !__instance.Hitting &&
+                Authority && guards.TryGetValue(__state, out var guard))
+                guard.SwingEnded(__instance.Item);
         }
     }
 
@@ -1215,7 +1271,8 @@ internal static class GuardSystem
                 $" hazardSeals={c.HazardSeals} bloodRushes={c.BloodRushes} lastStands={c.LastStands} callouts={c.Callouts}" +
                 $" combatHoldFrames={c.CombatHoldFrames} combatPushFrames={c.CombatPushFrames} combatStopFrames={c.CombatStopFrames}" +
                 $" combatDec={c.CombatDecisions} combatFrag={c.CombatFrags} combatSmoke={c.CombatSmokes} combatCover={c.CombatCovers} neuralBreach={c.NeuralBreaches}" +
-                $" switchDec={c.SwitchDec} reloadDec={c.ReloadDec} meleeDec={c.MeleeDec} switchDone={c.SwitchDone} reloadDone={c.ReloadDone} meleeDone={c.MeleeDone} throwDone={c.ThrowDone}");
+                $" switchDec={c.SwitchDec} reloadDec={c.ReloadDec} meleeDec={c.MeleeDec} switchDone={c.SwitchDone} reloadDone={c.ReloadDone} meleeDone={c.MeleeDone} throwDone={c.ThrowDone} switchAbort={c.SwitchAbort} meleeAbort={c.MeleeAbort}" +
+                $" nativeSwaps={c.NativeSwaps} nativeReloads={c.NativeReloads} nativeSwings={c.NativeSwings}");
             return;
         }
 #if SERVER

@@ -81,11 +81,14 @@ python3 python/verify.py
 
 ### 战斗头与原生武器执行
 
-- `combat-head/1` 保留 18 个战斗输入和 6 个动作。训练时只扩展学习方，旧模型仍可作为对手或回退版本。升级保留原来的 GRU 输入、隐藏层和前 6 个输出，新输入列从零开始学习。
+- `combat-head/1` 保留 18 个战斗输入和 6 个动作。扩展时只改学习方，旧模型仍可作为固定对手和回退版本。
+- `combat-head/3` 复制旧冠军的 82→32 隐藏层和 32→6 输出层，始终冻结。新增的 38→3 线性层读取 32 个冻结特征和 6 个武器状态，共 117 个可训练参数。三个分数分别对应换枪、换弹、近战，另有一个固定为 0 的分数表示沿用原生武器行为。初始权重为零，偏置为 −4.2。N7 使用 0.35 的温度，每个可用覆盖动作的初始概率约为 0.00061%。训练采样和 PPO 回放只对新通道使用温度 1，既有动作继续使用旧策略的抽样种子和难度温度。
+- v3 中，即使空仓，仍保留原来的 6 个动作及原生换弹、换枪和近战。只有明确选中的新动作接管对应角色。网络没有覆盖时，旧投掷策略、冷却和原生武器优先级照常工作。训练端的 `combat_override.py` 负责将每名角色的选择传给原有的 6 动作或 9 动作接口，混合指令只锁定接管的角色。无需更改地图、弹道、伤害、物理或模拟器结算。
 - `combat-head/2` 加入当前枪与另一把枪的装填比例、两把枪是否有兼容备用弹药、是否正在用副武器和是否有近战武器。9 个动作包含持枪原地射击、推进、退掩体、投攻击手雷、投烟雾、压制、换枪、空仓换弹和近战。换枪选另一把有弹的枪。两把都空且只有另一把有备用弹药时，换弹动作会选那把枪。
 - 已启用神经网络并加载 v2 的 N6 及以上守军在可见交战时接管选武器和换弹。原生 AI 负责装备、装填、瞄准、挥刀和投射。投掷保留友军、障碍、距离、目标可见性和房间冷却检查，v2 不进行无视野的规则开门投雷。丢失目标后保留原有线索与压制限制。玩家回放继续使用记录的开火事件。
-- `ddaai neural team0 status` 和 `team1` 对应命令分别提供选择计数 `switchDec/reloadDec/meleeDec/combatFrag/combatSmoke`。执行计数 `switchDone/reloadDone/meleeDone/throwDone` 分别依据装备到手、空仓恢复可发射、挥刀开始、投射物发射或投掷物离手。挥刀和投掷不代表命中。配对报告的 `candidateActions` 只统计候选控制的一方，旧版缺少计数时返回空值。
-- 可给 `python/evolve.py` 或 `native/eval_arena.py` 传入 `--server-dll` 指向临时构建。热加载 v2 需要支持该格式的服务端。配对验收和通过后的独立校准核对同一 DLL 的摘要。仅测试可在仓库根目录运行以下命令，`CANDIDATE` 指向训练导出的 JSON 文件。
+- `ddaai neural team0 status` 和 `team1` 对应命令分别提供网络选择计数 `switchDec/reloadDec/meleeDec/combatFrag/combatSmoke`。执行计数 `switchDone/reloadDone/meleeDone` 分别依据装备到手、空仓恢复可发射、挥刀结束。仅 v2 接管投掷物时才以 `throwDone` 记录投射物发射或投掷物离手。v3 保留旧投掷策略，无法由这个计数判断实际投掷次数。
+- v3 以 `nativeSwaps/nativeReloads/nativeSwings` 记录未受网络接管时直接从手中枪械切到另一把枪、原生换弹完成和原生挥刀开始。挥刀和投掷均不代表命中。配对报告的 `candidateActions` 只统计候选控制的一方。
+- 可给 `python/evolve.py` 或 `native/eval_arena.py` 传入 `--server-dll` 指向临时构建。热加载需要服务端支持对应的模型格式。训练完成后，如需单独检查候选推理，可在仓库根目录运行以下命令，`CANDIDATE` 指向训练导出的 JSON 文件。
 
 ```sh
 trial=$(mktemp -d "$PWD/research/ai-trainer/runs/weapon-test-XXXXXXXX")
@@ -93,8 +96,61 @@ bash .Tools/build-csharp.sh "$trial"
 python3 research/ai-trainer/native/eval_arena.py --mode mirror \
   --server-dll "$trial/bin/Mac/Server/Deep-Diving-ArmoryServer.dll" \
   --team0-combat "$CANDIDATE" --team1-combat "$CANDIDATE" \
-  --out "$trial/mirror.json" --traj-out "$trial/mirror.jsonl"
+  --out "$trial/mirror.json" --no-traj
 ```
+
+### 冻结模拟器的战斗训练
+
+#### 从旧冠军训练可选的武器覆盖
+
+默认使用 v3 入口。先在训练目录指定新的运行目录和支持 v3 的临时专服 DLL。以下命令不发布模型，不做模仿训练，也不采集专服轨迹。
+
+```sh
+trial=runs/combat-override-001
+"$PY" python/combat_block.py "$trial" --phase override --server-dll "$SERVER_DLL" --workers 5
+```
+
+如需分开运行，每一步沿用同一个 `trial`，依次运行 `--phase precheck`、`--phase first`、`--phase extend`。确认第 6 代及全部离线验证结束后，仅对 `"$trial/continued"` 运行 `--phase screen --generations 6 --server-dll "$SERVER_DLL"`。
+
+1. `pilot/` 下的 `validation0.json` 和 `untrained.json` 分别记录旧冠军和未训练的新动作头。同批开局复测，旧冠军两侧权重相同时复用同一场的攻守成绩。按 0.208 ± 0.005 检查未训练分数及参照分数。
+2. 通过后，按新奖励和 0.0003 学习率进行一代 PPO。新策略的未舍入得分不低于未训练模型及旧冠军才继续。两次验收的结果为 `gate0.json`、`gate1.json`。
+3. `continued/` 继承第 1 代的参数、Adam 状态与随机数状态，连续训练第 2 至 6 代。在另一批共同开局上复测冠军及五代候选，离线验证只读已完成的检查点，结果不参与训练。只在全部训练结束后调用一次专服做配对筛选。不同验证批次的绝对分数不能直接当作代际变化。
+4. `weaponOverrides` 依次记录显式换枪、换弹和近战命令。离线得分持平或提升时也要核对动作次数，极少的覆盖样本不能单独证明新动作提升了实战能力。
+
+#### 复现 v2 全接管对照
+
+从旧冠军扩展动作头时，先在全新的目录运行同起点单代对照。三组共享训练种子、攻守轮次、验证开局和旧冠军。旧奖励组沿用环境过程分，新奖励组使用下文的生命值与时间计分，两组学习率均为 0.0012，小步长组使用新奖励和 0.0003。三组都执行相同的胜负约束。
+
+```sh
+trial=runs/combat-contrast-001
+for arm in legacy new small; do
+  "$PY" python/combat_block.py "$trial/$arm" --phase train --pilot "$arm" || break
+  "$PY" python/combat_block.py "$trial/$arm" --phase validate --pilot "$arm" --index 1 || break
+done
+"$PY" python/combat_block.py "$trial/new" --phase validate --pilot new --index 0
+"$PY" python/combat_block.py "$trial" --phase compare
+"$PY" python/combat_block.py "$trial" --phase continue --server-dll "$SERVER_DLL"
+```
+
+`compare` 复核冠军、初始化、冻结参数及各组验证结果，写出 `comparison.json`。`continue` 重新计算未舍入分数，三组都低于旧冠军时在第 2 代之前停止。通过时在 `continued/` 中恢复胜出组第 1 代的参数、Adam 状态及随机数状态，训练第 2 至 6 代。随后换一批开局验证这五代与冠军，只送一名候选到隔离专服筛选，不发布模型。
+
+- 前 5 代冻结共享隐藏层和原有 6 行输出。每代导出后逐项核对这些参数，并检查换枪、换弹、近战三行均有更新。从 v1 升级时新增的 6 列输入权重初始化为零，冻结期武器状态通过可选动作限制生效。投掷属于旧输出，保持冻结。
+- 训练端在采样前排除无法执行的换枪和近战，保留同舱、无阻挡的短距离接近。近战指令仍然可行且尚未完成时不重新采样。游戏端以目标武器实际到手、挥击动作结束为完成，目标丢失、装备失败、无法继续接近或避险时中止。`switchAbort` 和 `meleeAbort` 分别记录中断，选择数减完成数和中断数是记录结束时未确认的数量。挥击完成不表示命中。
+- 计分在进入 GAE 前同时检查整局累计与折扣回报。赢至少 2 分，超时介于 −4.8 和 0 分，输至多 −5.5 分。双方全倒按双方失败处理。优先只调整最后一个有效时间步。旧过程分累积过多使两种超时约束无法同时满足时，先同比缩放该局过程分。`rounds.jsonl` 的 `return`、`discounted`、`adjusted` 记录各结果范围及修正局数。
+
+#### 复现 v2 独立五代训练
+
+下面的独立入口不做单代对照。默认连续训练 5 代，每代默认 16 轮，攻守交替，基准批量 32。脚本读取联赛冠军，首代按需把 v1 扩展为 v2，后续代继承上代战斗权重和 Adam 状态。G1、指挥、G2、战术参数和对手冠军均固定。每代保存权重、前代摘要、更新步数和训练统计。重新运行请用新的输出目录。
+
+```sh
+"$PY" python/combat_block.py runs/combat-five-001 --phase all --server-dll "$SERVER_DLL" --workers 5
+```
+
+- `SERVER_DLL` 指向支持 v2 的专服构建。已安装的专服支持 v2 时可省略整个 `--server-dll` 选项。分步执行使用同一个输出目录，依次传 `--phase train`、`--phase validate` 和 `--phase screen`。验证阶段也可以用 `--index 0` 单测冠军，或用 `--index 1` 到 `--index 5` 单测某代。
+- `--generations` 接受 5 的正整数倍。完整流程每 5 代筛选一次，新一组使用不同种子，训练继续继承末代参数。第 5 代的结果放在输出目录，后续结果放在 `gate10/`、`gate15/` 等子目录。分步验证或筛选时，`--generations` 指定该组的末代编号。
+- 战斗头单独计分。双方每名角色的生命值只按本局新低计算损失，倒地计为零，治疗或复起不会重复给分。双方按各自初始人数取平均损失，敌方减己方后乘 1.5。首次目视接敌后持续扣时，脱离视线也不重置。一直未接敌则在最后四分之一开始扣时，整局时间代价最多为 1.2。存活获胜得 6.5 分，按剩余时间比例再加最多 2 分，超时扣 2 分，失败或双方全倒扣 5.5 分。以上数据只用于训练回报，推理输入与模拟器结算保持原样。
+- 同一批验证图和开局用于冠军与各代。攻守单侧替换各占 35%，三类脚本各占 10%。分数相同优先选双向平均超时率较低的候选，再选较晚的代。第 5 代完成后只将排名第一的候选送到专服，与旧冠军做一次六组配对筛选。即使离线未胜出，仍记录专服结果。筛选关闭轨迹采集，不逐局拟合，也不更新校准、联赛和发布权重。
+- `inputs.json` 固定环境、数据、联赛清单及权重摘要。`validation0.json` 是旧冠军基准，`validation1.json` 到 `validation5.json` 是候选结果。`paired.json` 保留专服对局结果，`decision.json` 汇总候选选择、执行计数和筛选结论。
 
 ### 玩家回放与真人对局
 

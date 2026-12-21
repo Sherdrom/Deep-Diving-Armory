@@ -44,15 +44,28 @@ internal static class NeuralTests
         }
         Array.Clear(legal);
         legal[0] = legal[1] = legal[2] = true;
-        GuardCombatPolicy.WeaponMask(legal, true, 300, false, false, true, true, false, true);
+        GuardCombatPolicy.WeaponMask(legal, true, false, false, true, true, false, true, false);
         if (!legal[6] || !legal[7] || legal[8] || legal[0] || legal[1] || legal[2])
             throw new Exception("Dry gun must allow switching and reloading");
         Array.Clear(legal);
-        GuardCombatPolicy.WeaponMask(legal, true, 80, false, true, true, true, true, true);
+        GuardCombatPolicy.WeaponMask(legal, true, false, true, true, true, true, true, true);
         if (legal[6] || legal[7] || !legal[8]) throw new Exception("Close melee and switch cooldown");
         Array.Clear(legal);
-        GuardCombatPolicy.WeaponMask(legal, false, 60, true, false, true, true, true, true);
+        legal[2] = true;
+        GuardCombatPolicy.WeaponMask(legal, true, true, false, true, false, false, false, false);
+        if (legal[6] || legal[8] || !legal[2]) throw new Exception("Unusable weapons must leave cover available");
+        if (GuardCombatPolicy.InMeleeReach(76, 0, 75, false) ||
+            GuardCombatPolicy.InMeleeReach(50, 70, 75, true) ||
+            !GuardCombatPolicy.InMeleeReach(-75, -100, 75, false) ||
+            GuardCombatPolicy.InMeleeReach(0, 101, 75, false)) throw new Exception("Native melee reach");
+        if (!GuardCombatPolicy.CanCloseForMelee(150, 0, 75, true) ||
+            GuardCombatPolicy.CanCloseForMelee(150, 0, 75, false) ||
+            GuardCombatPolicy.CanCloseForMelee(45, 125, 75, true) ||
+            GuardCombatPolicy.CanCloseForMelee(161, 0, 75, true)) throw new Exception("Melee approach");
+        Array.Clear(legal);
+        GuardCombatPolicy.WeaponMask(legal, false, true, false, true, true, true, true, true);
         if (head.Choose([], input, legal, .35, 0) != -1) throw new Exception("No contact");
+        CheckWeaponOverrides(features, actions);
         (actions[6], actions[7]) = (actions[7], actions[6]);
         if (Load() != null) throw new Exception("Misordered action columns");
         legal[6] = legal[7] = legal[8] = true;
@@ -60,6 +73,49 @@ internal static class NeuralTests
         for (uint i = 0; i < 10000; i++)
             if (head.Choose([], input, legal, .35, i) < 6) throw new Exception("V2 mask");
         if (GC.GetAllocatedBytesForCurrentThread() != before) throw new Exception("V2 inference allocated");
+    }
+
+    private static void CheckWeaponOverrides(string[] features, string[] actions)
+    {
+        double[][] hidden = Enumerable.Range(0, 32).Select(_ => new double[83]).ToArray();
+        double[][] logits = new[] { .4, 0, -.1, -.3, -.4, 0 }.Select(b =>
+            new double[32].Append(b).ToArray()).ToArray();
+        double[][] extra = new[] { -.2, -.3, -.4 }.Select(b => new double[38].Append(b).ToArray()).ToArray();
+        GuardNeuralModel.CombatModel? Load() => GuardNeuralModel.TryLoadCombat(new MemoryStream(
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                schema = "combat-head/3", features, actions, layers = new { hidden, logits, @override = extra }
+            })));
+        for (int i = 0; i < 6; i++) extra[i % 3][32 + i] = 2;
+        var net = Load() ?? throw new Exception("Combat v3 rejected");
+        var legal = Enumerable.Repeat(true, 9).ToArray();
+        var input = new double[24];
+        var actual = new double[9];
+        GuardCombatPolicy.WeaponMask(legal, true, true, false, true, true, false, true, true, fallback: true);
+        if (!legal.All(b => b)) throw new Exception("Dry v3 actor lost native fallback");
+        for (int i = 0; i < 9; i++)
+            if (net.OwnsWeapon((GuardCombatAction)i) != (i >= 6)) throw new Exception("v3 ownership");
+        // Both sampled stages must match Python, including the original draw after a pass.
+        int[] expected = [7, 0, 6, 7, 1, 6, 8, 1, 6, 8, 2, 7, 0, 6, 7, 0];
+        for (int i = 0; i < expected.Length; i++)
+            if (net.Choose([], input, legal, .35, (uint)((11 + i) * 397 + 5)) != expected[i])
+                throw new Exception("v3 sampling parity");
+        for (int i = 0; i < 6; i++)
+        {
+            input[i + 18] = 1;
+            net.Logits([], input, actual);
+            if (net.Choose([], input, legal, 0, 42) != 6 + i % 3 ||
+                Enumerable.Range(0, 6).Any(j => actual[j] != logits[j][32])) throw new Exception("v3 weapon input");
+            legal[6 + i % 3] = false;
+            if (net.Choose([], input, legal, 0, 42) != 0) throw new Exception("Illegal override");
+            legal[6 + i % 3] = true;
+            input[i + 18] = 0;
+        }
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (uint i = 0; i < 10000; i++) net.Choose([], input, legal, .35, i);
+        if (GC.GetAllocatedBytesForCurrentThread() != before) throw new Exception("v3 inference allocated");
+        extra[0] = new double[38];
+        if (Load() != null) throw new Exception("Malformed v3 channel accepted");
     }
 
     internal static void Run()

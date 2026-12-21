@@ -19,9 +19,10 @@ internal static class GuardCombatTactics
             ? AccessTools.FieldRefAccess<AIObjectiveCombat, float>("checkWeaponsTimer")
             : null;
 
-    internal static void TriggerWeaponReeval(AIObjectiveCombat combat)
+    internal static void TriggerWeaponReeval(AIObjectiveCombat combat, bool immediate = false)
     {
-        if (checkWeaponsTimerRef != null) checkWeaponsTimerRef(combat) = 0f;
+        // Registered objectives may already have run Update. TryArm checks strictly below zero.
+        if (checkWeaponsTimerRef != null) checkWeaponsTimerRef(combat) = immediate ? -1f : 0f;
     }
 
     internal static bool IsSmokeGrenade(Item? item) =>
@@ -136,8 +137,9 @@ internal static class GuardCombatTactics
             else if (item.GetComponent<MeleeWeapon>() is { } blade && blade.CombatPriority > knife)
                 (melee, knife) = (item, blade.CombatPriority);
         }
-        bool secondary = second != null && (preferred == second || (preferred != first &&
-            (Hand(actor, 0) == second || Hand(actor, 1) == second)));
+        bool heldFirst = first != null && (Hand(actor, 0) == first || Hand(actor, 1) == first);
+        bool secondary = second != null && !heldFirst && (preferred == second ||
+            Hand(actor, 0) == second || Hand(actor, 1) == second);
         if (secondary) (first, second) = (second, first);
         static double Load(Item? item)
         {
@@ -147,6 +149,41 @@ internal static class GuardCombatTactics
         }
         return new(first, second, melee, frag, smoke, Load(first), Load(second),
             first != null && HasSpare(inv, first, 0), second != null && HasSpare(inv, second, 0), secondary);
+    }
+
+    internal static bool InHand(Character actor, Item? item) => item != null && actor.Inventory != null &&
+        (Hand(actor, 0) == item || Hand(actor, 1) == item);
+
+    internal static bool CanEquip(Character actor, Item? item)
+    {
+        if (item == null || item.Removed || item.Condition <= 0 || actor.Inventory == null ||
+            item.ParentInventory != actor.Inventory || !item.IsInteractable(actor) || !actor.CanInteract ||
+            actor.IsClimbing || actor.IsKnockedDownOrRagdolled) return false;
+        if (InHand(actor, item)) return true;
+        bool left = actor.AnimController.GetLimb(LimbType.LeftHand) != null &&
+            Hand(actor, 1) is not { IsStuckInHandSlot: true };
+        bool right = actor.AnimController.GetLimb(LimbType.RightHand) != null &&
+            Hand(actor, 0) is not { IsStuckInHandSlot: true };
+        foreach (var slot in item.AllowedSlots)
+        {
+            if (!CharacterInventory.IsHandSlotType(slot)) continue;
+            if ((left || (slot & InvSlotType.LeftHand) == 0) &&
+                (right || (slot & InvSlotType.RightHand) == 0)) return true;
+        }
+        return false;
+    }
+
+    internal static bool CanStrike(Character actor, Character target, Item? item)
+    {
+        if (item?.GetComponent<MeleeWeapon>() is not { CombatPriority: >= 1, Hitting: false } blade ||
+            actor.CurrentHull != target.CurrentHull || actor.Submarine != target.Submarine ||
+            !actor.CanAim || !CanEquip(actor, item) || (blade.IsEmpty(actor) && !blade.UsableWhenEmpty)) return false;
+        var delta = actor.WorldPosition - target.WorldPosition;
+        bool canWalk = actor.CanMove && !actor.InWater && actor.AnimController.OnGround &&
+            actor.CurrentHull is { FireCount: 0, LethalPressure: <= 0 };
+        return (GuardCombatPolicy.InMeleeReach(delta.X, delta.Y, blade.Range, actor.InWater) ||
+            GuardCombatPolicy.CanCloseForMelee(delta.X, delta.Y, blade.Range, canWalk)) &&
+            !GuardBarrier.Trace(actor, target.WorldPosition, out _);
     }
 
     internal static bool IsReloadingDry(Character guard, Item? activeWeapon) =>

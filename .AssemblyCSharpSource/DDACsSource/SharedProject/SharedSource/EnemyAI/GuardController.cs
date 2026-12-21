@@ -53,34 +53,119 @@ internal sealed class GuardController
     internal GuardCombatAction NeuralCombatAction => neuralCombatAction;
     private Item? chosenGun, requestedWeapon;
     private double switchReady;
-    private bool switchPending;
-    private bool WeaponHead => Policy.Tier >= 6 && GuardSystem.NeuralEnabledFor(guard) &&
-        GuardSystem.GetCombatModel(guard) is { Weapons: true };
-    internal bool ControlsWeapon => WeaponHead && Visible != null && Visible == evaluatedTarget &&
-        neuralCombatAction != GuardCombatAction.None;
+    private GuardCombatAction pending = GuardCombatAction.None;
+    private bool swinging;
+    private Item? failedEquip;
+    private double retryEquip;
+    private float approachDistance;
+    private double lastApproachProgress;
+    private GuardNeuralModel.CombatModel? WeaponHead => Policy.Tier >= 6 && GuardSystem.NeuralEnabledFor(guard)
+        ? GuardSystem.GetCombatModel(guard) : null;
+    internal bool ControlsWeapon => Visible != null && Visible == evaluatedTarget &&
+        neuralCombatAction != GuardCombatAction.None && WeaponHead?.OwnsWeapon(neuralCombatAction) == true;
+    internal bool NativeWeapons => WeaponHead is { Fallback: true } && !ControlsWeapon;
     internal bool Controls(AIObjectiveCombat objective) => objective == combat && ControlsWeapon;
     internal bool Wants(Item? item) => item != null && item == requestedWeapon && !item.Removed && item.Condition > 0;
     internal bool WantsReload(Item? item) => neuralCombatAction == GuardCombatAction.Reload && Wants(item);
 
-    internal void Equipped(Item? item)
+    private bool CanCommit(Item? item, bool melee)
     {
-        if (!switchPending || !Wants(item) || (GuardCombatTactics.Hand(guard, 0) != item &&
-            GuardCombatTactics.Hand(guard, 1) != item)) return;
-        switchPending = false;
-        chosenGun = item;
-        GuardSystem.Counters(guard).SwitchDone++;
+        if (item == null || (item == failedEquip && now < retryEquip) ||
+            Visible is not { Removed: false, IsIncapacitated: false } ||
+            combat == null || combat.Enemy != Visible || combat.Mode == AIObjectiveCombat.CombatMode.Retreat ||
+            environmentalEmergency || fleeingGrenade || evadingSensory) return false;
+        if (melee) return Action == GuardAction.Engage && GuardCombatTactics.CanStrike(guard, Visible, item);
+        return !GuardCombatTactics.InHand(guard, item) && GuardCombatTactics.CanEquip(guard, item) &&
+            item.GetComponent<RangedWeapon>() is { CombatPriority: >= 1 } gun &&
+            GuardCombatTactics.HasLoadedRound(item) && !gun.IsEmpty(guard);
     }
 
-    internal void Swung()
+    private void FinishWeapon(bool done)
     {
-        GuardSystem.Counters(guard).MeleeDone++;
+        if (pending == GuardCombatAction.None) return;
+        ref var counters = ref GuardSystem.Counters(guard);
+        if (pending == GuardCombatAction.SwitchWeapon)
+        {
+            if (done)
+            {
+                chosenGun = requestedWeapon;
+                switchReady = now + 1.25;
+                counters.SwitchDone++;
+            }
+            else counters.SwitchAbort++;
+        }
+        else if (done) counters.MeleeDone++;
+        else counters.MeleeAbort++;
+        swinging = false;
+        pending = neuralCombatAction = GuardCombatAction.None;
+        requestedWeapon = null;
         nextCombatEval = now;
+    }
+
+    internal void CancelWeapon() => FinishWeapon(false);
+
+    internal void RejectWeapon()
+    {
+        if (pending == GuardCombatAction.None) return;
+        failedEquip = requestedWeapon;
+        retryEquip = now + 1.25;
+        CancelWeapon();
+    }
+
+    internal void Equipped(Item? item, bool success)
+    {
+        if (pending == GuardCombatAction.None || !Wants(item)) return;
+        if (!success) RejectWeapon();
+        else if (pending == GuardCombatAction.SwitchWeapon && GuardCombatTactics.InHand(guard, item))
+            FinishWeapon(true);
+    }
+
+    internal void SwingStarted(Item item)
+    {
+        if (pending == GuardCombatAction.Melee && Wants(item)) swinging = true;
+    }
+
+    internal void SwingEnded(Item item)
+    {
+        if (swinging && requestedWeapon == item)
+            FinishWeapon(Wants(item) && GuardCombatTactics.InHand(guard, item));
+    }
+
+    private bool ContinueWeapon()
+    {
+        if (pending == GuardCombatAction.None) return false;
+        if (ControlsWeapon && Wants(requestedWeapon))
+        {
+            if (swinging)
+            {
+                if (GuardCombatTactics.InHand(guard, requestedWeapon) &&
+                    requestedWeapon!.GetComponent<MeleeWeapon>() is { Hitting: true }) return true;
+            }
+            else if (pending == GuardCombatAction.SwitchWeapon && GuardCombatTactics.InHand(guard, requestedWeapon))
+            {
+                FinishWeapon(true);
+                return false;
+            }
+            else if (CanCommit(requestedWeapon, pending == GuardCombatAction.Melee))
+            {
+                if (combat!.Weapon != requestedWeapon) GuardCombatTactics.TriggerWeaponReeval(combat, immediate: true);
+                return true;
+            }
+        }
+        FinishWeapon(false);
+        return false;
     }
 
     internal void Reloaded(Item gun)
     {
         chosenGun = gun;
         GuardSystem.Counters(guard).ReloadDone++;
+        if (WeaponHead is { Fallback: true })
+        {
+            requestedWeapon = null;
+            neuralCombatAction = GuardCombatAction.None;
+            nextCombatEval = now;
+        }
     }
 
     internal void Released(Item? item)
@@ -127,6 +212,7 @@ internal sealed class GuardController
 
     internal void ReleaseCombat()
     {
+        FinishWeapon(false);
         environmentalEmergency = false;
         cover.Clear();
         var old = combat;
@@ -610,17 +696,20 @@ internal sealed class GuardController
             fleeingGrenade = false;
             evadingSensory = false;
             doubleStackCrouching = false;
+            FinishWeapon(false);
             if (!registerCombat) combat = null;
             return true;
         }
         if (TryFleeGrenade())
         {
+            FinishWeapon(false);
             evadingSensory = false;
             doubleStackCrouching = false;
             return false;
         }
         if (TryEvadeSensory())
         {
+            FinishWeapon(false);
             doubleStackCrouching = false;
             return false;
         }
@@ -709,7 +798,7 @@ internal sealed class GuardController
                 return false;
             }
             combat ??= new AIObjectiveCombat(guard, Visible, AIObjectiveCombat.CombatMode.Offensive, manager);
-            if (combat.Abandon || combat.IsCompleted) { combat = null; cover.Clear(); doubleStackCrouching = false; return false; }
+            if (combat.Abandon || combat.IsCompleted) { ReleaseCombat(); doubleStackCrouching = false; return false; }
             UpdateCombatTactics();
             combat.Update(deltaTime);
             combat.TryComplete(deltaTime);
@@ -795,12 +884,40 @@ internal sealed class GuardController
         ai.SteeringManager.Reset();
         ai.AutoFaceMovement = false;
         guard.AnimController.TargetDir = point.X >= guard.WorldPosition.X ? Direction.Right : Direction.Left;
-        guard.CursorPosition = point - guard.Submarine.Position;
+        guard.CursorPosition = point - (guard.Submarine?.Position ?? Vector2.Zero);
         guard.SetInput(InputType.Aim,false,true);
     }
 
     internal bool PositionCombatant(float dt)
     {
+        if (pending == GuardCombatAction.Melee && Visible != null &&
+            requestedWeapon?.GetComponent<MeleeWeapon>() is { } blade)
+        {
+            var delta = Visible.WorldPosition - guard.WorldPosition;
+            if (swinging || GuardCombatPolicy.InMeleeReach(delta.X, delta.Y, blade.Range, guard.InWater))
+            {
+                lastApproachProgress = now;
+                approachDistance = float.PositiveInfinity;
+                HoldSight(Visible.WorldPosition);
+            }
+            else
+            {
+                float distance = delta.Length();
+                if (distance < approachDistance - 5)
+                {
+                    lastApproachProgress = now;
+                    approachDistance = distance;
+                }
+                // Only abandon a blocked approach. A slow equip or swing has no resample deadline.
+                if (now - lastApproachProgress > 1.25)
+                {
+                    RejectWeapon();
+                    return false;
+                }
+                Seek(Visible.WorldPosition);
+            }
+            return true;
+        }
         if (Policy.Tier < 6 || Visible == null || environmentalEmergency || fleeingGrenade || evadingSensory ||
             guard.CurrentHull is not { } here || here.FireCount > 0 || here.LethalPressure > 0 ||
             guard.AnimController is not HumanoidAnimController { OnGround: true, IsClimbing: false, InWater: false } human)
@@ -984,7 +1101,7 @@ internal sealed class GuardController
                 GuardSystem.GrenadeReady(guard,target)))
             return false;
         // A v2 guard only commits a throw on a visible, safety-checked target.
-        if (WeaponHead) return false;
+        if (WeaponHead is { Weapons: true, Fallback: false }) return false;
         if (entryGrenade == null)
         {
             entryGrenade = GuardCombatTactics.EquipGrenade(guard);
@@ -1052,6 +1169,7 @@ internal sealed class GuardController
     }
     private void EvaluateCombatHead(bool allowThermal = false)
     {
+        if (ContinueWeapon()) return;
         if (!GuardSystem.NeuralEnabledFor(guard) || Policy.Tier < 6 ||
             GuardSystem.GetCombatModel(guard) is not { } combatModel)
         {
@@ -1075,10 +1193,11 @@ internal sealed class GuardController
         float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
         double ammoRatio = GuardCombatTactics.AmmoRatio(guard);
         var weapons = combatModel.Weapons ? GuardCombatTactics.InspectWeapons(guard, chosenGun) : default;
-        bool hasGun = combatModel.Weapons ? weapons.Load > 0 || weapons.OtherLoad > 0 :
+        bool exclusive = combatModel.Weapons && !combatModel.Fallback;
+        bool hasGun = exclusive ? weapons.Load > 0 || weapons.OtherLoad > 0 :
             GuardCombatTactics.HasOtherLoadedFirearm(guard, null);
-        bool hasFrag = combatModel.Weapons ? weapons.Frag != null : GuardCombatTactics.HasFragGrenade(guard);
-        bool hasSmoke = combatModel.Weapons ? weapons.Smoke != null : GuardCombatTactics.HasSmokeGrenade(guard);
+        bool hasFrag = exclusive ? weapons.Frag != null : GuardCombatTactics.HasFragGrenade(guard);
+        bool hasSmoke = exclusive ? weapons.Smoke != null : GuardCombatTactics.HasSmokeGrenade(guard);
         bool underFire = GuardCombatTactics.IsUnderDirectFire(guard, Visible, now, lastDamagedAt);
         Vector2 targetPos = vis ? Visible!.WorldPosition : (allowThermal ? clue.World : lastLoss.World);
         float dist = Vector2.Distance(guard.WorldPosition, targetPos);
@@ -1132,8 +1251,10 @@ internal sealed class GuardController
             feats[21] = weapons.OtherReserve ? 1 : 0;
             feats[22] = weapons.Secondary ? 1 : 0;
             feats[23] = weapons.Melee != null ? 1 : 0;
-            GuardCombatPolicy.WeaponMask(legal, vis, dist, now >= switchReady, weapons.Load > 0,
-                weapons.OtherLoad > 0, weapons.Reserve, weapons.OtherReserve, weapons.Melee != null);
+            GuardCombatPolicy.WeaponMask(legal, vis, now >= switchReady, weapons.Load > 0,
+                weapons.OtherLoad > 0, weapons.Reserve, weapons.OtherReserve,
+                weapons.OtherLoad > 0 && CanCommit(weapons.Other, false), CanCommit(weapons.Melee, true),
+                combatModel.Fallback);
         }
         if (!legal.Contains(true))
         {
@@ -1147,6 +1268,7 @@ internal sealed class GuardController
         int picked = combatModel.Choose(hidden, feats, legal, GuardCombatPolicy.DecisionTemperature(Policy.Tier), seed);
         var prev = neuralCombatAction;
         neuralCombatAction = picked >= 0 ? (GuardCombatAction)picked : GuardCombatAction.None;
+        if (combatModel.Fallback && !combatModel.OwnsWeapon(neuralCombatAction)) requestedWeapon = null;
         if (neuralCombatAction != GuardCombatAction.None)
         {
             ref var c = ref GuardSystem.Counters(guard);
@@ -1154,7 +1276,7 @@ internal sealed class GuardController
             if (neuralCombatAction == GuardCombatAction.ThrowFrag) c.CombatFrags++;
             else if (neuralCombatAction == GuardCombatAction.ThrowSmoke) c.CombatSmokes++;
             else if (neuralCombatAction == GuardCombatAction.ShootRetreatCover) c.CombatCovers++;
-            if (combatModel.Weapons && vis)
+            if (combatModel.OwnsWeapon(neuralCombatAction) && vis)
             {
                 var previous = requestedWeapon;
                 chosenGun = weapons.Gun;
@@ -1167,16 +1289,23 @@ internal sealed class GuardController
                     GuardCombatAction.ThrowSmoke => weapons.Smoke,
                     _ => weapons.Gun,
                 };
-                switchPending = neuralCombatAction == GuardCombatAction.SwitchWeapon;
-                if (switchPending) { c.SwitchDec++; switchReady = now + 1.25; }
+                if (neuralCombatAction is GuardCombatAction.SwitchWeapon or GuardCombatAction.Melee)
+                {
+                    pending = neuralCombatAction;
+                    if (pending == GuardCombatAction.SwitchWeapon) c.SwitchDec++;
+                    else
+                    {
+                        c.MeleeDec++;
+                        approachDistance = float.PositiveInfinity;
+                        lastApproachProgress = now;
+                    }
+                }
                 if (neuralCombatAction == GuardCombatAction.Reload) c.ReloadDec++;
-                // A .25 s resample can interrupt the windup before the native swing or release.
-                if (neuralCombatAction == GuardCombatAction.Melee) { c.MeleeDec++; nextCombatEval = now + 1; }
                 if (neuralCombatAction is GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke)
                     nextCombatEval = now + 1.25;
                 if (combat != null && (previous != requestedWeapon || combat.Weapon != requestedWeapon ||
                     neuralCombatAction == GuardCombatAction.Reload))
-                    GuardCombatTactics.TriggerWeaponReeval(combat);
+                    GuardCombatTactics.TriggerWeaponReeval(combat, immediate: pending != GuardCombatAction.None);
             }
             else if (combat != null && prev != neuralCombatAction &&
                 (prev is GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke ||
@@ -1187,8 +1316,9 @@ internal sealed class GuardController
 
     private void UpdateCombatTactics()
     {
-        if (Visible == null) { cover.Clear(); neuralCombatAction = GuardCombatAction.None; return; }
+        if (Visible == null) { FinishWeapon(false); cover.Clear(); neuralCombatAction = GuardCombatAction.None; return; }
         EvaluateCombatHead();
+        if (pending != GuardCombatAction.None) { cover.Clear(); return; }
         if (!ControlsWeapon && combat != null && now >= nextWeaponCheck)
         {
             nextWeaponCheck = now + 0.20;

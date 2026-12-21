@@ -345,6 +345,7 @@ class ModuleHeads(nn.Module):
 
 
 COMBAT_SCHEMA = "combat-head/2"
+OVERRIDE_SCHEMA = "combat-head/3"
 COMBAT_FEATURES = (
     "hpRatio ammoRatio hasLoadedGun hasFrag hasSmoke hasThermal "
     "roleAssault roleSniper roleHeavy roleGrenadier "
@@ -357,26 +358,36 @@ COMBAT_ACTIONS = ["shoot_hold", "shoot_push", "shoot_retreat_cover", "throw_frag
 
 
 class CombatHead(nn.Module):
-    """Combat v2 extends the deployed six-action head without changing its column order."""
-    def __init__(self, weapons=True):
+    """v3 keeps the exact v1 policy and adds three independent weapon override scores."""
+    def __init__(self, weapons=True, *, fallback=False):
         super().__init__()
+        if fallback and not weapons:
+            raise ValueError("override head requires weapons")
+        self.fallback = fallback
         self.weapons = weapons
         self.features = COMBAT_FEATURES if weapons else COMBAT_FEATURES[:18]
         self.actions = COMBAT_ACTIONS if weapons else COMBAT_ACTIONS[:6]
-        self.hidden = nn.Linear(64 + len(self.features), 32, dtype=torch.float64)
-        self.logits = nn.Linear(32, len(self.actions), dtype=torch.float64)
+        self.hidden = nn.Linear(82 if fallback else 64 + len(self.features), 32, dtype=torch.float64)
+        self.logits = nn.Linear(32, 6 if fallback else len(self.actions), dtype=torch.float64)
+        if fallback:
+            self.override = nn.Linear(32 + 6, 3, dtype=torch.float64)
+            nn.init.zeros_(self.override.weight)
+            # A fourth, fixed zero score means leave weapon handling to the game.
+            nn.init.constant_(self.override.bias, -4.2)
+            self.hidden.requires_grad_(False)
+            self.logits.requires_grad_(False)
         with torch.no_grad():
             nn.init.xavier_uniform_(self.hidden.weight, gain=0.5)
             nn.init.zeros_(self.hidden.bias)
             nn.init.zeros_(self.logits.weight)
             prior = [.4, 0., -.1, -.3, -.4, 0., -.9, .1, 0.]
-            self.logits.bias.copy_(self.logits.bias.new_tensor(prior[:len(self.actions)]))
+            self.logits.bias.copy_(self.logits.bias.new_tensor(prior[:self.logits.out_features]))
 
     @torch.no_grad()
-    def upgrade(self):
+    def upgrade(self, *, fallback=False):
         if self.weapons:
             raise ValueError("already combat v2")
-        net = CombatHead().to(self.hidden.weight)
+        net = CombatHead(fallback=fallback).to(self.hidden.weight)
         net.hidden.weight.zero_()
         net.hidden.weight[:, :82].copy_(self.hidden.weight)
         net.hidden.bias.copy_(self.hidden.bias)
@@ -385,31 +396,34 @@ class CombatHead(nn.Module):
         return net
 
     def forward(self, gru_hidden, features):
+        if self.fallback:
+            h = torch.tanh(self.hidden(torch.cat((gru_hidden, features[..., :18]), -1)))
+            extra = self.override(torch.cat((h, features[..., 18:]), -1))
+            return torch.cat((self.logits(h), extra), -1)
         x = torch.cat((gru_hidden, features), -1)
         return self.logits(torch.tanh(self.hidden(x)))
 
     def export(self):
         layers = {}
-        for key in ("hidden", "logits"):
-            layer = getattr(self, key)
+        for key, layer in self.named_children():
             m = torch.cat((layer.weight, layer.bias[:, None]), 1).detach()
             if not (m.abs() <= 32).all():
                 raise ValueError(key)
             layers[key] = m.tolist()
-        return canonical(dict(schema=COMBAT_SCHEMA if self.weapons else "combat-head/1",
+        schema = OVERRIDE_SCHEMA if self.fallback else COMBAT_SCHEMA if self.weapons else "combat-head/1"
+        return canonical(dict(schema=schema,
                               features=self.features, actions=self.actions, layers=layers))
 
     @classmethod
     def restore(cls, raw):
         obj = json.loads(raw)
         with torch.random.fork_rng(devices=[]):
-            net = cls(weapons=obj.get("schema") == COMBAT_SCHEMA)
-        if (obj.get("schema") not in ("combat-head/1", COMBAT_SCHEMA) or obj.get("features") != net.features
-                or obj.get("actions") != net.actions or set(obj.get("layers", ())) != {"hidden", "logits"}):
+            net = cls(weapons=obj.get("schema") != "combat-head/1", fallback=obj.get("schema") == OVERRIDE_SCHEMA)
+        if (obj.get("schema") not in ("combat-head/1", COMBAT_SCHEMA, OVERRIDE_SCHEMA) or obj.get("features") != net.features
+                or obj.get("actions") != net.actions or set(obj.get("layers", ())) != set(dict(net.named_children()))):
             raise ValueError("combat head ABI")
         with torch.no_grad():
-            for key in ("hidden", "logits"):
-                layer = getattr(net, key)
+            for key, layer in net.named_children():
                 ins, outs = layer.in_features, layer.out_features
                 m = torch.tensor(obj["layers"][key], dtype=torch.float64)
                 if m.shape != (outs, ins + 1) or not (m.abs() <= 32).all():

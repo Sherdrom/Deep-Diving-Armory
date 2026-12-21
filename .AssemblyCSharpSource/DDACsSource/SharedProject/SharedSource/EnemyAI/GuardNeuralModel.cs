@@ -47,8 +47,12 @@ internal sealed class GuardNeuralModel
     internal sealed class CombatModel
     {
         private readonly Layer hidden, logits;
+        private readonly Layer? weaponOverride;
+        internal bool Fallback => weaponOverride != null;
         internal readonly bool Weapons;
         internal int ActionCount => Weapons ? 9 : 6;
+        internal bool OwnsWeapon(GuardCombatAction action) => Weapons && (!Fallback ||
+            action is GuardCombatAction.SwitchWeapon or GuardCombatAction.Reload or GuardCombatAction.Melee);
 
         internal CombatModel(JsonElement root)
         {
@@ -61,10 +65,11 @@ internal sealed class GuardNeuralModel
                 foreach (var c in cols.EnumerateArray())
                     if (c.GetString() != fields[idx++]) throw new JsonException(name);
             }
-            Weapons = root.GetProperty("schema").GetString() switch
+            string? schema = root.GetProperty("schema").GetString();
+            Weapons = schema switch
             {
                 "combat-head/1" => false,
-                "combat-head/2" => true,
+                "combat-head/2" or "combat-head/3" => true,
                 _ => throw new JsonException("combat schema")
             };
             CheckCols(root, "features", "hpRatio ammoRatio hasLoadedGun hasFrag hasSmoke hasThermal roleAssault roleSniper roleHeavy roleGrenadier underFire distNorm differentRoom enemyClustered enemyHpRatio inSmoke allyCountNorm targetVisible" +
@@ -72,8 +77,9 @@ internal sealed class GuardNeuralModel
             CheckCols(root, "actions", "shoot_hold shoot_push shoot_retreat_cover throw_frag throw_smoke suppress" +
                 (Weapons ? " switch_weapon reload melee" : ""));
             var l = root.GetProperty("layers");
-            hidden = new(l, "hidden", Weapons ? 88 : 82, 32);
-            logits = new(l, "logits", 32, ActionCount);
+            if (schema == "combat-head/3") weaponOverride = new(l, "override", 38, 3);
+            hidden = new(l, "hidden", Weapons && !Fallback ? 88 : 82, 32);
+            logits = new(l, "logits", 32, Fallback ? 6 : ActionCount);
         }
 
         internal void Logits(ReadOnlySpan<double> gruHidden, ReadOnlySpan<double> features, Span<double> output)
@@ -85,6 +91,12 @@ internal sealed class GuardNeuralModel
             features[..(Weapons ? 24 : 18)].CopyTo(input[64..]);
             hidden.Run(input, h);
             logits.LinearVec(h, output);
+            if (weaponOverride != null)
+            {
+                h.CopyTo(input);
+                features.Slice(18, 6).CopyTo(input[32..]);
+                weaponOverride.LinearVec(input, output[6..]);
+            }
         }
 
         internal int Choose(ReadOnlySpan<double> gruHidden, ReadOnlySpan<double> features, ReadOnlySpan<bool> legal,
@@ -92,9 +104,22 @@ internal sealed class GuardNeuralModel
         {
             Span<double> raw = stackalloc double[9];
             Logits(gruHidden, features, raw);
+            if (Fallback)
+            {
+                // Index zero preserves the incumbent draw and leaves weapons to TryArm.
+                Span<double> gate = stackalloc double[4] { 0, raw[6], raw[7], raw[8] };
+                Span<bool> allowed = stackalloc bool[4] { true, legal[6], legal[7], legal[8] };
+                int choice = Sample(gate, allowed, temperature, unchecked(seed + 397u * 65536u));
+                if (choice > 0) return choice + 5;
+            }
+            return Sample(raw[..(Fallback ? 6 : ActionCount)], legal, temperature, seed);
+        }
+
+        private static int Sample(ReadOnlySpan<double> raw, ReadOnlySpan<bool> legal, double temperature, uint seed)
+        {
             int best = -1;
             double maxL = double.NegativeInfinity;
-            for (int i = 0; i < ActionCount; i++)
+            for (int i = 0; i < raw.Length; i++)
             {
                 if (!legal[i]) continue;
                 if (best < 0 || raw[i] > maxL) { best = i; maxL = raw[i]; }
@@ -102,7 +127,7 @@ internal sealed class GuardNeuralModel
             if (best < 0 || temperature <= 1e-6) return best;
             double sum = 0;
             Span<double> probs = stackalloc double[9];
-            for (int i = 0; i < ActionCount; i++)
+            for (int i = 0; i < raw.Length; i++)
             {
                 if (!legal[i]) { probs[i] = 0; continue; }
                 double w = Math.Exp(Math.Clamp((raw[i] - maxL) / temperature, -20, 0));
@@ -114,7 +139,7 @@ internal sealed class GuardNeuralModel
             h ^= h >> 16;
             double draw = (h / (double)uint.MaxValue) * sum;
             double acc = 0;
-            for (int i = 0; i < ActionCount; i++)
+            for (int i = 0; i < raw.Length; i++)
             {
                 if (!legal[i]) continue;
                 acc += probs[i];

@@ -19,7 +19,8 @@ TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'double
            'buddyDown', 'sensoryEvades', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeStaggers',
            'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts',
            'combatHoldFrames', 'combatPushFrames', 'combatStopFrames', 'combatDec', 'combatFrag', 'combatSmoke', 'combatCover', 'neuralBreach',
-           'switchDec', 'reloadDec', 'meleeDec', 'switchDone', 'reloadDone', 'meleeDone', 'throwDone')
+           'switchDec', 'reloadDec', 'meleeDec', 'switchDone', 'reloadDone', 'meleeDone', 'throwDone',
+           'switchAbort', 'meleeAbort', 'nativeSwaps', 'nativeReloads', 'nativeSwings')
 
 
 def compile_arena_probe(tmp):

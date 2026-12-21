@@ -13,6 +13,7 @@ import torch
 import evolve
 import selfplay_train as train
 from calibrate_arena import calibrate
+from combat_override import PolicyArena
 from selfplay_env import Arena5v5, replay_partitions
 from sim_env import library
 
@@ -152,7 +153,7 @@ class LearningTests(unittest.TestCase):
         c = model(train.CombatHead, "combat_model.json")
         maps = [next(m for m in library("train") if m.ship == "deep_close_combat_4")]
         def short(*args, **kwargs):
-            return Arena5v5(*args, **kwargs, openings=[(114, 142)] * args[1], seconds=8.)
+            return PolicyArena(*args, **kwargs, openings=[(114, 142)] * args[1], seconds=8.)
         steps = []
         def verify_only(opt):
             grads = [p.grad for group in opt.param_groups for p in group["params"] if p.grad is not None]
@@ -162,10 +163,12 @@ class LearningTests(unittest.TestCase):
         rng = np.random.default_rng(110)
         with torch.random.fork_rng(devices=[]), patch.object(torch.optim.Adam, "step", verify_only), \
                 patch.object(train, "eval_5v5", return_value=dict(defWinRate=.5, atkWinRate=.5)), \
-                patch.object(train, "sample_roster", return_value=(4, 3)), patch.object(train, "Arena5v5", short):
+                patch.object(train, "sample_roster", return_value=(4, 3)), patch.object(train, "PolicyArena", short):
             torch.manual_seed(3841)
             g2 = train.fine_tune_g2(g, d, cmd, a, maps, maps, maps, rng, 733, rounds=2, batch=2, combat_net=c)[3]
-            cmb = train.fine_tune_combat(c, d, cmd, a, g, maps, maps, maps, rng, 783, rounds=2, batch=2)[4]
+            learner, _, _, _, cmb = train.fine_tune_combat(c, d, cmd, a, g, maps, maps, maps, rng, 783, rounds=2, batch=2)
+        self.assertTrue(learner.fallback)
+        self.assertEqual(steps[-6:], [2] * 6)  # Only override weights and bias.
         self.assertGreater(min(g2["samplesBySide"] + cmb), 0)
         self.assertEqual(len(steps), 12)
 
@@ -202,6 +205,12 @@ class GateTests(unittest.TestCase):
         self.assertEqual(counts["combatDec"], 110)
         self.assertEqual((counts["switchDec"], counts["switchDone"]), (20, 10))
         self.assertEqual((counts["combatFrag"], counts["throwDone"]), (30, 0))
+        self.assertNotIn("meleeAbort", counts)
+        for row in data["rows"]:
+            for side in (0, 1):
+                row[f"neural{side}"].update(switchAbort="1", meleeAbort="1")
+        counts = evolve.native_verdict(data)["candidateActions"]
+        self.assertEqual((counts["switchAbort"], counts["meleeAbort"]), (10, 10))
 
     def test_reject_each_regression_and_timeout(self):
         self.assertTrue(evolve.native_verdict(native_fixture())["passed"])
