@@ -208,7 +208,8 @@ def paired_arena(path):
             result = eval_5v5([m], defender, command, attacker, 1, j["seed"],
                               g2_def_net=modules, g2_atk_net=modules, tactics0=tactics, tactics1=tactics,
                               combat_def_net=combat, combat_atk_net=combat,
-                              openings=[(home, entry)], seconds=j["maxFrames"] / 60.)
+                              openings=[(home, entry)], seconds=j["maxFrames"] / 60.,
+                              factions=(j["team0Faction"], j["team1Faction"]))
             winner = "team0" if result["defWinRate"] else "team1" if result["atkWinRate"] else "timeout"
             rows.append(dict(map=m.ship, seed=j["seed"], home=home, entry=entry,
                              hpLost=result["hpLost"], contactSeconds=result["contactSeconds"],

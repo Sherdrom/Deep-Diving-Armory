@@ -312,6 +312,19 @@ static void Require(bool ok, string scenario)
 
 static void CheckP2()
 {
+    var push = GuardCombatAction.ShootPush;
+    var hold = GuardCombatAction.ShootHold;
+    var none = GuardCombatAction.None;
+    Require(GuardCombatPolicy.ShootingMove(hold, false, 400, 0, 60) == hold &&
+        GuardCombatPolicy.ShootingMove(push, true, 400, 0, 60) == push &&
+        GuardCombatPolicy.ShootingMove(push, true, -400, 0, 60) == push &&
+        GuardCombatPolicy.ShootingMove(push, true, 140, 0, 60) == hold &&
+        GuardCombatPolicy.ShootingMove(push, true, 400, 0, 45) == hold &&
+        GuardCombatPolicy.ShootingMove(push, false, 400, 0, 60) == none &&
+        GuardCombatPolicy.ShootingMove(push, true, 400, 81, 60) == none &&
+        GuardCombatPolicy.ShootingMove(none, true, 400, 0, 60) == none &&
+        !GuardCombatPolicy.ShouldNeuralWallbang(hold) && !GuardCombatPolicy.ShouldNeuralWallbang(push),
+        "Visible shooting movement must stay on deck, keep distance and never authorize blind fire");
     float travel = 0;
     Require(!GuardCombatPolicy.Footstep(ref travel, 0, true, false, true) &&
         !GuardCombatPolicy.Footstep(ref travel, 7, true, false, true) &&
@@ -334,6 +347,8 @@ static void CheckP2()
         !GuardCombatPolicy.NeuralCombatMission("deep_mine_sulfur_mineral") &&
         !GuardCombatPolicy.NeuralCombatMission(null), "Station leadership & neural combat missions");
     Require(GuardCombatPolicy.Role("deep_co_sniper",false) == GuardTacticalRole.Sniper &&
+        GuardCombatPolicy.Role("deep_co_soldier",false) == GuardTacticalRole.Assault &&
+        GuardCombatPolicy.Role("deep_separatist_soldier_hard",false) == GuardTacticalRole.Assault &&
         GuardCombatPolicy.Role("deep_co_soldier",true) == GuardTacticalRole.Sniper &&
         GuardCombatPolicy.Role("deep_co_striker",false) == GuardTacticalRole.Assault &&
         GuardCombatPolicy.Role("deep_separatist_dreadnaught",false) == GuardTacticalRole.Heavy &&

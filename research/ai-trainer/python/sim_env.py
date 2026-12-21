@@ -7,7 +7,7 @@ from time import perf_counter
 import numpy as np
 
 from graph_network import domain
-from guard_runtime import IdlePatrol, Progress, Radio, edge_xy, footsteps, orders
+from guard_runtime import Ammunition, IdlePatrol, Progress, Radio, edge_xy, footsteps, orders
 from maps import ROOT, bfs
 
 DATA = ROOT/"data"
@@ -236,11 +236,14 @@ class Batch:
                     self.fire[b_idx, rm] = val
                 else:
                     self.breach_haz[b_idx, rm] = val
-        self.ammo = r.uniform(0.60, 1.0, len(self.rows))
+        # Hunt/Sector has no faction roster. Sample finite opening loadouts.
+        self.mag = Ammunition(np.array([0, 2, 3])[(3 * r.random(len(self.rows))).astype(int)])
+        self.ammo = self.mag.ratio
         self.is_sniper = (r.random(len(self.rows)) < (0.20 if mode == "sector" else 0.15)).astype(float)
         self.is_heavy = np.where(self.is_sniper > 0, 0.0, (r.random(len(self.rows)) < 0.30).astype(float))
         self.water_safe = (r.random(len(self.rows)) < (0.35 if mode == "sector" else 0.55)).astype(float)
         if self.ord_n:
+            self.ord_mag = Ammunition(np.full((batch, self.ord_n), 2))
             self.ord_is_sniper = np.array([k == 0 for k in range(self.ord_n)], bool)
             self.ord_watch = np.full((batch, self.ord_n), -1, int)
             self.ord_mode = np.zeros((batch, self.ord_n), int)
@@ -698,7 +701,8 @@ class Batch:
         pos = self.at.reshape(self.b,self.a)
         goals = action.reshape(self.b,self.a)
         contact = (pos==prey[:,None]) | ((start==prey[:,None]) & (pos==self.prey[:,None]))
-        nearby = m.hops[pos,prey[:,None]]<=1
+        armed = (self.mag.loaded > 0).reshape(pos.shape)
+        nearby = (m.hops[pos,prey[:,None]] <= 1) & armed
         same_room = np.zeros(self.b)
         same_goal = np.zeros(self.b)
         separation = np.zeros(self.b)
@@ -723,6 +727,7 @@ class Batch:
             same_room /= self.ord_n
             same_goal /= self.ord_n
             separation /= self.ord_n
+        contact &= armed
         hit = contact.any(1)
         # Update combat heat (decays over 8s; spikes on live contact) & personal ammo/vitality under hazards.
         self.heat = np.maximum(0.0, self.heat - DT / 8.0)
@@ -732,15 +737,20 @@ class Batch:
         pos_breach = self.breach_haz[ep_all, self.at]
         haz_harm = np.maximum(np.maximum(pos_fire, pos_breach), pos_water * (1.0 - self.water_safe))
         self.vitality = np.clip(self.vitality - 3.5 * haz_harm * DT * 4.0, 0.1 * self.maximum, self.maximum)
-        in_contact = contact.flatten()
-        self.ammo = np.clip(np.where(in_contact, self.ammo - 0.030, self.ammo + 0.012), 0.05, 1.0)
         water_flank = ((pos_water > 0.25) & (self.water_safe >= 0.5) & (m.hops[self.at, prey[ep_all]] <= 2)).reshape(pos.shape)
         self.metrics["hazardExposure"] += float(haz_harm.reshape(pos.shape)[active].mean(1).sum())
         ammo_eff = np.where(self.ammo < 0.25, 0.60, 1.0).reshape(pos.shape)
         role_eff = np.where(self.is_heavy >= 0.5, 1.20, 1.0).reshape(pos.shape)
         sniper_mask = (self.is_sniper >= 0.5).reshape(pos.shape)
         d_prey = m.hops[pos, prey[:, None]]
-        sniper_perch = sniper_mask & (d_prey >= 1) & (d_prey <= 2) & m.wide[pos] & (haz_harm.reshape(pos.shape) < 0.25)
+        sniper_perch = armed & sniper_mask & (d_prey >= 1) & (d_prey <= 2) & m.wide[pos] & (haz_harm.reshape(pos.shape) < 0.25)
+        supporting = hit
+        if self.ord_n:
+            supporting = hit | ((self.ord_at == prey[:, None]) & (self.ord_mag.loaded > 0)).any(1)
+        firing = (contact | (sniper_perch & supporting[:, None])).ravel() & active[ep_all]
+        self.mag.loaded[firing] = np.maximum(0., self.mag.loaded[firing] - .030)
+        self.mag.advance(DT, active[ep_all] & ~firing)
+        self.ammo = self.mag.ratio
         spill = np.maximum(0,m.hops[self.home,self.at]-self.radius).reshape(self.b,self.a)
         if self.mode=="hunt":
             # Native games take ~3-5s after co-location to finish combat (faster with 2-hunter pinch/crossfire).
@@ -775,18 +785,19 @@ class Batch:
             reward -= .035*churn.reshape(pos.shape)
         else:
             # Wave 1 Outpost CQB: N6-N7 elite(s) + sniper/assault garrison repel intruder via crossfire, overwatch & hazard avoidance.
-            ord_contact = (self.ord_at == prey[:,None]) if self.ord_n else np.zeros((self.b, 1), bool)
-            ord_nearby = (m.hops[self.ord_at, prey[:,None]] <= 1) if self.ord_n else np.zeros((self.b, 1), bool)
+            ord_armed = self.ord_mag.loaded > 0
+            ord_contact = (self.ord_at == prey[:, None]) & ord_armed
+            ord_nearby = (m.hops[self.ord_at, prey[:, None]] <= 1) & ord_armed
             ord_hit = ord_contact.any(1)
             ord_haz = np.zeros((self.b, max(1, self.ord_n)))
-            ord_overwatch = np.zeros(self.b, bool)
+            ord_perch = np.zeros_like(ord_contact)
             if self.ord_n:
                 for k in range(self.ord_n):
                     ok = self.ord_at[:, k]
                     ord_haz[:, k] = np.maximum(np.maximum(self.water[self.episodes, ok], self.fire[self.episodes, ok]), self.breach_haz[self.episodes, ok])
                     if self.ord_is_sniper[k]:
                         dk = m.hops[ok, prey]
-                        ord_overwatch |= (dk >= 1) & (dk <= 2) & m.wide[ok] & (ord_haz[:, k] < 0.25)
+                        ord_perch[:, k] = ord_armed[:, k] & (dk >= 1) & (dk <= 2) & m.wide[ok] & (ord_haz[:, k] < 0.25)
                 for i in range(self.a):
                     for k in range(self.ord_n):
                         d_eo = m.hops[pos[:,i], self.ord_at[:,k]]
@@ -794,7 +805,10 @@ class Batch:
             any_hit = hit | ord_hit
             for b_i in np.flatnonzero(any_hit & active):
                 self.heat[b_i, prey[b_i]] = 1.0
-            ow_fire = any_hit & (ord_overwatch | sniper_perch.any(1))
+            ord_fire = (ord_contact | (ord_perch & any_hit[:, None])) & active[:, None]
+            self.ord_mag.loaded[ord_fire] = np.maximum(0., self.ord_mag.loaded[ord_fire] - .030)
+            self.ord_mag.advance(DT, active[:, None] & ~ord_fire)
+            ow_fire = any_hit & (ord_perch.any(1) | sniper_perch.any(1))
             self.metrics["overwatchCross"] += float((ow_fire & active).sum())
             rate = (contact * ammo_eff * role_eff).sum(1)*DT + 0.65*ord_contact.sum(1)*DT + 0.70*cross*DT + 0.55*ow_fire*DT
             self.engage = np.where(any_hit, self.engage + rate, np.maximum(0.0, self.engage - 0.25*DT))

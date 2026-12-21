@@ -239,7 +239,17 @@ internal static class GuardCombatPolicy
     }
 
     internal static bool ShouldNeuralWallbang(GuardCombatAction action) =>
-        action is GuardCombatAction.None or GuardCombatAction.ShootHold or GuardCombatAction.ShootPush or GuardCombatAction.Suppress;
+        action is GuardCombatAction.None or GuardCombatAction.Suppress;
+
+    // A push is local steering only. Let native navigation handle other decks and rooms.
+    internal static GuardCombatAction ShootingMove(GuardCombatAction action, bool sameHull,
+        float dx, float dy, float spaceAhead)
+    {
+        if (action == GuardCombatAction.ShootHold) return action;
+        if (action != GuardCombatAction.ShootPush || !sameHull || Math.Abs(dy) > 80)
+            return GuardCombatAction.None;
+        return Math.Abs(dx) > 140 && spaceAhead > 45 ? action : GuardCombatAction.ShootHold;
+    }
 
     internal static bool AllowLethalGrenadeFire(float dist) => dist >= GrenadeAbortFireDist;
 

@@ -73,6 +73,7 @@ internal static class GuardSystem
         internal long SniperOverwatch, SuppressShots, AntiStacks, GrenadeStaggers, FlashBreaches, SyncBreaches, SelfHeals, Scavenges;
         internal long DoubleStackCrouches, DoorCloses, HitTurns, BuddyDownAlerts, SensoryEvades;
         internal long HazardSeals, BloodRushes, LastStands, Callouts;
+        internal long CombatHoldFrames, CombatPushFrames, CombatStopFrames;
         internal long CombatDecisions, CombatFrags, CombatSmokes, CombatCovers, NeuralBreaches;
     }
     internal static NeuralCounters Neural;
@@ -128,6 +129,9 @@ internal static class GuardSystem
             BuddyDownAlerts = a.BuddyDownAlerts + b.BuddyDownAlerts, SensoryEvades = a.SensoryEvades + b.SensoryEvades,
             HazardSeals = a.HazardSeals + b.HazardSeals, BloodRushes = a.BloodRushes + b.BloodRushes,
             LastStands = a.LastStands + b.LastStands, Callouts = a.Callouts + b.Callouts,
+            CombatHoldFrames = a.CombatHoldFrames + b.CombatHoldFrames,
+            CombatPushFrames = a.CombatPushFrames + b.CombatPushFrames,
+            CombatStopFrames = a.CombatStopFrames + b.CombatStopFrames,
             CombatDecisions = a.CombatDecisions + b.CombatDecisions, CombatFrags = a.CombatFrags + b.CombatFrags,
             CombatSmokes = a.CombatSmokes + b.CombatSmokes, CombatCovers = a.CombatCovers + b.CombatCovers,
             NeuralBreaches = a.NeuralBreaches + b.NeuralBreaches,
@@ -1140,6 +1144,7 @@ internal static class GuardSystem
                 $" sniperOverwatch={c.SniperOverwatch} suppressShots={c.SuppressShots} antiStacks={c.AntiStacks} grenadeStaggers={c.GrenadeStaggers}" +
                 $" flashBreaches={c.FlashBreaches} syncBreaches={c.SyncBreaches} selfHeals={c.SelfHeals} scavenges={c.Scavenges}" +
                 $" hazardSeals={c.HazardSeals} bloodRushes={c.BloodRushes} lastStands={c.LastStands} callouts={c.Callouts}" +
+                $" combatHoldFrames={c.CombatHoldFrames} combatPushFrames={c.CombatPushFrames} combatStopFrames={c.CombatStopFrames}" +
                 $" combatDec={c.CombatDecisions} combatFrag={c.CombatFrags} combatSmoke={c.CombatSmokes} combatCover={c.CombatCovers} neuralBreach={c.NeuralBreaches}");
             return;
         }
@@ -1223,7 +1228,7 @@ internal static class GuardSystem
                 double hp = actor.CharacterHealth != null && actor.MaxVitality > 0 ? Math.Clamp(actor.Vitality / actor.MaxVitality, 0, 1) : 0;
                 double ammo = GuardCombatTactics.AmmoRatio(actor);
                 DebugConsole.NewMessage(FormattableString.Invariant(
-                    $"DDAARENA id={actor.ID} team={TeamSlot(actor)} role={g.RoleName} hull={actor.CurrentHull?.ID ?? 0} goal={g.CurrentGoalHull?.ID ?? 0} dir={g.CurrentDirective} hp={hp:F2} ammo={ammo:F2} eng={(g.Visible != null ? 1 : 0)} alive={(!actor.IsDead && !actor.IsIncapacitated ? 1 : 0)}"));
+                    $"DDAARENA id={actor.ID} team={TeamSlot(actor)} role={g.RoleName} x={actor.Position.X:F1} combatAct={(int)g.NeuralCombatAction} steer={g.CombatSteering?.ToString() ?? "native"} hull={actor.CurrentHull?.ID ?? 0} goal={g.CurrentGoalHull?.ID ?? 0} dir={g.CurrentDirective} hp={hp:F2} ammo={ammo:F2} eng={(g.Visible != null ? 1 : 0)} alive={(!actor.IsDead && !actor.IsIncapacitated ? 1 : 0)}"));
             }
             return;
         }

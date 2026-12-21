@@ -215,10 +215,10 @@ def combat_decide(combat_net, gru_h, feats_np, legal_np, sample=False):
     raw = combat_net(gru_h, ft)
     masked = raw.masked_fill(~lg, -1e9)
     if not sample:
-        return masked.argmax(-1).numpy(), None, ft, lg
+        return np.where(legal_np.any(1), masked.argmax(-1).numpy(), -1), None, ft, lg
     dist = torch.distributions.Categorical(logits=masked)
     pick = dist.sample()
-    return pick.numpy(), (dist.log_prob(pick), pick), ft, lg
+    return np.where(legal_np.any(1), pick.numpy(), -1), (dist.log_prob(pick), pick), ft, lg
 
 
 def sample_roster(rng) -> tuple[int, int]:
@@ -234,7 +234,7 @@ def sample_roster(rng) -> tuple[int, int]:
 @torch.no_grad()
 def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neural",
              g2_def_net=None, g2_atk_net=None, tactics0=None, tactics1=None, n0=5, n1=5, replays=None,
-             combat_def_net=None, combat_atk_net=None, sparring=True, openings=None, seconds=120):
+             combat_def_net=None, combat_atk_net=None, sparring=True, openings=None, seconds=120, factions=None):
     if openings is not None and len(layouts) != 1:
         raise ValueError("paired openings require one layout")
     wins_d = wins_a = timeouts = total = 0
@@ -243,7 +243,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
     for idx, m in enumerate(layouts):
         env = Arena5v5(m, batch, seed + 100 * idx, atk_archetype=atk_archetype,
                        tactics0=tactics0, tactics1=tactics1, n0=n0, n1=n1, replays=replays,
-                       sparring=sparring, openings=openings, seconds=seconds)
+                       sparring=sparring, openings=openings, seconds=seconds, factions=factions)
         adj = torch.as_tensor(m.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * batch, 64))
         h1 = torch.zeros((n1 * batch, 64))

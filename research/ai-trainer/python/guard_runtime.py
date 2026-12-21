@@ -2,6 +2,63 @@
 import numpy as np
 
 
+class Ammunition:
+    """One representative firearm plus finite reserve magazines per actor."""
+    def __init__(self, spares, armed=True):
+        self.spares = np.where(armed, spares, 0).astype(np.int16)
+        self.loaded = np.broadcast_to(armed, self.spares.shape).astype(float)
+        self.elapsed = np.zeros_like(self.loaded)
+
+    @staticmethod
+    def readiness(best, slots):
+        # GuardCombatTactics.AmmoRatio. Reserve readiness does not imply a loaded gun.
+        return .65 * best + .35 * np.minimum(1., slots / 3.)
+
+    @property
+    def ratio(self):
+        return self.readiness(self.loaded, self.spares)
+
+    def advance(self, dt, active):
+        dry = active & (self.loaded <= 0) & (self.spares > 0)
+        self.elapsed[dry] += dt
+        reload = dry & (self.elapsed >= 2.)
+        self.loaded[reload] = 1.
+        self.spares[reload] -= 1
+        self.elapsed[reload] = 0.
+
+
+class ArenaAmmunition(Ammunition):
+    """Representative N7 primary/sidearm pairs. Reserve stacks and magazines differ."""
+    def __init__(self, coalition, roles, armed):
+        # NPC/Coalition/{Coalition,CoalitionElite}.xml and NPC/Separatists/SeparatistsHard.xml.
+        # Use typical magazine counts for the alternative weapon sets in each slot.
+        primary = np.where(coalition, np.array([4, 2, 4, 4, 4])[roles],
+                           np.array([6, 2, 4, 4, 4])[roles])
+        super().__init__(primary, armed)
+        self.backup_loaded = self.loaded.copy()
+        self.backup_spares = np.where(armed, np.where(coalition & (roles != 3), 1, 4), 0)
+        # Coalition specialists carry spares inside vests, invisible to the top-level
+        # inventory scan. The soldier carries two stacks. The separatist leader has three.
+        self.visible_slots = np.where(coalition, np.where(roles == 4, 2, 0), np.where(roles == 0, 3, 2))
+
+    @property
+    def ratio(self):
+        stacks = (self.spares > 0).astype(int) + (self.backup_spares > 0)
+        stacks += (self.spares > 4) | (self.backup_spares > 4)
+        return self.readiness(np.maximum(self.loaded, self.backup_loaded), np.minimum(stacks, self.visible_slots))
+
+    def advance(self, dt, active):
+        # Switch to the other loaded firearm before spending a reserve. When both
+        # run dry, reload only one, from its own compatible magazines.
+        swap = (self.loaded <= 0) & ((self.backup_loaded > 0) |
+                                    ((self.spares == 0) & (self.backup_spares > 0)))
+        if swap.any():
+            self.loaded[swap], self.backup_loaded[swap] = self.backup_loaded[swap], self.loaded[swap]
+            self.spares[swap], self.backup_spares[swap] = self.backup_spares[swap], self.spares[swap]
+            self.elapsed[swap] = 0.
+        super().advance(dt, active)
+
+
 def footsteps(layout, old, nxt, budget, water, travel):
     """Approximate simple-physics strides. A substep spans several animation frames."""
     horizontal = np.abs(layout.xy[nxt, 0] - layout.xy[old, 0])

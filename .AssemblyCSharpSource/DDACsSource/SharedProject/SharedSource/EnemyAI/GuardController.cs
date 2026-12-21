@@ -47,6 +47,9 @@ internal sealed class GuardController
     private GuardCombatCover cover;
     private GuardTacticalRole role;
     internal GuardTacticalRole TacticalRole => role;
+    private Character? evaluatedTarget;
+    private bool evaluatedThermal;
+    internal int? CombatSteering { get; private set; }
     internal GuardCombatAction NeuralCombatAction => neuralCombatAction;
     internal double LastDamagedAt => lastDamagedAt;
     internal bool HasThermalOptics => thermalRange > 0f;
@@ -208,6 +211,8 @@ internal sealed class GuardController
         this.guard = guard;
         this.ai = ai;
         Policy = new GuardPolicy(tier);
+        // Station orders and G1 can query this guard before its first scheduled scan.
+        if (tier >= 6) role = GuardCombatTactics.Role(guard);
         this.recording = recording;
         post = GuardPlace.At(guard.Submarine, guard.WorldPosition);
         clue = post;
@@ -262,6 +267,7 @@ internal sealed class GuardController
     internal bool Tick(AIObjectiveManager manager, float deltaTime)
     {
         now += deltaTime;
+        CombatSteering = null;
         PatrolEntry = null;
         hit = guard.Vitality < lastVitality;
         if (hit)
@@ -289,6 +295,8 @@ internal sealed class GuardController
             Cue = CueKind.LastSeen;
             clueSince = clueTime = now;
             Visible = null;
+            evaluatedTarget = null;
+            neuralCombatAction = GuardCombatAction.None;
             ReleaseCombat();
             guard.ClearInput(InputType.Shoot);
             Record(now, "lost");
@@ -750,7 +758,8 @@ internal sealed class GuardController
 
     internal bool PositionCombatant(float dt)
     {
-        if (Policy.Tier < 6 || Visible == null || guard.CurrentHull is not { } here ||
+        if (Policy.Tier < 6 || Visible == null || environmentalEmergency || fleeingGrenade || evadingSensory ||
+            guard.CurrentHull is not { } here || here.FireCount > 0 || here.LethalPressure > 0 ||
             guard.AnimController is not HumanoidAnimController { OnGround: true, IsClimbing: false, InWater: false } human)
             return false;
         float x = guard.WorldPosition.X, y = guard.WorldPosition.Y;
@@ -805,9 +814,26 @@ internal sealed class GuardController
             }
             spacingRoom = null;
         }
-        if (!IsSniper || combat?.Weapon is not { } gun || gun.GetComponent<RangedWeapon>() == null ||
+        if (combat?.Weapon is not { } gun || gun.GetComponent<RangedWeapon>() == null ||
             GuardCombatTactics.IsGrenadeWeapon(gun) || !GuardCombatTactics.HasLoadedRound(gun)) return false;
+        var move = GuardCombatPolicy.ShootingMove(neuralCombatAction, Visible.CurrentHull == here,
+            Visible.WorldPosition.X - x, Visible.WorldPosition.Y - y,
+            dir > 0 ? here.WorldRect.Right - x : x - here.WorldRect.X);
+        if (move == GuardCombatAction.None && (!IsSniper || neuralCombatAction == GuardCombatAction.ShootPush)) return false;
         ai.SteeringManager.Reset();
+        if (move == GuardCombatAction.ShootPush)
+        {
+            StandUp();
+            ai.SteeringManager.SteeringManual(dt,new Vector2(dir,0));
+            CombatSteering = dir;
+            GuardSystem.Counters(guard).CombatPushFrames++;
+        }
+        else if (move == GuardCombatAction.ShootHold)
+        {
+            CombatSteering = 0;
+            if (neuralCombatAction == GuardCombatAction.ShootPush) GuardSystem.Counters(guard).CombatStopFrames++;
+            else GuardSystem.Counters(guard).CombatHoldFrames++;
+        }
         return true;
     }
 
@@ -993,7 +1019,10 @@ internal sealed class GuardController
             neuralCombatAction = GuardCombatAction.None;
             return;
         }
-        if (now < nextCombatEval && neuralCombatAction != GuardCombatAction.None) return;
+        if (now < nextCombatEval && neuralCombatAction != GuardCombatAction.None &&
+            evaluatedTarget == Visible && evaluatedThermal == allowThermal) return;
+        evaluatedTarget = Visible;
+        evaluatedThermal = allowThermal;
         nextCombatEval = now + 0.25;
 
         var cfg = GuardSystem.Tactics(guard);
@@ -1044,9 +1073,13 @@ internal sealed class GuardController
         legal[2] = guard.CurrentHull != null;
         legal[3] = vis && GuardCombatPolicy.IsFragSafe(dist, hasFrag, allyNear, closeObs, fragReady, cfg);
         legal[4] = vis && GuardCombatPolicy.IsSmokeSafe(dist, hasSmoke, closeObs, smokeReady, cfg);
-        legal[5] = !vis && ammoRatio > 0.25 && (allowThermal || (targetHull != null &&
+        legal[5] = !vis && hasGun && ammoRatio > 0.25 && (allowThermal || (targetHull != null &&
             GuardCombatTactics.ClearLine(guard, lastLoss.World, targetHull, false)));
-        if (!legal[0] && !legal[1] && !legal[2] && !legal[3] && !legal[4] && !legal[5]) legal[0] = true;
+        if (!legal.Contains(true))
+        {
+            neuralCombatAction = GuardCombatAction.None;
+            return;
+        }
 
         var brain = Duty?.Route?.Brain;
         ReadOnlySpan<double> hidden = brain != null ? brain.HiddenState : ReadOnlySpan<double>.Empty;
@@ -1280,10 +1313,17 @@ internal sealed class GuardController
             bool hasGun = GuardCombatTactics.HasOtherLoadedFirearm(guard, weapon);
             if (neuralCombatAction != GuardCombatAction.None)
             {
-                bool wantThis = GuardCombatTactics.IsSmokeGrenade(weapon)
-                    ? neuralCombatAction == GuardCombatAction.ThrowSmoke
-                    : (neuralCombatAction == GuardCombatAction.ThrowFrag || !hasGun);
-                if (!wantThis)
+                // An ally or obstacle may have entered the throw path since the cached decision.
+                bool smoke = GuardCombatTactics.IsSmokeGrenade(weapon);
+                float dist = Vector2.Distance(guard.WorldPosition, Visible.WorldPosition);
+                bool blocked = GuardCombatTactics.HasCloseObstacle(guard, Visible);
+                var cfg = GuardSystem.Tactics(guard);
+                bool allowed = smoke
+                    ? neuralCombatAction == GuardCombatAction.ThrowSmoke &&
+                      GuardCombatPolicy.IsSmokeSafe(dist, true, blocked, true, cfg)
+                    : (neuralCombatAction == GuardCombatAction.ThrowFrag || !hasGun) &&
+                      GuardCombatPolicy.IsFragSafe(dist, true, GuardCombatTactics.HasAllyNearTarget(guard, Visible), blocked, true, cfg);
+                if (!allowed)
                 {
                     if (combat != null) GuardCombatTactics.TriggerWeaponReeval(combat);
                     return false;
