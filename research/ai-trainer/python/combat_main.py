@@ -16,8 +16,15 @@ from combat_block import (ARMS, GATE_MAPS, CombatHead, checked_files, checkpoint
                           sha256_file, write)
 
 
-# Four independent batches per layout. Both roles use identical N7 openings.
-REPEATS = 4
+# Keep 24 batches for selection. Preserve the original mining seeds in a
+# separate diagnostic, including the legacy offsets for its five windows.
+MAIN_SHIPS = ("deep_close_combat_2", "deep_frozen_armory", "deep_meet_on_the_battleground")
+MINING_SHIP = "deep_redsun_mining"
+MAIN_LAYOUTS = tuple(f"{ship}#0" for ship in MAIN_SHIPS)
+MINING_LAYOUTS = tuple(f"{MINING_SHIP}#{i}" for i in range(5))
+REPEATS = 8
+MINING_REPEATS = 4
+RUNTIME = ("maps.py", "combat_override.py", "selfplay_train.py", "graph_network.py", "graph_torch.py")
 BATCHES = (24, 24, 12, 12, 12)
 OFFSETS = (0, 0, 40, 50, 60)
 STAGES = ("fixed", "fresh")
@@ -27,10 +34,22 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
+def validation_plan():
+    train, validation = library("train"), library("validation")
+    reserved = set(MAIN_SHIPS) | {MINING_SHIP}
+    evaluation = [m.name for m in train + validation if m.ship in reserved]
+    if sorted(evaluation) != sorted(MAIN_LAYOUTS + MINING_LAYOUTS):
+        raise ValueError("unexpected validation ships or windows")
+    return dict(mainShips=list(MAIN_SHIPS), miningShip=MINING_SHIP, miningRepeats=MINING_REPEATS,
+                trainingLayouts=[m.name for m in train if m.ship not in reserved],
+                batches=list(BATCHES), offsets=list(OFFSETS))
+
+
 def initialize(out, args):
     cfg = dict(seed=args.seed, generations=args.generations, rounds=args.rounds, batch=args.batch,
                lr=args.lr, mainKL=args.kl, override=False, legacy=False, freezeThrough=0,
-               validationSeeds=[args.seed + 1000000, args.seed + 2000000], repeats=REPEATS)
+               validationSeeds=[args.seed + 1000000, args.seed + 2000000], repeats=REPEATS,
+               validationPlan=validation_plan())
     if (args.generations < 3 or args.rounds < 2 or args.rounds % 2 or args.batch < 1 or
             args.seed < 0 or not (0 < args.lr < 1 and 0 < args.kl < float("inf"))):
         raise ValueError("need three or more generations, paired rounds, positive batch, learning rate and KL")
@@ -42,6 +61,7 @@ def initialize(out, args):
         if any(out.glob("gen[0-9]*")) or (out / "selection.json").exists():
             raise ValueError("missing main combat configuration")
         files, frozen = inputs()
+        frozen["runtime"] = {name: sha256_file(Path(__file__).with_name(name)) for name in RUNTIME}
         if files["t0_cmb"].read_bytes() != files["t1_cmb"].read_bytes() or models(files)[4].weapons:
             raise ValueError("expected a shared six-action champion")
         write(out / "inputs.json", frozen)
@@ -55,7 +75,9 @@ def initialize(out, args):
 @lru_cache(maxsize=1)
 def worker_models(out):
     torch.set_num_threads(1)
-    return models(checked_files(out)), library("validation")
+    layouts = {m.name: m for m in library("train") + library("validation")
+               if m.name in MAIN_LAYOUTS + MINING_LAYOUTS}
+    return models(checked_files(out)), layouts
 
 
 @lru_cache(maxsize=2)
@@ -84,16 +106,22 @@ def play_batch(out, weights, digest, arm, index, seed, batch):
                 timeouts=round(row["games"] * row["timeoutRate"]), seconds=row["meanSeconds"])
 
 
-def schedule(seed):
-    count = len(library("validation"))
-    return {arm: [(i, seed + repeat * 1000 + i * 100 + offset, batch)
-                  for repeat in range(REPEATS) for i in range(count)]
-            for arm, batch, offset in zip(ARMS, BATCHES, OFFSETS)}
+def schedule(seed, mining=False):
+    layouts = MINING_LAYOUTS if mining else MAIN_LAYOUTS
+    repeats = MINING_REPEATS if mining else REPEATS
+    indices = range(1, 6) if mining else (0, 6, 7)
+    arms = ARMS[:2] if mining else ARMS
+    return {arm: [(name, seed + repeat * 1000 + i * 100 + offset, batch)
+                  for repeat in range(repeats) for name, i in zip(layouts, indices, strict=True)]
+            for arm, batch, offset in zip(arms, BATCHES, OFFSETS)}
 
 
-def summarize(gen, seed, digest, batches, reference):
+def summarize(gen, seed, digest, batches, reference, mining=False):
     arms = {}
-    for arm, plan in schedule(seed).items():
+    jobs = schedule(seed, mining)
+    if set(batches) != set(jobs) or (reference and reference["seed"] != seed):
+        raise ValueError("mismatched evaluation group")
+    for arm, plan in jobs.items():
         rows = batches[arm]
         if [(r["layout"], r["seed"], r["games"]) for r in rows] != plan:
             raise ValueError("missing or mismatched evaluation batches")
@@ -114,35 +142,40 @@ def summarize(gen, seed, digest, batches, reference):
     wins = sum(r[arm] for arm in ("defense", "attack") for r in batches[arm])
     timeouts = sum(r["timeouts"] for arm in ("defense", "attack") for r in batches[arm])
     games = defense["games"] + attack["games"]
-    return dict(gen=gen, seed=seed, sha256=digest, arms=arms, batches=batches,
+    result = dict(gen=gen, seed=seed, sha256=digest, arms=arms, batches=batches,
                 games=sum(a["games"] for a in arms.values()) - (0 if gen else attack["games"]),
-                score=combat_score(*(arms[k] for k in ARMS)), neuralGames=games,
+                neuralGames=games, neuralEpisodes=games if gen else defense["games"],
                 wins=wins, timeouts=timeouts, losses=games-wins-timeouts,
                 neuralTimeout=timeouts/games, neuralWin=wins/games,
                 neuralSeconds=(defense["meanSeconds"] + attack["meanSeconds"]) / 2)
+    if not mining:
+        result["score"] = combat_score(*(arms[k] for k in ARMS))
+    return result
 
 
-def validate(out, pool, stage, seed, gen, reference):
-    path = out / stage / f"gen{gen}.json"
+def validate(out, pool, stage, seed, gen, reference, mining=False):
+    path = (out / "mining" if mining else out) / stage / f"gen{gen}.json"
     weights = checkpoint(out, gen)
     digest = sha256_file(weights)
     if path.exists():
         row = read(path)
-        if row != summarize(gen, seed, digest, row["batches"], reference):
+        if row != summarize(gen, seed, digest, row["batches"], reference, mining):
             raise ValueError("cached evaluation changed")
         return row
     jobs = {arm: [pool.submit(play_batch, out, weights, digest, arm, *job) for job in plan]
-            for arm, plan in schedule(seed).items() if gen or arm != "attack"}
+            for arm, plan in schedule(seed, mining).items() if gen or arm != "attack"}
     batches = {arm: [j.result() for j in tasks] for arm, tasks in jobs.items()}
     if not gen:
         batches["attack"] = batches["defense"]
     checked_files(out)
     if digest != sha256_file(checkpoint(out, gen)):
         raise ValueError("checkpoint changed during evaluation")
-    row = summarize(gen, seed, digest, batches, reference)
+    row = summarize(gen, seed, digest, batches, reference, mining)
     write(path, row)
-    print(f'{stage} gen {gen} n={row["games"]} timeout={row["neuralTimeout"]:.4f} '
-          f'win={row["neuralWin"]:.4f} score={row["score"]:.5f}', flush=True)
+    label = f"mining/{stage}" if mining else stage
+    score = "" if mining else f' score={row["score"]:.5f}'
+    print(f'{label} gen {gen} n={row["games"]} timeout={row["neuralTimeout"]:.4f} '
+          f'win={row["neuralWin"]:.4f}{score}', flush=True)
     return row
 
 
@@ -183,13 +216,21 @@ def offline(out, cfg, workers):
     """Only completed checkpoints go to the workers, never scores back into training."""
     for stage in STAGES:
         (out / stage).mkdir(exist_ok=True)
+        (out / "mining" / stage).mkdir(parents=True, exist_ok=True)
     last = max([int(g.name[3:]) for g in out.glob("gen[0-9]*") if g.name[3:].isdigit()], default=0)
     target = cfg["generations"]
     fixed_seed, fresh_seed = cfg["validationSeeds"]
     with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool, \
             ThreadPoolExecutor(max_workers=1) as reader:
+        mine = {stage: [] for stage in STAGES}
+
+        def evaluate(stage, seed, gen, reference):
+            primary = validate(out, pool, stage, seed, gen, reference)
+            mine[stage].append(validate(out, pool, stage, seed, gen, mine[stage][0] if gen else None, mining=True))
+            return primary
+
         results = []
-        ref = reader.submit(validate, out, pool, "fixed", fixed_seed, 0, None)
+        ref = reader.submit(evaluate, "fixed", fixed_seed, 0, None)
 
         def enqueue(gen):
             if ref.done():
@@ -197,7 +238,7 @@ def offline(out, cfg, workers):
             for job in results:
                 if job.done():
                     job.result()
-            results.append(reader.submit(lambda: validate(out, pool, "fixed", fixed_seed, gen, ref.result())))
+            results.append(reader.submit(lambda: evaluate("fixed", fixed_seed, gen, ref.result())))
             write(out / "progress.json", dict(trained=gen, target=target, stage="training" if gen < target else "fixed"))
 
         for gen in range(1, last+1):
@@ -211,10 +252,11 @@ def offline(out, cfg, workers):
         finalists = rank(fixed[1:], fixed[0])[:3]
         write(out / "progress.json", dict(trained=target, target=target, stage="fresh",
                                           topThree=[r["gen"] for r in finalists]))
-        base = validate(out, pool, "fresh", fresh_seed, 0, None)
-        fresh = [base] + [validate(out, pool, "fresh", fresh_seed, r["gen"], base) for r in finalists]
+        base = evaluate("fresh", fresh_seed, 0, None)
+        fresh = [base] + [evaluate("fresh", fresh_seed, r["gen"], base) for r in finalists]
     checked_files(out)
     result = select(fixed, fresh)
+    write(out / "mining.json", {stage: [compact(r) for r in rows] for stage, rows in mine.items()})
     path = out / "selection.json"
     if path.exists() and read(path) != result:
         raise ValueError("offline selection changed")

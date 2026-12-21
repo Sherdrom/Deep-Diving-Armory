@@ -1,5 +1,6 @@
 """Regression tests for six-action fine tuning, paired retests and safety-only native runs."""
 from copy import deepcopy
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -76,6 +77,45 @@ class MainCombatTests(unittest.TestCase):
         rows["defense"][0]["opening"] = "other"
         with self.assertRaisesRegex(ValueError, "starting conditions"):
             main.summarize(1, 10000, "learner", rows, baseline)
+
+    def test_equal_ship_weights_and_separate_mine(self):
+        split = main.validation_plan()
+        primary, mine = main.schedule(1091783), main.schedule(1091783, mining=True)
+        self.assertEqual(Counter(i for i, _, _ in primary["defense"]), dict.fromkeys(main.MAIN_LAYOUTS, 8))
+        self.assertEqual(Counter(i for i, _, _ in mine["attack"]), dict.fromkeys(main.MINING_LAYOUTS, 4))
+        self.assertEqual(mine["defense"], mine["attack"])
+        self.assertEqual([s for _, s, _ in mine["attack"]],
+                         [1091783 + rep * 1000 + i * 100 for rep in range(4) for i in range(1, 6)])
+        self.assertTrue({s for jobs in primary.values() for _, s, _ in jobs}.isdisjoint(
+            {s for jobs in mine.values() for _, s, _ in jobs}))
+        excluded = set(split["mainShips"]) | {split["miningShip"]}
+        self.assertTrue(excluded.isdisjoint(m.ship for m in block.library("holdout")))
+        self.assertEqual(split["trainingLayouts"], [m.name for m in block.library("train") if m.ship not in excluded])
+        rows = {arm: [dict(layout=i, seed=s, opening=str(s), games=n, defense=0, attack=0,
+                           timeouts=n, seconds=120.) for i, s, n in jobs] for arm, jobs in mine.items()}
+        baseline = main.summarize(0, 1091783, "old", rows, None, mining=True)
+        result = main.summarize(1, 1091783, "new", rows, baseline, mining=True)
+        self.assertEqual((baseline["neuralEpisodes"], result["neuralEpisodes"]), (480, 960))
+        self.assertNotIn("score", result)
+        with self.assertRaisesRegex(ValueError, "evaluation group"):
+            main.summarize(1, 1091783, "new", rows, None)
+
+    def test_resume_rejects_changed_simulator_and_legacy_schedule(self):
+        from argparse import Namespace
+        args = Namespace(seed=91783, generations=10, rounds=16, batch=32, lr=.0001, kl=.2)
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            cfg = main.initialize(out, args)
+            self.assertEqual(main.initialize(out, args), cfg)
+            main.write(out / "config.json", dict(cfg, repeats=4))
+            with self.assertRaisesRegex(ValueError, "schedule changed"):
+                main.initialize(out, args)
+            main.write(out / "config.json", cfg)
+            frozen = main.read(out / "inputs.json")
+            frozen["runtime"]["maps.py"] = "changed"
+            main.write(out / "inputs.json", frozen)
+            with self.assertRaisesRegex(ValueError, "frozen simulator"):
+                main.initialize(out, args)
 
     def test_retest_reranks_only_three_and_faster_losses_do_not_qualify(self):
         def metric(i, timeout, win=.2, score=.21, seed=1):

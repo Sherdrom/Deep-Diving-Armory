@@ -42,7 +42,9 @@ def inputs():
 
 def checked_files(out):
     files, now = inputs()
-    if now != json.loads((out / "inputs.json").read_bytes()):
+    expected = json.loads((out / "inputs.json").read_bytes())
+    extra = expected.pop("runtime", {})
+    if now != expected or any(sha256_file(ROOT / "python" / k) != v for k, v in extra.items()):
         raise ValueError("frozen simulator or champion changed")
     return files
 
@@ -129,6 +131,13 @@ def fit_range(out, first, last, networks, learner, state, prior, on_generation=N
     extra = {"main_kl": cfg["mainKL"]} if main else {}
     d, cmd, a, modules, base, tactics = networks
     maps = library("train")
+    if "validationPlan" in cfg:
+        # Only this combat run reserves ships from the training library.
+        plan = cfg["validationPlan"]
+        excluded = set(plan["mainShips"]) | {plan["miningShip"]}
+        maps = [m for m in maps if m.ship not in excluded]
+        if not maps or [m.name for m in maps] != plan["trainingLayouts"]:
+            raise ValueError("training layout split changed")
     replays, _ = replay_partitions()
     for gen in range(first, last + 1):
         checked_files(out)
