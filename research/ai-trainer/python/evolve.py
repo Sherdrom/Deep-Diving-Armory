@@ -177,7 +177,8 @@ def human_verdict(path, weights, max_regression, max_timeout_rate):
     return dict(passed=passed, bySide=roles, pairs=len(ids), sha256=sha256_file(path))
 
 
-def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll=None, record_traj=True):
+def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll=None, record_traj=True,
+              opening_stats=False):
     if not set(GATE_MAPS) <= {m.ship for m in library("train")}:
         raise ValueError("native gate cannot use holdout ships")
     report, traj = output / f"{label}.json", output / f"{label}.jsonl"
@@ -187,6 +188,9 @@ def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll
     if server_dll is not None:
         dll_hash = sha256_file(server_dll)
         cmd.extend(["--server-dll", str(server_dll)])
+    if opening_stats:
+        record_traj = False
+        cmd.append("--opening-stats")
     if not record_traj:
         cmd.append("--no-traj")
     for key, path in files.items():

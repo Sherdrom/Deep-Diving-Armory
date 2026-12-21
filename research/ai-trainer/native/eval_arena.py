@@ -202,6 +202,8 @@ def main():
                    help="N7 Coalition vs Separatists, N8 Ghost mirror, N9 Grizzlies mirror")
     p.add_argument('--max-frames', type=int, default=7200)
     p.add_argument('--no-traj', action='store_true')
+    p.add_argument('--opening-stats', action='store_true',
+                   help='Save only pre-release state and first sight/down frames alongside results')
     p.add_argument('--baseline-weights', type=Path, help='JSON of incumbent paths for paired native evaluation')
     p.add_argument('--team0-g1', type=Path, default=None)
     p.add_argument('--team0-cmd', type=Path, default=None)
@@ -215,6 +217,8 @@ def main():
     p.add_argument('--out', type=Path, default=HERE.parent / 'runs/arena_5v5.json')
     p.add_argument('--traj-out', type=Path, default=HERE.parent / 'runs/arena_5v5_trajectories.jsonl')
     args = p.parse_args()
+    if args.opening_stats:
+        args.no_traj = True
 
     dll = args.server_dll.resolve() if args.server_dll else MOD / DLL
     check(dll.is_file(), 'missing Server DLL')
@@ -248,6 +252,8 @@ def main():
                     team1Tactics='t1_tac' if args.team1_tactics else None,
                     maxFrames=max(args.max_frames, LARGE_MAP_FRAMES.get(name, args.max_frames)), recordTraj=not args.no_traj,
                 ))
+                if args.opening_stats:
+                    jobs[-1]['openingStats'] = True
 
     if args.baseline_weights:
         if args.mode != "both":

@@ -209,9 +209,13 @@ def zones(graph):
         yield sorted(window)
 
 
-def build(path, opening=None):
+def build(path, opening=None, *, window=None):
     rooms, graph, edges, method, rep_bfs = extract(path, opening)
-    for num, ids in enumerate(zones(graph)):
+    # A validation opening can belong to multiple overlapping windows. Keep its
+    # original room IDs while reading the graph from the pre-release snapshot.
+    if window is not None and (opening is None or not set(window) <= graph.keys()):
+        raise ValueError("opening is missing rooms from the requested window")
+    for num, ids in enumerate(zones(graph) if window is None else [window]):
         index = {v:i for i,v in enumerate(ids)}
         links = [[index[j] for j in sorted(graph[v]) if j in index] for v in ids]
         limit = max(len(domain(ids,links,i)[1]) for i in range(len(ids)))

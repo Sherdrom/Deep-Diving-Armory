@@ -106,7 +106,10 @@ def train(out, seed, rounds, batch, generations=BLOCK, after_block=None, *, pilo
 
 def load_continuation(out, gen):
     weights = checkpoint(out, gen)
-    check_frozen(out, weights)
+    if "mainKL" in json.loads((out / "config.json").read_bytes()):
+        check_main(out, weights)
+    else:
+        check_frozen(out, weights)
     path = weights.parent
     info = json.loads((path / "fit.json").read_bytes())
     snapshot = path / "continuation.pt"
@@ -122,6 +125,8 @@ def fit_range(out, first, last, networks, learner, state, prior, on_generation=N
     cfg = json.loads((out / "config.json").read_bytes())
     seed, rounds, batch = cfg["seed"], cfg["rounds"], cfg["batch"]
     override, pilot = cfg["override"], cfg.get("pilot")
+    main = "mainKL" in cfg
+    extra = {"main_kl": cfg["mainKL"]} if main else {}
     d, cmd, a, modules, base, tactics = networks
     maps = library("train")
     replays, _ = replay_partitions()
@@ -142,8 +147,9 @@ def fit_range(out, first, last, networks, learner, state, prior, on_generation=N
 
         learner, dist, samples = fit_combat(base, d, cmd, a, modules, maps, np.random.default_rng(sd),
                                             sd, rounds, batch, tactics, replays, initial=learner,
-                                            continuation=state, report=report, freeze_original=override or gen <= BLOCK,
-                                            legacy_reward=cfg["legacy"], lr=cfg["lr"])
+                                            continuation=state, report=report,
+                                            freeze_original=not main and (override or gen <= BLOCK),
+                                            legacy_reward=cfg["legacy"], lr=cfg["lr"], **extra)
         if not all(samples) or len(history) != rounds:
             raise ValueError("incomplete combat training")
         checked_files(out)
@@ -152,15 +158,22 @@ def fit_range(out, first, last, networks, learner, state, prior, on_generation=N
         digest = sha256_file(path / "combat.json")
         if digest == prior:
             raise ValueError("combat parameters did not change")
-        if override or gen <= BLOCK:
+        if main:
+            check_main(out, path / "combat.json")
+        elif override or gen <= BLOCK:
             check_frozen(out, path / "combat.json")
-        if pilot or override:
+        if pilot or override or main:
             torch.save(dict(adam=state, rng=torch.get_rng_state()), path / "continuation.pt")
         steps = max(int(row["step"]) for row in state["state"].values())
         result = dict(gen=gen, seed=sd, parent=prior, sha256=digest, samples=samples, actions=dist,
                       optimizerSteps=steps, wallSeconds=round(perf_counter()-start, 2),
                       **{k: sum(row[k] for row in history) for k in ("games", "wins", "timeouts")})
-        if pilot or override:
+        if main:
+            if sum(row.get("decisions", 0) for row in history) != sum(samples):
+                raise ValueError("missing KL statistics")
+            result["championKL"] = sum(row["championKL"] * row["decisions"] for row in history
+                                       if row.get("decisions")) / sum(samples)
+        if pilot or override or main:
             result["continuation"] = sha256_file(path / "continuation.pt")
         write(path / "fit.json", result)
         path.rename(out / f"gen{gen}")
@@ -172,6 +185,13 @@ def fit_range(out, first, last, networks, learner, state, prior, on_generation=N
             # Validation and the server must never perturb the learner's sampler or Adam state.
             with torch.random.fork_rng(devices=[]):
                 after_block(gen)
+
+
+def check_main(out, weights):
+    base, net = (CombatHead.restore(p.read_bytes()) for p in (out / "initial.json", weights))
+    if (base.weapons or net.weapons or torch.equal(base.hidden.weight, net.hidden.weight)
+            or torch.equal(base.logits.weight, net.logits.weight)):
+        raise ValueError("expected updated six-action combat layers")
 
 
 def check_frozen(out, weights):

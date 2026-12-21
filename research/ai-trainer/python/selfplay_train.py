@@ -18,7 +18,7 @@ from torch.nn.utils import clip_grad_norm_
 from ballistics import knife_profile
 from combat_override import PolicyArena, choose_override, override_logits
 from eval_sim import RUNS, check_model, decode, g2_alignment, logits, next_memory, tensors
-from graph_torch import COMBAT_ACTIONS, CombatHead, CommandHead, ModuleHeads, Policy
+from graph_torch import CombatHead, CommandHead, ModuleHeads, Policy
 from ppo_train import gae, save
 from selfplay_env import DEFAULT_TACTICS, HUMAN_ARCHETYPES, TACTICS_BOUNDS, clamp_tactics, g2_local_features, replay_partitions
 from sim_env import ROOT, library
@@ -290,7 +290,7 @@ def combat_decide(combat_net, gru_h, feats_np, legal_np, sample=False, *, env=No
         picked = native_choice(raw.numpy(), legal_np, env.actor_id[side, :, :k],
                                env.t * env.dt, env.tier, combat=True)
         return picked, None, ft, lg
-    dist = torch.distributions.Categorical(logits=masked / LEARNER_TEMPERATURE)
+    dist = combat_distribution(raw, lg)
     pick = dist.sample()
     return np.where(legal_np.any(1), pick.numpy(), -1), (dist.log_prob(pick), pick), ft, lg
 
@@ -309,7 +309,7 @@ def sample_roster(rng) -> tuple[int, int]:
 def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neural",
              g2_def_net=None, g2_atk_net=None, tactics0=None, tactics1=None, n0=5, n1=5, replays=None,
              combat_def_net=None, combat_atk_net=None, sparring=True, openings=None, seconds=120, factions=None,
-             tier=7, opening_units=None):
+             tier=7, opening_units=None, start_hash=None, pace=None):
     if openings is not None and len(layouts) != 1:
         raise ValueError("paired openings require one layout")
     wins_d = wins_a = timeouts = total = 0
@@ -325,12 +325,19 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                        tactics0=tactics0, tactics1=tactics1, n0=n0, n1=n1, replays=replays,
                        sparring=sparring, openings=openings, seconds=seconds, factions=factions,
                        tier=tier, opening_units=opening_units)
+        if start_hash is not None:
+            # Fingerprint the actual seeded opening before either policy takes an action.
+            for array in (env.core, env.entry, env.actor_id, env.roles, env.speed, env.has_thermal,
+                          env.locked, env.fire, env.breach, env.water):
+                start_hash.update(np.ascontiguousarray(array).tobytes())
         adj = torch.as_tensor(m.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * batch, 64))
         h1 = torch.zeros((n1 * batch, 64))
         r0_idx = torch.arange(n0 * batch)
         r1_idx = torch.arange(n1 * batch)
         lead_rows = torch.arange(0, n0 * batch, n0)
+        if pace is not None:
+            first_sight = np.full(batch, np.inf)
         while env.live.any():
             g2_d = g2_a = cmb_d = cmb_a = None
             if def_net is not None:
@@ -370,6 +377,16 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
             else:
                 a1_np = None
             env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
+            if pace is not None:
+                seen = (env.visual >= 0).any(axis=(0, 2))
+                first_sight[seen] = np.minimum(first_sight[seen], env.elapsed[seen])
+        if pace is not None:
+            alive = env.alive.sum(axis=2)
+            for i in range(batch):
+                pace.append(dict(seconds=float(env.elapsed[i]), timeout=bool(env.winner[i] == 0),
+                                 alive0=int(alive[0, i]), alive1=int(alive[1, i]),
+                                 sight=float(first_sight[i]) if np.isfinite(first_sight[i]) else None,
+                                 down=float(env.first_down[i]) if np.isfinite(env.first_down[i]) else None))
         total += batch
         overrides += getattr(env, "overrides", 0)
         replay_events += env.metrics["replayEvents"]
@@ -960,12 +977,21 @@ def ordered_returns(rewards, live, outcome, gamma):
     return r, stats
 
 
+def combat_distribution(raw, legal):
+    """The same N7 distribution used to sample and replay the six-action policy."""
+    return torch.distributions.Categorical(logits=raw.masked_fill(~legal, -1e9) / LEARNER_TEMPERATURE)
+
+
 def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, seed, rounds, batch,
                tactics=None, replays=None, *, score=None, initial=None, continuation=None, report=None,
-               freeze_original=False, legacy_reward=False, lr=1.2e-3):
+               freeze_original=False, legacy_reward=False, lr=1.2e-3, main_kl=None):
     """Alternating defender/attacker PPO. Only the learner's combat head receives gradients."""
     c_net = deepcopy(initial if initial is not None else combat_base).float()
-    if not c_net.weapons:
+    if main_kl is not None:
+        if (not np.isfinite(main_kl) or main_kl <= 0 or freeze_original or legacy_reward
+                or combat_base.weapons or c_net.weapons):
+            raise ValueError("main PPO requires a six-action learner, matching champion and positive KL weight")
+    elif not c_net.weapons:
         c_net = c_net.upgrade(fallback=True)
     c_net.requires_grad_(not c_net.fallback)
     if c_net.fallback:
@@ -1058,30 +1084,30 @@ def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, 
         outcome = torch.as_tensor(np.where(env.alive[learner].any(1), env.winner * (1 - 2 * learner), -1))
         team, bounds = ordered_returns(rw[:, ::size], al[:, ::size], outcome, gamma)
         rw = team.repeat_interleave(size, dim=1)
-        if report is not None:
-            report(dict(round=r_i, games=b_ep, side=learner, ship=mp.ship, opponent=arch,
-                        wins=int((outcome == 1).sum()), timeouts=int((outcome == 0).sum()),
-                        meanSeconds=float(env.elapsed.mean()), **bounds,
-                        progress=float(credit.progress.mean()), timeCost=float(credit.delay.mean()),
-                        terminal=float(credit.terminal.mean())))
         adv, _ = gae(rw, val, al, gamma, 0.97 ** (env.dt / 1.5))
         mask = (al & act_m).reshape(-1)
+        diagnostics = {}
         if int(mask.sum()) >= 16:
             trained[learner] += int(mask.sum())
             hh_m, ft_m, lg_m = hh.reshape(-1, 64)[mask], ft.flatten(0, 1)[mask], lg.flatten(0, 1)[mask]
             olp_m, pk_m, adv_m = olp.reshape(-1)[mask], pk.reshape(-1)[mask], adv.reshape(-1)[mask]
             adv_m = (adv_m - adv_m.mean()) / (adv_m.std() + 1e-6)
+            if main_kl is not None:
+                # The anchor is always the original champion, never the previous PPO iterate.
+                with torch.no_grad():
+                    anchor = combat_distribution(combat_base(hh_m, ft_m), lg_m)
             for _ in range(3):
                 raw = c_net(hh_m, ft_m)
-                scores = (override_logits(raw, lg_m) if c_net.fallback else
-                          raw.masked_fill(~lg_m, -1e9) / LEARNER_TEMPERATURE)
-                dist = torch.distributions.Categorical(logits=scores)
+                dist = (torch.distributions.Categorical(logits=override_logits(raw, lg_m))
+                        if c_net.fallback else combat_distribution(raw, lg_m))
                 lp = dist.log_prob(pk_m)
                 ratio = (lp - olp_m).exp()
                 loss = -torch.minimum(ratio * adv_m, ratio.clamp(0.8, 1.2) * adv_m).mean() - 0.022 * dist.entropy().mean()
-                # Changing a loaded gun restarts native aim. Charge the expected lost
-                # aim time during fitting, without forbidding a tactical switch.
-                loss = loss + .5 * (dist.probs[:, 1 if c_net.fallback else 6] * ft_m[:, 18]).mean()
+                if main_kl is not None:
+                    loss = loss + main_kl * torch.distributions.kl_divergence(anchor, dist).mean()
+                else:
+                    # Changing a loaded gun restarts native aim.
+                    loss = loss + .5 * (dist.probs[:, 1 if c_net.fallback else 6] * ft_m[:, 18]).mean()
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
                 if freeze_original and not c_net.fallback:
@@ -1097,6 +1123,17 @@ def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, 
                         # Stale Adam momentum or clipping must never move the incumbent rows.
                         for p, prior in zip(c_net.logits.parameters(), original):
                             p[:6].copy_(prior)
+            if main_kl is not None:
+                with torch.no_grad():
+                    updated = combat_distribution(c_net(hh_m, ft_m), lg_m)
+                    kl = torch.distributions.kl_divergence(anchor, updated)
+                    diagnostics = dict(championKL=float(kl.mean()), decisions=len(kl))
+        if report is not None:
+            report(dict(round=r_i, games=b_ep, side=learner, ship=mp.ship, opponent=arch,
+                        wins=int((outcome == 1).sum()), timeouts=int((outcome == 0).sum()),
+                        meanSeconds=float(env.elapsed.mean()), **bounds, **diagnostics,
+                        progress=float(credit.progress.mean()), timeCost=float(credit.delay.mean()),
+                        terminal=float(credit.terminal.mean())))
         if score is not None and (r_i % 8 == 0 or r_i == rounds):
             sc = score(c_net)
             if sc > best_sc:
@@ -1107,7 +1144,7 @@ def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, 
         continuation.clear()
         continuation.update(opt.state_dict())
     tot_a = max(1, int(act_counts.sum()))
-    dist_info = {key: round(float(n) / tot_a, 5) for key, n in zip(COMBAT_ACTIONS, act_counts)}
+    dist_info = {key: round(float(n) / tot_a, 5) for key, n in zip(c_net.actions, act_counts)}
     return c_net, dist_info, trained
 
 

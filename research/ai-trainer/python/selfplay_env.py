@@ -275,6 +275,8 @@ class Arena5v5:
         self.watch = np.full((2, batch, self.m), -1, int)
         self.until = np.zeros((2, batch, self.m))
         self.travel = np.zeros((2, batch, self.m))
+        self.interrupted_to = np.full_like(self.at, -1)
+        self.interrupted_leg = np.zeros((*self.at.shape, 3))
         self.stall = np.zeros((2, batch, self.m))
 
         # Native vitality is normalized. Keep the measured movement rates by role.
@@ -1585,6 +1587,30 @@ class Arena5v5:
             self.stride[slot][steering] = last_stride[steering] + walked[steering]
             self.motion[slot] |= self.stride[slot] >= 65.
             self.stride[slot][self.motion[slot]] = 0.
+            # A sighting can interrupt a crossing before arrival. Transfer the
+            # interpolated position to local movement before clearing the route.
+            # Otherwise stopping to aim snaps the shooter back to its waypoint.
+            saved = self.interrupted_to[slot]
+            stopped = contact & ~active & (self.travel[slot] > 0.)
+            if stopped.any():
+                b = self.ep[stopped]
+                i = side, b, u
+                room, dest = old[b], self.seg[i]
+                saved[b] = dest
+                self.interrupted_leg[i] = np.stack((self.local_x[i], self.local_y[i], self.travel[i]), axis=1)
+                origin = m.pt_xy[room, self.at_slot[i]]
+                entry = m.pt_xy[dest, self.entry_slot[room, dest]]
+                fraction = np.clip(self.travel[i] / np.maximum(1., m.cost[room, dest]), 0., 1.)
+                self.local_x[i] += fraction * (entry[:, 0] - origin[:, 0] - self.local_x[i])
+                self.local_y[i] += fraction * (entry[:, 1] - origin[:, 1] - self.local_y[i])
+            # Resume only an unchanged crossing after contact. A local step,
+            # a cover order or a different exit starts from the new position.
+            resume = active & ~contact & (saved == nxt)
+            if resume.any():
+                i = side, self.ep[resume], u
+                self.seg[i] = saved[resume]
+                self.local_x[i], self.local_y[i], self.travel[i] = self.interrupted_leg[i].T
+            saved[active | (walked > 0.)] = -1
             same = self.seg[side, :, u] == nxt
             prog = np.where(same, self.travel[side, :, u], -self.travel[side, :, u]) + budget
             self.seg[side, :, u] = np.where(~active, old, np.where(prog < 0, self.seg[side, :, u], nxt))

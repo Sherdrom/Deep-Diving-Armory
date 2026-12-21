@@ -172,6 +172,67 @@ class GuardRuntimeTests(unittest.TestCase):
         banned[0, 3] = True
         self.assertEqual(pick(1), [])
 
+    def test_stop_to_aim_preserves_mid_crossing_position(self):
+        e = self.arena(n0=2, n1=1)
+        e.map.pt_xy[1, 0] = [800., 240.]
+        e.move_chance = 0.
+        i = 0, 0, 0
+        e.seg[i] = 1
+        e.travel[i] = .75 * e.map.cost[0, 1]
+        e.local_x[i], e.local_y[i] = 24., -16.
+        e.in_contact[i] = True
+        e.visual[i] = e.aim_target[i] = 0
+        e.combat_act[i] = 0
+        e.last_room[i] = 1
+        before = e.unit_world_xy(0)[0].copy()
+        np.testing.assert_allclose(before[0], [606., 176.])
+        for step in range(2):
+            e._advance_units(0, step * ARENA_DT)
+            np.testing.assert_allclose(e.unit_world_xy(0)[0], before)
+            self.assertEqual(e.at[i], 0)
+            self.assertEqual(e.interrupted_to[i], 1)
+            self.assertEqual(e.travel[i], 0.)
+        # Losing sight doesn't teleport the unit while waiting for a new goal.
+        e.in_contact[i] = False
+        e.visual[i] = -1
+        e._advance_units(0, 2 * ARENA_DT)
+        np.testing.assert_allclose(e.unit_world_xy(0)[0], before)
+        e.goal[i] = 1
+        e.speed[i] = 160.
+        e._advance_units(0, 3 * ARENA_DT)
+        self.assertEqual(e.at[i], 1)
+        self.assertEqual(e.travel[i], 0.)
+        self.assertEqual(e.interrupted_to[i], -1)
+
+    def test_changed_exit_or_local_step_discards_saved_crossing(self):
+        for change_exit in (True, False):
+            e = self.arena()
+            e.seg[0] = 1
+            e.travel[0] = 75.
+            e.move_chance = 0.
+            i = 0, 0, 0
+            e.in_contact[i] = True
+            e._advance_units(0, 0.)
+            # An unrelated cancelled patrol doesn't acquire a saved route.
+            np.testing.assert_array_equal(e.interrupted_to[0, 0], [1, -1])
+            if change_exit:
+                e.in_contact[i] = False
+                e.goal[i] = 2
+                e.speed[i] = 100.
+            else:
+                e.map.widths[0] = 1600.
+                e.combat_act[i] = 1
+                e.last_room[i] = 0
+                e.visual[i] = e.aim_target[i] = 0
+                e.last_xy[i] = [500., 0.]
+            e._advance_units(0, ARENA_DT)
+            self.assertEqual(e.interrupted_to[i], -1)
+            if change_exit:
+                self.assertEqual(e.seg[i], 2)
+                self.assertTrue(0. < e.travel[i] < 75.)
+            else:
+                self.assertGreater(e.unit_world_xy(0)[0][0, 0], 75.)
+
     def test_static_unreachable_and_dynamic_stall(self):
         e = self.arena()
         e.at[0, 0, 0] = e.seg[0, 0, 0] = 1
