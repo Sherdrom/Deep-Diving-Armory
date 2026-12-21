@@ -1259,9 +1259,9 @@ internal static class GuardSystem
             {
                 actor.HumanPrefab = spawnPrefab;
                 actor.TeamID = CharacterTeamType.None;
-                foreach (var item in spawnPrefab.ItemSets[0].element.GetChildElements("item"))
-                    for (int i = 0; i < item.GetAttributeInt("amount", 1); i++)
-                        HumanPrefab.InitializeItem(actor, item, spawnRoom.Submarine, spawnPrefab);
+                // Use the native weighted ItemSet and SpawnBlindBox path. The arena
+                // seeds both random streams before queuing the two squads.
+                spawnPrefab.GiveItems(actor, spawnRoom.Submarine, null, Rand.RandSync.ServerAndClient, true);
                 if (isTeam1) actor.TeamID = CharacterTeamType.Team1;
                 spawnPrefab.InitializeCharacter(actor);
                 actor.LoadTalents();

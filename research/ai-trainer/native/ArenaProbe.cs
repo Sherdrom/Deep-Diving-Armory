@@ -33,7 +33,57 @@ static class ArenaProbe
     static Func<Hull,float> visibleRange;
     static Func<Character,int> tierOf;
     static Func<Character,double> readiness;
-    static MethodInfo roleOf;
+    static MethodInfo roleOf, loadedRound, ammunition;
+
+    static Func<Item,bool> liveAmmo;
+    static Func<Item,Item,bool> fits;
+    static int Spares(Inventory inv, Item gun, int depth=0)
+    {
+        int count=0;
+        foreach(var item in inv.AllItems.Distinct())
+        {
+            if(item.Removed || item.GetComponent<Barotrauma.Items.Components.RangedWeapon>()!=null) continue;
+            if(!item.NonInteractable && liveAmmo(item) && fits(gun,item)) count++;
+            else if(depth<3 && item.OwnInventory is { } bag && bag.Container.GetType().Name!="VirtualizedMagazine")
+                count+=Spares(bag,gun,depth+1);
+        }
+        return count;
+    }
+
+    static int Rounds(Item gun) => (int)ammunition.Invoke(null,new object[]{gun,0});
+
+    static object Firearm(Item gun, Character owner)
+    {
+        var projectile=(Barotrauma.Items.Components.Projectile)loadedRound.Invoke(null,new object[]{gun});
+        var args=new object[]{gun,0};
+        int rounds=(int)ammunition.Invoke(null,args);
+        var magazine=projectile.Item.ParentInventory?.Owner as Item;
+        string ammo=projectile.Item.Prefab.Identifier.Value;
+        // VCE exposes a proxy projectile. As in DamageFallOff, read the top round before the shot.
+        if(ammo.Equals("VCE_VirtualizedProjectile",StringComparison.OrdinalIgnoreCase))
+        {
+            var container=((ItemInventory)projectile.Item.ParentInventory).Container;
+            var top=(Identifier)container.GetType().GetProperty("TopIdentifier",Flags).GetValue(container);
+            Need(!top.IsEmpty,"empty virtual magazine");
+            ammo=top.Value;
+        }
+        return new { id=gun.Prefab.Identifier.Value, ammo,
+            magazine=magazine?.Prefab.Identifier.Value, rounds, capacity=(int)args[1],
+            spares=Spares(owner.Inventory,gun),
+            attachments=gun.OwnInventory?.AllItems.Where(i=>i!=magazine).Select(i=>i.Prefab.Identifier.Value).ToArray() };
+    }
+
+    static object Protection(Item outer)
+    {
+        if(outer==null) return null;
+        object Layer(Item item) => item==null ? null : new {
+            id=item.Prefab.Identifier.Value, condition=item.Condition,
+            raised=item.GetComponent<Barotrauma.Items.Components.LightComponent>()?.IsOn==true
+        };
+        var inv=outer.OwnInventory;
+        return new { shell=Layer(outer), plates=Enumerable.Range(0,3)
+            .Select(i=>inv!=null && i<inv.Capacity ? Layer(inv.GetItemAt(i)) : null).ToArray() };
+    }
     static Func<Character,Barotrauma.Items.Components.WifiComponent> radio;
     static int Medicine(Inventory inv, int depth=0) => inv.AllItems.Where(i=>!i.Removed && i.Condition>0 && !i.NonInteractable)
         .Sum(i=>(i.UseInHealthInterface ? 1 : 0) +
@@ -80,6 +130,10 @@ static class ArenaProbe
         var ai=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetType("DDA.EnemyAI.GuardSystem")!=null);
         Need(Hash(ai.Location)==plan.GetProperty("dll").GetString(),"unexpected DDA build");
         var tactics=ai.GetType("DDA.EnemyAI.GuardCombatTactics",true);
+        liveAmmo=tactics.GetMethod("LiveAmmo",Flags).CreateDelegate<Func<Item,bool>>();
+        fits=tactics.GetMethod("Fits",Flags).CreateDelegate<Func<Item,Item,bool>>();
+        loadedRound=tactics.GetMethod("LoadedRound",Flags);
+        ammunition=tactics.GetMethod("Ammunition",Flags);
         loaded=tactics.GetMethod("HasLoadedRound",Flags).CreateDelegate<Func<Item,bool>>();
         grenade=tactics.GetMethod("IsGrenadeWeapon",Flags).CreateDelegate<Func<Item,bool>>();
         tierOf=ai.GetType("DDA.EnemyAI.GuardSystem",true).GetMethod("TierOf",Flags).CreateDelegate<Func<Character,int>>();
@@ -306,9 +360,15 @@ static class ArenaProbe
         Step(180);
 
         var all=team0.Concat(team1).ToArray();
-        var guns=all.Select(c=>c.Inventory.AllItems.Where(item=>!grenade(item) && loaded(item))
-            .Select(item=>item.Prefab.Identifier.Value).ToArray()).ToArray();
-        Need(guns.All(g=>g.Length>0),"5v5 fighter missing live firearm: "+JsonSerializer.Serialize(guns));
+        // NpcMagazineLoadout schedules sweeps through 5 s. Under load the last
+        // Grizzly may still be waiting for its magazine at the usual 3 s mark.
+        bool Ready(Character c) => c.Inventory.AllItems.Any(it=>!grenade(it) && loaded(it) &&
+            it.GetComponent<Barotrauma.Items.Components.RangedWeapon>()!=null &&
+            ((Barotrauma.Items.Components.Projectile)loadedRound.Invoke(null,new object[]{it})).Hitscan);
+        for(int wait=0; wait<300 && !all.All(Ready); wait+=15) Step(15);
+        var weapons=all.Select(c=>c.Inventory.AllItems.Where(item=>!grenade(item) && loaded(item)).Distinct().ToArray()).ToArray();
+        var guns=weapons.Select(group=>group.Select(item=>item.Prefab.Identifier.Value).ToArray()).ToArray();
+        Need(all.All(Ready),"5v5 fighter missing live firearm: "+JsonSerializer.Serialize(guns));
         // Capture the opening before releasing either team. Keep it separate from outcome frames.
         if (job.TryGetProperty("tier", out var tier))
             Need(all.All(c=>tierOf(c)==tier.GetInt32()),"unexpected arena NPC tier");
@@ -322,6 +382,11 @@ static class ArenaProbe
                 radioChannel=radio(c)?.Channel, medicine=Medicine(c.Inventory),
                 frag=c.Inventory.AllItems.Count(it=>grenade(it) && !smokeGrenade(it)),
                 smoke=c.Inventory.AllItems.Count(smokeGrenade),
+                maxVitality=c.MaxVitality,
+                firearms=weapons[i].Select(it=>Firearm(it,c)).ToArray(),
+                suit=c.Inventory.GetItemInLimbSlot(InvSlotType.InnerClothes)?.Prefab.Identifier.Value,
+                body=Protection(c.Inventory.GetItemInLimbSlot(InvSlotType.OuterClothes)),
+                head=Protection(c.Inventory.GetItemInLimbSlot(InvSlotType.Head)),
                 guns=guns[i], items=c.Inventory.AllItems.Select(it=>it.Prefab.Identifier.Value).ToArray()
             }).ToArray(),
             hulls=Hull.HullList.Where(h=>h.Submarine==Submarine.MainSub && !h.Removed).Select(h=>new {
@@ -364,7 +429,9 @@ static class ArenaProbe
             if(recordTraj && frames%30==0)
             {
                 var snap=Command("arenastate").Where(s=>s.StartsWith("DDAARENA ")).Select(Fields).ToArray();
-                trajFrames.Add(new { t=Math.Round(frames/60d,2), units=snap });
+                // Referee telemetry only. Positive deltas include reloads and are not shots.
+                var rounds=weapons.Select(group=>group.Select(Rounds).ToArray()).ToArray();
+                trajFrames.Add(new { t=Math.Round(frames/60d,2), units=snap, rounds });
             }
             int alive0=team0.Count(c=>!c.IsDead && !c.IsIncapacitated);
             int alive1=team1.Count(c=>!c.IsDead && !c.IsIncapacitated);

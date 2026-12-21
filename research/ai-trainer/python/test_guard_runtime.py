@@ -254,12 +254,16 @@ class GuardRuntimeTests(unittest.TestCase):
         e.local_x[1] = 500.
         e.move_chance = 0.
         e.hit_chance = 1.
+        e.narrow_dmg_mult = e.hub_dmg_mult = 1.  # Guarantee a hit in the fixture, even in narrow rooms.
         e._sense_both()
         e.fire_at[:] = 0.  # Already aimed unless the test explicitly resets contact.
         return e
 
     def test_roster_and_ammo_inputs_on_both_sides(self):
         e = Arena5v5(self.m, 2, 1, n0=5, n1=5, openings=[(1, 6)] * 2)
+        # Exercise the three-stack leader variant regardless of the sampled ItemSet.
+        e.mag.spares[0, 1, 0] = e.mag.spares[1, 0, 0] = 6
+        e.ammo = e.mag.ratio
         e.at[:] = e.seg[:] = 0
         e._sense_both()
         for side, obs in enumerate((e.observe_defender(), e.observe_attacker())):
@@ -414,6 +418,7 @@ class GuardRuntimeTests(unittest.TestCase):
         e = self.duel()
         mag = e.mag
         i = (1, 0, 0)  # Coalition leader has no top-level spare slots.
+        mag.spares[i], mag.backup_spares[i] = 4, 1  # SCAR-H + FN57 reserve counts.
         self.assertEqual(mag.ratio[i], .65)
         mag.loaded[i] = 0.
         self.assertEqual(mag.ratio[i], .65)
@@ -631,6 +636,7 @@ class GuardRuntimeTests(unittest.TestCase):
         self.assertLessEqual(e.cover_until[i], 4.9)
         self.assertAlmostEqual(e.next_reload_cover[i], 8.9)
         e.medicine[i] = 1
+        e.kit_duration[i] = 0.  # Last single-use bandage, not a multi-dose field kit.
         e.hp[i] = .4
         e.visual[i] = -1
         e._treat_injuries(e.live, 5., e.hp.copy())

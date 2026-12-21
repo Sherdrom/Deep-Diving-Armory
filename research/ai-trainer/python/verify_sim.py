@@ -210,6 +210,25 @@ def frozen_arena(seed, batch):
     return dict(split="holdout", selection=False, weights=hashes, rows=rows)
 
 
+def native_tempo(ep):
+    """Same sample boundary as the simulator. Unobserved events remain censored."""
+    from calibrate_arena import round_drops
+    injury = down = None
+    units = (ep.get("opening") or {}).get("units", [])
+    contact = 0.
+    for frame in ep.get("frames", []):
+        rows = frame["units"]
+        # Removed actors no longer appear in GuardSystem's table.
+        lost = any(u["alive"] == "0" for u in rows) or (units and len(rows) < len(units))
+        if injury is None and (lost or any(float(u["hp"]) < .995 for u in rows)):
+            injury = frame["t"]
+        if down is None and lost:
+            down = frame["t"]
+        contact += .5 * sum(u["eng"] == "1" and u["alive"] == "1" for u in rows)
+    return dict(nativeInjury=injury, nativeDown=down, nativeContactSeconds=contact,
+                nativeRoundDrops=round_drops(ep))
+
+
 def paired_arena(path):
     """Replay mirror starts with deployed weights. Frame data never enters the simulator."""
     from selfplay_train import eval_5v5
@@ -249,6 +268,10 @@ def paired_arena(path):
                              hulls=m.n, edges=len(m.passages), outsideLayoutSamples=outside, aliveSamples=len(samples),
                              patrolDecisions=result["patrolDecisions"], combatDecisions=result["combatDecisions"],
                              hpLost=result["hpLost"], contactSeconds=result["contactSeconds"],
+                             simInjury=result["firstInjurySeconds"] if result["injuryGames"] else None,
+                             simDown=result["firstDownSeconds"] if result["downGames"] else None,
+                             roundsFired=result["roundsFired"], impacts=result["impacts"],
+                             knifeHits=result["knifeHits"], **native_tempo(ep),
                              sim=winner, simSeconds=result["meanSeconds"],
                              native=ep["winner"], nativeSeconds=ep["seconds"]))
     if not rows:
@@ -259,6 +282,21 @@ def paired_arena(path):
     report["outcomeMatches"] = sum(r["native"] == r["sim"] for r in rows)
     report["secondsMAE"] = round(float(np.mean([abs(r["nativeSeconds"] - r["simSeconds"]) for r in rows])), 2)
     report["outsideLayoutSamples"] = sum(r["outsideLayoutSamples"] for r in rows)
+    measured = [r for r in rows if r["nativeRoundDrops"] is not None]
+    if measured:
+        def rate(shots, seconds):
+            exposure = sum(r[seconds] for r in measured)
+            return round(sum(r[shots] for r in measured) / exposure, 4) if exposure else None
+        report["roundsPerContactSecond"] = dict(games=len(measured),
+            nativeLowerBound=rate("nativeRoundDrops", "nativeContactSeconds"),
+            sim=rate("roundsFired", "contactSeconds"))
+    for event in ("Injury", "Down"):
+        paired = [(r["native" + event], r["sim" + event]) for r in rows
+                  if r["native" + event] is not None and r["sim" + event] is not None]
+        report["first" + event] = dict(
+            paired=len(paired), secondsMAE=round(float(np.mean([abs(a-b) for a,b in paired])), 2) if paired else None,
+            nativeCensored=sum(r["native" + event] is None for r in rows),
+            simCensored=sum(r["sim" + event] is None for r in rows))
     for source in ("native", "sim"):
         counts = {outcome: sum(row[source] == outcome for row in rows)
                   for outcome in ("team0", "team1", "timeout")}

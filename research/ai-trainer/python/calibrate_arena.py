@@ -24,6 +24,22 @@ def _load_layout_index():
     return by_name
 
 
+def round_drops(ep):
+    """Minimum expenditure on the opening guns. A reload inside one sample may hide shots."""
+    units = (ep.get("opening") or {}).get("units", [])
+    if not units or not ep["frames"] or not all("firearms" in u for u in units):
+        return None
+    previous = [[g["rounds"] for g in u["firearms"]] for u in units]
+    fired = 0
+    for frame in ep["frames"]:
+        if "rounds" not in frame:
+            return None
+        for before, after in zip(previous, frame["rounds"], strict=True):
+            fired += sum(max(0, a - b) for a, b in zip(before, after, strict=True))
+        previous = frame["rounds"]
+    return fired
+
+
 def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
     if isinstance(traj_paths, Path):
         traj_paths = [traj_paths]
@@ -42,9 +58,13 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
     team0_wins = team1_wins = 0
     hp_lost = hp_recovered = 0.
     hits = contact_steps = contact_moves = 0
+    round_count = round_contact = 0
 
     for ln in lines:
         ep = json.loads(ln)
+        drops = round_drops(ep)
+        if drops is not None:
+            round_count += drops
         ep_durations.append(float(ep["seconds"]))
         if ep["winner"] == "team0":
             team0_wins += 1
@@ -75,6 +95,8 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
                     st["aliveSec"] += dt
                     if eng:
                         st["engSec"] += dt
+                        if drops is not None:
+                            round_contact += dt
                 if uid in prev:
                     p_alive, p_eng, p_hp, p_ammo, p_hull, stay_sec = prev[uid]
                     if p_alive:
@@ -195,6 +217,8 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
     if engaged > 0 and hp_lost > 0:
         fresh["damagePerContactSecond"] = round(hp_lost / engaged, 6)
         fresh["hitsPerContactSecond"] = round(hits / engaged, 6)
+    if round_contact and round_count:
+        fresh["roundsPerContactSecond"] = round(round_count / round_contact, 6)
     if contact_steps:
         fresh["movesPerContactSecond"] = round(contact_moves / (contact_steps * dt), 6)
     if resting > 0:
@@ -221,7 +245,7 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
         if paired is None and old.get("damageModel") == DAMAGE_MODEL and "weaponScale" in old:
             fresh["weaponScale"] = old["weaponScale"]
         for key in ("damagePerContactSecond", "recoveryPerRestSecond",
-                    "hitsPerContactSecond", "movesPerContactSecond"):
+                    "hitsPerContactSecond", "movesPerContactSecond", "roundsPerContactSecond"):
             if key in old:
                 fresh[key] = round(ema * fresh.get(key, old[key]) + (1. - ema) * old[key], 6)
         for r in ROLES:

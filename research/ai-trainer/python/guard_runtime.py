@@ -2,7 +2,7 @@
 import numpy as np
 
 
-DAMAGE_MODEL = "individual-fire/1"
+DAMAGE_MODEL = "arena-ballistics/2"
 
 
 def weapon_scale(calibration):
@@ -31,9 +31,12 @@ class Ammunition:
         dry = active & (self.loaded <= 0) & (self.spares > 0)
         self.elapsed[dry] += dt
         reload = dry & (self.elapsed >= 2.)
+        self.elapsed[reload] = 0.
+        self._refill(reload)
+
+    def _refill(self, reload):
         self.loaded[reload] = 1.
         self.spares[reload] -= 1
-        self.elapsed[reload] = 0.
 
 
 class ArenaAmmunition(Ammunition):
@@ -45,6 +48,11 @@ class ArenaAmmunition(Ammunition):
                            np.array([6, 2, 4, 4, 4])[roles])
         super().__init__(primary, armed)
         self.backup_loaded = self.loaded.copy()
+        self.secondary = np.zeros_like(self.loaded, bool)
+        # One virtual magazine or N individual cartridges per full reload.
+        self.observed_slots = np.zeros_like(armed, dtype=bool)
+        self.refill_cost = np.ones_like(self.spares)
+        self.backup_cost = self.refill_cost.copy()
         self.backup_spares = np.where(armed, np.where(coalition & (roles != 3), 1, 4), 0)
         # Coalition specialists carry spares inside vests, invisible to the top-level
         # inventory scan. The soldier carries two stacks. The separatist leader has three.
@@ -54,6 +62,9 @@ class ArenaAmmunition(Ammunition):
     def ratio(self):
         stacks = (self.spares > 0).astype(int) + (self.backup_spares > 0)
         stacks += (self.spares > 4) | (self.backup_spares > 4)
+        # Native stack visibility takes precedence over the approximate stack
+        # size. A visible reserve cannot exceed the remaining spare items.
+        stacks = np.where(self.observed_slots, self.spares + self.backup_spares, stacks)
         return self.readiness(np.maximum(self.loaded, self.backup_loaded), np.minimum(stacks, self.visible_slots))
 
     def advance(self, dt, active):
@@ -62,10 +73,19 @@ class ArenaAmmunition(Ammunition):
         swap = (self.loaded <= 0) & ((self.backup_loaded > 0) |
                                     ((self.spares == 0) & (self.backup_spares > 0)))
         if swap.any():
+            self.secondary[swap] ^= True
+            self.refill_cost[swap], self.backup_cost[swap] = self.backup_cost[swap], self.refill_cost[swap]
             self.loaded[swap], self.backup_loaded[swap] = self.backup_loaded[swap], self.loaded[swap]
             self.spares[swap], self.backup_spares[swap] = self.backup_spares[swap], self.spares[swap]
             self.elapsed[swap] = 0.
         super().advance(dt, active)
+
+    def _refill(self, reload):
+        if reload.any():
+            cost = self.refill_cost[reload]
+            taken = np.minimum(cost, self.spares[reload])
+            self.loaded[reload] = taken / cost
+            self.spares[reload] -= taken
 
 
 def footsteps(layout, old, nxt, budget, water, travel):

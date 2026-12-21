@@ -277,6 +277,8 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
     patrol = combat = 0
     replay_events = replay_shots = replay_fired = 0
     elapsed = hp_lost = contact_seconds = 0.
+    rounds_fired = impacts = knife_hits = 0
+    injury_times, down_times = [], []
     alive_d = alive_a = steps_sum = ow0 = ow1 = haz0 = haz1 = 0.0
     for idx, m in enumerate(layouts):
         env = Arena5v5(m, batch, seed + 100 * idx, atk_archetype=atk_archetype,
@@ -341,6 +343,11 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
         alive_a += env.metrics["atkAlive"] * batch
         steps_sum += float(env.steps.sum())
         elapsed += float(env.elapsed.sum())
+        rounds_fired += env.metrics["roundsFired"]
+        impacts += env.metrics["impacts"]
+        knife_hits += env.metrics["knifeHits"]
+        injury_times.extend(env.first_injury[np.isfinite(env.first_injury)])
+        down_times.extend(env.first_down[np.isfinite(env.first_down)])
         hp_lost += env.metrics["hpLost"]
         contact_seconds += env.metrics["contactSeconds"]
         ow0 += env.metrics["owCross0"]
@@ -349,6 +356,9 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
         haz1 += env.metrics["haz1"]
     return dict(
         games=total, meanSeconds=elapsed / total, hpLost=hp_lost, contactSeconds=contact_seconds,
+        roundsFired=rounds_fired, impacts=impacts, knifeHits=knife_hits,
+        injuryGames=len(injury_times), firstInjurySeconds=float(np.mean(injury_times)) if injury_times else 0.,
+        downGames=len(down_times), firstDownSeconds=float(np.mean(down_times)) if down_times else 0.,
         patrolDecisions=patrol, combatDecisions=combat, replayEvents=replay_events,
         replayShotEvents=replay_shots, replayShotsFired=replay_fired,
         defWinRate=wins_d / total, atkWinRate=wins_a / total, timeoutRate=timeouts / total,
