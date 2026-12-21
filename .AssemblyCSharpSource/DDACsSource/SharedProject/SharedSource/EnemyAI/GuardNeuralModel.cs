@@ -47,6 +47,8 @@ internal sealed class GuardNeuralModel
     internal sealed class CombatModel
     {
         private readonly Layer hidden, logits;
+        internal readonly bool Weapons;
+        internal int ActionCount => Weapons ? 9 : 6;
 
         internal CombatModel(JsonElement root)
         {
@@ -59,21 +61,28 @@ internal sealed class GuardNeuralModel
                 foreach (var c in cols.EnumerateArray())
                     if (c.GetString() != fields[idx++]) throw new JsonException(name);
             }
-            if (root.GetProperty("schema").GetString() != "combat-head/1") throw new JsonException("combat schema");
-            CheckCols(root, "features", "hpRatio ammoRatio hasLoadedGun hasFrag hasSmoke hasThermal roleAssault roleSniper roleHeavy roleGrenadier underFire distNorm differentRoom enemyClustered enemyHpRatio inSmoke allyCountNorm targetVisible");
-            CheckCols(root, "actions", "shoot_hold shoot_push shoot_retreat_cover throw_frag throw_smoke suppress");
+            Weapons = root.GetProperty("schema").GetString() switch
+            {
+                "combat-head/1" => false,
+                "combat-head/2" => true,
+                _ => throw new JsonException("combat schema")
+            };
+            CheckCols(root, "features", "hpRatio ammoRatio hasLoadedGun hasFrag hasSmoke hasThermal roleAssault roleSniper roleHeavy roleGrenadier underFire distNorm differentRoom enemyClustered enemyHpRatio inSmoke allyCountNorm targetVisible" +
+                (Weapons ? " gunLoad otherLoad gunReserve otherReserve usingSecondary hasMelee" : ""));
+            CheckCols(root, "actions", "shoot_hold shoot_push shoot_retreat_cover throw_frag throw_smoke suppress" +
+                (Weapons ? " switch_weapon reload melee" : ""));
             var l = root.GetProperty("layers");
-            hidden = new(l, "hidden", 82, 32);
-            logits = new(l, "logits", 32, 6);
+            hidden = new(l, "hidden", Weapons ? 88 : 82, 32);
+            logits = new(l, "logits", 32, ActionCount);
         }
 
         internal void Logits(ReadOnlySpan<double> gruHidden, ReadOnlySpan<double> features, Span<double> output)
         {
-            Span<double> input = stackalloc double[82];
+            Span<double> input = stackalloc double[88];
             Span<double> h = stackalloc double[32];
             if (gruHidden.Length == 64) gruHidden.CopyTo(input);
             else input[..64].Clear();
-            features[..18].CopyTo(input[64..]);
+            features[..(Weapons ? 24 : 18)].CopyTo(input[64..]);
             hidden.Run(input, h);
             logits.LinearVec(h, output);
         }
@@ -81,19 +90,19 @@ internal sealed class GuardNeuralModel
         internal int Choose(ReadOnlySpan<double> gruHidden, ReadOnlySpan<double> features, ReadOnlySpan<bool> legal,
             double temperature, uint seed)
         {
-            Span<double> raw = stackalloc double[6];
+            Span<double> raw = stackalloc double[9];
             Logits(gruHidden, features, raw);
             int best = -1;
             double maxL = double.NegativeInfinity;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < ActionCount; i++)
             {
                 if (!legal[i]) continue;
                 if (best < 0 || raw[i] > maxL) { best = i; maxL = raw[i]; }
             }
             if (best < 0 || temperature <= 1e-6) return best;
             double sum = 0;
-            Span<double> probs = stackalloc double[6];
-            for (int i = 0; i < 6; i++)
+            Span<double> probs = stackalloc double[9];
+            for (int i = 0; i < ActionCount; i++)
             {
                 if (!legal[i]) { probs[i] = 0; continue; }
                 double w = Math.Exp(Math.Clamp((raw[i] - maxL) / temperature, -20, 0));
@@ -105,7 +114,7 @@ internal sealed class GuardNeuralModel
             h ^= h >> 16;
             double draw = (h / (double)uint.MaxValue) * sum;
             double acc = 0;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < ActionCount; i++)
             {
                 if (!legal[i]) continue;
                 acc += probs[i];

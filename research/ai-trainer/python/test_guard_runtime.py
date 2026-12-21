@@ -260,6 +260,97 @@ class GuardRuntimeTests(unittest.TestCase):
         e.fire_at[:] = 0.  # Already aimed unless the test explicitly resets contact.
         return e
 
+    def test_combat_upgrade_preserves_parent_and_learns_new_rows(self):
+        parent = CombatHead(weapons=False)
+        old = parent.export()
+        upgraded = CombatHead.restore(old).upgrade()
+        h = torch.randn(8, 64, dtype=torch.float64)
+        f = torch.randn(8, 24, dtype=torch.float64)
+        torch.testing.assert_close(parent(h, f[:, :18]), upgraded(h, f)[:, :6])
+        self.assertEqual(CombatHead.restore(old).export(), old)
+        self.assertEqual(CombatHead.restore(upgraded.export()).export(), upgraded.export())
+        bad = json.loads(upgraded.export())
+        bad["actions"][6:8] = reversed(bad["actions"][6:8])
+        with self.assertRaisesRegex(ValueError, "ABI"):
+            CombatHead.restore(json.dumps(bad).encode())
+        upgraded(h, f).sum().backward()
+        self.assertTrue((upgraded.logits.weight.grad[6:].abs().sum(1) > 0).all())
+
+    def test_weapon_choice_spends_only_the_requested_magazine(self):
+        i = 0, 0, 0
+        for act in (6, 7):
+            e = self.duel()
+            e.mag.loaded[i], e.mag.spares[i] = 0., 2
+            e.mag.backup_loaded[i], e.mag.backup_spares[i] = .5, 1
+            f, legal, _ = e.combat_features(0, weapons=True)
+            np.testing.assert_array_equal(f[0, 18:23], [0., .5, 1, 1, 0])
+            np.testing.assert_array_equal(legal[0, [0, 1, 2, 6, 7]], [False, False, False, True, True])
+            e._set_combat(0, np.array([act]))
+            if act == 6:
+                self.assertTrue(e.mag.secondary[i])
+                self.assertEqual((e.mag.loaded[i], e.mag.spares[i], e.mag.backup_spares[i]), (.5, 1, 2))
+                self.assertEqual(e.metrics["weaponSwitches"], 1)
+                e._substep()
+                self.assertFalse(e.shot[i])
+            else:
+                e.fire_at[:] = np.inf
+                for _ in range(round(2. / e.dt)):
+                    e._substep()
+                self.assertFalse(e.mag.secondary[i])
+                self.assertEqual((e.mag.loaded[i], e.mag.spares[i], e.mag.backup_loaded[i]), (1., 1, .5))
+                self.assertEqual(e.metrics["reloads"], 1)
+
+    def test_weapon_control_masks_and_cancels(self):
+        e = self.duel()
+        i = 0, 0, 0
+        e.knife[i] = True
+        e.mag.loaded[i] = e.mag.backup_loaded[i] = 1.
+        e.local_x[1] = 55.
+        e._sense_both()
+        _, legal, _ = e.combat_features(0, weapons=True)
+        np.testing.assert_array_equal(legal[0, 6:], [True, False, True])
+        e._set_combat(0, np.array([8]))
+        e._substep()
+        self.assertTrue(e.melee[i])
+        self.assertFalse(e.shot[i])
+        e.smoke[0, 0] = 10.
+        e._sense_both()
+        self.assertEqual(e.combat_act[i], -1)
+        self.assertFalse(e.combat_features(0, weapons=True)[1][0, 6:].any())
+        e = self.duel()
+        e.mag.loaded[i] = e.mag.backup_loaded[i] = 0.
+        e.mag.spares[i] = e.mag.backup_spares[i] = 0
+        self.assertFalse(e.combat_features(0, weapons=True)[1][0, 6:8].any())
+        e._set_combat(0, np.array([6]))
+        self.assertFalse(e.mag.secondary[i])
+
+    def test_v2_does_not_implicitly_reload_or_swap_during_another_action(self):
+        e = self.duel()
+        i = 0, 0, 0
+        e.mag.loaded[i] = 0.
+        e.mag.spares[i] = 2
+        e.mag.advance(3., e.alive, controlled=True)
+        self.assertEqual(e.mag.loaded[i], 0.)
+        e.mag.spares[i] = 0
+        e.mag.advance(3., e.alive, controlled=True)
+        self.assertFalse(e.mag.secondary[i])
+        e.mag.advance(3., e.alive)
+        self.assertTrue(e.mag.secondary[i])
+
+    def test_weapon_throw_commits_but_rechecks_allies(self):
+        for block in (False, True):
+            e = self.duel(n0=2)
+            i = 0, 0, 0
+            e.grenades[i] = (grenade_profile("deep_f1_weapon"),)
+            self.assertTrue(e.combat_features(0, weapons=True)[1][0, 3])
+            e._set_combat(0, np.array([3, -1]))
+            e._substep()
+            if block:
+                e.local_x[0, 0, 1] = 350.
+            e._substep()
+            self.assertEqual(e.metrics["throws"], int(not block))
+            self.assertEqual(e.frags[i], int(block))
+
     def test_roster_and_ammo_inputs_on_both_sides(self):
         e = Arena5v5(self.m, 2, 1, n0=5, n1=5, openings=[(1, 6)] * 2)
         # Exercise the three-stack leader variant regardless of the sampled ItemSet.
@@ -321,7 +412,7 @@ class GuardRuntimeTests(unittest.TestCase):
         f, legal, active = e.combat_features(0)
         self.assertFalse(legal.any() or active.any())
         for sample in (True, False):
-            act = combat_decide(CombatHead().float(), torch.zeros(1, 64, dtype=torch.float32), f, legal, sample)[0]
+            act = combat_decide(CombatHead(weapons=False).float(), torch.zeros(1, 64, dtype=torch.float32), f, legal, sample)[0]
             self.assertEqual(act[0], -1)
 
     def test_smoke_and_visible_priority(self):

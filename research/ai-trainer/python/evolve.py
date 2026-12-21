@@ -78,6 +78,22 @@ def check_assignments(job):
                 raise ValueError("incorrect native weight assignment")
 
 
+def candidate_actions(rows):
+    """Count only challenger-controlled actors, excluding the fixed opponent in mixed arms."""
+    keys = ("combatDec", "switchDec", "reloadDec", "meleeDec", "combatFrag", "combatSmoke",
+            "switchDone", "reloadDone", "meleeDone", "throwDone")
+    totals = Counter()
+    for row in rows:
+        for side in (0, 1):
+            if Path(row["job"][f"team{side}Combat"] or "").stem != f"t{side}_cmb":
+                continue
+            telemetry = row[f"neural{side}"]
+            if any(k not in telemetry for k in keys):
+                return None  # Older DLLs have no execution counters.
+            totals.update({k: int(telemetry[k]) for k in keys})
+    return dict(totals) if totals else None
+
+
 def native_verdict(data, max_regression=.05, max_timeout_rate=.5):
     """Require a complete paired experiment. Recompute outcomes from the actual jobs."""
     starts = {(m, seed) for m in data["maps"] for seed in data["seeds"]}
@@ -131,7 +147,7 @@ def native_verdict(data, max_regression=.05, max_timeout_rate=.5):
             reasons.append(f"mirror.{side}.regression")
     return dict(passed=not reasons, reasons=reasons, safetyFaults=faults, starts=len(starts),
                 maxRegression=max_regression, maxTimeoutRate=max_timeout_rate, arms=stats,
-                mirror=stats["mirror"], vsRule=stats["vs-rule"])
+                mirror=stats["mirror"], vsRule=stats["vs-rule"], candidateActions=candidate_actions(data["rows"]))
 
 
 def human_verdict(path, weights, max_regression, max_timeout_rate):
@@ -159,13 +175,16 @@ def human_verdict(path, weights, max_regression, max_timeout_rate):
     return dict(passed=passed, bySide=roles, pairs=len(ids), sha256=sha256_file(path))
 
 
-def run_arena(output, label, files, seeds, workers, baseline=None):
+def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll=None):
     if not set(GATE_MAPS) <= {m.ship for m in library("train")}:
         raise ValueError("native gate cannot use holdout ships")
     report, traj = output / f"{label}.json", output / f"{label}.jsonl"
     cmd = [sys.executable, str(EVAL_ARENA), "--mode", "both" if baseline else "mirror",
            "--workers", str(workers), "--maps", *GATE_MAPS, "--seeds", *map(str, seeds),
            "--out", str(report), "--traj-out", str(traj)]
+    if server_dll is not None:
+        dll_hash = sha256_file(server_dll)
+        cmd.extend(["--server-dll", str(server_dll)])
     for key, path in files.items():
         side, kind = key.split("_")
         kind = {"cmb": "combat", "tac": "tactics"}.get(kind, kind)
@@ -179,6 +198,8 @@ def run_arena(output, label, files, seeds, workers, baseline=None):
     digests = {k: sha256_file(v) for k, v in expected.items()}
     subprocess.run(cmd, check=True)
     data = json.loads(report.read_bytes())
+    if server_dll is not None and data["dll"] != dll_hash:
+        raise ValueError("unexpected staged server DLL")
     if (data["maps"] != list(GATE_MAPS) or data["seeds"] != seeds or data["weights"] != digests or
             any(sha256_file(v) != digests[k] for k, v in expected.items())):
         raise ValueError("native inputs changed during evaluation")
@@ -188,7 +209,8 @@ def run_arena(output, label, files, seeds, workers, baseline=None):
 def run_live_server_gate(gen, before, proposal, args, output):
     seeds = getattr(args, "server_seeds", None) or [30000 + gen * 4, 30001 + gen * 4]
     current = stack_files(proposal, output / "league")
-    data, traj = run_arena(output, "paired", current, seeds, args.workers, stack_files(before))
+    data, traj = run_arena(output, "paired", current, seeds, args.workers, stack_files(before),
+                           server_dll=getattr(args, "server_dll", None))
     result = native_verdict(data, args.max_regression, args.max_timeout_rate)
     result.update(report=str(output / "paired.json"), traj=str(traj), seeds=seeds, dll=data["dll"],
                   weights=data["weights"], wallSeconds=round(data["wall"], 2))
@@ -201,7 +223,8 @@ def stage_calibration(gen, proposal, gate, args, output):
     if set(seeds).intersection(gate["seeds"]):
         raise ValueError("calibration and native gate starts overlap")
     files = stack_files(proposal, output / "league")
-    data, traj = run_arena(output, "calibration", files, seeds, args.workers)
+    data, traj = run_arena(output, "calibration", files, seeds, args.workers,
+                           server_dll=getattr(args, "server_dll", None))
     if data["dll"] != gate["dll"] or any(gate["weights"][k] != v for k, v in data["weights"].items()):
         raise ValueError("accepted stack changed before calibration")
     if data["summary"]["mirror"]["safetyYield"] or data["games"] != len(GATE_MAPS) * len(seeds):
@@ -366,6 +389,7 @@ def gate_options(parser):
     parser.add_argument("--human-results", type=Path, help="paired live playtest JSON matching the evaluated weights")
     parser.add_argument("--require-replays", action="store_true", help="require independent validation raids")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--server-dll", type=Path, help="staged server build for both paired and calibration games")
     parser.add_argument("--server-seeds", nargs="+", type=int, help="override rotating paired gate seeds")
     parser.add_argument("--always-eval-server", action="store_true", help="also check unchanged champions")
     parser.set_defaults(skip_server=False, deploy=False)

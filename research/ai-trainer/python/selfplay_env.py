@@ -359,6 +359,8 @@ class Arena5v5:
         self.aim_target = np.full_like(self.at, -1)
         self.aim_heat = np.zeros_like(self.alive)
         self.has_combat_head = [False, False]
+        self.weapon_control = np.zeros_like(self.alive)
+        self.switch_ready = np.zeros_like(self.travel)
         self.cmd_probe_u = np.full(batch, -1, dtype=int)
 
         # Dynamic hazards [B, N] + Smoke clouds [B, N] (seconds remaining)
@@ -542,7 +544,7 @@ class Arena5v5:
         self.first_injury = np.full(batch, np.inf)
         self.first_down = np.full(batch, np.inf)
         self.metrics = dict(
-            patrolDecisions=0, combatDecisions=0, seals=0, heals=0,
+            patrolDecisions=0, combatDecisions=0, weaponSwitches=0, reloads=0, throws=0, seals=0, heals=0,
             replayEvents=0, replayShotEvents=0, replayShotsFired=0, replayDoorChanges=0,
             defWins=0, atkWins=0, timeouts=0, contactSeconds=0., hpLost=0.,
             defAlive=0.0, atkAlive=0.0, roundsFired=0, launcherShots=0, impacts=0, knifeHits=0,
@@ -1000,15 +1002,15 @@ class Arena5v5:
         near = (along > 0.) & ((offset**2).sum(1) <= radius**2)
         return not (near & self.alive[side, b, :len(near)]).any()
 
-    def combat_features(self, side: int):
+    def combat_features(self, side: int, weapons=False):
         """GuardController.EvaluateCombatHead. A lost sighting stays at its last observed point."""
         k = self.n0 if side == 0 else self.n1
         ko = self.n1 if side == 0 else self.n0
         opp, now = 1 - side, self.t * self.dt
         idx = (side, slice(None), slice(0, k))
         room, visual, heat, active = self._combat_cue(idx)
-        feats = np.zeros((self.b, k, 18), np.float32)
-        legal = np.zeros((self.b, k, 6), bool)
+        feats = np.zeros((self.b, k, 24 if weapons else 18), np.float32)
+        legal = np.zeros((self.b, k, 9 if weapons else 6), bool)
         positions = self._positions()
         xy, enemy_xy = positions[side], positions[opp]
         for b, u in zip(*np.nonzero(active)):
@@ -1030,7 +1032,7 @@ class Arena5v5:
             smoke = self.smoke[b, rm] > .1 or self.smoke[b, target] > .1
             loaded = self.mag.loaded[i] > 0 or self.mag.backup_loaded[i] > 0 or self.launcher[i] is not None
             rid = self.roles[side][u]
-            feats[b, u] = (
+            feats[b, u, :18] = (
                 np.clip(self.hp[i] / self.max_hp[i], 0., 1.), self.ammo[i], loaded,
                 self.frags[i] > 0, self.smokes[i] > 0, self.has_thermal[i],
                 rid in (0, 4), rid == 1, rid == 2, rid == 3,
@@ -1043,8 +1045,19 @@ class Arena5v5:
             else:
                 clear = rm == target and self._safe_line(side, b, u, point, xy[b])
                 legal[b, u, 5] = loaded and self.ammo[i] > .25 and (heat[b, u] or clear)
+            if weapons:
+                gun, other = self.mag.loaded[i], self.mag.backup_loaded[i]
+                reserve, spare = self.mag.spares[i] > 0, self.mag.backup_spares[i] > 0
+                feats[b, u, 18:] = gun, other, reserve, spare, self.mag.secondary[i], self.knife[i]
+                dry = gun <= 0
+                legal[b, u, 6] = vis and other > 0 and (dry or now >= self.switch_ready[i])
+                legal[b, u, 7] = vis and dry and (reserve or (other <= 0 and spare))
+                legal[b, u, 8] = vis and self.knife[i] and (dist <= 160 or (not loaded and not reserve and not spare))
+                if dry:
+                    legal[b, u, [0, 1, 5]] = False
+                    legal[b, u, 2] = not legal[b, u, 6:].any()
         self._combat_legal[side] = legal
-        return feats.reshape(-1, 18), legal.reshape(-1, 6), active.ravel()
+        return feats.reshape(-1, feats.shape[-1]), legal.reshape(-1, legal.shape[-1]), active.ravel()
 
     def _set_combat(self, side, actions):
         k = self.n0 if side == 0 else self.n1
@@ -1052,6 +1065,7 @@ class Arena5v5:
         self.has_combat_head[side] = actions is not None
         if actions is None:
             self.combat_act[idx] = -1
+            self.weapon_control[idx] = False
             return
         room, _, heat, active = self._combat_cue(idx)
         self.metrics["combatDecisions"] += int(active.sum())
@@ -1064,9 +1078,28 @@ class Arena5v5:
         if self._combat_legal[side] is None:
             self.combat_features(side)
         picked = np.asarray(actions, dtype=int).reshape(self.b, k)
-        allowed = np.take_along_axis(self._combat_legal[side], picked.clip(0, 5)[..., None], axis=2)[..., 0]
+        legal = self._combat_legal[side]
+        width = legal.shape[-1]
+        allowed = np.take_along_axis(legal, picked.clip(0, width - 1)[..., None], axis=2)[..., 0]
         self.next_combat[idx][active] = now + .25
-        self.combat_act[idx][active] = np.where(allowed & (picked >= 0) & (picked < 6), picked, -1)[active]
+        action = self.combat_act[idx]
+        action[active] = np.where(allowed & (picked >= 0) & (picked < width), picked, -1)[active]
+        self.weapon_control[idx] = (width == 9) & (action >= 0)
+        if width == 9:
+            # One command per handling animation. Safety and sight are still checked at release.
+            self.next_combat[idx][active & (action == 7)] = now + 2.
+            self.next_combat[idx][active & ((action == 3) | (action == 4))] = now + 1.25
+            self.next_combat[idx][active & (action == 8)] = now + 1.
+            swap = np.zeros_like(self.alive)
+            swap[idx] = active & ((action == 6) | ((action == 7) & (self.mag.spares[idx] == 0)))
+            if swap.any():
+                self.mag.swap(swap)
+                self.switch_ready[swap] = now + 1.25
+                self.metrics["weaponSwitches"] += int(swap.sum())
+                for i in zip(*np.nonzero(swap)):
+                    self.high_pen_layers[i] = self._gun(i).layers
+                    self.area_weapon[i] = self._gun(i).pellets > 1
+                    self.next_round[i] = self.burst_end[i] = now + .5
 
     def _space_squad(self, i, xy, target, now):
         # GuardController.PositionCombatant / GuardCombatPolicy.SpacingOffset.
@@ -1819,6 +1852,10 @@ class Arena5v5:
                     self.throw_charge[slot] += self.dt
                     if self.throw_charge[slot] + 1e-6 < grenade.charge:
                         continue
+                    if self.weapon_control[i]:
+                        self.next_combat[i] = now
+                        self.combat_act[i] = -1
+                    self.metrics["throws"] += 1
                     self.throw_charge[slot] = 0.
                     if act == 3:
                         self.grenades[i] = inventory[1:]
@@ -2000,7 +2037,9 @@ class Arena5v5:
         # A knife outranks the standard pistols, but not a second SMG. Keep
         # holstered rounds in readiness and leave recorded player inputs alone.
         close = self.close_melee & (self.visual >= 0)
-        self.melee = self.knife & (close | exhausted | (self.mag.secondary & self.knife_before_backup))
+        manual = self.weapon_control & (self.combat_act >= 0)
+        self.melee = self.knife & np.where(manual, self.combat_act == 8,
+                                          close | exhausted | (self.mag.secondary & self.knife_before_backup))
         if self.ep_replay is not None:
             self.melee[1, :, :self.n1] &= ~self.replay_actors
         ammo_before = self.mag.loaded.copy()
@@ -2100,6 +2139,8 @@ class Arena5v5:
                             continue
                         target = opp, b_i, v
                         trm = self.at[target]
+                        if manual[i] and self.combat_act[i] in (3, 4, 6, 7):
+                            continue
                         if not armed or self.melee[i]:
                             if self.melee[i] and rm == trm and end >= self.knife_at[i]:
                                 reach, reload, *_ = knife_profile()
@@ -2109,6 +2150,8 @@ class Arena5v5:
                                     self.weapon_loss[target] += cut
                                     self.weapon_bleed[target] += bleed
                                     self.knife_at[i] = end + reload
+                                    if self.weapon_control[i]:
+                                        self.next_combat[i] = end
                                     self.metrics["knifeHits"] += 1
                             continue
                         if rm != trm and not self.door_open[b_i, rm, trm]:
@@ -2159,7 +2202,9 @@ class Arena5v5:
         self.throw_charge = np.maximum(0., self.throw_charge - self.dt * ~self.charging)
         self.shot = self.launched | (self.mag.loaded < ammo_before)
         before_swap = self.mag.secondary.copy()
-        self.mag.advance(self.dt, self.alive & active[None, :, None] & ~self.shot)
+        before_dry = self.mag.loaded <= 0
+        self.mag.advance(self.dt, self.alive & active[None, :, None] & ~self.shot, manual, self.combat_act == 7)
+        self.metrics["reloads"] += int((before_dry & (self.mag.loaded > 0) & (before_swap == self.mag.secondary)).sum())
         for i in zip(*np.nonzero(before_swap != self.mag.secondary)):
             self.high_pen_layers[i] = self._gun(i).layers
             self.area_weapon[i] = self._gun(i).pellets > 1

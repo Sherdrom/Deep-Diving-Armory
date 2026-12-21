@@ -51,6 +51,48 @@ internal sealed class GuardController
     private bool evaluatedThermal;
     internal int? CombatSteering { get; private set; }
     internal GuardCombatAction NeuralCombatAction => neuralCombatAction;
+    private Item? chosenGun, requestedWeapon;
+    private double switchReady;
+    private bool switchPending;
+    private bool WeaponHead => Policy.Tier >= 6 && GuardSystem.NeuralEnabledFor(guard) &&
+        GuardSystem.GetCombatModel(guard) is { Weapons: true };
+    internal bool ControlsWeapon => WeaponHead && Visible != null && Visible == evaluatedTarget &&
+        neuralCombatAction != GuardCombatAction.None;
+    internal bool Controls(AIObjectiveCombat objective) => objective == combat && ControlsWeapon;
+    internal bool Wants(Item? item) => item != null && item == requestedWeapon && !item.Removed && item.Condition > 0;
+    internal bool WantsReload(Item? item) => neuralCombatAction == GuardCombatAction.Reload && Wants(item);
+
+    internal void Equipped(Item? item)
+    {
+        if (!switchPending || !Wants(item) || (GuardCombatTactics.Hand(guard, 0) != item &&
+            GuardCombatTactics.Hand(guard, 1) != item)) return;
+        switchPending = false;
+        chosenGun = item;
+        GuardSystem.Counters(guard).SwitchDone++;
+    }
+
+    internal void Swung()
+    {
+        GuardSystem.Counters(guard).MeleeDone++;
+        nextCombatEval = now;
+    }
+
+    internal void Reloaded(Item gun)
+    {
+        chosenGun = gun;
+        GuardSystem.Counters(guard).ReloadDone++;
+    }
+
+    internal void Released(Item? item)
+    {
+        if (!ControlsWeapon || !Wants(item) ||
+            neuralCombatAction is not (GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke)) return;
+        GuardSystem.Counters(guard).ThrowDone++;
+        if (GuardCombatTactics.IsSmokeGrenade(item) && Visible?.CurrentHull is { } room)
+            GuardSystem.SmokeThrown(guard, room);
+        requestedWeapon = null;
+        nextCombatEval = now;
+    }
     internal double LastDamagedAt => lastDamagedAt;
     internal bool HasThermalOptics => thermalRange > 0f;
     internal bool IsDoubleStackCrouching => doubleStackCrouching;
@@ -247,6 +289,7 @@ internal sealed class GuardController
     internal void Fired()
     {
         Breach?.Fired();
+        if (SpecialUse == null) Released(combat?.Weapon);
         if (SpecialUse != null && throwingAt == null) GuardSystem.Counters(guard).SuppressShots++;
         else if (SpecialUse != null && throwingAt != null)
         {
@@ -901,6 +944,7 @@ internal sealed class GuardController
 
     internal void Thrown(Item item)
     {
+        Released(item);
         if (item != pendingThrow || pendingRoom == null) return;
         GuardSystem.GrenadeThrown(guard,pendingRoom);
         pendingThrow = null;
@@ -939,6 +983,8 @@ internal sealed class GuardController
                 GuardCombatPolicy.Confirmed(Cue,now-clueTime,visualReport),GuardCombatTactics.ClearLine(guard,point,target,true),
                 GuardSystem.GrenadeReady(guard,target)))
             return false;
+        // A v2 guard only commits a throw on a visible, safety-checked target.
+        if (WeaponHead) return false;
         if (entryGrenade == null)
         {
             entryGrenade = GuardCombatTactics.EquipGrenade(guard);
@@ -1028,9 +1074,11 @@ internal sealed class GuardController
         var cfg = GuardSystem.Tactics(guard);
         float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
         double ammoRatio = GuardCombatTactics.AmmoRatio(guard);
-        bool hasGun = GuardCombatTactics.HasOtherLoadedFirearm(guard, null);
-        bool hasFrag = GuardCombatTactics.HasFragGrenade(guard);
-        bool hasSmoke = GuardCombatTactics.HasSmokeGrenade(guard);
+        var weapons = combatModel.Weapons ? GuardCombatTactics.InspectWeapons(guard, chosenGun) : default;
+        bool hasGun = combatModel.Weapons ? weapons.Load > 0 || weapons.OtherLoad > 0 :
+            GuardCombatTactics.HasOtherLoadedFirearm(guard, null);
+        bool hasFrag = combatModel.Weapons ? weapons.Frag != null : GuardCombatTactics.HasFragGrenade(guard);
+        bool hasSmoke = combatModel.Weapons ? weapons.Smoke != null : GuardCombatTactics.HasSmokeGrenade(guard);
         bool underFire = GuardCombatTactics.IsUnderDirectFire(guard, Visible, now, lastDamagedAt);
         Vector2 targetPos = vis ? Visible!.WorldPosition : (allowThermal ? clue.World : lastLoss.World);
         float dist = Vector2.Distance(guard.WorldPosition, targetPos);
@@ -1047,7 +1095,7 @@ internal sealed class GuardController
         bool fragReady = targetHull == null || GuardSystem.GrenadeReady(guard, targetHull);
         bool smokeReady = targetHull == null || GuardSystem.SmokeReady(guard, targetHull);
 
-        Span<double> feats = stackalloc double[18];
+        Span<double> feats = stackalloc double[24];
         feats[0] = Math.Clamp(hpRatio, 0, 1);
         feats[1] = Math.Clamp(ammoRatio, 0, 1);
         feats[2] = hasGun ? 1 : 0;
@@ -1067,7 +1115,8 @@ internal sealed class GuardController
         feats[16] = Math.Min(1.0, nearbyAllies / 4.0);
         feats[17] = vis ? 1 : 0;
 
-        Span<bool> legal = stackalloc bool[6];
+        Span<bool> legal = stackalloc bool[9];
+        legal.Clear();
         legal[0] = vis;
         legal[1] = vis && hasGun;
         legal[2] = guard.CurrentHull != null;
@@ -1075,6 +1124,17 @@ internal sealed class GuardController
         legal[4] = vis && GuardCombatPolicy.IsSmokeSafe(dist, hasSmoke, closeObs, smokeReady, cfg);
         legal[5] = !vis && hasGun && ammoRatio > 0.25 && (allowThermal || (targetHull != null &&
             GuardCombatTactics.ClearLine(guard, lastLoss.World, targetHull, false)));
+        if (combatModel.Weapons)
+        {
+            feats[18] = weapons.Load;
+            feats[19] = weapons.OtherLoad;
+            feats[20] = weapons.Reserve ? 1 : 0;
+            feats[21] = weapons.OtherReserve ? 1 : 0;
+            feats[22] = weapons.Secondary ? 1 : 0;
+            feats[23] = weapons.Melee != null ? 1 : 0;
+            GuardCombatPolicy.WeaponMask(legal, vis, dist, now >= switchReady, weapons.Load > 0,
+                weapons.OtherLoad > 0, weapons.Reserve, weapons.OtherReserve, weapons.Melee != null);
+        }
         if (!legal.Contains(true))
         {
             neuralCombatAction = GuardCombatAction.None;
@@ -1094,7 +1154,31 @@ internal sealed class GuardController
             if (neuralCombatAction == GuardCombatAction.ThrowFrag) c.CombatFrags++;
             else if (neuralCombatAction == GuardCombatAction.ThrowSmoke) c.CombatSmokes++;
             else if (neuralCombatAction == GuardCombatAction.ShootRetreatCover) c.CombatCovers++;
-            if (combat != null && prev != neuralCombatAction &&
+            if (combatModel.Weapons && vis)
+            {
+                var previous = requestedWeapon;
+                chosenGun = weapons.Gun;
+                requestedWeapon = neuralCombatAction switch
+                {
+                    GuardCombatAction.SwitchWeapon => weapons.Other,
+                    GuardCombatAction.Reload => weapons.Reserve ? weapons.Gun : weapons.Other,
+                    GuardCombatAction.Melee => weapons.Melee,
+                    GuardCombatAction.ThrowFrag => weapons.Frag,
+                    GuardCombatAction.ThrowSmoke => weapons.Smoke,
+                    _ => weapons.Gun,
+                };
+                switchPending = neuralCombatAction == GuardCombatAction.SwitchWeapon;
+                if (switchPending) { c.SwitchDec++; switchReady = now + 1.25; }
+                if (neuralCombatAction == GuardCombatAction.Reload) c.ReloadDec++;
+                // A .25 s resample can interrupt the windup before the native swing or release.
+                if (neuralCombatAction == GuardCombatAction.Melee) { c.MeleeDec++; nextCombatEval = now + 1; }
+                if (neuralCombatAction is GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke)
+                    nextCombatEval = now + 1.25;
+                if (combat != null && (previous != requestedWeapon || combat.Weapon != requestedWeapon ||
+                    neuralCombatAction == GuardCombatAction.Reload))
+                    GuardCombatTactics.TriggerWeaponReeval(combat);
+            }
+            else if (combat != null && prev != neuralCombatAction &&
                 (prev is GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke ||
                  neuralCombatAction is GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke))
                 GuardCombatTactics.TriggerWeaponReeval(combat);
@@ -1105,7 +1189,7 @@ internal sealed class GuardController
     {
         if (Visible == null) { cover.Clear(); neuralCombatAction = GuardCombatAction.None; return; }
         EvaluateCombatHead();
-        if (combat != null && now >= nextWeaponCheck)
+        if (!ControlsWeapon && combat != null && now >= nextWeaponCheck)
         {
             nextWeaponCheck = now + 0.20;
             if (combat.Weapon is { } active && GuardCombatTactics.ShouldReevaluateWeapon(guard, active, Visible, this))
@@ -1308,6 +1392,8 @@ internal sealed class GuardController
             return false;
         if (Visible == null || !GuardSystem.IsHostile(guard, Visible) || ai.IsFriendly(Visible) || !GuardSenses.CanSee(guard, Visible))
             return false;
+        if (ControlsWeapon && (!Wants(weapon) || neuralCombatAction is GuardCombatAction.Reload or GuardCombatAction.SwitchWeapon))
+            return false;
         if (GuardCombatTactics.IsGrenadeWeapon(weapon))
         {
             bool hasGun = GuardCombatTactics.HasOtherLoadedFirearm(guard, weapon);
@@ -1321,7 +1407,7 @@ internal sealed class GuardController
                 bool allowed = smoke
                     ? neuralCombatAction == GuardCombatAction.ThrowSmoke &&
                       GuardCombatPolicy.IsSmokeSafe(dist, true, blocked, true, cfg)
-                    : (neuralCombatAction == GuardCombatAction.ThrowFrag || !hasGun) &&
+                    : (neuralCombatAction == GuardCombatAction.ThrowFrag || (!ControlsWeapon && !hasGun)) &&
                       GuardCombatPolicy.IsFragSafe(dist, true, GuardCombatTactics.HasAllyNearTarget(guard, Visible), blocked, true, cfg);
                 if (!allowed)
                 {

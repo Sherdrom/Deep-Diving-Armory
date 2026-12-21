@@ -103,6 +103,52 @@ internal static class GuardCombatTactics
         return false;
     }
 
+    internal readonly record struct Loadout(Item? Gun, Item? Other, Item? Melee, Item? Frag, Item? Smoke,
+        double Load, double OtherLoad, bool Reserve, bool OtherReserve, bool Secondary);
+
+    internal static Loadout InspectWeapons(Character actor, Item? preferred)
+    {
+        Item? first = null, second = null, melee = null, frag = null, smoke = null;
+        float best = 0, next = 0, knife = 0;
+        var inv = actor.Inventory;
+        if (inv == null) return default;
+        for (int i = 0; i < inv.Capacity; i++)
+        {
+            var item = inv.GetItemAt(i);
+            if (item == null || item.Removed || item.Condition <= 0 || item.NonInteractable) continue;
+            var gun = item.GetComponent<RangedWeapon>();
+            if (IsGrenadeWeapon(item))
+            {
+                if (gun != null ? gun.CombatPriority <= 0 || !HasLoadedRound(item) :
+                    item.GetComponent<Throwable>() is not { CombatPriority: > 0 }) continue;
+                if (IsSmokeGrenade(item)) smoke ??= item;
+                else frag ??= item;
+            }
+            else if (gun is { CombatPriority: > 0 } && item != first && item != second)
+            {
+                // Two-handed items can occupy two slots. Keep equal-priority pairs stable across equips.
+                float priority = gun.CombatPriority;
+                if (priority > best || (priority == best && item.ID < first!.ID))
+                    (second, next, first, best) = (first, best, item, priority);
+                else if (priority > next || (priority == next && item.ID < second!.ID))
+                    (second, next) = (item, priority);
+            }
+            else if (item.GetComponent<MeleeWeapon>() is { } blade && blade.CombatPriority > knife)
+                (melee, knife) = (item, blade.CombatPriority);
+        }
+        bool secondary = second != null && (preferred == second || (preferred != first &&
+            (Hand(actor, 0) == second || Hand(actor, 1) == second)));
+        if (secondary) (first, second) = (second, first);
+        static double Load(Item? item)
+        {
+            if (item == null || !HasLoadedRound(item)) return 0;
+            int rounds = Ammunition(item, out int capacity);
+            return capacity > 0 && rounds > 0 ? Math.Min(1d, (double)rounds / capacity) : 1;
+        }
+        return new(first, second, melee, frag, smoke, Load(first), Load(second),
+            first != null && HasSpare(inv, first, 0), second != null && HasSpare(inv, second, 0), secondary);
+    }
+
     internal static bool IsReloadingDry(Character guard, Item? activeWeapon) =>
         activeWeapon != null && !IsGrenadeWeapon(activeWeapon) &&
         activeWeapon.GetComponent<RangedWeapon>() != null &&

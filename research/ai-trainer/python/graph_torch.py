@@ -344,27 +344,45 @@ class ModuleHeads(nn.Module):
         return net
 
 
-COMBAT_SCHEMA = "combat-head/1"
+COMBAT_SCHEMA = "combat-head/2"
 COMBAT_FEATURES = (
     "hpRatio ammoRatio hasLoadedGun hasFrag hasSmoke hasThermal "
     "roleAssault roleSniper roleHeavy roleGrenadier "
     "underFire distNorm differentRoom enemyClustered enemyHpRatio "
-    "inSmoke allyCountNorm targetVisible"
+    "inSmoke allyCountNorm targetVisible "
+    "gunLoad otherLoad gunReserve otherReserve usingSecondary hasMelee"
 ).split()
-COMBAT_ACTIONS = ["shoot_hold", "shoot_push", "shoot_retreat_cover", "throw_frag", "throw_smoke", "suppress"]
+COMBAT_ACTIONS = ["shoot_hold", "shoot_push", "shoot_retreat_cover", "throw_frag", "throw_smoke", "suppress",
+                  "switch_weapon", "reload", "melee"]
 
 
 class CombatHead(nn.Module):
-    """6-action active-combat & fresh-loss micro-tactics head (82 -> 32 -> 6) fusing GRU(64) + 18 combat features."""
-    def __init__(self):
+    """Combat v2 extends the deployed six-action head without changing its column order."""
+    def __init__(self, weapons=True):
         super().__init__()
-        self.hidden = nn.Linear(82, 32, dtype=torch.float64)
-        self.logits = nn.Linear(32, 6, dtype=torch.float64)
+        self.weapons = weapons
+        self.features = COMBAT_FEATURES if weapons else COMBAT_FEATURES[:18]
+        self.actions = COMBAT_ACTIONS if weapons else COMBAT_ACTIONS[:6]
+        self.hidden = nn.Linear(64 + len(self.features), 32, dtype=torch.float64)
+        self.logits = nn.Linear(32, len(self.actions), dtype=torch.float64)
         with torch.no_grad():
             nn.init.xavier_uniform_(self.hidden.weight, gain=0.5)
             nn.init.zeros_(self.hidden.bias)
             nn.init.zeros_(self.logits.weight)
-            self.logits.bias.copy_(torch.tensor([0.4, 0.0, -0.1, -0.3, -0.4, 0.0], dtype=torch.float64))
+            prior = [.4, 0., -.1, -.3, -.4, 0., -.9, .1, 0.]
+            self.logits.bias.copy_(self.logits.bias.new_tensor(prior[:len(self.actions)]))
+
+    @torch.no_grad()
+    def upgrade(self):
+        if self.weapons:
+            raise ValueError("already combat v2")
+        net = CombatHead().to(self.hidden.weight)
+        net.hidden.weight.zero_()
+        net.hidden.weight[:, :82].copy_(self.hidden.weight)
+        net.hidden.bias.copy_(self.hidden.bias)
+        net.logits.weight[:6].copy_(self.logits.weight)
+        net.logits.bias[:6].copy_(self.logits.bias)
+        return net
 
     def forward(self, gru_hidden, features):
         x = torch.cat((gru_hidden, features), -1)
@@ -378,23 +396,24 @@ class CombatHead(nn.Module):
             if not (m.abs() <= 32).all():
                 raise ValueError(key)
             layers[key] = m.tolist()
-        return canonical(dict(schema=COMBAT_SCHEMA, features=COMBAT_FEATURES,
-                              actions=COMBAT_ACTIONS, layers=layers))
+        return canonical(dict(schema=COMBAT_SCHEMA if self.weapons else "combat-head/1",
+                              features=self.features, actions=self.actions, layers=layers))
 
     @classmethod
     def restore(cls, raw):
         obj = json.loads(raw)
-        if (obj.get("schema") != COMBAT_SCHEMA or obj.get("features") != COMBAT_FEATURES
-                or obj.get("actions") != COMBAT_ACTIONS or set(obj.get("layers", ())) != {"hidden", "logits"}):
-            raise ValueError("combat head ABI")
         with torch.random.fork_rng(devices=[]):
-            net = cls()
+            net = cls(weapons=obj.get("schema") == COMBAT_SCHEMA)
+        if (obj.get("schema") not in ("combat-head/1", COMBAT_SCHEMA) or obj.get("features") != net.features
+                or obj.get("actions") != net.actions or set(obj.get("layers", ())) != {"hidden", "logits"}):
+            raise ValueError("combat head ABI")
         with torch.no_grad():
-            for key, (ins, outs) in (("hidden", (82, 32)), ("logits", (32, 6))):
+            for key in ("hidden", "logits"):
+                layer = getattr(net, key)
+                ins, outs = layer.in_features, layer.out_features
                 m = torch.tensor(obj["layers"][key], dtype=torch.float64)
                 if m.shape != (outs, ins + 1) or not (m.abs() <= 32).all():
                     raise ValueError(key)
-                layer = getattr(net, key)
                 layer.weight.copy_(m[:, :-1])
                 layer.bias.copy_(m[:, -1])
         if net.export() != raw:

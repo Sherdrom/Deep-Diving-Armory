@@ -79,6 +79,23 @@ python3 python/verify.py
 - 专服默认每代取 3 张训练船和 2 个轮换种子。每个开局各测旧组合、新组合、只换守方、只换攻方，以及新旧守方各对同一规则攻方。逐局核对开局参数、权重归属、推理和安全计数。要求没有同帧安全撤销，候选对规则攻方胜场不低于败场。单侧替换、组合双方和守方对规则的胜率下降不得超过 --max-regression，默认 5 个百分点。候选各组超时率不得超过 --max-timeout-rate，默认 50%。全超时、缺组及重复开局都不能通过。
 - 通过后使用另一组训练种子采集校准数据。在临时目录拟合，最后写入联赛清单。拒绝、采集异常和拟合失败都保留原清单和校准。普通写入异常恢复原校准并移除本次新增的联赛文件。部署构建失败恢复发布文件。
 
+### 战斗头与原生武器执行
+
+- `combat-head/1` 保留 18 个战斗输入和 6 个动作。训练时只扩展学习方，旧模型仍可作为对手或回退版本。升级保留原来的 GRU 输入、隐藏层和前 6 个输出，新输入列从零开始学习。
+- `combat-head/2` 加入当前枪与另一把枪的装填比例、两把枪是否有兼容备用弹药、是否正在用副武器和是否有近战武器。9 个动作包含持枪原地射击、推进、退掩体、投攻击手雷、投烟雾、压制、换枪、空仓换弹和近战。换枪选另一把有弹的枪。两把都空且只有另一把有备用弹药时，换弹动作会选那把枪。
+- 已启用神经网络并加载 v2 的 N6 及以上守军在可见交战时接管选武器和换弹。原生 AI 负责装备、装填、瞄准、挥刀和投射。投掷保留友军、障碍、距离、目标可见性和房间冷却检查，v2 不进行无视野的规则开门投雷。丢失目标后保留原有线索与压制限制。玩家回放继续使用记录的开火事件。
+- `ddaai neural team0 status` 和 `team1` 对应命令分别提供选择计数 `switchDec/reloadDec/meleeDec/combatFrag/combatSmoke`。执行计数 `switchDone/reloadDone/meleeDone/throwDone` 分别依据装备到手、空仓恢复可发射、挥刀开始、投射物发射或投掷物离手。挥刀和投掷不代表命中。配对报告的 `candidateActions` 只统计候选控制的一方，旧版缺少计数时返回空值。
+- 可给 `python/evolve.py` 或 `native/eval_arena.py` 传入 `--server-dll` 指向临时构建。热加载 v2 需要支持该格式的服务端。配对验收和通过后的独立校准核对同一 DLL 的摘要。仅测试可在仓库根目录运行以下命令，`CANDIDATE` 指向训练导出的 JSON 文件。
+
+```sh
+trial=$(mktemp -d "$PWD/research/ai-trainer/runs/weapon-test-XXXXXXXX")
+bash .Tools/build-csharp.sh "$trial"
+python3 research/ai-trainer/native/eval_arena.py --mode mirror \
+  --server-dll "$trial/bin/Mac/Server/Deep-Diving-ArmoryServer.dll" \
+  --team0-combat "$CANDIDATE" --team1-combat "$CANDIDATE" \
+  --out "$trial/mirror.json" --traj-out "$trial/mirror.jsonl"
+```
+
 ### 玩家回放与真人对局
 
 - 录制保持自愿开启。在游戏中使用 ddaai replay on，使用 ddaai replay save 保存或 ddaai replay off 停止。记录只含本轮临时角色序号。旧记录没有序号的事件归到同一角色。超过 32,768 条事件会标记截断，截断或损坏的记录不能用于评分。

@@ -75,6 +75,7 @@ internal static class GuardSystem
         internal long HazardSeals, BloodRushes, LastStands, Callouts;
         internal long CombatHoldFrames, CombatPushFrames, CombatStopFrames;
         internal long CombatDecisions, CombatFrags, CombatSmokes, CombatCovers, NeuralBreaches;
+        internal long SwitchDec, ReloadDec, MeleeDec, SwitchDone, ReloadDone, MeleeDone, ThrowDone;
     }
     internal static NeuralCounters Neural;
     private static readonly NeuralCounters[] teamCounters = new NeuralCounters[2];
@@ -135,6 +136,9 @@ internal static class GuardSystem
             CombatDecisions = a.CombatDecisions + b.CombatDecisions, CombatFrags = a.CombatFrags + b.CombatFrags,
             CombatSmokes = a.CombatSmokes + b.CombatSmokes, CombatCovers = a.CombatCovers + b.CombatCovers,
             NeuralBreaches = a.NeuralBreaches + b.NeuralBreaches,
+            SwitchDec = a.SwitchDec + b.SwitchDec, ReloadDec = a.ReloadDec + b.ReloadDec, MeleeDec = a.MeleeDec + b.MeleeDec,
+            SwitchDone = a.SwitchDone + b.SwitchDone, ReloadDone = a.ReloadDone + b.ReloadDone,
+            MeleeDone = a.MeleeDone + b.MeleeDone, ThrowDone = a.ThrowDone + b.ThrowDone,
         };
     }
     private static readonly List<StationDuty> idleOrdinaryScratch = new();
@@ -771,7 +775,7 @@ internal static class GuardSystem
             // Throwable starts an asynchronous animation. Reserve its room until the actual drop.
             if (__instance.Weapon is { } item && guard.Visible?.CurrentHull is { } room)
             {
-                if (GuardCombatTactics.IsSmokeGrenade(item)) SmokeThrown(__instance.character, room);
+                if (GuardCombatTactics.IsSmokeGrenade(item) && !guard.ControlsWeapon) SmokeThrown(__instance.character, room);
                 else if (item.GetComponent<Throwable>() != null && GuardCombatTactics.IsLethalGrenade(item))
                     guard.BeginThrow(item, room);
             }
@@ -789,12 +793,68 @@ internal static class GuardSystem
         }
     }
 
+    [HarmonyPatch(typeof(AIObjectiveCombat), "Equip")]
+    private static class ObserveEquip
+    {
+        private static void Postfix(AIObjectiveCombat __instance, bool __result)
+        {
+            if (__result && Authority && guards.TryGetValue(__instance.character, out var guard) && guard.Controls(__instance))
+                guard.Equipped(__instance.Weapon);
+        }
+    }
+
+    [HarmonyPatch(typeof(AIObjectiveCombat), "Reload")]
+    private static class ReloadGate
+    {
+        private static bool Prefix(AIObjectiveCombat __instance, ref bool seekAmmo, out Item? __state)
+        {
+            __state = null;
+            if (!Authority || !guards.TryGetValue(__instance.character, out var guard) || !guard.Controls(__instance) ||
+                __instance.Weapon is not { } gun || gun.GetComponent<RangedWeapon>() == null ||
+                GuardCombatTactics.IsGrenadeWeapon(gun) || GuardCombatTactics.HasLoadedRound(gun)) return true;
+            if (!guard.WantsReload(gun)) return false;
+            seekAmmo = false;
+            __state = gun;
+            return true;
+        }
+
+        private static void Postfix(AIObjectiveCombat __instance, Item? __state, bool __result)
+        {
+            if (__result && __state != null && GuardCombatTactics.HasLoadedRound(__state) &&
+                guards.TryGetValue(__instance.character, out var guard))
+                guard.Reloaded(__state);
+        }
+    }
+
+    // MeleeWeapon.Use returns false even when a swing starts. Observe the transition itself.
+    [HarmonyPatch(typeof(MeleeWeapon), nameof(MeleeWeapon.Use))]
+    private static class ObserveSwing
+    {
+        private static void Prefix(bool ___hitting, out bool __state) => __state = ___hitting;
+        private static void Postfix(MeleeWeapon __instance, Character character, bool ___hitting, bool __state)
+        {
+            if (__state || !___hitting || character == null || !Authority ||
+                !guards.TryGetValue(character, out var guard) || !guard.ControlsWeapon ||
+                guard.NeuralCombatAction != GuardCombatAction.Melee || !guard.Wants(__instance.Item)) return;
+            guard.Swung();
+        }
+    }
+
     [HarmonyPatch(typeof(AIObjectiveCombat), "GetWeaponPriority")]
     private static class WeaponPriority
     {
         private static void Postfix(AIObjectiveCombat __instance, ItemComponent weapon, ref float __result)
         {
-            if (__result <= 0f || !Authority || !guards.TryGetValue(__instance.character, out var guard)) return;
+            if (!Authority || !guards.TryGetValue(__instance.character, out var guard)) return;
+            if (guard.Controls(__instance))
+            {
+                // Native TryArm can score an empty gun at zero in close quarters.
+                // Only an explicit reload with a compatible spare may revive that priority.
+                if (!guard.Wants(weapon.Item) || weapon.CombatPriority <= 0) { __result = 0; return; }
+                if (guard.WantsReload(weapon.Item) && weapon is RangedWeapon) __result = weapon.CombatPriority;
+                if (__result > 0 && !GuardCombatTactics.IsGrenadeWeapon(weapon.Item)) return;
+            }
+            if (__result <= 0f) return;
             if (GuardCombatTactics.IsSmokeGrenade(weapon.Item) && __instance.Enemy?.CurrentHull is { } smokeTarget &&
                 !SmokeReady(__instance.character, smokeTarget))
             {
@@ -1154,7 +1214,8 @@ internal static class GuardSystem
                 $" flashBreaches={c.FlashBreaches} syncBreaches={c.SyncBreaches} selfHeals={c.SelfHeals} scavenges={c.Scavenges}" +
                 $" hazardSeals={c.HazardSeals} bloodRushes={c.BloodRushes} lastStands={c.LastStands} callouts={c.Callouts}" +
                 $" combatHoldFrames={c.CombatHoldFrames} combatPushFrames={c.CombatPushFrames} combatStopFrames={c.CombatStopFrames}" +
-                $" combatDec={c.CombatDecisions} combatFrag={c.CombatFrags} combatSmoke={c.CombatSmokes} combatCover={c.CombatCovers} neuralBreach={c.NeuralBreaches}");
+                $" combatDec={c.CombatDecisions} combatFrag={c.CombatFrags} combatSmoke={c.CombatSmokes} combatCover={c.CombatCovers} neuralBreach={c.NeuralBreaches}" +
+                $" switchDec={c.SwitchDec} reloadDec={c.ReloadDec} meleeDec={c.MeleeDec} switchDone={c.SwitchDone} reloadDone={c.ReloadDone} meleeDone={c.MeleeDone} throwDone={c.ThrowDone}");
             return;
         }
 #if SERVER

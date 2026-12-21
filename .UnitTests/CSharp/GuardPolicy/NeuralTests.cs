@@ -13,6 +13,55 @@ internal static class NeuralTests
         return buffer.ToArray();
     }
 
+    private static void CheckWeaponHead()
+    {
+        var hidden = Enumerable.Range(0, 32).Select(_ => new double[89]).ToArray();
+        var logits = Enumerable.Range(0, 9).Select(_ => new double[33]).ToArray();
+        for (int i = 0; i < 6; i++)
+        {
+            hidden[i][82 + i] = 1;
+            logits[i + 3][i] = 1;
+        }
+        string[] features = ("hpRatio ammoRatio hasLoadedGun hasFrag hasSmoke hasThermal roleAssault roleSniper " +
+            "roleHeavy roleGrenadier underFire distNorm differentRoom enemyClustered enemyHpRatio inSmoke " +
+            "allyCountNorm targetVisible gunLoad otherLoad gunReserve otherReserve usingSecondary hasMelee").Split(' ');
+        string[] actions = "shoot_hold shoot_push shoot_retreat_cover throw_frag throw_smoke suppress switch_weapon reload melee".Split(' ');
+        GuardNeuralModel.CombatModel? Load() => GuardNeuralModel.TryLoadCombat(new MemoryStream(
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                schema = "combat-head/2", features, actions, layers = new { hidden, logits }
+            })));
+        var head = Load() ?? throw new Exception("Combat v2 rejected");
+        var input = new double[24];
+        var legal = new bool[9];
+        Array.Fill(legal, true);
+        for (int i = 0; i < 6; i++)
+        {
+            input[18 + i] = 1;
+            if (head.Choose([], input, legal, 0, 0) != i + 3)
+                throw new Exception("Combat v2 input or logit offset");
+            input[18 + i] = 0;
+        }
+        Array.Clear(legal);
+        legal[0] = legal[1] = legal[2] = true;
+        GuardCombatPolicy.WeaponMask(legal, true, 300, false, false, true, true, false, true);
+        if (!legal[6] || !legal[7] || legal[8] || legal[0] || legal[1] || legal[2])
+            throw new Exception("Dry gun must allow switching and reloading");
+        Array.Clear(legal);
+        GuardCombatPolicy.WeaponMask(legal, true, 80, false, true, true, true, true, true);
+        if (legal[6] || legal[7] || !legal[8]) throw new Exception("Close melee and switch cooldown");
+        Array.Clear(legal);
+        GuardCombatPolicy.WeaponMask(legal, false, 60, true, false, true, true, true, true);
+        if (head.Choose([], input, legal, .35, 0) != -1) throw new Exception("No contact");
+        (actions[6], actions[7]) = (actions[7], actions[6]);
+        if (Load() != null) throw new Exception("Misordered action columns");
+        legal[6] = legal[7] = legal[8] = true;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (uint i = 0; i < 10000; i++)
+            if (head.Choose([], input, legal, .35, i) < 6) throw new Exception("V2 mask");
+        if (GC.GetAllocatedBytesForCurrentThread() != before) throw new Exception("V2 inference allocated");
+    }
+
     internal static void Run()
     {
         var graph = Resource("DDA.GuardGraphWeights");
@@ -134,14 +183,16 @@ internal static class NeuralTests
         Console.WriteLine($"Sector G1 + CommandHead v2 ({links.Length} nodes, {repeats} passes): {(double)secAlloc / repeats:F3} B/pass ({secAlloc} B total), err={sectorErr:R}, sum={cmdCheck}.");
         if (secAlloc != 0) throw new Exception($"Sector inference allocated {secAlloc} B.");
 
-        // CombatHead (6-action active combat micro-tactics) zero-allocation & action-mask verification.
+        // The embedded champion may still use v1. Exercise the extended ABI independently.
+        CheckWeaponHead();
         var combatBytes = Resource("DDA.GuardCombatWeights");
         var combatModel = GuardNeuralModel.CombatInstance ?? throw new Exception("Embedded combat head failed to load.");
         if (GuardNeuralModel.TryLoadCombat(new MemoryStream(combatBytes, 0, 20)) != null)
             throw new Exception("Invalid combat head weights must fail cleanly.");
-        var cFeats = new double[18];
+        var cFeats = new double[combatModel.Weapons ? 24 : 18];
         for (int j = 0; j < cFeats.Length; j++) cFeats[j] = (j % 4) * 0.25;
-        var cLegal = new bool[] { true, true, true, false, false, false };
+        var cLegal = new bool[combatModel.ActionCount];
+        cLegal[0] = cLegal[1] = cLegal[2] = true;
         int combatSum = 0;
         for (int i = 0; i < 64; i++) combatSum += combatModel.Choose(s.Hidden, cFeats, cLegal, 0.0, (uint)i);
         long cBefore = GC.GetAllocatedBytesForCurrentThread();
@@ -152,7 +203,7 @@ internal static class NeuralTests
             combatSum += act;
         }
         long cAlloc = GC.GetAllocatedBytesForCurrentThread() - cBefore;
-        Console.WriteLine($"CombatHead v1 ({repeats} passes): {(double)cAlloc / repeats:F3} B/pass ({cAlloc} B total), sum={combatSum}.");
+        Console.WriteLine($"CombatHead {combatModel.ActionCount} actions ({repeats} passes): {(double)cAlloc / repeats:F3} B/pass ({cAlloc} B total), sum={combatSum}.");
         if (cAlloc != 0) throw new Exception($"CombatHead inference allocated {cAlloc} B.");
 
         // Hot-reload file loader verification (used by dedicated self-play arena).

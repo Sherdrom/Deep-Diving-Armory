@@ -277,7 +277,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
     patrol = combat = 0
     replay_events = replay_shots = replay_fired = 0
     elapsed = hp_lost = contact_seconds = 0.
-    rounds_fired = launcher_shots = impacts = knife_hits = 0
+    rounds_fired = launcher_shots = impacts = knife_hits = switches = reloads = throws = 0
     injury_times, down_times = [], []
     alive_d = alive_a = steps_sum = ow0 = ow1 = haz0 = haz1 = 0.0
     for idx, m in enumerate(layouts):
@@ -309,7 +309,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                 if g2_def_net is not None:
                     g2_d, _, _ = g2_decide(g2_def_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)
                 if combat_def_net is not None:
-                    cf0, cl0, _ = env.combat_features(0)
+                    cf0, cl0, _ = env.combat_features(0, combat_def_net.weapons)
                     cmb_d, _, _, _ = combat_decide(combat_def_net, h0, cf0, cl0, sample=False, env=env, side=0)
             else:
                 a0_np = np.where((env.clue[0] >= 0) & env.confirmed[0], env.clue[0], env.core)
@@ -325,7 +325,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                 if g2_atk_net is not None:
                     g2_a, _, _ = g2_decide(g2_atk_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)
                 if combat_atk_net is not None:
-                    cf1, cl1, _ = env.combat_features(1)
+                    cf1, cl1, _ = env.combat_features(1, combat_atk_net.weapons)
                     cmb_a, _, _, _ = combat_decide(combat_atk_net, h1, cf1, cl1, sample=False, env=env, side=1)
             else:
                 a1_np = None
@@ -347,6 +347,9 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
         launcher_shots += env.metrics["launcherShots"]
         impacts += env.metrics["impacts"]
         knife_hits += env.metrics["knifeHits"]
+        switches += env.metrics["weaponSwitches"]
+        reloads += env.metrics["reloads"]
+        throws += env.metrics["throws"]
         injury_times.extend(env.first_injury[np.isfinite(env.first_injury)])
         down_times.extend(env.first_down[np.isfinite(env.first_down)])
         hp_lost += env.metrics["hpLost"]
@@ -358,6 +361,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
     return dict(
         games=total, meanSeconds=elapsed / total, hpLost=hp_lost, contactSeconds=contact_seconds,
         roundsFired=rounds_fired, launcherShots=launcher_shots, impacts=impacts, knifeHits=knife_hits,
+        weaponSwitches=switches, reloads=reloads, throws=throws,
         injuryGames=len(injury_times), firstInjurySeconds=float(np.mean(injury_times)) if injury_times else 0.,
         downGames=len(down_times), firstDownSeconds=float(np.mean(down_times)) if down_times else 0.,
         patrolDecisions=patrol, combatDecisions=combat, replayEvents=replay_events,
@@ -478,7 +482,7 @@ def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, 
         g2_d = g2_decide(g2_net, o0.fused, o0.g[r0_idx, act_idx], obs0, act_np, sample=False, env=env, side=0)[0] if g2_net is not None else None
         cmb_d = None
         if combat_net is not None:
-            cf0, cl0, _ = env.combat_features(0)
+            cf0, cl0, _ = env.combat_features(0, combat_net.weapons)
             cmb_d = combat_decide(combat_net, h0, cf0, cl0, sample=False, env=env, side=0)[0]
 
         if env.atk_archetype == "neural" and opp_atk_net is not None:
@@ -491,7 +495,7 @@ def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, 
             g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)[0] if g2_net is not None else None
             cmb_a = None
             if combat_net is not None:
-                cf1, cl1, _ = env.combat_features(1)
+                cf1, cl1, _ = env.combat_features(1, combat_net.weapons)
                 cmb_a = combat_decide(combat_net, h1, cf1, cl1, sample=False, env=env, side=1)[0]
         else:
             a1_np, g2_a, cmb_a = None, None, None
@@ -529,7 +533,7 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
             g2_d = g2_decide(g2_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)[0] if g2_net is not None else None
             cmb_d = None
             if combat_net is not None:
-                ccf0, ccl0, _ = env.combat_features(0)
+                ccf0, ccl0, _ = env.combat_features(0, combat_net.weapons)
                 cmb_d = combat_decide(combat_net, h0, ccf0, ccl0, sample=False, env=env, side=0)[0]
         else:
             a0_np = np.where((env.clue[0] >= 0) & env.confirmed[0], env.clue[0], env.core)
@@ -550,7 +554,7 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
         g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, act_idx], obs1, act_np, sample=False, env=env, side=1)[0] if g2_net is not None else None
         cmb_a = None
         if combat_net is not None:
-            ccf1, ccl1, _ = env.combat_features(1)
+            ccf1, ccl1, _ = env.combat_features(1, combat_net.weapons)
             cmb_a = combat_decide(combat_net, h1, ccf1, ccl1, sample=False, env=env, side=1)[0]
         _, atk_r = env.step(a0_np, c0_np, act_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
         zeros_cf = torch.zeros((n1 * B, 12))
@@ -639,11 +643,11 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_
                         sample=bool(learner), env=env, side=1)
                 else:
                     a1_np, g2_a = None, None
-                cf0, cl0, _ = env.combat_features(0)
+                cf0, cl0, _ = env.combat_features(0, combat_net.weapons)
                 cmb_d = combat_decide(combat_net, h0, cf0, cl0, env=env, side=0)[0]
                 cmb_a = None
                 if arch == "neural":
-                    cf1, cl1, _ = env.combat_features(1)
+                    cf1, cl1, _ = env.combat_features(1, combat_net.weapons)
                     cmb_a = combat_decide(combat_net, h1, cf1, cl1, env=env, side=1)[0]
                 if learner:
                     out, node, action, g2, scene, mask = o1, o1.g[r1_idx, a1], a1_np, g2_a, s1, m1
@@ -765,7 +769,7 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
                     if ok:
                         act_counts[int(c_id)] += 1
                 g2_d = g2_decide(g2_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)[0]
-                cf0, cl0, _ = env.combat_features(0)
+                cf0, cl0, _ = env.combat_features(0, combat_net.weapons)
                 cmb_d = combat_decide(combat_net, h0, cf0, cl0, sample=False, env=env, side=0)[0]
                 if arch == "neural":
                     obs1 = env.observe_attacker()
@@ -775,7 +779,7 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
                     a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
                     a1_np = a1.numpy()
                     g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)[0]
-                    cf1, cl1, _ = env.combat_features(1)
+                    cf1, cl1, _ = env.combat_features(1, combat_net.weapons)
                     cmb_a = combat_decide(combat_net, h1, cf1, cl1, sample=False, env=env, side=1)[0]
                 else:
                     a1_np, g2_a, cmb_a = None, None, None
@@ -816,12 +820,7 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
 
 def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, val_maps, gate_maps,
                      rng, seed, rounds=16, batch=32, tactics=None, replays=None):
-    """PPO-train the 6-action CombatHead (ShootHold/Push/Cover/Frag/Smoke/Suppress) under 1.0s throw-stun physics."""
-    c_net = deepcopy(combat_base).float()
-    for p in c_net.parameters():
-        p.requires_grad_(True)
-    opt = torch.optim.Adam(c_net.parameters(), lr=1.2e-3, eps=1e-5)
-
+    """Select by validation and gate against the frozen parent, including v1 parents."""
     def _score_c(cn, maps, b_sz, sd):
         sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
                         combat_def_net=cn, combat_atk_net=combat_base)
@@ -836,9 +835,26 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
         return (0.35 * (sc_m["defWinRate"] + sc_atk["atkWinRate"]) +
                 0.10 * (sc_a["defWinRate"] + sc_s["defWinRate"] + sc_g["defWinRate"]))
 
-    best_sc = _score_c(c_net, val_maps, 16, seed + 68500)
-    best_state = deepcopy(c_net.state_dict())
-    act_counts = np.zeros(6, dtype=np.int64)
+    c_net, dist_info, trained = fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
+                                          rng, seed, rounds, batch, tactics, replays,
+                                          score=lambda cn: _score_c(cn, val_maps, 16, seed + 68500))
+    old_gate = _score_c(combat_base, gate_maps, 24, seed + 76500)
+    new_gate = _score_c(c_net, gate_maps, 24, seed + 76500)
+    return c_net, old_gate, new_gate, dist_info, trained
+
+
+def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, seed, rounds, batch,
+               tactics=None, replays=None, *, score=None, initial=None):
+    """Alternating defender/attacker PPO. Only the learner's combat head receives gradients."""
+    c_net = deepcopy(initial if initial is not None else combat_base).float()
+    if not c_net.weapons:
+        c_net = c_net.upgrade()
+    c_net.requires_grad_(True)
+    opt = torch.optim.Adam(c_net.parameters(), lr=1.2e-3, eps=1e-5)
+    best_sc, best_state = -np.inf, None
+    if score is not None and combat_base.weapons:
+        best_sc, best_state = score(c_net), deepcopy(c_net.state_dict())
+    act_counts = np.zeros(len(c_net.actions), dtype=np.int64)
     trained = [0, 0]
     for r_i in range(1, rounds + 1):
         mp = train_maps[int(rng.integers(len(train_maps)))]
@@ -874,7 +890,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                 cf = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
                 c0 = def_cmd(o0.fused[lead_rows], o0.g[lead_rows, lead_act], cf).argmax(1).numpy()
                 g2_d, _, _ = g2_decide(g2_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)
-                cf0, cl0, ca0 = env.combat_features(0)
+                cf0, cl0, ca0 = env.combat_features(0, (combat_base if learner else c_net).weapons)
                 cmb_d, sample, ft, lg = combat_decide(
                     combat_base if learner else c_net, h0, cf0, cl0, sample=not learner, env=env, side=0)
                 if arch == "neural":
@@ -885,7 +901,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                     a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
                     a1_np = a1.numpy()
                     g2_a, _, _ = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)
-                    cf1, cl1, ca1 = env.combat_features(1)
+                    cf1, cl1, ca1 = env.combat_features(1, (c_net if learner else combat_base).weapons)
                     cmb_a, atk_sample, atk_ft, atk_lg = combat_decide(
                         c_net if learner else combat_base, h1, cf1, cl1, sample=bool(learner), env=env, side=1)
                 else:
@@ -895,7 +911,8 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                     sample, ft, lg = atk_sample, atk_ft, atk_lg
                 else:
                     memory, value, actions, active = h0, o0.value, cmb_d, ca0
-                act_counts += np.bincount(actions[active], minlength=6)
+                active = active & (actions >= 0)
+                act_counts += np.bincount(actions[active], minlength=len(act_counts))
                 rewards = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
                 hist.append((memory, ft, lg, *sample, torch.as_tensor(active, dtype=torch.bool),
                              value, alive, torch.as_tensor(rewards[learner])))
@@ -904,7 +921,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
         mask = (al & act_m).reshape(-1)
         if int(mask.sum()) >= 16:
             trained[learner] += int(mask.sum())
-            hh_m, ft_m, lg_m = hh.reshape(-1, 64)[mask], ft.reshape(-1, 18)[mask], lg.reshape(-1, 6)[mask]
+            hh_m, ft_m, lg_m = hh.reshape(-1, 64)[mask], ft.flatten(0, 1)[mask], lg.flatten(0, 1)[mask]
             olp_m, pk_m, adv_m = olp.reshape(-1)[mask], pk.reshape(-1)[mask], adv.reshape(-1)[mask]
             adv_m = (adv_m - adv_m.mean()) / (adv_m.std() + 1e-6)
             for _ in range(3):
@@ -913,6 +930,9 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                 lp = dist.log_prob(pk_m)
                 ratio = (lp - olp_m).exp()
                 loss = -torch.minimum(ratio * adv_m, ratio.clamp(0.8, 1.2) * adv_m).mean() - 0.022 * dist.entropy().mean()
+                # Changing a loaded gun restarts native aim. Charge the expected lost
+                # aim time during fitting, without forbidding a tactical switch.
+                loss = loss + .5 * (dist.probs[:, 6] * ft_m[:, 18]).mean()
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
                 clip_grad_norm_(c_net.parameters(), 0.5)
@@ -920,16 +940,15 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                 with torch.no_grad():
                     for p in c_net.parameters():
                         p.clamp_(-32, 32)
-        if r_i % 8 == 0 or r_i == rounds:
-            sc = _score_c(c_net, val_maps, 16, seed + 68500)
+        if score is not None and (r_i % 8 == 0 or r_i == rounds):
+            sc = score(c_net)
             if sc > best_sc:
                 best_sc, best_state = sc, deepcopy(c_net.state_dict())
-    c_net.load_state_dict(best_state)
-    old_gate = _score_c(combat_base, gate_maps, 24, seed + 76500)
-    new_gate = _score_c(c_net, gate_maps, 24, seed + 76500)
+    if best_state is not None:
+        c_net.load_state_dict(best_state)
     tot_a = max(1, int(act_counts.sum()))
-    dist_info = {COMBAT_ACTIONS[i]: round(float(act_counts[i]) / tot_a, 3) for i in range(6)}
-    return c_net, old_gate, new_gate, dist_info, trained
+    dist_info = {key: round(float(n) / tot_a, 5) for key, n in zip(COMBAT_ACTIONS, act_counts)}
+    return c_net, dist_info, trained
 
 
 def evolve_tactics(base_tac: dict, def_net, def_cmd, atk_net, g2_net, val_maps, gate_maps, rng, *, combat_net, seed=0):

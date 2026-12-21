@@ -189,6 +189,20 @@ def native_fixture():
 
 
 class GateTests(unittest.TestCase):
+    def test_native_execution_telemetry_excludes_parent_and_rule_teams(self):
+        data = native_fixture()
+        self.assertIsNone(evolve.native_verdict(data)["candidateActions"])
+        for row in data["rows"]:
+            for side in (0, 1):
+                row[f"neural{side}"].update(combatDec="11", switchDec="2", reloadDec="1", meleeDec="3",
+                                           combatFrag="3", combatSmoke="2", switchDone="1", reloadDone="1",
+                                           meleeDone="2", throwDone="0")
+        counts = evolve.native_verdict(data)["candidateActions"]
+        # Two mirror sides, one defender, one attacker, one vs-rule per start.
+        self.assertEqual(counts["combatDec"], 110)
+        self.assertEqual((counts["switchDec"], counts["switchDone"]), (20, 10))
+        self.assertEqual((counts["combatFrag"], counts["throwDone"]), (30, 0))
+
     def test_reject_each_regression_and_timeout(self):
         self.assertTrue(evolve.native_verdict(native_fixture())["passed"])
         for arm, loss, reason in (("attacker", "team0", "attacker.regression"),

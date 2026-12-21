@@ -67,18 +67,21 @@ class ArenaAmmunition(Ammunition):
         stacks = np.where(self.observed_slots, self.spares + self.backup_spares, stacks)
         return self.readiness(np.maximum(self.loaded, self.backup_loaded), np.minimum(stacks, self.visible_slots))
 
-    def advance(self, dt, active):
+    def advance(self, dt, active, controlled=False, reload=False):
         # Weapon reevaluation does not guarantee a swap. Native magazine traces
         # show the preferred weapon reloading repeatedly with the pistol still full.
         swap = active & (self.loaded <= 0) & (self.spares == 0) & (
             (self.backup_loaded > 0) | (self.backup_spares > 0))
+        self.swap(swap & ~np.asarray(controlled))
+        super().advance(dt, active & (~np.asarray(controlled) | reload | (self.elapsed > 0)))
+
+    def swap(self, swap):
         if swap.any():
             self.secondary[swap] ^= True
             self.refill_cost[swap], self.backup_cost[swap] = self.backup_cost[swap], self.refill_cost[swap]
             self.loaded[swap], self.backup_loaded[swap] = self.backup_loaded[swap], self.loaded[swap]
             self.spares[swap], self.backup_spares[swap] = self.backup_spares[swap], self.spares[swap]
             self.elapsed[swap] = 0.
-        super().advance(dt, active)
 
     def _refill(self, reload):
         if reload.any():

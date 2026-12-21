@@ -4,7 +4,8 @@ namespace DDA.EnemyAI;
 
 internal enum GuardTacticalRole { Assault, Sniper, Heavy, Grenadier, Medic }
 
-internal enum GuardCombatAction { None = -1, ShootHold = 0, ShootPush = 1, ShootRetreatCover = 2, ThrowFrag = 3, ThrowSmoke = 4, Suppress = 5 }
+internal enum GuardCombatAction { None = -1, ShootHold = 0, ShootPush = 1, ShootRetreatCover = 2, ThrowFrag = 3, ThrowSmoke = 4, Suppress = 5,
+    SwitchWeapon = 6, Reload = 7, Melee = 8 }
 
 // Fairness-clamped, evolvable CQB combat micro-tactics parameters (never bypasses sensory/reaction rules).
 internal sealed class GuardTacticsConfig
@@ -77,6 +78,20 @@ internal sealed class GuardTacticsConfig
 // Pure CQB combat micro-tactics rules shared between the game runtime and unit tests.
 internal static class GuardCombatPolicy
 {
+    internal static void WeaponMask(Span<bool> legal, bool visible, double distance, bool canSwitch,
+        bool loaded, bool otherLoaded, bool reserve, bool otherReserve, bool melee)
+    {
+        legal[6] = visible && otherLoaded && (!loaded || canSwitch);
+        legal[7] = visible && !loaded && (reserve || (!otherLoaded && otherReserve));
+        legal[8] = visible && melee && (distance <= 160 ||
+            (!loaded && !otherLoaded && !reserve && !otherReserve));
+        if (!loaded)
+        {
+            legal[0] = legal[1] = legal[5] = false;
+            legal[2] = legal[2] && !(legal[6] || legal[7] || legal[8]);
+        }
+    }
+
     internal const float GrenadeMinSafeDist = 260f;
     internal const float GrenadeAbortFireDist = 200f;
     internal const float GrenadeMaxThrowDist = 950f;

@@ -18,7 +18,8 @@ LARGE_MAP_FRAMES = {'deep_meet_on_the_battleground': 10800}
 TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'doubleStack', 'doorCloses', 'hitTurns',
            'buddyDown', 'sensoryEvades', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeStaggers',
            'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts',
-           'combatHoldFrames', 'combatPushFrames', 'combatStopFrames', 'combatDec', 'combatFrag', 'combatSmoke', 'combatCover', 'neuralBreach')
+           'combatHoldFrames', 'combatPushFrames', 'combatStopFrames', 'combatDec', 'combatFrag', 'combatSmoke', 'combatCover', 'neuralBreach',
+           'switchDec', 'reloadDec', 'meleeDec', 'switchDone', 'reloadDone', 'meleeDone', 'throwDone')
 
 
 def compile_arena_probe(tmp):
@@ -193,6 +194,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--maps', nargs='+', default=list(ARENA_MAPS))
     p.add_argument('--seeds', nargs='+', type=int, default=[27255, 27256])
+    p.add_argument('--server-dll', type=Path, help='Use a staged server DLL inside isolated workers only')
     p.add_argument('--mode', choices=['mirror', 'vs-rule', 'both'], default='both')
     p.add_argument('--workers', type=int, default=4)
     p.add_argument('--tier', type=int, choices=(7, 8, 9), default=7,
@@ -213,8 +215,8 @@ def main():
     p.add_argument('--traj-out', type=Path, default=HERE.parent / 'runs/arena_5v5_trajectories.jsonl')
     args = p.parse_args()
 
-    dll = MOD / DLL
-    check(dll.is_file(), 'missing production Server DLL')
+    dll = args.server_dll.resolve() if args.server_dll else MOD / DLL
+    check(dll.is_file(), 'missing Server DLL')
     dll_hash = sha(dll)
     weight_files = dict(t0_g1=args.team0_g1, t0_cmd=args.team0_cmd, t0_g2=args.team0_g2, t0_cmb=args.team0_combat, t0_tac=args.team0_tactics,
                         t1_g1=args.team1_g1, t1_g2=args.team1_g2, t1_cmb=args.team1_combat, t1_tac=args.team1_tactics)
