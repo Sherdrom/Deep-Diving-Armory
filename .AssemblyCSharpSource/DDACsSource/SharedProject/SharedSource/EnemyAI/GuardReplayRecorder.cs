@@ -7,7 +7,7 @@ namespace DDA.EnemyAI;
 // Lightweight server/singleplayer recorder for real human outpost raids -> JSONL consumed by selfplay_env.py.
 internal static class GuardReplayRecorder
 {
-    private readonly record struct EventRow(double T, string Kind, ushort Hull, float Hp, float Progress);
+    private readonly record struct EventRow(double T, string Kind, int Actor, ushort Hull, float Hp, float Progress);
 
     private static readonly List<EventRow> events = new();
     private static readonly Dictionary<ushort, ushort> lastHull = new();
@@ -17,7 +17,10 @@ internal static class GuardReplayRecorder
     private static float maxSpan = 1f;
     private static double raidStart = -1;
     private static double nextSample;
-    private static double lastGunshotT = -1;
+    // Raid-local slot only. No account, character or persistent user identifiers.
+    private static readonly Dictionary<ushort, int> actorSlots = new();
+    private const int MaxEvents = 32768;
+    private static bool truncated;
     private static string mapName = "";
     private static string missionName = "";
 
@@ -41,8 +44,8 @@ internal static class GuardReplayRecorder
             Enabled = false;
             return $"DDAREPLAY off {saved}";
         }
+        if (on && !Enabled) ResetBuffers();
         Enabled = on;
-        if (on) ResetBuffers();
         return Status();
     }
 
@@ -64,7 +67,8 @@ internal static class GuardReplayRecorder
         maxSpan = 1f;
         raidStart = -1;
         nextSample = 0;
-        lastGunshotT = -1;
+        actorSlots.Clear();
+        truncated = false;
         mapName = "";
         missionName = "";
     }
@@ -114,7 +118,7 @@ internal static class GuardReplayRecorder
             {
                 lastHull[c.ID] = hull.ID;
                 float hp = c.MaxVitality > 0 ? Math.Clamp(c.Vitality / c.MaxVitality, 0f, 1f) : 1f;
-                AddEvent(now, "move", hull, hp);
+                AddEvent(now, "move", c.ID, hull, hp);
             }
         }
     }
@@ -126,18 +130,16 @@ internal static class GuardReplayRecorder
         double now = GameMain.GameSession?.RoundDuration ?? 0;
         BeginIfNeeded(actor!, hull, now);
         if (hull.Submarine != raidSub) return;
-        // Throttle rapid full-auto gunshots to 0.5s so long raids stay compact without losing bursts.
-        if (kind == "gunshot" && lastGunshotT >= 0 && now - lastGunshotT < 0.5) return;
-        if (kind == "gunshot") lastGunshotT = now;
         float hp = actor!.MaxVitality > 0 ? Math.Clamp(actor.Vitality / actor.MaxVitality, 0f, 1f) : 1f;
-        AddEvent(now, kind, hull, hp);
+        AddEvent(now, kind, actor.ID, hull, hp);
     }
 
-    private static void AddEvent(double now, string kind, Hull hull, float hp)
+    private static void AddEvent(double now, string kind, ushort actor, Hull hull, float hp)
     {
-        if (events.Count >= 600) return;
+        if (events.Count >= MaxEvents) { truncated = true; return; }
+        if (!actorSlots.TryGetValue(actor, out int slot)) actorSlots[actor] = slot = actorSlots.Count;
         double relT = raidStart >= 0 ? Math.Max(0, now - raidStart) : 0;
-        events.Add(new EventRow(relT, kind, hull.ID, hp, ComputeProgress(hull)));
+        events.Add(new EventRow(relT, kind, slot, hull.ID, hp, ComputeProgress(hull)));
     }
 
     internal static string Flush()
@@ -163,6 +165,8 @@ internal static class GuardReplayRecorder
             sb.Append(dur.ToString("F2", CultureInfo.InvariantCulture));
             sb.Append(",\"entryHull\":");
             sb.Append(entryHull);
+            sb.Append(",\"truncated\":");
+            sb.Append(truncated ? "true" : "false");
             sb.Append(",\"events\":[");
             for (int i = 0; i < events.Count; i++)
             {
@@ -172,7 +176,9 @@ internal static class GuardReplayRecorder
                 sb.Append(e.T.ToString("F2", CultureInfo.InvariantCulture));
                 sb.Append(",\"kind\":\"");
                 sb.Append(e.Kind);
-                sb.Append("\",\"hull\":");
+                sb.Append("\",\"actor\":");
+                sb.Append(e.Actor);
+                sb.Append(",\"hull\":");
                 sb.Append(e.Hull);
                 sb.Append(",\"hp\":");
                 sb.Append(e.Hp.ToString("F2", CultureInfo.InvariantCulture));

@@ -14,31 +14,14 @@ ROLES = ("Assault", "Sniper", "Heavy", "Grenadier", "Medic")
 
 
 def _load_layout_index():
-    """Index all known map layouts by name (and lower/base name) for exact hull-ID topology lookup."""
+    """Only training ships may contribute to fitted parameters."""
     by_name = {}
-    for split in ("train", "validation", "holdout"):
-        for m in library(split):
-            id_map = {str(hid): idx for idx, hid in enumerate(m.ids)}
-            info = (m, id_map)
-            by_name[m.name] = info
-            base = m.name.split("#")[0].strip("'")
-            by_name.setdefault(base, info)
-            by_name.setdefault(base.lower(), info)
+    for m in library("train"):
+        id_map = {str(hid): idx for idx, hid in enumerate(m.ids)}
+        info = (m, id_map)
+        by_name[m.name] = info
+        by_name[m.ship] = info
     return by_name
-
-
-def _resolve_layout(by_name: dict, map_name: str):
-    if not map_name:
-        return None
-    if map_name in by_name:
-        return by_name[map_name]
-    low = map_name.lower()
-    if low in by_name:
-        return by_name[low]
-    for k, v in by_name.items():
-        if low in k.lower() or k.lower() in low:
-            return v
-    return None
 
 
 def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
@@ -70,7 +53,10 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
             team1_wins += 1
             decisive += 1
 
-        layout_info = _resolve_layout(layouts, str(ep.get("job", {}).get("map", "")))
+        ship = ep.get("job", {}).get("map")
+        layout_info = layouts.get(ship)
+        if layout_info is None and (ship or out_path.resolve() == DEFAULT_OUT.resolve()):
+            raise ValueError(f"calibration requires a known training ship, got {ship!r}")
         prev = {}
         last_seen = {}
         for frame in ep["frames"]:

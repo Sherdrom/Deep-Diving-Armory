@@ -21,22 +21,42 @@ ROLE_CYCLE = (0, 1, 2, 3, 4, 4, 2, 1)
 
 
 def load_player_replays(replay_dir=REPLAY_DIR) -> list[dict]:
-    """Load optional real-player raid recordings (.jsonl) exported by C# `ddaai replay`."""
-    if not replay_dir.is_dir():
-        return []
-    replays = []
-    for p in sorted(replay_dir.glob("*.jsonl")):
-        try:
-            for ln in p.read_text().splitlines():
-                ln = ln.strip()
-                if not ln:
-                    continue
-                rec = json.loads(ln)
-                if rec.get("events"):
-                    replays.append(rec)
-        except Exception:
-            continue
-    return replays
+    """Only direct children are training inputs. Validation recordings live separately."""
+    records = {}
+    for path in sorted(replay_dir.glob("*.jsonl")):
+        for line_no, line in enumerate(path.read_text().splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+                if rec["schema"] != "dda-player-replay/1" or not rec["events"] or rec.get("truncated"):
+                    raise ValueError("incomplete raid or unsupported schema")
+                prev = 0.
+                for ev in rec["events"]:
+                    t = float(ev["t"])
+                    if (not np.isfinite(t) or t < prev or not 0 <= float(ev["progress"]) <= 1
+                            or ev["kind"] not in ("gunshot", "move", "smoke", "door_open", "door_close")
+                            or int(ev.get("actor", 0)) < 0 or int(ev["hull"]) <= 0):
+                        raise ValueError("invalid event")
+                    prev = t
+                records.setdefault(replay_key(rec), rec)
+            except (ValueError, KeyError, TypeError) as exc:
+                raise ValueError(f"{path}:{line_no}: invalid replay: {exc}") from exc
+    return list(records.values())
+
+
+def replay_key(rec):
+    # Ignore metadata, formatting and outcomes when detecting duplicate timelines.
+    return tuple((float(e["t"]), e["kind"], int(e["hull"]), float(e["progress"])) for e in rec["events"])
+
+
+def replay_partitions(root=REPLAY_DIR):
+    train = load_player_replays(root)
+    validation = load_player_replays(root / "validation")
+    if set(map(replay_key, train)).intersection(map(replay_key, validation)):
+        raise ValueError("duplicate replay in training and validation")
+    return train, validation
+
 
 # Exact same fairness-clamped bounds as C# GuardTacticsConfig (Weights/tactics.json).
 TACTICS_BOUNDS = dict(
@@ -371,7 +391,13 @@ class Arena5v5:
             self.locked.fill(-1)
         # Pre-assign player replay timelines if atk_archetype == "player_replay" and recordings exist
         self.ep_replay = None
-        if atk_archetype == "player_replay" and self.replays:
+        if atk_archetype == "player_replay":
+            if not self.replays:
+                raise ValueError("player_replay requires a recording")
+            self.replay_cursor = np.zeros(batch, dtype=int)
+            self.replay_goals = np.broadcast_to(self.entry[:, None], (batch, self.n1)).copy()
+            self.replay_actors = np.zeros((batch, self.n1), bool)
+            self.replay_shots = np.zeros((batch, self.n1), dtype=int)
             self.ep_replay = [self.replays[int(r.integers(len(self.replays)))] for _ in range(batch)]
             self._id_to_idx = {int(hid): idx for idx, hid in enumerate(layout.ids)}
 
@@ -453,6 +479,7 @@ class Arena5v5:
 
         self.metrics = dict(
             patrolDecisions=0, combatDecisions=0, seals=0, heals=0,
+            replayEvents=0, replayShotEvents=0, replayShotsFired=0, replayDoorChanges=0,
             defWins=0, atkWins=0, timeouts=0, contactSeconds=0., hpLost=0.,
             defAlive=0.0, atkAlive=0.0,
             cmdHold=0, cmdPush=0, cmdConverge=0, cmdOverwatch=0,
@@ -1046,40 +1073,73 @@ class Arena5v5:
         cands = [j for j in range(self.n) if 1 <= d_t[j] <= 2 and haz[j] < 0.25 and m.reachable[cur, j]]
         return min(cands, key=lambda j: (int(d_t[j]), int(m.hops[cur, j]))) if cands else int(fallback)
 
-    def _replay_goal(self, b_i: int, now: float, fallback: int) -> int:
-        rec = self.ep_replay[b_i]
-        evs = rec.get("events", [])
-        if not evs:
-            return fallback
-        # Find latest room event at or before `now`
-        chosen = None
-        for ev in evs:
-            if float(ev.get("t", 0.0)) <= now:
-                chosen = ev
-            else:
-                break
-        if chosen is None:
-            return int(self.entry[b_i])
-        hid = int(chosen.get("hull", 0))
-        if hid in self._id_to_idx:
-            rm = self._id_to_idx[hid]
-        else:
-            # Cross-map topology transfer: map recorded progress ratio along entry -> core hops
-            prog = float(chosen.get("progress", 0.5))
-            d_e = self.map.hops[self.entry[b_i]]
-            d_c = self.map.hops[self.core[b_i]]
-            span = max(1, int(d_e[self.core[b_i]]))
-            want_e = int(round(prog * span))
-            rm = int(np.argmin(np.abs(d_e - want_e) * 2 + d_c * 0.25))
-        if chosen.get("kind") == "smoke":
-            self.smoke[b_i, rm] = max(self.smoke[b_i, rm], 12.0)
-        elif chosen.get("kind") == "door_close" and self.map.links[rm]:
-            nb = int(self.map.links[rm][0])
-            self.dyn_lock_a[b_i], self.dyn_lock_b[b_i], self.dyn_lock_t[b_i] = rm, nb, 4.5
-        return rm
+    def _replay_room(self, b, rec, event):
+        # IDs can collide across ships. Project progress only onto reachable rooms.
+        entry, core = self.entry[b], self.core[b]
+        room = self._id_to_idx.get(int(event["hull"]))
+        if rec.get("map") == self.map.ship and room is not None and self.map.reachable[entry, room]:
+            return room
+        hops = self.map.hops[entry]
+        want = round(float(event["progress"]) * hops[core])
+        cost = 2 * np.abs(hops - want) + .25 * self.map.hops[core]
+        return int(np.argmin(np.where(self.map.reachable[entry], cost, np.inf)))
+
+    def _replay_events(self, now):
+        """Consume only elapsed events, once each. Legacy raids have a single anonymous leader."""
+        self.replay_shots.fill(0)
+        for b in np.flatnonzero(self.live):
+            rec = self.ep_replay[b]
+            events = rec["events"]
+            while self.replay_cursor[b] < len(events):
+                ev = events[self.replay_cursor[b]]
+                if float(ev["t"]) > now:
+                    break
+                self.replay_cursor[b] += 1
+                self.metrics["replayEvents"] += 1
+                kind = ev["kind"]
+                u = int(ev.get("actor", 0))
+                if kind == "gunshot":
+                    self.metrics["replayShotEvents"] += 1
+                if u >= self.n1:
+                    continue
+                self.replay_actors[b, u] = True
+                if not self.alive[1, b, u]:
+                    continue
+                rm = self._replay_room(b, rec, ev)
+                if kind != "smoke":
+                    self.replay_goals[b, u] = rm
+                if kind == "gunshot":
+                    self.replay_shots[b, u] += 1
+                elif kind == "smoke" and self.smokes[1, b, u] > 0:
+                    self.smokes[1, b, u] -= 1
+                    self.smoke[b, rm] = max(self.smoke[b, rm], 12.)
+                elif kind in ("door_close", "door_open") and self.at[1, b, u] == rm:
+                    # v1 does not identify the door. Only an unambiguous local control is usable.
+                    doors = np.flatnonzero(self.map.operable[rm] & ~self.door_broken[b, rm])
+                    if len(doors) == 1:
+                        j = doors[0]
+                        opened = kind == "door_open"
+                        self.metrics["replayDoorChanges"] += int(self.door_open[b, rm, j] != opened)
+                        self.door_open[b, rm, j] = self.door_open[b, j, rm] = opened
+            # Unrecorded escorts follow the lead slot with normal NPC fire control.
+            self.goal[1, b, :self.n1] = np.where(self.replay_actors[b], self.replay_goals[b], self.replay_goals[b, 0])
+
+    def _fire_replay(self):
+        # Spend actual ammunition even on blind shots. The ordinary LOS and hit
+        # checks still arbitrate damage once per simulation tick, including bursts.
+        for b, u in zip(*np.nonzero(self.replay_shots)):
+            i = 1, b, u
+            if not self.alive[i] or self.throw_stun[i] > 0:
+                self.replay_shots[b, u] = 0
+                continue
+            cost = self.ammo_burn[1, u]
+            fired = min(self.replay_shots[b, u], int(np.ceil(self.mag.loaded[i] / cost)))
+            self.mag.loaded[i] = max(0., self.mag.loaded[i] - cost * fired)
+            self.replay_shots[b, u] = fired
+            self.metrics["replayShotsFired"] += int(fired)
 
     def _human_attacker_goals(self, now):
-        """Generate goals for 8 human-like player archetypes (4 classic + 4 veteran CQB) or real player replays."""
+        """Generate goals for the eight scripted opponents."""
         m = self.map
         arch = self.atk_archetype
         for b_i in np.flatnonzero(self.live):
@@ -1087,19 +1147,6 @@ class Arena5v5:
             adj = [j for j in m.links[tgt]]
             sniper_slots = [u for u in range(self.n0) if self.roles[0][u] == 1 and self.alive[0, b_i, u]]
             sniper_room = int(self.at[0, b_i, sniper_slots[0]]) if sniper_slots else tgt
-
-            if arch == "player_replay" and self.ep_replay is not None:
-                r_rm = self._replay_goal(b_i, now, tgt)
-                for u in range(self.n1):
-                    if not self.alive[1, b_i, u]:
-                        continue
-                    rid = int(self.roles[1][u])
-                    if rid == 1:
-                        p = self._pick_overwatch(b_i, r_rm, int(self.at[1, b_i, u]))
-                        self.goal[1, b_i, u] = p if p >= 0 else r_rm
-                    else:
-                        self.goal[1, b_i, u] = r_rm
-                continue
 
             if arch == "airlock_bait":
                 # Probe 1 hop outside entry, fire/bait defenders, then fall back to entry choke if >=2 defenders approach
@@ -1503,6 +1550,8 @@ class Arena5v5:
         self._commit(0, def_mat, now, self.issued0, self.deadline0, self.last_gap0)
         if self.atk_archetype == "neural" and atk_action is not None:
             self._commit(1, atk_action.reshape(self.b, self.n1), now, self.issued1, self.deadline1, self.last_gap1)
+        elif self.ep_replay is not None:
+            self._replay_events(now)
         elif self.t % round(1.5 / self.dt) == 0:
             self._human_attacker_goals(now)
         self.steps += tick_active
@@ -1778,6 +1827,8 @@ class Arena5v5:
         # Resolve one ray per shooter. Each shooter retains their own acquired target.
         # Both teams fire before casualties are adjudicated.
         self._double_stack(xy)
+        if self.ep_replay is not None:
+            self._fire_replay()
         for b_i in np.flatnonzero(active):
             rooms0, rooms1 = {}, {}
             for u in range(self.n0):
@@ -1804,8 +1855,10 @@ class Arena5v5:
                     for u in units:
                         i = side, b_i, u
                         v = self.visual[i]
+                        recorded = side == 1 and self.ep_replay is not None and self.replay_actors[b_i, u]
+                        armed = self.replay_shots[b_i, u] > 0 if recorded else self.mag.loaded[i] > 0
                         if (v < 0 or engaged[u] or not sight[side][b_i, u, v] or end < self.fire_at[i] or
-                                self.throw_stun[i] > 0 or self.mag.loaded[i] <= 0):
+                                self.throw_stun[i] > 0 or not armed):
                             continue
                         target = opp, b_i, v
                         trm = self.at[target]
@@ -1813,14 +1866,16 @@ class Arena5v5:
                             # A breach spends ammunition on the obstacle, never on the target behind it.
                             if (m.doors[rm, trm] and self.g2_breach[i] > .5 and self.ammo[i] > .25 and
                                     self.fire[b_i, trm] < .25 and self.breach[b_i, trm] < .25):
-                                self.mag.loaded[i] = max(0., self.mag.loaded[i] - .06 * self.dt)
+                                if not recorded:
+                                    self.mag.loaded[i] = max(0., self.mag.loaded[i] - .06 * self.dt)
                                 if hits[i]:
                                     self.door_open[b_i, rm, trm] = self.door_open[b_i, trm, rm] = True
                                     self.door_broken[b_i, rm, trm] = self.door_broken[b_i, trm, rm] = True
                             continue
                         if not self._clear_shot(side, b_i, u, xy[opp][b_i, v], xy[side][b_i]):
                             continue
-                        self.mag.loaded[i] = max(0., self.mag.loaded[i] - self.ammo_burn[side, u])
+                        if not recorded:
+                            self.mag.loaded[i] = max(0., self.mag.loaded[i] - self.ammo_burn[side, u])
                         self.heat[b_i, trm] = 1.
                         if rm != trm and self.roles[side][u] == 1:
                             ow[b_i] = 1.

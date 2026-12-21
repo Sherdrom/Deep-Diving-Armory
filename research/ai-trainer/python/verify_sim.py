@@ -182,9 +182,8 @@ def invariants():
     return dict(layouts=sum(map(len,groups)),games=games,referenceViews=views)
 
 
-def paired_arena(path):
-    """Replay mirror starts with deployed weights. Frame data never enters the simulator."""
-    from selfplay_train import WEIGHTS, Policy, ModuleHeads, CombatHead, clamp_tactics, eval_5v5
+def deployed_stack():
+    from selfplay_train import WEIGHTS, Policy, ModuleHeads, CombatHead, clamp_tactics, sha256_file
 
     torch.set_num_threads(1)
     def load(cls, name):
@@ -194,6 +193,27 @@ def paired_arena(path):
     command = load(CommandHead, "sector_cmd.json")
     modules, combat = load(ModuleHeads, "g2_model.json"), load(CombatHead, "combat_model.json")
     tactics = clamp_tactics(json.loads((WEIGHTS / "tactics.json").read_bytes()))
+    hashes = {p.name: sha256_file(p) for p in sorted(WEIGHTS.glob("*.json"))}
+    return (defender, command, attacker, modules, combat, tactics), hashes
+
+
+def frozen_arena(seed, batch):
+    """Post-selection diagnostics only. No league reads, updates, fitting or ranking."""
+    from selfplay_train import eval_5v5
+
+    (d, cmd, a, g, combat, tac), hashes = deployed_stack()
+    rows = []
+    for i, layout in enumerate(library("holdout")):
+        stats = eval_5v5([layout], d, cmd, a, batch, seed + i, "neural", g, g, tac, tac,
+                         combat_def_net=combat, combat_atk_net=combat)
+        rows.append(dict(map=layout.name, seed=seed + i, **stats))
+    return dict(split="holdout", selection=False, weights=hashes, rows=rows)
+
+
+def paired_arena(path):
+    """Replay mirror starts with deployed weights. Frame data never enters the simulator."""
+    from selfplay_train import eval_5v5
+    (defender, command, attacker, modules, combat, tactics), _ = deployed_stack()
     layouts = [m for split in ("train", "validation", "holdout") for m in library(split)]
     rows = []
     with path.open() as f:
@@ -249,8 +269,16 @@ def paired_arena(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--archive",action="store_true")
-    parser.add_argument("--arena", type=Path, help="compare a native mirror trajectory JSONL with frozen weights")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--frozen-arena", type=int, metavar="SEED", help="report-only 5v5 on the holdout ships")
+    parser.add_argument("--batch", type=int, default=8)
+    group.add_argument("--arena", type=Path, help="compare a native mirror trajectory JSONL with frozen weights")
     args = parser.parse_args()
+    if args.frozen_arena is not None:
+        if args.batch < 1 or args.frozen_arena < 0:
+            parser.error("expected a positive batch and nonnegative seed")
+        print(json.dumps(frozen_arena(args.frozen_arena, args.batch), indent=2))
+        raise SystemExit
     if args.arena:
         print(json.dumps(paired_arena(args.arena), indent=2))
         raise SystemExit

@@ -827,12 +827,18 @@ internal static class GuardSystem
     [HarmonyPatch(typeof(Door), "ToggleState")]
     private static class DoorThrashGuard
     {
-        private static bool Prefix(Door __instance, Character user)
+        private static bool Prefix(Door __instance, Character user, out bool? __state)
         {
+            __state = null;
             if (user != null && ShouldBlockDoorClose(user, __instance)) return false;
-            if (Authority && user != null)
-                GuardReplayRecorder.RecordPlayerAction(user, user.CurrentHull, __instance.IsOpen ? "door_close" : "door_open");
+            if (Authority && user != null && GuardReplayRecorder.Enabled) __state = __instance.IsOpen;
             return true;
+        }
+
+        private static void Postfix(Door __instance, Character user, bool? __state)
+        {
+            if (__state is bool wasOpen && __instance.IsOpen != wasOpen)
+                GuardReplayRecorder.RecordPlayerAction(user, user.CurrentHull, wasOpen ? "door_close" : "door_open");
         }
     }
 

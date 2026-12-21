@@ -173,7 +173,8 @@ def g2_alignment(champion, parent, layout, seed=72000, steps=40, *, mode="hunt",
     p_net, q_net = deepcopy(parent).float(), deepcopy(champion).float()
     hp, hq = torch.zeros(48, 64), torch.zeros(48, 64)
     cos_f, cos_g = [], []
-    flips = {k: [] for k in ("space", "cooperation", "state", "interaction")}
+    flips = {k: 0 for k in ("space", "cooperation", "state", "interaction", "breach")}
+    samples = dict.fromkeys(flips, 0)
     for _ in range(steps):
         obs = env.observe_attacker() if side else env.observe_defender()
         x, s, e, mask = tensors(obs, "cpu")
@@ -194,14 +195,19 @@ def g2_alignment(champion, parent, layout, seed=72000, steps=40, *, mode="hunt",
             k = sp.shape[1]
             score = head_score("space", fused[:,None,:].expand(-1,k,-1), node[:,None,:].expand(-1,k,-1), sp)
             return score.masked_fill(~valid, -torch.inf).argmax(-1)
-        flips["space"].append((best(po.fused, pg) != best(qo.fused, qg))[acting].float().mean().item())
-        for name, loc, threshold in (("cooperation", coop, 0.), ("state", state, 0.),
-                                     ("interaction", inter, -.25), ("interaction", breach, -.15)):
-            flips[name].append(((head_score(name, po.fused, pg, loc) > threshold) !=
-                                (head_score(name, qo.fused, qg, loc) > threshold))[acting].float().mean().item())
+        multi = acting & (valid.sum(1) > 1)
+        flips["space"] += int(((best(po.fused, pg) != best(qo.fused, qg)) & multi).sum())
+        samples["space"] += int(multi.sum())
+        for key, loc, threshold in (("cooperation", coop, 0.), ("state", state, 0.),
+                                    ("interaction", inter, -.25), ("breach", breach, -.15)):
+            head = "interaction" if key == "breach" else key
+            changed = ((head_score(head, po.fused, pg, loc) > threshold) !=
+                       (head_score(head, qo.fused, qg, loc) > threshold))
+            flips[key] += int((changed & acting).sum())
+            samples[key] += int(acting.sum())
         advance(act.numpy())
     return dict(g2Sha256=hashlib.sha256(payload).hexdigest(), fusedCos=float(np.mean(cos_f)), gCos=float(np.mean(cos_g)),
-                flips={k: float(np.mean(v)) for k, v in flips.items()})
+                samples=samples, flips={k: v / samples[k] if samples[k] else None for k, v in flips.items()})
 
 
 def evaluate(path, mode, batch, seed, lock_rate=.5, previous=None):

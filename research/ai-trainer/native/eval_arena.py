@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 from stage import DLL, GAME, HERE, MOD, PLAYER, SETTINGS, check, clone, compile_probe, sha
 from evaluate import OPENINGS, SEEDS, stop
 
-ARENA_MAPS = ('deep_close_combat_4', 'deep_close_combat_3', 'deep_meet_on_the_battleground')
+ARENA_MAPS = ('deep_close_combat_4', 'deep_frozen_armory', 'deep_meet_on_the_battleground')
 LARGE_MAP_FRAMES = {'deep_meet_on_the_battleground': 10800}
 TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'doubleStack', 'doorCloses', 'hitTurns',
            'buddyDown', 'sensoryEvades', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeStaggers',
@@ -170,6 +170,25 @@ def summarize(rows):
     )
 
 
+def paired_jobs(jobs, weight_files, baseline):
+    """Compare the two stacks and swap just one side at a time on identical starts."""
+    if set(baseline) != set(weight_files) or not all(weight_files.values()) or not all(baseline.values()):
+        raise ValueError("paired gate requires both complete weight sets")
+    weight_files.update({"old_" + k: Path(v) for k, v in baseline.items()})
+    paired = []
+    for job in jobs:
+        variants = (("mirror", ()), ("parent", (0, 1)), ("defender", (1,)), ("attacker", (0,))) \
+            if job["arm"] == "mirror" else (("vs-rule", (1,)), ("parent-rule", (0, 1)))
+        for arm, old_sides in variants:
+            row = dict(job, arm=arm)
+            for key, value in job.items():
+                if key.startswith("team") and value and isinstance(value, str) and value in weight_files:
+                    if int(key[4]) in old_sides:
+                        row[key] = "old_" + value
+            paired.append(row)
+    return paired
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--maps', nargs='+', default=list(ARENA_MAPS))
@@ -180,6 +199,7 @@ def main():
                    help="N7 Coalition vs Separatists, N8 Ghost mirror, N9 Grizzlies mirror")
     p.add_argument('--max-frames', type=int, default=7200)
     p.add_argument('--no-traj', action='store_true')
+    p.add_argument('--baseline-weights', type=Path, help='JSON of incumbent paths for paired native evaluation')
     p.add_argument('--team0-g1', type=Path, default=None)
     p.add_argument('--team0-cmd', type=Path, default=None)
     p.add_argument('--team0-g2', type=Path, default=None)
@@ -195,6 +215,7 @@ def main():
 
     dll = MOD / DLL
     check(dll.is_file(), 'missing production Server DLL')
+    dll_hash = sha(dll)
     weight_files = dict(t0_g1=args.team0_g1, t0_cmd=args.team0_cmd, t0_g2=args.team0_g2, t0_cmb=args.team0_combat, t0_tac=args.team0_tactics,
                         t1_g1=args.team1_g1, t1_g2=args.team1_g2, t1_cmb=args.team1_combat, t1_tac=args.team1_tactics)
 
@@ -225,6 +246,12 @@ def main():
                     maxFrames=max(args.max_frames, LARGE_MAP_FRAMES.get(name, args.max_frames)), recordTraj=not args.no_traj,
                 ))
 
+    if args.baseline_weights:
+        if args.mode != "both":
+            p.error("--baseline-weights requires --mode both")
+        jobs = paired_jobs(jobs, weight_files, json.loads(args.baseline_weights.read_text()))
+        arms = list(dict.fromkeys(j["arm"] for j in jobs))
+    digests = {k: sha(v) for k, v in weight_files.items() if v}
     start = time.monotonic()
     with tempfile.TemporaryDirectory(dir='/tmp', prefix='dda-arena-') as folder:
         tmp = Path(folder).resolve()
@@ -234,13 +261,16 @@ def main():
         rows, trajs = run_batch(tmp, plans, weight_files, 240)
     elapsed = time.monotonic() - start
 
+    check(sha(dll) == dll_hash, "server DLL changed during evaluation")
+    check(all(sha(weight_files[k]) == digest for k, digest in digests.items()), "weights changed during evaluation")
+    check(args.no_traj or len(trajs) == len(jobs), "incomplete native trajectories")
     grouped = defaultdict(list)
     for r in rows:
         grouped[r['job']['arm']].append(r)
     summary = {arm: summarize(grouped[arm]) for arm in arms}
     args.out.parent.mkdir(exist_ok=True)
-    args.out.write_text(json.dumps(dict(engine=version, dll=sha(dll), maps=args.maps, seeds=args.seeds,
-                                        games=len(rows), wall=elapsed, summary=summary, rows=rows), indent=2) + '\n')
+    args.out.write_text(json.dumps(dict(engine=version, dll=dll_hash, maps=args.maps, seeds=args.seeds,
+                                        games=len(rows), wall=elapsed, weights=digests, summary=summary, rows=rows), indent=2) + '\n')
     if not args.no_traj:
         args.traj_out.write_text('\n'.join(trajs) + ('\n' if trajs else ''))
 
