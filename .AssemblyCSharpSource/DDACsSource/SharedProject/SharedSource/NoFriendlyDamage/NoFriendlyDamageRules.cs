@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Xml.Linq;
 
+using DeepDivingArmory.Quests;
+
 namespace NoFriendlyDamage;
 
 /// <summary>
@@ -16,9 +18,6 @@ internal static class NoFriendlyDamageRules
 {
     private const string LogPrefix = "[NoFriendlyDamage] ";
     private const string MultiplierAttribute = "deep_friendlydamagemultiplier";
-
-    /// <summary>Enemy talent debuff that suppressed accessory effects in the Lua configuration.</summary>
-    internal static readonly Identifier EnemyResistanceId = new("deep_enemy_affliction_resistance");
 
     // Swap the whole table instead of mutating it: readers always see a complete rule set.
     private static Dictionary<uint, float> _multipliers = new();
@@ -51,12 +50,9 @@ internal static class NoFriendlyDamageRules
         return found;
     }
 
-    /// <summary>Enemy talents switch accessory effects off; the Lua gated the marker the same way.</summary>
+    /// <summary>Deep enemy jobs ignore friendly-fire accessory multipliers.</summary>
     internal static bool IsBlocked(Character attacker)
-    {
-        if (attacker.CharacterHealth is not { } health) { return false; }
-        return health.GetAfflictionStrengthByIdentifier(EnemyResistanceId) > 0f;
-    }
+        => ContractEnemyEffects.IsDeepEnemy(attacker);
 
     /// <summary>
     /// Rebuilds the cache. Called after content load and at every round start: OnContentLoaded fires

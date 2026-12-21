@@ -55,6 +55,7 @@ internal enum EffectConditionKind
     SpeedBelow,
     HostConditionBelow,
     HasTalent,
+    DeepEnemyTier,
     HasAffliction,
     HasItemTag,
     HostTag,
@@ -1096,6 +1097,19 @@ internal static class AdjustEquipmentStatRules
             return true;
         }
 
+        if (name.Equals("deep_enemytier", StringComparison.OrdinalIgnoreCase))
+        {
+            string trimmed = text.Trim();
+            if (!trimmed.Equals("common", StringComparison.OrdinalIgnoreCase) &&
+                !trimmed.Equals("elite", StringComparison.OrdinalIgnoreCase))
+            {
+                reason = $"<DeepConditional> \"deep_enemytier\" is \"{raw}\", expected common or elite";
+                return false;
+            }
+            term = new ConditionTerm(EffectConditionKind.DeepEnemyTier, identifier: new Identifier(trimmed.ToLowerInvariant()));
+            return true;
+        }
+
         if (name.Equals("hastalent", StringComparison.OrdinalIgnoreCase))
         {
             string[] parts = text.Split('|');
@@ -1314,6 +1328,16 @@ internal static class AdjustEquipmentStatRules
         {
             term = new ConditionTerm(EffectConditionKind.Projectile, intValue: projectile);
             return true;
+        }
+        if (TrySplitString(text, "deep_enemytier=", out string enemyTier))
+        {
+            string trimmed = enemyTier.Trim();
+            if (trimmed.Equals("common", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("elite", StringComparison.OrdinalIgnoreCase))
+            {
+                term = new ConditionTerm(EffectConditionKind.DeepEnemyTier, identifier: new Identifier(trimmed.ToLowerInvariant()));
+                return true;
+            }
         }
         if (TrySplitString(text, "hastalent=", out string talentList))
         {

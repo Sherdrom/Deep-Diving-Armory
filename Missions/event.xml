@@ -1396,6 +1396,8 @@
     <ScriptedEvent identifier="deep_cancel_order_fightintruders">
       <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
       <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
+      <TagAction criteria="jobidentifier:deep_securityofficer_enemy_elite" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
+      <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy_elite" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
       <StatusEffectAction targettag="deep_initial_enemy">
         <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" disabledeltatime="true" setvalue="true">
           <Affliction identifier="deep_cancel_order_detect" strength="10" />

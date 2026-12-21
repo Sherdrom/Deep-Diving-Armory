@@ -26,7 +26,9 @@ internal static class EnemyRadar
     private static readonly string[] TargetJobIds =
     {
         "deep_medicaldoctor_enemy",
-        "deep_securityofficer_enemy"
+        "deep_securityofficer_enemy",
+        "deep_medicaldoctor_enemy_elite",
+        "deep_securityofficer_enemy_elite"
     };
 
     private const int MaxRemaining = 2;

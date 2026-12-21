@@ -10,9 +10,9 @@ namespace TalentsTeam1;
 /// crew member (excluding disconnects, pets and friendly NPCs) notifies everyone which ally died
 /// and restarts the round after 10 seconds, without any ScriptedEvent polling loop or marker affliction.
 /// Surrender Without a Fight is implemented directly for knocked-down Team1 victims attacked by a
-/// creature carrying deep_contract_surrender_without_fight_detect. It removes all bleeding directly
-/// and hands out handcuffs whenever the victim is downed and not currently wearing them, without
-/// granting or checking any CharacterTalent.
+/// deep enemy while the <c>surrender_without_fight</c> contract is active. It removes all bleeding
+/// directly and hands out handcuffs whenever the victim is downed and not currently wearing them,
+/// without granting or checking any CharacterTalent or marker affliction.
 /// </summary>
 internal static class TalentsTeam1Patch
 {
@@ -24,14 +24,11 @@ internal static class TalentsTeam1Patch
 
     private static readonly Identifier ShrapnelResidueId = "Shrapnel_residue".ToIdentifier();
     private static readonly Identifier ExplosionDamageId = "explosiondamage".ToIdentifier();
-    private static readonly Identifier SurrenderAttackSourceId = "deep_contract_surrender_without_fight_detect".ToIdentifier();
-    private static readonly Identifier SurrenderEnemyResistanceId = "deep_enemy_affliction_resistance".ToIdentifier();
     private static readonly Identifier SurrenderHandcuffsId = "deep_surrender_without_fight_handcuffs".ToIdentifier();
     private static readonly Identifier BleedingId = AfflictionPrefab.BleedingType;
     private const float RagdollResistance = 0.9f;
     private const float SurrenderInterval = 0.2f;
     private const float SurrenderAttackWindow = 0.5f;
-    private const float SurrenderResistanceLimit = 0.5f;
     private const double HandcuffsPendingTimeout = 1.0;
     private const int MaxPooledEntries = 8;
 
@@ -225,7 +222,7 @@ internal static class TalentsTeam1Patch
     {
         if (attacker is null || __instance is null || !IsAuthoritySide()) { return; }
         if (__instance.Removed || __instance.IsDead || __instance.TeamID != CharacterTeamType.Team1) { return; }
-        if (!HasActiveAffliction(attacker.CharacterHealth, SurrenderAttackSourceId)) { return; }
+        if (!ContractEnemyEffects.IsSurrenderActive || !ContractEnemyEffects.IsDeepEnemy(attacker)) { return; }
 
         for (int i = 0; i < activeSurrenderEntries.Count; i++)
         {
@@ -271,7 +268,7 @@ internal static class TalentsTeam1Patch
     {
         if (character.CharacterHealth is not { } health || health.Vitality > 0f) { return; }
         if (!character.IsRagdolled && character.Stun <= 0f && !character.IsIncapacitated) { return; }
-        if (health.GetAfflictionStrengthByIdentifier(SurrenderEnemyResistanceId) >= SurrenderResistanceLimit) { return; }
+        if (ContractEnemyEffects.IsDeepEnemy(character)) { return; }
 
         ClearBleeding(health);
         IssueSurrenderHandcuffs(entry, character);
@@ -282,9 +279,6 @@ internal static class TalentsTeam1Patch
         health.RemoveAfflictions(static affliction =>
             affliction.Prefab.Identifier == BleedingId || affliction.Prefab.AfflictionType == BleedingId);
     }
-
-    private static bool HasActiveAffliction(CharacterHealth? health, Identifier identifier)
-        => health is not null && health.GetAfflictionStrengthByIdentifier(identifier) > 0f;
 
     private static void IssueSurrenderHandcuffs(SurrenderEntry entry, Character character)
     {

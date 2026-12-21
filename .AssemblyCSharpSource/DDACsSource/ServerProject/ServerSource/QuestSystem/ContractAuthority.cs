@@ -209,6 +209,8 @@ public static partial class ContractRuntime
                 ? (GameMain.GameSession?.RoundDuration ?? 0f) + BlitzkriegDurationSeconds
                 : -1f;
             ContractRestrictions.RebuildActive();
+            ContractCrewEffects.RebuildActive();
+            ContractEnemyEffects.RebuildActive();
             ContractRestrictions.EnforceOnPlayerTeam();
             OpenContractRelays(terminal?.Submarine);
             RefreshKeycardState();

@@ -86,9 +86,12 @@ public sealed class Plugin : IBarotraumaPlugin
         // Ported from Lua/Scripts/AliceTechnology/CorpseRemover.lua (the Lua side is disabled).
         ModuleMonitor.Install("CorpseRemover", "[CorpseRemover] ", () => CorpseRemover.CorpseRemoverPatch.Install(harmony));
         ModuleMonitor.Install("TalentsTeam1", "[TalentsTeam1] ", () => TalentsTeam1.TalentsTeam1Patch.Install(harmony));
+        ModuleMonitor.Install("EnemyTalents", "[EnemyTalents] ", () => TalentsEnemy.EnemyTalentsPatch.Install(harmony));
         ModuleMonitor.Install("StunGrenadeRagdoll", "[StunGrenadeRagdoll] ", () => StunGrenadeRagdoll.StunGrenadeRagdollPatch.Install(harmony));
         ModuleMonitor.Install("WeaponModify", "[WeaponModify] ", () => WeaponModifyMod.WeaponModifyPatches.Install(harmony));
         ModuleMonitor.Install("ContractRestrictions", "[ContractRestrictions] ", () => Quests.ContractRestrictions.Install(harmony));
+        ModuleMonitor.Install("ContractCrewEffects", "[ContractCrewEffects] ", () => Quests.ContractCrewEffects.Install(harmony));
+        ModuleMonitor.Install("ContractEnemyEffects", "[ContractEnemyEffects] ", () => Quests.ContractEnemyEffects.Install(harmony));
 #if CLIENT
         global::WeaponModifyMod.WeaponModify.RegisterDiagnostics();
 #endif
@@ -99,6 +102,7 @@ public sealed class Plugin : IBarotraumaPlugin
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(EnemyBattleBehavior.EnemyBattleBehaviorPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(CorpseRemover.CorpseRemoverPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(TalentsTeam1.TalentsTeam1Patch.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(Quests.ContractEnemyEffects.Update);
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::KillNotification.KillNotificationHud.Update);
@@ -286,6 +290,7 @@ public sealed class Plugin : IBarotraumaPlugin
         global::KillNotification.KillNotificationSync.ClearRound();
         CorpseRemover.CorpseRemoverPatch.ClearRound();
         TalentsTeam1.TalentsTeam1Patch.ClearRound();
+        TalentsEnemy.EnemyTalentsPatch.ClearRound();
         global::DeepHitmarker.HitmarkerSync.ClearRound();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();
@@ -324,7 +329,9 @@ public sealed class Plugin : IBarotraumaPlugin
         DeepSlotExpanded.SlotRegistry.ClearForReload();
         DamageFallOff.DamageFallOffPatch.Dispose();
         TalentsTeam1.TalentsTeam1Patch.Dispose();
+        TalentsEnemy.EnemyTalentsPatch.Dispose();
         Quests.ContractRestrictions.Clear();
+        Quests.ContractEnemyEffects.Dispose();
         DDA.AmmoLoading.Plugin.Dispose();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.Dispose();

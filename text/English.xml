@@ -4327,16 +4327,6 @@ When health &lt; 20%: -30% Damage, +90% Spread.</talentdescription.deep_sniper_h
 -70% Spread when crouching while holding a machine gun.</talentdescription.deep_machinegun_shot>
 
 
-<talentname.deep_talent_all>Deep Diving Armory Talent Collection</talentname.deep_talent_all>
-<talentdescription.deep_talent_all>(Collection of all Deep Diving Armory talents, consolidated into one talent to reduce lag.)
-‖color:gui.red‖Deep Diving Armory's changes to combat: Bullets have a 60% chance to pass through both arms and deal damage to the torso, alleviating the issue of "steel arms" (as vanilla arms have a 50% damage reduction).
-All shields will not push targets but will block bullets, providing a better tactical experience.‖end‖
-Deep Diving Armory's unique numerical balance: Vanilla and other modded firearms deal 4x headshot damage and +30% gun damage when not in water.
-You can use firearms from other mods in combat.
-‖color:gui.red‖When using Deep Diving weapons to attack other creatures, if either party is in the water, a water resistance damage reduction will trigger, dealing only 50% damage (this can be offset by installing "Underwater Drag Optimization").‖end‖
-‖color:gui.red‖Deep Diving guns deal only 10% damage when attacking behemoths; creatures with a mass ≥ 3000 are determined to be behemoths.‖end‖
-Lethal Headshot is a crucial mechanic in Deep Diving combat, allowing you to cheese high-tier enemies with low-tier weapons.
-Lethal Headshot only affects humans and is ineffective against other creatures.</talentdescription.deep_talent_all>
 <talentname.deep_chip_talent>Weapon Upgrade</talentname.deep_chip_talent>
 <talentdescription.deep_chip_talent>Weapon Upgrade connected. Insert different chips to activate different effects.</talentdescription.deep_chip_talent>
 <talentname.deep_melee_talent>Melee Guidance</talentname.deep_melee_talent>
@@ -5909,6 +5899,8 @@ The battle at Farport will undoubtedly be a duel between snipers. With the Comma
 <deep_white_card_required>Requires a White Encrypted Keycard, which is held by the leader of the first reinforcement wave.</deep_white_card_required>
 <jobname.deep_securityofficer_enemy>Deep Diving Security Officer (Enemy)</jobname.deep_securityofficer_enemy>
 <jobname.deep_medicaldoctor_enemy>Deep Diving Combat Medic (Enemy)</jobname.deep_medicaldoctor_enemy>
+<jobname.deep_securityofficer_enemy_elite>Deep Diving Security Officer (Elite Enemy)</jobname.deep_securityofficer_enemy_elite>
+<jobname.deep_medicaldoctor_enemy_elite>Deep Diving Combat Medic (Elite Enemy)</jobname.deep_medicaldoctor_enemy_elite>
 <entityname.deep_56rig>Type 56 Chest Rig</entityname.deep_56rig>
 <entitydescription.deep_56rig>The Type 56 Chest Rig is an old-school chest rig with over a century of history. Yet, on Europa, many soldiers still use this simple, conveniently designed rig.
 Features a built-in simple radio to communicate with teammates.

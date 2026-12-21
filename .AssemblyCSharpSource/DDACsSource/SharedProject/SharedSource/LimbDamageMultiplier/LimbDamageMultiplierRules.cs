@@ -10,12 +10,13 @@ namespace LimbDamageMultiplier;
 ///   &lt;DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" /&gt;
 /// &lt;/DeepLimbDamageMultiplier&gt;
 /// </code>
-/// A gun whose item element declares the block scales the listed afflictions on the listed limbs by
-/// <c>deep_multiplier</c> (below 1 reduces damage). <c>deep_targetlimbs</c> and <c>deep_multiplier</c> are required;
-/// <c>deep_targetafflictions</c> defaults to <c>gunshotwound</c>, which keeps the pre-conversion behaviour
-/// of the hardcoded SMG table. Overlapping rows take the highest multiplier instead of stacking.
-/// Items without the block are not touched, so the XML is the single source of truth; the old
-/// four-SMG table only survives as an emergency fallback when the prefab data cannot be read at all.
+/// A weapon or ammo item whose element declares the block scales the listed afflictions on the listed limbs by
+/// <c>deep_multiplier</c> (or <c>deep_multiplier_elite</c> when hitting an elite deep enemy; below 1 reduces damage).
+/// <c>deep_targetlimbs</c> and <c>deep_multiplier</c> are required; <c>deep_multiplier_elite</c> defaults to
+/// <c>deep_multiplier</c>; <c>deep_targetafflictions</c> defaults to <c>gunshotwound</c>, which keeps the
+/// pre-conversion behaviour of the hardcoded SMG table. Overlapping rows take the highest multiplier instead of
+/// stacking. Items without the block are not touched, so the XML is the single source of truth; the old four-SMG
+/// table only survives as an emergency fallback when the prefab data cannot be read at all.
 /// </summary>
 internal static class LimbDamageMultiplierRules
 {
@@ -25,6 +26,7 @@ internal static class LimbDamageMultiplierRules
     private const string LimbsAttribute = "deep_targetlimbs";
     private const string AfflictionsAttribute = "deep_targetafflictions";
     private const string MultiplierAttribute = "deep_multiplier";
+    private const string EliteMultiplierAttribute = "deep_multiplier_elite";
     private const string DefaultAffliction = "gunshotwound";
 
     // Pre-conversion hardcoded profile: four SMGs, the six lower-body limbs, gunshot wounds. Only
@@ -156,7 +158,24 @@ internal static class LimbDamageMultiplierRules
             return false;
         }
 
-        entry = new Entry(multiplier, limbs, ParseAfflictions(row));
+        float eliteMultiplier = multiplier;
+        bool hasEliteMultiplier = false;
+        XAttribute? eliteMultiplierAttribute = row.GetAttribute(EliteMultiplierAttribute);
+        if (eliteMultiplierAttribute is not null)
+        {
+            if (!float.TryParse(eliteMultiplierAttribute.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture,
+                    out eliteMultiplier) ||
+                !float.IsFinite(eliteMultiplier) || eliteMultiplier <= 0f)
+            {
+                Report(prefab, invalid,
+                    $"has an unusable \"{EliteMultiplierAttribute}\" value \"{eliteMultiplierAttribute.Value}\" " +
+                    "(expected a positive finite number)");
+                return false;
+            }
+            hasEliteMultiplier = true;
+        }
+
+        entry = new Entry(multiplier, eliteMultiplier, hasEliteMultiplier, limbs, ParseAfflictions(row));
         return true;
     }
 
@@ -259,7 +278,7 @@ internal static class LimbDamageMultiplierRules
 
     private static void BuildLegacyFallback(Dictionary<uint, Profile> profiles)
     {
-        Entry[] entries = [new Entry(LegacyMultiplier, LegacyLimbs, [DefaultAffliction])];
+        Entry[] entries = [new Entry(LegacyMultiplier, LegacyMultiplier, false, LegacyLimbs, [DefaultAffliction])];
         foreach (ItemPrefab prefab in ItemPrefab.Prefabs)
         {
             if (prefab is null || prefab.UintIdentifier == 0) { continue; }
@@ -296,14 +315,17 @@ internal static class LimbDamageMultiplierRules
             Identifier = identifier;
             Entries = entries;
 
+            bool hasEliteOverride = false;
             var afflictions = new List<string>();
             foreach (Entry entry in entries)
             {
+                if (entry.HasEliteOverride) { hasEliteOverride = true; }
                 foreach (string affliction in entry.Afflictions)
                 {
                     if (IndexOfIgnoreCase(afflictions, affliction) < 0) { afflictions.Add(affliction); }
                 }
             }
+            HasEliteOverride = hasEliteOverride;
             Afflictions = afflictions.ToArray();
             AllMask = Afflictions.Length >= 64 ? ulong.MaxValue : (1UL << Afflictions.Length) - 1UL;
         }
@@ -312,6 +334,7 @@ internal static class LimbDamageMultiplierRules
         internal Entry[] Entries { get; }
         internal string[] Afflictions { get; }
         internal ulong AllMask { get; }
+        internal bool HasEliteOverride { get; }
 
         /// <summary>Any row of this item targets the limb; cheap pre-check on the attack path.</summary>
         internal bool AffectsLimb(LimbType limb)
@@ -338,7 +361,7 @@ internal static class LimbDamageMultiplierRules
         /// Highest multiplier among the rows matching both the limb and the affliction; false when the
         /// item does not scale this affliction on this limb.
         /// </summary>
-        internal bool TryGetMultiplier(LimbType limb, string affliction, out float multiplier)
+        internal bool TryGetMultiplier(LimbType limb, string affliction, bool isElite, out float multiplier)
         {
             float best = 0f;
             Entry[] entries = Entries;
@@ -346,7 +369,8 @@ internal static class LimbDamageMultiplierRules
             {
                 Entry entry = entries[i];
                 if (!entry.AffectsLimb(limb) || !entry.AffectsAffliction(affliction)) { continue; }
-                if (entry.Multiplier > best) { best = entry.Multiplier; }
+                float candidate = entry.GetMultiplier(isElite);
+                if (candidate > best) { best = candidate; }
             }
             multiplier = best;
             return best > 0f;
@@ -363,19 +387,25 @@ internal static class LimbDamageMultiplierRules
     /// <summary>One parsed <c>&lt;DeepLimbDamage&gt;</c> row.</summary>
     internal sealed class Entry
     {
-        internal Entry(float multiplier, LimbType[] limbs, string[] afflictions)
+        internal Entry(float multiplier, float eliteMultiplier, bool hasEliteMultiplier, LimbType[] limbs, string[] afflictions)
         {
             Multiplier = multiplier;
+            EliteMultiplier = hasEliteMultiplier ? eliteMultiplier : multiplier;
+            HasEliteOverride = hasEliteMultiplier && EliteMultiplier != multiplier;
             Limbs = limbs;
             Afflictions = afflictions;
             AnyLimb = limbs.Length == 0;
         }
 
         internal float Multiplier { get; }
+        internal float EliteMultiplier { get; }
+        internal bool HasEliteOverride { get; }
         internal LimbType[] Limbs { get; }
         internal string[] Afflictions { get; }
         /// <summary>true when the row covers every limb (<c>*</c> / <c>any</c> / <c>all</c> / <c>None</c>).</summary>
         internal bool AnyLimb { get; }
+
+        internal float GetMultiplier(bool isElite) => isElite ? EliteMultiplier : Multiplier;
 
         internal bool AffectsLimb(LimbType limb) => AnyLimb || Array.IndexOf(Limbs, limb) >= 0;
 
@@ -390,7 +420,8 @@ internal static class LimbDamageMultiplierRules
         }
 
         public override string ToString()
-            => $"x{Format(Multiplier)} limbs=[{(AnyLimb ? "*" : string.Join(",", Limbs))}] " +
+            => $"x{Format(Multiplier)}{(HasEliteOverride ? $"(elite x{Format(EliteMultiplier)})" : string.Empty)} " +
+               $"limbs=[{(AnyLimb ? "*" : string.Join(",", Limbs))}] " +
                $"afflictions=[{string.Join(",", Afflictions)}]";
     }
 }

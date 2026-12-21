@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <Jobs>
-  <Job identifier="deep_securityofficer_enemy" minkarma="0" uicolor="0.57,0.48,0.43" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Patrol" hiddenjob="true">
+  <Job identifier="deep_securityofficer_enemy" minkarma="0" uicolor="0.57,0.48,0.43" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Patrol" hiddenjob="true" deep_attackdistancelimit="1100" deep_canreport="false" deep_forceoffensive="true" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true">
     <Jobicon>
       <sprite texture="Content/UI/MainIconsAtlas.png" sourcerect="256,256,128,128" origin="0.5,0.5"/>
     </Jobicon>
@@ -22,7 +22,51 @@
     </AppropriateOrders>
   </Job>
 
-  <Job identifier="deep_medicaldoctor_enemy" minkarma="0" uicolor="0.81,0.31,0.19" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Active" hiddenjob="true">
+  <Job identifier="deep_medicaldoctor_enemy" minkarma="0" uicolor="0.81,0.31,0.19" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Active" hiddenjob="true" deep_attackdistancelimit="1100" deep_canreport="false" deep_forceoffensive="false" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true">
+    <Jobicon>
+      <sprite texture="Content/UI/MainIconsAtlas.png" sourcerect="512,256,128,128" origin="0.5,0.5"/>
+    </Jobicon>
+    <JobiconSmall>
+      <sprite texture="Content/UI/CommandUIAtlas.png" sourcerect="612,698,28,28" origin="0.5,0.5"/>
+    </JobiconSmall>
+    <Skills>
+      <Skill identifier="medical" level="40,50" primary="true" pvplevel="70" pricemultiplier="20"/>
+      <Skill identifier="weapons" level="15,25" pvplevel="50"/>
+      <Skill identifier="mechanical" level="15,25" pvplevel="50"/>
+      <Skill identifier="electrical" level="15,25" pvplevel="50"/>
+      <Skill identifier="helm" level="5,10" pvplevel="50" pricemultiplier="10"/>
+    </Skills>
+    <AutonomousObjectives>
+      <Order identifier="rescue" prioritymodifier="100"/>
+    </AutonomousObjectives>
+    <AppropriateOrders>
+      <Order identifier="rescue"/>
+    </AppropriateOrders>
+  </Job>
+
+  <Job identifier="deep_securityofficer_enemy_elite" minkarma="0" uicolor="0.57,0.48,0.43" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Patrol" hiddenjob="true" deep_attackdistancelimit="1100" deep_canreport="false" deep_forceoffensive="true" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true">
+    <Jobicon>
+      <sprite texture="Content/UI/MainIconsAtlas.png" sourcerect="256,256,128,128" origin="0.5,0.5"/>
+    </Jobicon>
+    <JobiconSmall>
+      <sprite texture="Content/UI/CommandUIAtlas.png" sourcerect="612,640,28,28" origin="0.5,0.5"/>
+    </JobiconSmall>
+    <Skills>
+      <Skill identifier="weapons" level="40,50" primary="true"/>
+      <Skill identifier="medical" level="25,35"/>
+      <Skill identifier="mechanical" level="15,25"/>
+      <Skill identifier="electrical" level="15,25"/>
+      <Skill identifier="helm" level="5,10"/>
+    </Skills>
+    <AutonomousObjectives>
+      <Order identifier="fightintruders" prioritymodifier="100"/>
+    </AutonomousObjectives>
+    <AppropriateOrders>
+      <Order identifier="fightintruders"/>
+    </AppropriateOrders>
+  </Job>
+
+  <Job identifier="deep_medicaldoctor_enemy_elite" minkarma="0" uicolor="0.81,0.31,0.19" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Active" hiddenjob="true" deep_attackdistancelimit="1100" deep_canreport="false" deep_forceoffensive="false" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true">
     <Jobicon>
       <sprite texture="Content/UI/MainIconsAtlas.png" sourcerect="512,256,128,128" origin="0.5,0.5"/>
     </Jobicon>

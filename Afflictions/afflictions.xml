@@ -142,11 +142,14 @@
       </Effect>
     </Affliction>-->
 
+    <!-- 已由 C# TalentsEnemy.EnemyTalentsPatch 直接处理，不再需要状态标记 -->
+    <!--
     <Affliction identifier="deep_enemy_no_friendlyfire" description="" isbuff="true" type="sight" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" strengthchange="-2">
         <StatValue stattype="TeamAttackMultiplier" value="1" />
       </Effect>
     </Affliction>
+    -->
 
 
 
@@ -319,10 +322,12 @@
       </Effect>
     </Affliction>
 
+    <!-- 已由弹药级 <DeepLimbDamageMultiplier deep_multiplier="1.5" deep_multiplier_elite="2.25" /> 直接驱动，保留注释备查。
     <Affliction identifier="deep_legshot_shotgun_100" description="" isbuff="true" type="deep_headshot" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" resistancefor="gunshotwound" resistancelimbs="RightThigh,LeftThigh,RightLeg,LeftLeg,RightFoot,LeftFoot" minresistance="-1" maxresistance="-1" strengthchange="-1">
       </Effect>
     </Affliction>
+    -->
 
     <Affliction identifier="deep_shot_gauss" description="" isbuff="true" type="deep_headshot" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" resistancefor="gunshotwound" minresistance="-1" maxresistance="-1" strengthchange="-2">
@@ -355,6 +360,8 @@
       <Icon texture="Content/UI/TalentsIcons3.png" sheetindex="0,6" sheetelementsize="128,128" color="10,193,114,255" origin="0,0" />
     </Affliction>
 
+    <!-- 死里逃生治疗效果（已直接由 C# ContractEnemyEffects 实现，不再需要状态标记）-->
+    <!--
     <Affliction identifier="deep_contract_narrow_escape_effect" type="talentbuff" isbuff="true" limbspecific="false" indicatorlimb="Head" maxstrength="1" treatmentthreshold="1000" duration="1" iconcolors="33,75,78;126,211,224;126,211,224;227,247,249">
       <Effect minstrength="0" resistancefor="fractures" minresistance="10" maxresistance="10" maxstrength="1">
         <StatusEffect target="Character">
@@ -369,7 +376,10 @@
       </Effect>
       <Icon texture="Content/UI/TalentsIcons3.png" sheetindex="0,6" sheetelementsize="128,128" color="10,193,114,255" origin="0,0" />
     </Affliction>
+    -->
 
+    <!-- 已由 C# TalentsEnemy.EnemyTalentsPatch 按攻击者来源直算，不再往目标施加 1s 状态 -->
+    <!--
     <Affliction identifier="deep_enemy_up_limbs_balance" description="" isbuff="true" type="deep_armor" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" resistancefor="gunshotwound" resistancelimbs="LeftArm,RightArm,RightHand,LeftHand,LeftForearm,RightForearm" minresistance="0.5" maxresistance="0.5" strengthchange="-1">
       </Effect>
@@ -379,6 +389,7 @@
       <Effect minstrength="0" maxstrength="1" resistancefor="gunshotwound" resistancelimbs="Waist,LeftForearm,RightThigh,LeftThigh,RightLeg,LeftLeg,RightFoot,LeftFoot" minresistance="0.7" maxresistance="0.7" strengthchange="-1">
       </Effect>
     </Affliction>
+    -->
 
     <Affliction identifier="deep_enemy_four_limbs_balance_33" description="" isbuff="true" type="deep_armor" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" resistancefor="gunshotwound" resistancelimbs="LeftArm,RightArm,RightHand,LeftHand,LeftForearm,RightForearm,RightThigh,LeftThigh,RightLeg,LeftLeg,RightFoot,LeftFoot" minresistance="0.33" maxresistance="0.33" strengthchange="-0">
@@ -426,6 +437,8 @@
       </Effect>
     </Affliction>-->
 
+    <!-- 已由 C# TalentsEnemy.EnemyTalentsPatch 懒计算并缓存 0.9s，不再需要状态标记 -->
+    <!--
     <Affliction identifier="deep_enemy_resistance_damage_balance_1" description="" isbuff="true" type="deep_armor" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" resistancefor="damage" minresistance="0.2" maxresistance="0.2" strengthchange="-1">
       </Effect>
@@ -475,6 +488,7 @@
       <Effect minstrength="0" maxstrength="1" resistancefor="deep_bullet_injury_head,Shrapnel_residue" minresistance="0.1" maxresistance="0.1" strengthchange="-1">
       </Effect>
     </Affliction>
+    -->
 
     <Affliction identifier="deep_enemy_resistance_heavy_pirate" description="" isbuff="true" type="deep_armor" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" resistancefor="gunshotwound,deep_headshot_deadly" minresistance="0.3" maxresistance="0.3" strengthchange="-1">
@@ -556,10 +570,13 @@
       <icon texture="%ModDir%/NPC/icon/icon.png" sourcerect="4,4,135,135" color="0,255,27,255" origin="0,0" />
     </Affliction>
 
+    <!-- 已由 C# TalentsEnemy.EnemyTalentsPatch 直接处理，不再需要状态标记 -->
+    <!--
     <Affliction identifier="deep_elite_resistance_health_0" description="" isbuff="true" type="sight" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" resistancefor="damage,Shrapnel_residue" minresistance="-1" maxresistance="-1" strengthchange="-1">
       </Effect>
     </Affliction>
+    -->
 
     <!-- 以下 9 个禁用类占位 Affliction 已迁移为 deep_contracttags / ContractRestrictions / ContractNoHighPenetration -->
     <!--
@@ -601,13 +618,15 @@
     </Affliction>
     -->
 
-    <!--不痛不痒 -->
+    <!--不痛不痒（已直接由 C# ContractCrewEffects 实现，不再需要状态标记）-->
+    <!--
     <Affliction identifier="deep_contract_neither_painful_nor_itching_detect" description="" isbuff="true" type="deep_contract_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0" resistancefor="bleeding" minresistance="1" maxresistance="1">
         <StatValue stattype="MaximumHealthMultiplier" value="0.2" />
         <StatValue stattype="MedicalItemApplyingMultiplier" value="-0.9" />
       </Effect>
     </Affliction>
+    -->
 
     <!--最终防线（已直接由 C# ContractRuntime.IsContractActive("no_dealth") + TalentsTeam1Patch 实现，不再需要空状态标记）-->
     <!--
@@ -642,14 +661,17 @@
 
     <!--  敌人突袭合约  -->
 
-    <!-- 战无不休 -->
+    <!-- 战无不休（已直接由 C# ContractEnemyEffects 实现，不再需要状态标记）-->
+    <!--
     <Affliction identifier="deep_contract_never_ending_battle_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0" resistancefor="bleeding" minresistance="2" maxresistance="2">
         <AbilityFlag flagtype="AlwaysStayConscious" />
       </Effect>
     </Affliction>
+    -->
 
-    <!-- 严正以待 -->
+    <!-- 严正以待（已直接由 C# ContractCrewEffects 实现，不再需要状态标记）-->
+    <!--
     <Affliction identifier="deep_contract_ready_or_not_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
         <StatValue stattype="MaximumHealthMultiplier" value="0.2" />
@@ -657,32 +679,26 @@
         <AbilityFlag flagtype="MustWalk" />
       </Effect>
     </Affliction>
+    -->
 
-    <!-- 天神射手 -->
+    <!-- 猎潮行动敌人合约状态标记（已直接由 C# ContractEnemyEffects / TalentsTeam1 / NoInjuryShaking 实现，不再需要状态标记）-->
+    <!--
     <Affliction identifier="deep_contract_deep_diving_marksman_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!-- 死里逃生 -->
     <Affliction identifier="deep_contract_narrow_escape_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!-- 束手就擒 -->
     <Affliction identifier="deep_contract_surrender_without_fight_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!-- 束手就擒——被攻击 -->
     <Affliction identifier="deep_contract_surrender_without_fight_attack_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-2">
       </Effect>
     </Affliction>
-
-    <!-- 束手就擒——止血 -->
     <Affliction identifier="deep_contract_surrender_without_fight_no_bleeding_effect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-2">
         <StatusEffect target="Character">
@@ -690,73 +706,53 @@
         </StatusEffect>
       </Effect>
     </Affliction>
-
-    <!-- 勇冠三军 -->
     <Affliction identifier="deep_contract_the_bravest_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-    <!-- 勇冠三军 -->
     <Affliction identifier="deep_contract_the_bravest_detect_up_50" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-1">
         <StatValue stattype="AttackMultiplier" value="0.3" />
       </Effect>
     </Affliction>
-
-    <!-- 勇冠三军 -->
     <Affliction identifier="deep_contract_the_bravest_detect_below_50" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-1" resistancefor="damage,deep_gunwound" minresistance="0.3" maxresistance="0.3">
       </Effect>
     </Affliction>
-
-    <!-- 爆破专家 -->
     <Affliction identifier="deep_contract_demolition_expert_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
-
-
-    <!-- 身强体壮 -->
     <Affliction identifier="deep_contract_strongbody_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
         <StatValue stattype="MaximumHealthMultiplier" value="0.6" />
       </Effect>
     </Affliction>
-
-    <!-- 突袭指令 -->
     <Affliction identifier="deep_contract_raid_command_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
         <StatValue stattype="MovementSpeed" value="0.3" />
       </Effect>
     </Affliction>
-
-    <!-- 精确射击 -->
     <Affliction identifier="deep_contract_precision_shooting_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
         <StatValue stattype="RangedSpreadReduction" value="0.4" />
       </Effect>
     </Affliction>
-
-    <!-- 额外缓冲层 -->
     <Affliction identifier="deep_contract_exquisite_armor_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0" resistancefor="deep_bullet_injury,deep_bullet_injury_arm,deep_bullet_injury_groin" minresistance="0.5" maxresistance="0.5">
       </Effect>
     </Affliction>
-
-    <!-- 武器改装 -->
     <Affliction identifier="deep_contract_weapon_modification_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
         <StatValue stattype="RangedAttackMultiplier" value="0.2" />
         <StatValue stattype="RangedAttackSpeed" value="0.2" />
       </Effect>
     </Affliction>
-
-    <!-- 严酷训练 -->
     <Affliction identifier="deep_contract_harsh_training_detect" description="" isbuff="true" type="deep_contract_enemy_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1" ResetBetweenRounds="true" deep_noarmshaking="true" deep_nolegdeceleration="true">
       <Effect minstrength="0" maxstrength="1" strengthchange="-0">
       </Effect>
     </Affliction>
+    -->
 
     <Affliction identifier="deep_contract_resistance" description="" isbuff="true" type="deep_contract" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="100" showinhealthscannerthreshold="100" maxstrength="5">
       <Effect minstrength="0" maxstrength="5" resistancefor="deep_contract_detect" minresistance="10" maxresistance="10" strengthchange="-1">
@@ -803,11 +799,13 @@
     <Affliction identifier="deep_muzzle_none_detect" description="" isbuff="true" type="deep_muzzle_detect" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="2">
     </Affliction>
 
-    <!--降低敌人身上的aff-->
+    <!--降低敌人身上的aff（已退役：AdjustEquipmentStat/NoFriendlyDamage/EnemyBattleBehavior/TalentsTeam1 均已直接按深潜敌人职业判断）-->
+    <!--
     <Affliction identifier="deep_enemy_affliction_resistance" description="" isbuff="true" type="deep_enemy_affliction" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="100" showinhealthscannerthreshold="100" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" resistancefor="deep_plate_debuff,deepgun_inwater_detect,deep_smg_buff,deep_machinegun_buff,deep_melee_buff,deep_pistol_buff,deep_sniperrifle_buff,deep_expansion_mag_buff,deep_grip_buff,deep_laser_buff,deep_sight_buff,deep_muzzle_buff,deep_rifleupgrade_buff,deep_armorupgrade_buff,deep_suit_buff,deep_tac_buff,deep_headset_buff,deep_sub_hanging_buff,deep_lie_down_resistance" minresistance="10" maxresistance="10" strengthchange="0">
       </Effect>
     </Affliction>
+    -->
 
     <!--先辈不会引爆友军阔剑，但会踩敌人的-->
     <Affliction identifier="deep_pigman_claymore_safe" description="" isbuff="true" type="deep_equipment_buff" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="100" showinhealthscannerthreshold="100" maxstrength="2">
@@ -881,10 +879,13 @@
       <icon texture="Content/UI/MainIconsAtlas.png" sourcerect="128,896,128,128" color="10,193,114,255" origin="0,0"/>
     </Affliction>
 
+    <!-- 已无消费者（旧 Lua EnemyBattleBehavior 已退役，C# 版不读取） -->
+    <!--
     <Affliction identifier="deep_enemy_attacked_result" description="" isbuff="true" type="deep_enemy_attacked_result" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="1">
       <Effect minstrength="0" maxstrength="1" strengthchange="-1">
       </Effect>
     </Affliction>
+    -->
 
 
     <!-- Legacy equipment markers. They intentionally carry no gameplay StatValue;

@@ -23,7 +23,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="12" removeonhit="true" spread="15">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="97,255,107,175" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="3" itemdamage="10" severlimbsprobability="0.5" penetration="0.1">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="8" />
         <Affliction identifier="bleeding" strength="6" />
       </Attack>
@@ -44,6 +43,9 @@
         <ParticleEmitter particle="spark" copyentityangle="true" anglemin="-10" anglemax="10" particleamount="5" velocitymin="-10" velocitymax="-200" scalemin="0.5" scalemax="1" />
       </StatusEffect>
     </Projectile>
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
 
@@ -71,7 +73,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="12" removeonhit="true" spread="15">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="250,200,255,255" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="3.5" itemdamage="10" severlimbsprobability="0.6" penetration="0.4">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="8" />
         <Affliction identifier="bleeding" strength="8" />
       </Attack>
@@ -92,6 +93,9 @@
         <ParticleEmitter particle="spark" copyentityangle="true" anglemin="-10" anglemax="10" particleamount="5" velocitymin="-10" velocitymax="-200" scalemin="0.5" scalemax="1" />
       </StatusEffect>
     </Projectile>
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
 
@@ -119,7 +123,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="12" removeonhit="true" spread="15">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="255,193,114,255" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="4" itemdamage="10" severlimbsprobability="0.8" penetration="0.6">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="8" />
         <Affliction identifier="bleeding" strength="10" />
       </Attack>
@@ -140,6 +143,9 @@
         <ParticleEmitter particle="spark" copyentityangle="true" anglemin="-10" anglemax="10" particleamount="5" velocitymin="-10" velocitymax="-200" scalemin="0.5" scalemax="1" />
       </StatusEffect>
     </Projectile>
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
 
@@ -167,7 +173,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="12" removeonhit="true" spread="15">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="0,195,255,255" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="4" itemdamage="10" severlimbsprobability="0.8" penetration="0.8">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="8" />
         <Affliction identifier="bleeding" strength="12" />
       </Attack>
@@ -188,6 +193,9 @@
         <ParticleEmitter particle="spark" copyentityangle="true" anglemin="-10" anglemax="10" particleamount="5" velocitymin="-10" velocitymax="-200" scalemin="0.5" scalemax="1" />
       </StatusEffect>
     </Projectile>
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
 
@@ -445,7 +453,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="12" removeonhit="true" spread="15">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="250,200,255,255" scalemultiplier="1,0.6" />
       <Attack structuredamage="0.1" targetforce="3" itemdamage="10" severlimbsprobability="0.5" penetration="0.4">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="10" />
         <Affliction identifier="bleeding" strength="6" />
       </Attack>
@@ -470,6 +477,9 @@
         <Remove />
       </StatusEffect>
     </Projectile>
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage deep_targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" deep_targetafflictions="gunshotwound" deep_multiplier="1.5" deep_multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
 

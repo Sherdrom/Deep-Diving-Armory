@@ -110,6 +110,8 @@ public static partial class ContractRuntime
             blitzkriegOvertimeAnnounced = false;
             blitzkriegRestartRequested = false;
             ContractRestrictions.RebuildActive();
+            ContractCrewEffects.RebuildActive();
+            ContractEnemyEffects.RebuildActive();
             CollectActiveMissions(session, State.Missions);
             cleanedLegacyCards = false;
             TryRemoveLegacyContractCards();
@@ -268,6 +270,8 @@ public static partial class ContractRuntime
         keycardTimer = 0f;
         State.Reset(hostAdminOnlySetting);
         ContractRestrictions.ClearRound();
+        ContractCrewEffects.ClearRound();
+        ContractEnemyEffects.ClearRound();
     }
 
     internal static void Dispose()

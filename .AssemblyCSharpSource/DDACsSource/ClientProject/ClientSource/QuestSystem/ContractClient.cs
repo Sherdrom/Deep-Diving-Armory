@@ -67,6 +67,8 @@ public static partial class ContractRuntime
         Revision = snapshot.Revision;
         State = ContractState.Read(snapshot.State ?? string.Empty);
         ContractRestrictions.RebuildActive();
+        ContractCrewEffects.RebuildActive();
+        ContractEnemyEffects.RebuildActive();
         hostAdminOnlySetting = State.HostAdminOnly;
         State.Missions.Clear();
         if (!string.IsNullOrEmpty(snapshot.MissionIds))
