@@ -1,15 +1,16 @@
-"""Train combat from a frozen champion and screen every five generations. No publication."""
+"""Train combat from a frozen champion. Long runs screen every ten generations, without publication."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import json
 from pathlib import Path
 import shutil
+import tempfile
 from time import perf_counter
 
 import numpy as np
 import torch
 
-from evolve import native_verdict, run_arena, stack_files
+from evolve import GATE_MAPS, MOD_ROOT, native_verdict, run_arena, stack_files
 from graph_torch import CombatHead, CommandHead, ModuleHeads, Policy
 from ppo_train import save
 from selfplay_env import clamp_tactics, replay_partitions
@@ -18,6 +19,7 @@ from sim_env import DATA, ROOT, library
 
 
 BLOCK = 5
+LONG_BLOCK = 10
 PILOTS = {"legacy": (True, .0012), "new": (False, .0012), "small": (False, .0003)}
 SIM_FILES = ("selfplay_env.py", "guard_runtime.py", "sim_env.py", "ballistics.py")
 
@@ -86,9 +88,8 @@ def train(out, seed, rounds, batch, generations=BLOCK, after_block=None, *, pilo
         cfg = json.loads(((resume or out) / "config.json").read_bytes())
         if (cfg["seed"], cfg["rounds"], cfg["batch"], cfg["lr"]) != (seed, rounds, batch, lr):
             raise ValueError("override schedule changed")
-    d, cmd, a, modules, base, tactics = models(files)
-    maps = library("train")
-    replays, _ = replay_partitions()
+    networks = models(files)
+    base = networks[4]
     torch.manual_seed(seed)
     learner = base if base.weapons else base.upgrade(fallback=override)
     if not prepared:
@@ -99,23 +100,37 @@ def train(out, seed, rounds, batch, generations=BLOCK, after_block=None, *, pilo
     state = {}
     if resume is not None:
         shutil.copytree(resume / "gen1", out / "gen1")
-        weights = checkpoint(out, 1)
-        check_frozen(out, weights)
-        info = json.loads((out / "gen1/fit.json").read_bytes())
-        snapshot = out / "gen1/continuation.pt"
-        if info["continuation"] != sha256_file(snapshot):
-            raise ValueError("pilot optimizer state changed")
-        saved = torch.load(snapshot, weights_only=True, map_location="cpu")
-        state = saved["adam"]
-        learner = CombatHead.restore(weights.read_bytes()).float()
-        prior = sha256_file(weights)
-        torch.set_rng_state(saved["rng"])
-    for gen in range(1 + offset, generations + offset + 1):
+        learner, state, prior = load_continuation(out, 1)
+    fit_range(out, offset + 1, generations + offset, networks, learner, state, prior, on_generation, after_block)
+
+
+def load_continuation(out, gen):
+    weights = checkpoint(out, gen)
+    check_frozen(out, weights)
+    path = weights.parent
+    info = json.loads((path / "fit.json").read_bytes())
+    snapshot = path / "continuation.pt"
+    if info["continuation"] != sha256_file(snapshot):
+        raise ValueError("checkpoint optimizer state changed")
+    saved = torch.load(snapshot, weights_only=True, map_location="cpu")
+    learner = CombatHead.restore(weights.read_bytes()).float()
+    torch.set_rng_state(saved["rng"])
+    return learner, saved["adam"], info["sha256"]
+
+
+def fit_range(out, first, last, networks, learner, state, prior, on_generation=None, after_block=None):
+    cfg = json.loads((out / "config.json").read_bytes())
+    seed, rounds, batch = cfg["seed"], cfg["rounds"], cfg["batch"]
+    override, pilot = cfg["override"], cfg.get("pilot")
+    d, cmd, a, modules, base, tactics = networks
+    maps = library("train")
+    replays, _ = replay_partitions()
+    for gen in range(first, last + 1):
         checked_files(out)
-        path = out / f"gen{gen}"
-        path.mkdir()
+        # Only complete generations become visible to validators and future restarts.
+        path = Path(tempfile.mkdtemp(prefix=f".gen{gen}-", dir=out))
         start = perf_counter()
-        sd = seed + gen * 10000
+        sd = seed + gen * 10000 + cfg.get("trainOffset", 0)
         history = []
 
         def report(row):
@@ -128,7 +143,7 @@ def train(out, seed, rounds, batch, generations=BLOCK, after_block=None, *, pilo
         learner, dist, samples = fit_combat(base, d, cmd, a, modules, maps, np.random.default_rng(sd),
                                             sd, rounds, batch, tactics, replays, initial=learner,
                                             continuation=state, report=report, freeze_original=override or gen <= BLOCK,
-                                            legacy_reward=legacy, lr=lr)
+                                            legacy_reward=cfg["legacy"], lr=cfg["lr"])
         if not all(samples) or len(history) != rounds:
             raise ValueError("incomplete combat training")
         checked_files(out)
@@ -148,11 +163,12 @@ def train(out, seed, rounds, batch, generations=BLOCK, after_block=None, *, pilo
         if pilot or override:
             result["continuation"] = sha256_file(path / "continuation.pt")
         write(path / "fit.json", result)
+        path.rename(out / f"gen{gen}")
         print(f'gen {gen} samples={samples} steps={steps} sha={digest[:12]}', flush=True)
         prior = digest
         if on_generation is not None:
             on_generation(gen)
-        if after_block is not None and (gen - offset) % BLOCK == 0:
+        if after_block is not None and (gen - first + 1) % BLOCK == 0:
             # Validation and the server must never perturb the learner's sampler or Adam state.
             with torch.random.fork_rng(devices=[]):
                 after_block(gen)
@@ -208,6 +224,12 @@ def validation_arm(out, gen, arm, seed):
 
 def block_info(out, end):
     config = json.loads((out / "config.json").read_bytes())
+    if config.get("screenEvery") == LONG_BLOCK:
+        if end < LONG_BLOCK or end % LONG_BLOCK or end > config["generations"]:
+            raise ValueError("invalid ten-generation boundary")
+        # Each block gets fresh common starts, separate from the pilot and training.
+        seed = config["seed"] + 102000 + (end // LONG_BLOCK - 1) * 20000
+        return out / f"gate{end}", seed, (0, *range(end - LONG_BLOCK + 1, end + 1))
     if config.get("override") and end == 1:
         return out, config["seed"] + 100000, (0, -1, 1)
     if end == 1 and config.get("pilot") in PILOTS:
@@ -271,7 +293,7 @@ def select(out, end=BLOCK, *, baseline=None):
     return best, rows[0]
 
 
-def prepare_override(out, seed, rounds, batch, workers):
+def initialize_override(out, seed, rounds, batch):
     out.mkdir(parents=True, exist_ok=False)
     files, frozen = inputs()
     write(out / "inputs.json", frozen)
@@ -279,6 +301,10 @@ def prepare_override(out, seed, rounds, batch, workers):
                                     lr=PILOTS["small"][1], legacy=False, freezeThrough=BLOCK + 1))
     base = models(files)[4]
     save(base.upgrade(fallback=True), out / "initial.json", CombatHead)
+
+
+def prepare_override(out, seed, rounds, batch, workers):
+    initialize_override(out, seed, rounds, batch)
     for gen in (0, -1):
         validate(out, gen, workers, 1)
     return override_gate(out, 0)
@@ -407,7 +433,7 @@ def continue_pilots(root, workers, server_dll):
     screen(out, workers, server_dll, end)
 
 
-def screen(out, workers, server_dll, end=BLOCK):
+def screen(out, workers, server_dll, end=BLOCK, *, resume=False):
     if end < BLOCK:
         raise ValueError("no server screen before a complete block")
     folder, _, _ = block_info(out, end)
@@ -416,12 +442,25 @@ def screen(out, workers, server_dll, end=BLOCK):
     selected = checkpoint(out, best["gen"])
     candidate = dict(files, t0_cmb=selected, t1_cmb=selected)
     seeds = [best["seed"] + 10000 + i for i in range(2)]
-    if (folder / "paired.json").exists():
-        raise ValueError("this block already has a dedicated-server report")
-    print(f'block complete, screening gen {best["gen"]} on seeds {seeds}', flush=True)
-    data, _ = run_arena(folder, "paired", candidate, seeds, workers, files,
-                        server_dll=server_dll, record_traj=False)
+    report, decision = folder / "paired.json", folder / "decision.json"
+    if report.exists():
+        if not resume:
+            raise ValueError("this block already has a dedicated-server report")
+        data = json.loads(report.read_bytes())
+    else:
+        if decision.exists():
+            raise ValueError("missing original dedicated-server report")
+        print(f'block complete, screening gen {best["gen"]} on seeds {seeds}', flush=True)
+        data, _ = run_arena(folder, "paired", candidate, seeds, workers, files,
+                            server_dll=server_dll, record_traj=False)
     checked_files(out)
+    if resume:
+        expected = dict(candidate, **{"old_" + key: path for key, path in files.items()})
+        if (data["maps"] != list(GATE_MAPS) or data["seeds"] != seeds or
+                data["weights"] != {k: sha256_file(p) for k, p in expected.items()} or
+                data["dll"] != sha256_file(server_dll) or
+                data["dll"] != json.loads((out / "config.json").read_bytes())["serverDLL"]):
+            raise ValueError("mismatched dedicated-server report")
     if (any(data["weights"][key] != best["sha256"] for key in ("t0_cmb", "t1_cmb")) or
             any(r["job"]["recordTraj"] for r in data["rows"])):
         raise ValueError("unexpected gate inputs")
@@ -432,24 +471,153 @@ def screen(out, workers, server_dll, end=BLOCK):
                   incumbentScore=old["score"], score=best["score"], native=verdict,
                   games=data["games"], seeds=seeds, serverDLL=data["dll"],
                   eligible=eligible, published=False)
-    write(folder / "decision.json", result)
+    if decision.exists():
+        if json.loads(decision.read_bytes()) != result:
+            raise ValueError("dedicated-server decision changed")
+        return result
+    write(decision, result)
     print(json.dumps(result), flush=True)
+    return result
+
+
+def long_pilot(args):
+    """Resume the two acceptance tests without repeating a completed training generation."""
+    pilot = args.out / "pilot"
+    if not pilot.exists():
+        with tempfile.TemporaryDirectory(dir=args.out) as tmp:
+            stage = Path(tmp) / "pilot"
+            initialize_override(stage, args.seed, args.rounds, args.batch)
+            stage.rename(pilot)
+    checked_files(pilot)
+    cfg = json.loads((pilot / "config.json").read_bytes())
+    if (not cfg.get("override") or cfg["legacy"] or cfg["generations"] != 1 or
+            (cfg["seed"], cfg["rounds"], cfg["batch"], cfg["lr"]) !=
+            (args.seed, args.rounds, args.batch, PILOTS["small"][1])):
+        raise ValueError("pilot schedule changed")
+    for gen, filename in ((0, "validation0.json"), (-1, "untrained.json")):
+        if not (pilot / filename).exists():
+            validate(pilot, gen, args.workers, 1)
+    if not override_gate(pilot, 0):
+        raise SystemExit("untrained model failed acceptance")
+    if not (pilot / "gen1").exists():
+        train(pilot, args.seed, args.rounds, args.batch, generations=1, override=True)
+    if not (pilot / "validation1.json").exists():
+        validate(pilot, 1, args.workers, 1)
+    if not override_gate(pilot, 1):
+        raise SystemExit("first generation failed acceptance")
+    return pilot
+
+
+def long_directory(args, pilot, dll_hash):
+    out = args.out / "long"
+    # Keep the pilot reproducible. Continue with fresh starts distinct from the original 1+5 run.
+    config = dict(seed=args.seed, rounds=args.rounds, batch=args.batch, generations=args.generations,
+                  override=True, legacy=False, lr=PILOTS["small"][1], freezeThrough=args.generations,
+                  screenEvery=LONG_BLOCK, trainOffset=5000, serverDLL=dll_hash)
+    if not out.exists():
+        with tempfile.TemporaryDirectory(dir=args.out) as tmp:
+            stage = Path(tmp) / "long"
+            stage.mkdir()
+            for name in ("inputs.json", "initial.json"):
+                shutil.copyfile(pilot / name, stage / name)
+            shutil.copytree(pilot / "gen1", stage / "gen1")
+            write(stage / "config.json", config)
+            stage.rename(out)
+    previous = json.loads((out / "config.json").read_bytes())
+    if (previous["generations"] > args.generations or
+            previous != dict(config, generations=previous["generations"], freezeThrough=previous["generations"])):
+        raise ValueError("cannot shorten a long run or change training inputs, schedule or DLL")
+    checked_files(out)
+    for name in ("initial.json", "gen1/fit.json", "gen1/combat.json", "gen1/continuation.pt"):
+        if sha256_file(out / name) != sha256_file(pilot / name):
+            raise ValueError("long run does not match accepted pilot")
+    if previous != config:
+        write(out / "config.json", config)
+    return out
+
+
+def run_long(args):
+    """A single writer advances an unpublished learner. Server results never update PPO."""
+    import fcntl
+
+    if args.generations < LONG_BLOCK or args.generations % LONG_BLOCK:
+        raise ValueError("long runs require a positive multiple of ten generations")
+    if args.rounds < 2 or args.rounds % 2 or args.batch <= 0:
+        raise ValueError("use paired rounds and a positive batch")
+    dll = args.server_dll or MOD_ROOT / "bin/Mac/Server/Deep-Diving-ArmoryServer.dll"
+    if "combat-head/3".encode("utf-16-le") not in dll.read_bytes():
+        raise ValueError("specify a combat-head/3 build with --server-dll")
+    fingerprint = sha256_file(dll)
+    args.out.mkdir(exist_ok=True, parents=True)
+    with (args.out / ".long.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        pilot = long_pilot(args)
+        out = long_directory(args, pilot, fingerprint)
+        long_blocks(out, args.generations, args.workers, dll, fingerprint)
+
+
+def long_blocks(out, target, workers, dll, fingerprint):
+    completed = max(int(p.name[3:]) for p in out.glob("gen[0-9]*") if p.name[3:].isdigit())
+    checkpoint(out, completed)
+    decisions = []
+
+    def progress(phase):
+        write(out / "progress.json", dict(phase=phase, generations=target, trainedThrough=completed,
+                                          screenedThrough=len(decisions) * LONG_BLOCK, screens=decisions,
+                                          published=False))
+
+    for end in range(LONG_BLOCK, target + 1, LONG_BLOCK):
+        folder, _, members = block_info(out, end)
+        if completed > end and not (folder / "decision.json").exists():
+            raise ValueError("missing earlier decision")
+        # Validate only committed checkpoints. Wait for the whole group before launching any server.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            jobs = []
+
+            def enqueue(gen):
+                nonlocal completed
+                completed = max(gen, completed)
+                for job in jobs:
+                    if job.done():
+                        job.result()
+                if not (folder / f"validation{gen}.json").exists():
+                    jobs.append(pool.submit(validate, out, gen, workers, end))
+                progress("training" if completed < end else "validating")
+
+            for gen in members:
+                if gen <= completed:
+                    enqueue(gen)
+            if completed < end:
+                networks = models(checked_files(out))
+                learner, state, prior = load_continuation(out, completed)
+                fit_range(out, completed + 1, end, networks, learner, state, prior, enqueue)
+            for job in jobs:
+                job.result()
+        if sha256_file(dll) != fingerprint:
+            raise ValueError("server DLL changed during training")
+        progress("screening")
+        result = screen(out, workers, dll, end, resume=True)
+        decisions.append(result)
+        progress("complete" if end == target else "training")
+        print(f'gen {end} screened gen {result["selected"]}, eligible={result["eligible"]}', flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("--phase", choices=["train", "validate", "screen", "all", "compare", "continue",
-                                           "override", "precheck", "first", "extend"], default="override")
+                                           "override", "precheck", "first", "extend", "long"], default="override")
     parser.add_argument("--server-dll", type=Path)
     parser.add_argument("--pilot", choices=PILOTS, help="one generation, train or validate only")
-    parser.add_argument("--generations", type=int, default=BLOCK, help="multiple of five, or block end in split phases")
+    parser.add_argument("--generations", type=int, help="long: total including pilot, multiple of ten (default 20)")
     parser.add_argument("--index", type=int)
     parser.add_argument("--workers", type=int, default=5)
     parser.add_argument("--seed", type=int, default=81753)
     parser.add_argument("--rounds", type=int, default=16)
     parser.add_argument("--batch", type=int, default=32)
     args = parser.parse_args()
+    if args.generations is None:
+        args.generations = 2 * LONG_BLOCK if args.phase == "long" else BLOCK
     torch.set_num_threads(1)
     if args.pilot:
         if args.phase not in ("train", "validate"):
@@ -470,7 +638,9 @@ if __name__ == "__main__":
         if args.phase in ("screen", "all"):
             screen(args.out, args.workers, args.server_dll, end)
 
-    if args.phase in ("override", "precheck", "first", "extend"):
+    if args.phase == "long":
+        run_long(args)
+    elif args.phase in ("override", "precheck", "first", "extend"):
         run_override(args)
     elif args.phase == "compare":
         print(json.dumps(compare_pilots(args.out), indent=2))
