@@ -138,11 +138,13 @@ def invariants():
     assert ships[1] == VALIDATION and ships[2] == HOLDOUT
     for layouts in groups:
         for m in layouts:
-            assert m.ids==sorted(m.ids) and m.n>=6 and len(bfs(m.links,0))==m.n
+            assert m.ids==sorted(m.ids) and m.n>=6 and len(m.spawn) >= 6
             for i in range(m.n):
                 _,legal = ref.domain(m.ids,m.links,i)
                 assert legal==np.flatnonzero(m.legal[i]).tolist()
                 assert all(m.next[i,j] in m.links[i] for j in legal)
+                assert set(np.flatnonzero(m.reachable[i])) == set(bfs(m.links, i))
+                assert not m.legal[i, ~m.reachable[i]].any()
     # An early terminal must suppress both bootstrap and advantage from the padded suffix.
     r = torch.tensor([[1.,2.],[3.,100.]])
     v = torch.tensor([[.5,.1],[.2,80.]])
@@ -204,21 +206,39 @@ def paired_arena(path):
                                          for head in ("G1", "Cmd", "G2", "Combat", "Tactics")):
                 raise ValueError("expected native mirror jobs using the deployed weights")
             home, entry = j["home"], j["target"]
-            m = next(m for m in layouts if m.ship == j["map"] and home in m.ids and entry in m.ids)
+            m = next(m for m in layouts if m.ship == j["map"])
+            opening = ep.get("opening")
+            if opening and "hulls" in opening:
+                from maps import build, ROOT
+                ship = ROOT.parents[1] / "sub" / (m.ship + ".sub")
+                m = next(Layout(row) for row in build(ship, opening) if home in row["ids"] and entry in row["ids"])
+            else:
+                m = next(m for m in layouts if m.ship == j["map"] and home in m.ids and entry in m.ids)
             result = eval_5v5([m], defender, command, attacker, 1, j["seed"],
                               g2_def_net=modules, g2_atk_net=modules, tactics0=tactics, tactics1=tactics,
                               combat_def_net=combat, combat_atk_net=combat,
+                              tier=j.get("tier", 7), opening_units=opening["units"] if opening else None,
                               openings=[(home, entry)], seconds=j["maxFrames"] / 60.,
                               factions=(j["team0Faction"], j["team1Faction"]))
             winner = "team0" if result["defWinRate"] else "team1" if result["atkWinRate"] else "timeout"
-            rows.append(dict(map=m.ship, seed=j["seed"], home=home, entry=entry,
+            # Outcome frames are used only below, after the simulation has finished.
+            samples = [u for f in ep.get("frames", []) for u in f["units"] if u["alive"] == "1"]
+            outside = sum(int(u["hull"]) not in m.ids for u in samples)
+            rows.append(dict(map=m.ship, seed=j["seed"], home=home, entry=entry, tier=j.get("tier", 7),
+                             layout="native" if opening and "hulls" in opening else "authored",
+                             hulls=m.n, edges=len(m.passages), outsideLayoutSamples=outside, aliveSamples=len(samples),
+                             patrolDecisions=result["patrolDecisions"], combatDecisions=result["combatDecisions"],
                              hpLost=result["hpLost"], contactSeconds=result["contactSeconds"],
                              sim=winner, simSeconds=result["meanSeconds"],
                              native=ep["winner"], nativeSeconds=ep["seconds"]))
     if not rows:
         raise ValueError("no native games")
     from selfplay_env import load_arena_cal
-    report = dict(games=len(rows), rows=rows, weaponScale=load_arena_cal().get("weaponScale", 1.))
+    from guard_runtime import DAMAGE_MODEL, weapon_scale
+    report = dict(games=len(rows), rows=rows, damageModel=DAMAGE_MODEL, weaponScale=weapon_scale(load_arena_cal()))
+    report["outcomeMatches"] = sum(r["native"] == r["sim"] for r in rows)
+    report["secondsMAE"] = round(float(np.mean([abs(r["nativeSeconds"] - r["simSeconds"]) for r in rows])), 2)
+    report["outsideLayoutSamples"] = sum(r["outsideLayoutSamples"] for r in rows)
     for source in ("native", "sim"):
         counts = {outcome: sum(row[source] == outcome for row in rows)
                   for outcome in ("team0", "team1", "timeout")}

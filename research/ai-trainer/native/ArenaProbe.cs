@@ -29,7 +29,16 @@ static class ArenaProbe
     static readonly FieldInfo Started=typeof(GameServer).GetField("started",Flags);
     static GameServer Rules => GameMain.Server;
     static Action<float>[] pre,post;
-    static Func<Item,bool> loaded, grenade;
+    static Func<Item,bool> loaded, grenade, smokeGrenade;
+    static Func<Hull,float> visibleRange;
+    static Func<Character,int> tierOf;
+    static Func<Character,double> readiness;
+    static MethodInfo roleOf;
+    static Func<Character,Barotrauma.Items.Components.WifiComponent> radio;
+    static int Medicine(Inventory inv, int depth=0) => inv.AllItems.Where(i=>!i.Removed && i.Condition>0 && !i.NonInteractable)
+        .Sum(i=>(i.UseInHealthInterface ? 1 : 0) +
+            (depth<2 && i.OwnInventory!=null && i.GetComponent<Barotrauma.Items.Components.RangedWeapon>()==null ?
+                Medicine(i.OwnInventory,depth+1) : 0));
     static Action settings;
     static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
     static void Need(bool ok,string msg) { if(!ok) throw new InvalidOperationException(msg); }
@@ -73,6 +82,13 @@ static class ArenaProbe
         var tactics=ai.GetType("DDA.EnemyAI.GuardCombatTactics",true);
         loaded=tactics.GetMethod("HasLoadedRound",Flags).CreateDelegate<Func<Item,bool>>();
         grenade=tactics.GetMethod("IsGrenadeWeapon",Flags).CreateDelegate<Func<Item,bool>>();
+        tierOf=ai.GetType("DDA.EnemyAI.GuardSystem",true).GetMethod("TierOf",Flags).CreateDelegate<Func<Character,int>>();
+        roleOf=ai.GetType("DDA.EnemyAI.GuardSystem",true).GetMethod("RoleOf",Flags);
+        readiness=tactics.GetMethod("AmmoRatio",Flags).CreateDelegate<Func<Character,double>>();
+        smokeGrenade=tactics.GetMethod("IsSmokeGrenade",Flags).CreateDelegate<Func<Item,bool>>();
+        visibleRange=ai.GetType("DDA.EnemyAI.GuardSenses",true).GetMethod("VisibleRangeHull",Flags).CreateDelegate<Func<Hull,float>>();
+        radio=ai.GetType("DDA.EnemyAI.GuardSystem",true).GetMethod("Radio",Flags)
+            .CreateDelegate<Func<Character,Barotrauma.Items.Components.WifiComponent>>();
         GameMain.Server=new GameServer("ArenaProbe",0,0,false,Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),false,1,
                                       Option<int>.None(),Option<P2PEndpoint>.None());
         Offline();
@@ -160,6 +176,25 @@ static class ArenaProbe
         ("deep_separatists_hard","deep_separatist_soldier_hard","soldier"),
     ];
 
+    static readonly (string Set, string Id, string Slot)[] GhostSquad = [
+        ("deep_ghost","deep_ghost_leader","leader"),
+        ("deep_ghost","deep_ghost_sniper","sniper"),
+        ("deep_ghost","deep_ghost_Fearless_Vanguard","vanguard"),
+        ("deep_ghost","deep_ghost_special_forces","specialist"),
+        ("deep_ghost_elite","deep_ghost_hunter_elite","hunter"),
+    ];
+    static readonly (string Set, string Id, string Slot)[] GrizzlySquad = [
+        ("deep_grizzlies","deep_grizzlies_leader","leader"),
+        ("deep_grizzlies","deep_grizzlies_machinegun_fort","machinegun"),
+        ("deep_grizzlies","deep_grizzlies_team_juggernaut","juggernaut"),
+        ("deep_grizzlies","deep_grizzlies_heavy_gl","grenadier"),
+        ("deep_grizzlies","deep_grizzlies_heavy_gunner","gunner"),
+    ];
+    static (string Set, string Id, string Slot)[] Squad(string faction) => faction switch {
+        "co" => CoSquad, "sep" => SepSquad, "ghost" => GhostSquad, "grizzly" => GrizzlySquad,
+        _ => throw new ArgumentException("Unknown arena faction")
+    };
+
     static string OptString(JsonElement obj, string key) =>
         obj.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
@@ -218,8 +253,8 @@ static class ArenaProbe
         ApplyTactics("team0", OptString(job, "team0Tactics"));
         ApplyTactics("team1", OptString(job, "team1Tactics"));
 
-        var sq0 = f0 == "co" ? CoSquad : SepSquad;
-        var sq1 = f1 == "co" ? CoSquad : SepSquad;
+        var sq0 = Squad(f0);
+        var sq1 = Squad(f1);
         var homeHull=(Hull)Entity.FindEntityByID((ushort)home);
         var targetHull=(Hull)Entity.FindEntityByID((ushort)target);
         int maxDx0 = Math.Max(20, Math.Min(90, homeHull.Rect.Width / 2 - 20));
@@ -266,13 +301,40 @@ static class ArenaProbe
             }
             if(team0.All(c=>c!=null) && team1.All(c=>c!=null)) break;
         }
-        Need(team0.All(c=>c!=null) && team1.All(c=>c!=null),"5v5 roster spawn incomplete");
+        Need(team0.All(c=>c!=null) && team1.All(c=>c!=null),"5v5 roster spawn incomplete: "+
+            string.Join(",",sq0.Where((_,i)=>team0[i]==null).Concat(sq1.Where((_,i)=>team1[i]==null)).Select(s=>s.Id)));
         Step(180);
 
         var all=team0.Concat(team1).ToArray();
         var guns=all.Select(c=>c.Inventory.AllItems.Where(item=>!grenade(item) && loaded(item))
             .Select(item=>item.Prefab.Identifier.Value).ToArray()).ToArray();
         Need(guns.All(g=>g.Length>0),"5v5 fighter missing live firearm: "+JsonSerializer.Serialize(guns));
+        // Capture the opening before releasing either team. Keep it separate from outcome frames.
+        if (job.TryGetProperty("tier", out var tier))
+            Need(all.All(c=>tierOf(c)==tier.GetInt32()),"unexpected arena NPC tier");
+        var starts=starts0.Concat(starts1).ToArray();
+        var origin=Submarine.MainSub.WorldPosition;
+        var opening = recordTraj ? new {
+            units = all.Select((c,i) => new {
+                id=c.ID, x=starts[i].X, y=starts[i].Y, facing=c.AnimController.Dir,
+                tier=tierOf(c), role=roleOf.Invoke(null,new object[]{c}).ToString(), ammo=readiness(c),
+                hiddenHeat=c.Params.HideInThermalGoggles,
+                radioChannel=radio(c)?.Channel, medicine=Medicine(c.Inventory),
+                frag=c.Inventory.AllItems.Count(it=>grenade(it) && !smokeGrenade(it)),
+                smoke=c.Inventory.AllItems.Count(smokeGrenade),
+                guns=guns[i], items=c.Inventory.AllItems.Select(it=>it.Prefab.Identifier.Value).ToArray()
+            }).ToArray(),
+            hulls=Hull.HullList.Where(h=>h.Submarine==Submarine.MainSub && !h.Removed).Select(h=>new {
+                id=h.ID, x=h.WorldPosition.X-origin.X, y=h.WorldPosition.Y-origin.Y,
+                width=h.Rect.Width, height=h.Rect.Height, range=visibleRange(h)
+            }).ToArray(),
+            path = WayPoint.WayPointList.Where(w=>w.CurrentHull?.Submarine==Submarine.MainSub &&
+                w.SpawnType==SpawnType.Path && !w.IsDisabled && !w.Removed).Select(w=>new {
+                    id=w.ID, hull=w.CurrentHull.ID, x=w.WorldPosition.X-origin.X, y=w.WorldPosition.Y-origin.Y,
+                    ladder=w.Ladders!=null, gap=w.ConnectedGap!=null,
+                    links=w.linkedTo.OfType<WayPoint>().Select(n=>n.ID).ToArray()
+                }).ToArray()
+        } : null;
 
         for(int i=0;i<5;i++)
         {
@@ -329,7 +391,7 @@ static class ArenaProbe
         File.AppendAllText("results.jsonl",JsonSerializer.Serialize(row)+"\n");
         if(recordTraj)
         {
-            var traj=new { job, winner, seconds=frames/60d, alive0=finalAlive0, alive1=finalAlive1, frames=trajFrames };
+            var traj=new { job, opening, winner, seconds=frames/60d, alive0=finalAlive0, alive1=finalAlive1, frames=trajFrames };
             File.AppendAllText("trajectories.jsonl",JsonSerializer.Serialize(traj)+"\n");
         }
     }

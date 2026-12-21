@@ -147,9 +147,13 @@ def check_model(path, mode):
 
 
 @torch.no_grad()
-def g2_alignment(champion, parent, layout, seed=72000, steps=40):
+def g2_alignment(champion, parent, layout, seed=72000, steps=40, *, mode="hunt", g2_path=None):
     """Measure G1 latent drift and flip rates on the frozen G2 heads."""
-    g2 = json.loads((ROOT/"models/g2_model.json").read_bytes())["heads"]
+    from selfplay_env import Arena5v5, g2_local_features
+    if g2_path is None:
+        g2_path = ROOT.parents[1] / ".AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/Weights/g2_model.json"
+    payload = g2_path.read_bytes()
+    g2 = json.loads(payload)["heads"]
     def head_score(name, fused, g_node, local):
         h = g2[name]
         w1 = torch.tensor([r[:-1] for r in h["hidden"]], dtype=torch.float32)
@@ -157,40 +161,46 @@ def g2_alignment(champion, parent, layout, seed=72000, steps=40):
         w2 = torch.tensor([r[:-1] for r in h["score"]], dtype=torch.float32)
         b2 = torch.tensor([r[-1] for r in h["score"]], dtype=torch.float32)
         return (torch.tanh(torch.cat([fused, g_node, local], -1) @ w1.T + b1) @ w2.T + b2).squeeze(-1)
-    env = Batch(layout, 24, seed, "hunt", 2)
+    env = Arena5v5(layout, 24, seed, n0=2, n1=2)
+    side = 0 if mode == "sector" else 1
+    def advance(actions):
+        if side == 0:
+            env.step(actions, None, env.at[1].ravel())
+        else:
+            env.step(env.core, None, actions)
     adj = torch.as_tensor(layout.adj, dtype=torch.float32)
     from copy import deepcopy
     p_net, q_net = deepcopy(parent).float(), deepcopy(champion).float()
     hp, hq = torch.zeros(48, 64), torch.zeros(48, 64)
-    rng = torch.Generator().manual_seed(seed)
     cos_f, cos_g = [], []
     flips = {k: [] for k in ("space", "cooperation", "state", "interaction")}
     for _ in range(steps):
-        obs = env.observe()
+        obs = env.observe_attacker() if side else env.observe_defender()
         x, s, e, mask = tensors(obs, "cpu")
-        po = p_net(x, adj, s, e, hp); hp = po.hidden
-        qo = q_net(x, adj, s, e, hq); hq = qo.hidden
-        cos_f.append(torch.nn.functional.cosine_similarity(po.fused, qo.fused, dim=-1).mean().item())
-        cos_g.append(torch.nn.functional.cosine_similarity(po.g.reshape(-1, 32), qo.g.reshape(-1, 32), dim=-1).mean().item())
+        po = p_net(x, adj, s, e, hp)
+        qo = q_net(x, adj, s, e, hq)
+        hp, hq = next_memory(hp, po.hidden, s, mask), next_memory(hq, qo.hidden, s, mask)
+        acting = mask.any(1) | s[:, 0].bool()
+        if not acting.any():
+            advance(env.at[side].ravel())
+            continue
+        cos_f.append(torch.nn.functional.cosine_similarity(po.fused[acting], qo.fused[acting], dim=-1).mean().item())
+        cos_g.append(torch.nn.functional.cosine_similarity(po.g[acting].reshape(-1, 32), qo.g[acting].reshape(-1, 32), dim=-1).mean().item())
         act = decode(logits(po.scores, x, mask).argmax(1), x)
         idx = torch.arange(48)
-        node, pg, qg = x[idx, act], po.g[idx, act], qo.g[idx, act]
-        u = torch.rand(48, 8, generator=rng)*2 - 1
-        v = torch.rand(48, 8, generator=rng)*2 - 1
-        loc_sp = torch.stack([u, v, u.abs(), v.abs(), torch.rand(48, 8, generator=rng),
-                              torch.rand(48, 8, generator=rng), torch.rand(48, 8, generator=rng),
-                              1 - torch.maximum(u.abs(), v.abs())], -1)
-        flips["space"].append((head_score("space", po.fused[:,None,:].expand(-1,8,-1), pg[:,None,:].expand(-1,8,-1), loc_sp).argmax(-1) !=
-                               head_score("space", qo.fused[:,None,:].expand(-1,8,-1), qg[:,None,:].expand(-1,8,-1), loc_sp).argmax(-1)).float().mean().item())
-        coop = torch.stack([node[:,0], node[:,2], node[:,3], node[:,4], node[:,5], node[:,6], s[:,13], s[:,14]], -1)
-        state = torch.stack([e[:,0], torch.ones(48), e[:,2], torch.ones(48), node[:,13], node[:,6], s[:,7], s[:,13]], -1)
-        inter = torch.stack([e[:,0], torch.ones(48), e[:,2], torch.ones(48), torch.rand(48, generator=rng)*0.25,
-                             torch.rand(48, generator=rng), (torch.rand(48, generator=rng)>0.5).float(), s[:,5]], -1)
-        for name, loc in (("cooperation", coop), ("state", state), ("interaction", inter)):
-            flips[name].append(((head_score(name, po.fused, pg, loc) > 0) !=
-                                (head_score(name, qo.fused, qg, loc) > 0)).float().mean().item())
-        env.step(act.numpy())
-    return dict(fusedCos=float(np.mean(cos_f)), gCos=float(np.mean(cos_g)),
+        pg, qg = po.g[idx, act], qo.g[idx, act]
+        sp, valid, coop, state, inter, breach = map(torch.as_tensor, g2_local_features(obs, act.numpy(), env, side))
+        def best(fused, node):
+            k = sp.shape[1]
+            score = head_score("space", fused[:,None,:].expand(-1,k,-1), node[:,None,:].expand(-1,k,-1), sp)
+            return score.masked_fill(~valid, -torch.inf).argmax(-1)
+        flips["space"].append((best(po.fused, pg) != best(qo.fused, qg))[acting].float().mean().item())
+        for name, loc, threshold in (("cooperation", coop, 0.), ("state", state, 0.),
+                                     ("interaction", inter, -.25), ("interaction", breach, -.15)):
+            flips[name].append(((head_score(name, po.fused, pg, loc) > threshold) !=
+                                (head_score(name, qo.fused, qg, loc) > threshold))[acting].float().mean().item())
+        advance(act.numpy())
+    return dict(g2Sha256=hashlib.sha256(payload).hexdigest(), fusedCos=float(np.mean(cos_f)), gCos=float(np.mean(cos_g)),
                 flips={k: float(np.mean(v)) for k, v in flips.items()})
 
 
@@ -201,7 +211,7 @@ def evaluate(path, mode, batch, seed, lock_rate=.5, previous=None):
     cmd_path = path.with_name(f"{mode}_best_cmd.json")
     cmd_head = CommandHead.restore(cmd_path.read_bytes()) if mode=="sector" and cmd_path.is_file() else None
     result = dict(mode=mode,split="holdout",seed=seed,batch=batch,checks=check_model(path,mode),
-                  g2Alignment=g2_alignment(champion,parent,layouts[0],seed),
+                  g2Alignment=g2_alignment(champion,parent,layouts[0],seed,mode=mode),
                   lockRate=lock_rate if mode=="hunt" else 0)
     if cmd_head is not None:
         result["cmdSha256"] = hashlib.sha256(cmd_path.read_bytes()).hexdigest()

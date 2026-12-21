@@ -24,41 +24,11 @@ def active(node):
     return node.get("IsDisabled", "false").lower() != "true"
 
 
-MAX_ROOM_POINTS = 12
+MAX_ROOM_POINTS = 64
 
 
-def _select_real_points(cands, default_wp):
-    """Pick up to MAX_ROOM_POINTS authentic .sub waypoints via deterministic farthest-point coverage."""
-    if len(cands) <= MAX_ROOM_POINTS:
-        return cands
-    # Always keep the room's default waypoint first, then greedily maximize Euclidean pixel spread
-    chosen = []
-    used = set()
-    for idx, c in enumerate(cands):
-        if c[0] == default_wp:
-            chosen.append(c)
-            used.add(idx)
-            break
-    if not chosen:
-        chosen.append(cands[0])
-        used.add(0)
-    while len(chosen) < MAX_ROOM_POINTS:
-        best_i, best_d = -1, -1.0
-        for idx, c in enumerate(cands):
-            if idx in used:
-                continue
-            d_min = min((c[1] - p[1]) ** 2 + (c[2] - p[2]) ** 2 for p in chosen)
-            if d_min > best_d:
-                best_d, best_i = d_min, idx
-        if best_i < 0:
-            break
-        chosen.append(cands[best_i])
-        used.add(best_i)
-    chosen.sort(key=lambda c: (c[1], c[2], c[0]))
-    return chosen
-
-
-def extract(path):
+def extract(path, opening=None):
+    """Use authored data for training. Paired jobs may supply pre-release geometry only."""
     with gzip.open(path) as stream:
         root = ET.parse(stream).getroot()
     boxes = {int(h.get("ID")): rect(h) for h in root.findall("Hull")}
@@ -68,32 +38,54 @@ def extract(path):
         l,b,r,t = boxes[i]
         rooms[i] = dict(id=i, center=[(l+r)/2, (b+t)/2], width=r-l, height=t-b,
                         name=h.get("RoomName", ""))
+    if opening is not None:
+        rooms = {h["id"]: dict(id=h["id"], center=[h["x"], h["y"]], width=h["width"], height=h["height"],
+                               name=rooms.get(h["id"], {}).get("name", ""), sight=h["range"])
+                 for h in opening["hulls"]}
+        boxes = {i: (x-r["width"]/2, y-r["height"]/2, x+r["width"]/2, y+r["height"]/2)
+                 for i,r in rooms.items() for x,y in [r["center"]]}
     points, edges, defaults = {}, {}, {}
     room_doors = {i: [] for i in rooms}
-    for w in root.findall("WayPoint"):
-        if w.get("spawn") != "Path" or not active(w):
+    if opening is None:
+        nodes = []
+        for w in root.findall("WayPoint"):
+            if w.get("spawn") != "Path" or not active(w):
+                continue
+            x, y = int(w.get("x")) + 8, int(w.get("y")) - 8
+            hull = next((i for i,(l,b,r,t) in boxes.items() if l <= x <= r and b <= y <= t), None)
+            if hull is not None:
+                nodes.append(dict(id=int(w.get("ID")), hull=hull, x=x, y=y,
+                                  ladder="ladders" in w.attrib, gap="gap" in w.attrib,
+                                  links=[int(v) for k,v in w.attrib.items() if k.startswith("linkedto")]))
+    else:
+        # Match HunterPatrol.Map ownership by current hull, including docked ships.
+        nodes = [w for w in opening["path"] if w["hull"] in rooms]
+    for w in nodes:
+        waypoint, i, x, y = w["id"], w["hull"], w["x"], w["y"]
+        is_portal = w["ladder"] or w["gap"]
+        points[waypoint] = (i, w, x, y, is_portal)
+        if is_portal:
+            room_doors[i].append((x, y))
+        key = (is_portal, dist((x,y), rooms[i]["center"]))
+        if i not in defaults or key < defaults[i]:
+            defaults[i] = key
+            rooms[i].update(waypoint=waypoint, target=[x,y])
+    # Match only actual door items intersecting a linked path segment.
+    doors = []
+    for item in root.findall("Item"):
+        door = item.find("Door")
+        if door is None or not active(item):
             continue
-        # WayPoint.Load stores a 16x16 rect. Hull.FindHull uses its center (inclusive).
-        x,y = int(w.get("x"))+8, int(w.get("y"))-8
-        for i,(l,b,r,t) in boxes.items():
-            if l <= x <= r and b <= y <= t:
-                waypoint = int(w.get("ID"))
-                is_portal = ("ladders" in w.attrib or "gap" in w.attrib)
-                points[waypoint] = (i, w, x, y, is_portal)
-                if is_portal:
-                    room_doors[i].append((x, y))
-                key = (is_portal, dist((x,y),rooms[i]["center"]))
-                if i not in defaults or key < defaults[i]:
-                    defaults[i] = key
-                    rooms[i].update(waypoint=waypoint, target=[x,y])
-                break
+        ident = item.get("identifier", "").lower()
+        wired = any(conn.tag.lower() == "input" and conn.get("name") in ("toggle", "set_state") and len(conn)
+                    for conn in item.iter())
+        # ToggleWhenClicked alone does not supply a usable control to an NPC.
+        doors.append((rect(item), "window" in ident, door.get("IsOpen", "false").lower() == "true",
+                      "buttons" in ident or wired))
     # Build undirected Path waypoint graph matching GuardNeuralBrain.PointMap
     wp_adj = {wid: set() for wid in points}
     for wid, (i,w,x,y,_) in points.items():
-        for key, value in w.attrib.items():
-            if not key.startswith("linkedto"):
-                continue
-            other_id = int(value)
+        for other_id in w["links"]:
             if other_id not in points or other_id == wid:
                 continue
             wp_adj[wid].add(other_id)
@@ -103,8 +95,14 @@ def extract(path):
                 room_doors[i].append((x, y))
                 room_doors[j].append((u, v))
                 pair = tuple(sorted((i,j)))
-                vertical = "ladders" in w.attrib or "ladders" in other.attrib or abs(y-v) > abs(x-u)
-                edges[pair] = edges.get(pair, False) or vertical
+                vertical = w["ladder"] or other["ladder"] or abs(y-v) > abs(x-u)
+                edge = edges.setdefault(pair, dict(vertical=False))
+                edge["vertical"] |= vertical
+                for (l,b,r,t), window, opened, control in doors:
+                    if min(x,u) > r or max(x,u) < l or min(y,v) > t or max(y,v) < b:
+                        continue
+                    edge.update(door=True, window=window, opened=opened, control=control)
+                    break
     # Also collect Gap centers as doorway pixel anchors
     for gap in root.findall("Gap"):
         if not active(gap):
@@ -116,7 +114,7 @@ def extract(path):
         for hi in overlap:
             room_doors[hi].append((gx, gy))
     source = "Path" if edges else "Gap"
-    if not edges:
+    if not edges and opening is None:
         for gap in root.findall("Gap"):
             if not active(gap):
                 continue
@@ -124,7 +122,7 @@ def extract(path):
             overlap = sorted(i for i,(l,m,r,t) in boxes.items()
                              if max(a,l) < min(c,r) and max(b,m) < min(d,t))
             if len(overlap) == 2:
-                edges[tuple(overlap)] = gap.get("horizontal", "").lower() == "false"
+                edges[tuple(overlap)] = dict(vertical=gap.get("horizontal", "").lower() == "false")
 
     # Extract authentic interior waypoints per room matching GuardNeuralBrain.ChoosePoint
     room_cands = {i: [] for i in rooms}
@@ -148,7 +146,9 @@ def extract(path):
             rep_bfs[i] = bfs(wp_adj, rep)
         else:
             rep_bfs[i] = {}
-        cands = _select_real_points(room_cands[i], rep)
+        cands = [c for c in room_cands[i] if c[0] in rep_bfs[i]]
+        if len(cands) > MAX_ROOM_POINTS:
+            cands = []  # Native ChoosePoint falls back to the representative waypoint.
         doors = room_doors[i]
         out_pts = []
         for wid, x, y, deg in cands:
@@ -162,7 +162,7 @@ def extract(path):
             out_pts.append([round(tx, 1), round(ty, 1), max(1, deg), 0, dd])
         rm["points"] = out_pts
 
-    graph = {i:set() for i in rooms}
+    graph = {i:set() for i in rooms if i in defaults or source == "Gap"}
     for i,j in edges:
         graph[i].add(j)
         graph[j].add(i)
@@ -182,8 +182,9 @@ def bfs(graph, start):
 
 
 def zones(graph):
-    remaining = set(graph)
-    largest = set()
+    if not graph:
+        return
+    remaining, largest = set(graph), set()
     while remaining:
         component = set(bfs(graph, min(remaining)))
         remaining -= component
@@ -191,8 +192,10 @@ def zones(graph):
             largest = component
     if len(largest) < 6:
         return
-    if len(largest) <= 65:
-        yield sorted(largest)
+    # The bound applies to legal destinations, not total hulls. Isolated hulls
+    # still contribute to graph context but never become unreachable spawns.
+    if all(sum(0 < d <= 6 for d in bfs(graph, i).values()) <= 64 for i in graph):
+        yield sorted(graph)
         return
     # Connected induced windows. Cover even peripheral nodes without tiny remainders.
     unseen = largest.copy()
@@ -206,8 +209,8 @@ def zones(graph):
         yield sorted(window)
 
 
-def build(path):
-    rooms, graph, edges, method, rep_bfs = extract(path)
+def build(path, opening=None):
+    rooms, graph, edges, method, rep_bfs = extract(path, opening)
     for num, ids in enumerate(zones(graph)):
         index = {v:i for i,v in enumerate(ids)}
         links = [[index[j] for j in sorted(graph[v]) if j in index] for v in ids]
@@ -228,7 +231,7 @@ def build(path):
         yield dict(name=f"{path.stem}#{num}", ship=path.stem, source=method, ids=ids, links=links,
                    rooms=[rooms[i] for i in ids], maxLegal=limit, wpHops=wp_hops,
                    edges=[dict(a=index[i], b=index[j], length=dist(rooms[i]["center"],rooms[j]["center"]),
-                               vertical=up) for (i,j),up in sorted(edges.items()) if i in index and j in index])
+                               **props) for (i,j),props in sorted(edges.items()) if i in index and j in index])
 
 
 def main():

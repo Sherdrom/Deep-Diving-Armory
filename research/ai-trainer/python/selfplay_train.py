@@ -17,10 +17,12 @@ from torch.nn.utils import clip_grad_norm_
 from eval_sim import RUNS, check_model, decode, g2_alignment, logits, next_memory, tensors
 from graph_torch import COMBAT_ACTIONS, CombatHead, CommandHead, ModuleHeads, Policy
 from ppo_train import gae, save
-from selfplay_env import Arena5v5, DEFAULT_TACTICS, HUMAN_ARCHETYPES, K_SPACE, TACTICS_BOUNDS, clamp_tactics, g2_local_features, load_player_replays
+from selfplay_env import Arena5v5, DEFAULT_TACTICS, HUMAN_ARCHETYPES, TACTICS_BOUNDS, clamp_tactics, g2_local_features, load_player_replays
 from sim_env import ROOT, library
+from guard_runtime import exploration_bonus, native_choice
 
 LEAGUE = ROOT / "league"
+LEARNER_TEMPERATURE = .35  # N7. Rollout and PPO replay must use the same distribution.
 WEIGHTS = ROOT.parents[1] / ".AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/Weights"
 
 
@@ -209,14 +211,32 @@ def g2_decide(g2_net, fused, g_node, obs, act_idx_np, sample=False, env=None, si
     return acts, (logp, a_sp, a_co, a_st, a_in, a_br), (sp_t, sp_m, co_t, st_t, in_t, br_t)
 
 
-def combat_decide(combat_net, gru_h, feats_np, legal_np, sample=False):
+def _patrol_bonus(env, side, scene):
+    own, peer = (env.own0, env.peer0) if side == 0 else (env.own1, env.peer1)
+    return torch.from_numpy(exploration_bonus(own, peer, env.t * env.dt, scene[:, 10].numpy().astype(bool)))
+
+
+def patrol_decide(env, side, scores, x, scene, mask):
+    keep = x[:, :, 9].bool().numpy()
+    k = env.n0 if side == 0 else env.n1
+    picked = native_choice((scores + _patrol_bonus(env, side, scene)).numpy(), mask.numpy() | keep,
+                           env.actor_id[side, :, :k], env.t * env.dt, env.tier, keep=keep)
+    return torch.from_numpy(np.where(picked >= 0, picked, x[:, :, 8].argmax(1).numpy()))
+
+
+def combat_decide(combat_net, gru_h, feats_np, legal_np, sample=False, *, env=None, side=0):
     ft = torch.as_tensor(feats_np, dtype=torch.float32)
     lg = torch.as_tensor(legal_np, dtype=torch.bool)
     raw = combat_net(gru_h, ft)
     masked = raw.masked_fill(~lg, -1e9)
     if not sample:
-        return np.where(legal_np.any(1), masked.argmax(-1).numpy(), -1), None, ft, lg
-    dist = torch.distributions.Categorical(logits=masked)
+        if env is None:
+            return np.where(legal_np.any(1), masked.argmax(-1).numpy(), -1), None, ft, lg
+        k = env.n0 if side == 0 else env.n1
+        picked = native_choice(raw.numpy(), legal_np, env.actor_id[side, :, :k],
+                               env.t * env.dt, env.tier, combat=True)
+        return picked, None, ft, lg
+    dist = torch.distributions.Categorical(logits=masked / LEARNER_TEMPERATURE)
     pick = dist.sample()
     return np.where(legal_np.any(1), pick.numpy(), -1), (dist.log_prob(pick), pick), ft, lg
 
@@ -234,16 +254,19 @@ def sample_roster(rng) -> tuple[int, int]:
 @torch.no_grad()
 def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neural",
              g2_def_net=None, g2_atk_net=None, tactics0=None, tactics1=None, n0=5, n1=5, replays=None,
-             combat_def_net=None, combat_atk_net=None, sparring=True, openings=None, seconds=120, factions=None):
+             combat_def_net=None, combat_atk_net=None, sparring=True, openings=None, seconds=120, factions=None,
+             tier=7, opening_units=None):
     if openings is not None and len(layouts) != 1:
         raise ValueError("paired openings require one layout")
     wins_d = wins_a = timeouts = total = 0
+    patrol = combat = 0
     elapsed = hp_lost = contact_seconds = 0.
     alive_d = alive_a = steps_sum = ow0 = ow1 = haz0 = haz1 = 0.0
     for idx, m in enumerate(layouts):
         env = Arena5v5(m, batch, seed + 100 * idx, atk_archetype=atk_archetype,
                        tactics0=tactics0, tactics1=tactics1, n0=n0, n1=n1, replays=replays,
-                       sparring=sparring, openings=openings, seconds=seconds, factions=factions)
+                       sparring=sparring, openings=openings, seconds=seconds, factions=factions,
+                       tier=tier, opening_units=opening_units)
         adj = torch.as_tensor(m.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * batch, 64))
         h1 = torch.zeros((n1 * batch, 64))
@@ -257,7 +280,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                 x0, s0, e0, m0 = tensors(obs0, "cpu")
                 o0 = def_net(x0, adj, s0, e0, h0)
                 h0 = next_memory(h0, o0.hidden, s0, m0)
-                a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
+                a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
                 a0_np = a0.numpy()
                 if def_cmd is not None:
                     lead_act = a0[lead_rows]
@@ -269,7 +292,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                     g2_d, _, _ = g2_decide(g2_def_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)
                 if combat_def_net is not None:
                     cf0, cl0, _ = env.combat_features(0)
-                    cmb_d, _, _, _ = combat_decide(combat_def_net, h0, cf0, cl0, sample=False)
+                    cmb_d, _, _, _ = combat_decide(combat_def_net, h0, cf0, cl0, sample=False, env=env, side=0)
             else:
                 a0_np = np.where((env.clue[0] >= 0) & env.confirmed[0], env.clue[0], env.core)
                 c0 = None
@@ -279,17 +302,19 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                 x1, s1, e1, m1 = tensors(obs1, "cpu")
                 o1 = atk_net(x1, adj, s1, e1, h1)
                 h1 = next_memory(h1, o1.hidden, s1, m1)
-                a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
+                a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
                 a1_np = a1.numpy()
                 if g2_atk_net is not None:
                     g2_a, _, _ = g2_decide(g2_atk_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)
                 if combat_atk_net is not None:
                     cf1, cl1, _ = env.combat_features(1)
-                    cmb_a, _, _, _ = combat_decide(combat_atk_net, h1, cf1, cl1, sample=False)
+                    cmb_a, _, _, _ = combat_decide(combat_atk_net, h1, cf1, cl1, sample=False, env=env, side=1)
             else:
                 a1_np = None
             env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
         total += batch
+        patrol += env.metrics["patrolDecisions"]
+        combat += env.metrics["combatDecisions"]
         wins_d += env.metrics["defWins"]
         wins_a += env.metrics["atkWins"]
         timeouts += env.metrics["timeouts"]
@@ -305,6 +330,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
         haz1 += env.metrics["haz1"]
     return dict(
         games=total, meanSeconds=elapsed / total, hpLost=hp_lost, contactSeconds=contact_seconds,
+        patrolDecisions=patrol, combatDecisions=combat,
         defWinRate=wins_d / total, atkWinRate=wins_a / total, timeoutRate=timeouts / total,
         defAlive=alive_d / total, atkAlive=alive_a / total,
         owCross0=ow0 / max(1.0, steps_sum), owCross1=ow1 / max(1.0, steps_sum),
@@ -321,7 +347,7 @@ def ppo_update(net, base, opt, actor_params, critic_params, adj, traj, epochs=3,
             ids = ids[np.argsort(-lengths[ids])]
             sizes = np.bincount(lengths[ids])[::-1].cumsum()[::-1][1:]
             index = torch.as_tensor(ids)
-            x, s, e, mask, pick, old, adv, target, rf, rg, act_idx, cfeat, cpick, cold = [z.index_select(1, index) for z in data]
+            x, s, e, mask, pick, old, adv, target, rf, rg, act_idx, cfeat, cpick, cold, bonus = [z.index_select(1, index) for z in data]
             h = torch.zeros((len(ids), 64))
             pol, ent, act_m, cpol, cent, cmask, err, anc = [], [], [], [], [], [], [], []
             for t, n in enumerate(sizes):
@@ -333,7 +359,7 @@ def ppo_update(net, base, opt, actor_params, critic_params, adj, traj, epochs=3,
                     continue
                 if anchor > 0:
                     anc.append((out.fused - rf[t, :n]).square().mean() + (out.g - rg[t, :n]).square().mean())
-                lp = logits(out.scores, x[t, :n], mask[t, :n]).log_softmax(1)
+                lp = (logits(out.scores + bonus[t, :n], x[t, :n], mask[t, :n]) / LEARNER_TEMPERATURE).log_softmax(1)
                 logp = lp.gather(1, pick[t, :n]).flatten()
                 old_lp = old[t, :n]
                 ent_t = -(lp.exp() * lp.masked_fill(torch.isinf(lp), 0.0)).sum(1) * ent_coef
@@ -396,7 +422,8 @@ def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, 
         h0 = next_memory(h0, o0.hidden, s0, m0)
         r0 = def_base(x0, adj, s0, e0, h0_ref)
         h0_ref = next_memory(h0_ref, r0.hidden, s0, m0)
-        lp = logits(o0.scores, x0, m0).log_softmax(1)
+        bonus = _patrol_bonus(env, 0, s0)
+        lp = (logits(o0.scores + bonus, x0, m0) / LEARNER_TEMPERATURE).log_softmax(1)
         pick = torch.multinomial(lp.exp(), 1)
         chosen = lp.gather(1, pick).flatten()
         act_idx = decode(pick.flatten(), x0)
@@ -421,28 +448,28 @@ def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, 
         cmb_d = None
         if combat_net is not None:
             cf0, cl0, _ = env.combat_features(0)
-            cmb_d = combat_decide(combat_net, h0, cf0, cl0, sample=False)[0]
+            cmb_d = combat_decide(combat_net, h0, cf0, cl0, sample=False, env=env, side=0)[0]
 
         if env.atk_archetype == "neural" and opp_atk_net is not None:
             obs1 = env.observe_attacker()
             x1, s1, e1, m1 = tensors(obs1, "cpu")
             o1 = opp_atk_net(x1, adj, s1, e1, h1)
             h1 = next_memory(h1, o1.hidden, s1, m1)
-            a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
+            a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
             a1_np = a1.numpy()
             g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)[0] if g2_net is not None else None
             cmb_a = None
             if combat_net is not None:
                 cf1, cl1, _ = env.combat_features(1)
-                cmb_a = combat_decide(combat_net, h1, cf1, cl1, sample=False)[0]
+                cmb_a = combat_decide(combat_net, h1, cf1, cl1, sample=False, env=env, side=1)[0]
         else:
             a1_np, g2_a, cmb_a = None, None, None
         def_r, _ = env.step(act_np, cmd_np, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
         hist.append((x0, s0, e0, m0, pick, chosen, o0.value, alive, torch.as_tensor(def_r),
-                     r0.fused, r0.g, act_idx, cfeat, cpick, cchosen))
-    x, s, e, m, p, o, v, al, rw, rf, rg, ai, cf, cp, co = map(torch.stack, zip(*hist))
-    adv, ret = gae(rw, v, al, 0.996, 0.97)
-    return adj, (env.steps.repeat(n0), (x, s, e, m, p, o, adv, ret, rf, rg, ai, cf, cp, co))
+                     r0.fused, r0.g, act_idx, cfeat, cpick, cchosen, bonus))
+    x, s, e, m, p, o, v, al, rw, rf, rg, ai, cf, cp, co, bonus = map(torch.stack, zip(*hist))
+    adv, ret = gae(rw, v, al, 0.996 ** (env.dt / 1.5), 0.97 ** (env.dt / 1.5))
+    return adj, (env.steps.repeat(n0), (x, s, e, m, p, o, adv, ret, rf, rg, ai, cf, cp, co, bonus))
 
 
 @torch.no_grad()
@@ -463,7 +490,7 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
             x0, s0, e0, m0 = tensors(obs0, "cpu")
             o0 = opp_def_net(x0, adj, s0, e0, h0)
             h0 = next_memory(h0, o0.hidden, s0, m0)
-            a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
+            a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
             a0_np = a0.numpy()
             lead_act = a0[lead_rows]
             cf0 = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
@@ -472,7 +499,7 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
             cmb_d = None
             if combat_net is not None:
                 ccf0, ccl0, _ = env.combat_features(0)
-                cmb_d = combat_decide(combat_net, h0, ccf0, ccl0, sample=False)[0]
+                cmb_d = combat_decide(combat_net, h0, ccf0, ccl0, sample=False, env=env, side=0)[0]
         else:
             a0_np = np.where((env.clue[0] >= 0) & env.confirmed[0], env.clue[0], env.core)
             c0_np, g2_d, cmb_d = None, None, None
@@ -483,7 +510,8 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
         h1 = next_memory(h1, o1.hidden, s1, m1)
         r1 = atk_base(x1, adj, s1, e1, h1_ref)
         h1_ref = next_memory(h1_ref, r1.hidden, s1, m1)
-        lp = logits(o1.scores, x1, m1).log_softmax(1)
+        bonus = _patrol_bonus(env, 1, s1)
+        lp = (logits(o1.scores + bonus, x1, m1) / LEARNER_TEMPERATURE).log_softmax(1)
         pick = torch.multinomial(lp.exp(), 1)
         chosen = lp.gather(1, pick).flatten()
         act_idx = decode(pick.flatten(), x1)
@@ -492,16 +520,16 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
         cmb_a = None
         if combat_net is not None:
             ccf1, ccl1, _ = env.combat_features(1)
-            cmb_a = combat_decide(combat_net, h1, ccf1, ccl1, sample=False)[0]
+            cmb_a = combat_decide(combat_net, h1, ccf1, ccl1, sample=False, env=env, side=1)[0]
         _, atk_r = env.step(a0_np, c0_np, act_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
         zeros_cf = torch.zeros((n1 * B, 12))
         zeros_cp = torch.zeros((n1 * B, 1), dtype=torch.long)
         zeros_co = torch.zeros(n1 * B)
         hist.append((x1, s1, e1, m1, pick, chosen, o1.value, alive, torch.as_tensor(atk_r),
-                     r1.fused, r1.g, act_idx, zeros_cf, zeros_cp, zeros_co))
-    x, s, e, m, p, o, v, al, rw, rf, rg, ai, cf, cp, co = map(torch.stack, zip(*hist))
-    adv, ret = gae(rw, v, al, 0.996, 0.97)
-    return adj, (env.steps.repeat(n1), (x, s, e, m, p, o, adv, ret, rf, rg, ai, cf, cp, co))
+                     r1.fused, r1.g, act_idx, zeros_cf, zeros_cp, zeros_co, bonus))
+    x, s, e, m, p, o, v, al, rw, rf, rg, ai, cf, cp, co, bonus = map(torch.stack, zip(*hist))
+    adv, ret = gae(rw, v, al, 0.996 ** (env.dt / 1.5), 0.97 ** (env.dt / 1.5))
+    return adj, (env.steps.repeat(n1), (x, s, e, m, p, o, adv, ret, rf, rg, ai, cf, cp, co, bonus))
 
 
 def make_opt(net, lr=4e-4, cmd_head=None):
@@ -514,7 +542,7 @@ def make_opt(net, lr=4e-4, cmd_head=None):
     return torch.optim.Adam(groups, eps=1e-5), actor, critic
 
 
-def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_maps, rng, seed, rounds=12, batch=32, tactics=None):
+def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_maps, rng, seed, rounds=12, batch=32, tactics=None, *, combat_net):
     """Unfreeze and PPO fine-tune G2 4 specialist heads (space/cooperation/state/interaction) on detached G1 latents."""
     g2_net = deepcopy(g2_base).float()
     for p in g2_net.parameters():
@@ -522,9 +550,12 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
     opt = torch.optim.Adam(g2_net.parameters(), lr=8e-4, eps=1e-5)
 
     def _score_g2(gn, maps, b_sz, sd):
-        sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", gn, gn, tactics, tactics)
-        sc_h = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 50, "rush_breach", gn, None, tactics, tactics)
-        sc_g = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 60, "grenade_siege", gn, None, tactics, tactics)
+        sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", gn, gn, tactics, tactics,
+                        combat_def_net=combat_net, combat_atk_net=combat_net)
+        sc_h = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 50, "rush_breach", gn, None, tactics, tactics,
+                        combat_def_net=combat_net)
+        sc_g = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 60, "grenade_siege", gn, None, tactics, tactics,
+                        combat_def_net=combat_net)
         return 0.40 * (sc_m["defWinRate"] + sc_m["atkWinRate"]) + 0.30 * sc_h["defWinRate"] + 0.30 * sc_g["defWinRate"]
 
     best_sc = _score_g2(g2_net, val_maps, 16, 68000)
@@ -536,7 +567,8 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
         arch = "neural" if r_i % 3 != 0 else HUMAN_ARCHETYPES[int(rng.integers(len(HUMAN_ARCHETYPES)))]
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(batch * 5 / max(n0, n1)))
-        env = Arena5v5(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics, n0=n0, n1=n1)
+        env = Arena5v5(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics,
+                       n0=n0, n1=n1, sparring=r_i % 4 != 0)
         adj = torch.as_tensor(mp.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * b_ep, 64))
         h1 = torch.zeros((n1 * b_ep, 64))
@@ -551,7 +583,7 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
                 x0, s0, e0, m0 = tensors(obs0, "cpu")
                 o0 = def_net(x0, adj, s0, e0, h0)
                 h0 = next_memory(h0, o0.hidden, s0, m0)
-                a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
+                a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
                 a0_np = a0.numpy()
                 g0_node = o0.g[r0_idx, a0]
                 lead_act = a0[lead_rows]
@@ -559,7 +591,7 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
                 c0 = def_cmd(o0.fused[lead_rows], o0.g[lead_rows, lead_act], cf).argmax(1).numpy()
                 g2_d, (old_lp, a_sp, a_co, a_st, a_in, a_br), feats = g2_decide(
                     g2_net, o0.fused, g0_node, obs0, a0_np, sample=True, env=env, side=0)
-                al_np = env.live.repeat(n0)
+                al_np = (m0.any(1) | s0[:, 0].bool()).numpy()
                 if al_np.any():
                     picked_sl = g2_d["slot"][al_np]
                     picked_rm = a0_np[al_np]
@@ -573,26 +605,34 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, hold_
                     x1, s1, e1, m1 = tensors(obs1, "cpu")
                     o1 = atk_net(x1, adj, s1, e1, h1)
                     h1 = next_memory(h1, o1.hidden, s1, m1)
-                    a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
+                    a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
                     a1_np = a1.numpy()
                     g2_a, _, _ = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)
                 else:
                     a1_np, g2_a = None, None
-                dr, _ = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a)
+                cf0, cl0, _ = env.combat_features(0)
+                cmb_d = combat_decide(combat_net, h0, cf0, cl0, env=env, side=0)[0]
+                cmb_a = None
+                if arch == "neural":
+                    cf1, cl1, _ = env.combat_features(1)
+                    cmb_a = combat_decide(combat_net, h1, cf1, cl1, env=env, side=1)[0]
+                dr, _ = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
                 hist.append((o0.fused, g0_node, feats[0], feats[1], feats[2], feats[3], feats[4], feats[5],
-                             old_lp, a_sp, a_co, a_st, a_in, a_br, o0.value, alive, torch.as_tensor(dr)))
-        fu, gn_t, fsp, fspm, fco, fst, fin, fbr, olp, asp, aco, ast, ain, abr, val, al, rw = map(torch.stack, zip(*hist))
-        adv, _ = gae(rw, val, al, 0.996, 0.97)
-        mask = al.reshape(-1)
+                             old_lp, a_sp, a_co, a_st, a_in, a_br, o0.value, alive, torch.as_tensor(dr), torch.from_numpy(al_np)))
+        fu, gn_t, fsp, fspm, fco, fst, fin, fbr, olp, asp, aco, ast, ain, abr, val, al, rw, acting = map(torch.stack, zip(*hist))
+        adv, _ = gae(rw, val, al, 0.996 ** (env.dt / 1.5), 0.97 ** (env.dt / 1.5))
+        mask = (al & acting).reshape(-1)
+        if not mask.any():
+            continue
         fu, gn_t = fu.reshape(-1, 64)[mask], gn_t.reshape(-1, 32)[mask]
-        fsp, fspm = fsp.reshape(-1, K_SPACE, 8)[mask], fspm.reshape(-1, K_SPACE)[mask]
+        fsp, fspm = fsp.reshape(-1, mp.k_space, 8)[mask], fspm.reshape(-1, mp.k_space)[mask]
         fco, fst, fin, fbr = (fco.reshape(-1, 8)[mask], fst.reshape(-1, 8)[mask],
                               fin.reshape(-1, 8)[mask], fbr.reshape(-1, 8)[mask])
         olp, adv = olp.reshape(-1)[mask], adv.reshape(-1)[mask]
         asp, aco, ast, ain, abr = (asp.reshape(-1)[mask], aco.reshape(-1)[mask], ast.reshape(-1)[mask],
                                    ain.reshape(-1)[mask], abr.reshape(-1)[mask])
-        fu_k = fu[:, None, :].expand(-1, K_SPACE, -1)
-        gn_k = gn_t[:, None, :].expand(-1, K_SPACE, -1)
+        fu_k = fu[:, None, :].expand(-1, mp.k_space, -1)
+        gn_k = gn_t[:, None, :].expand(-1, mp.k_space, -1)
         for _ in range(3):
             sp_l = g2_net.score_head("space", fu_k, gn_k, fsp).masked_fill(~fspm, -1e9)
             co_l = g2_net.score_head("cooperation", fu, gn_t, fco)
@@ -654,7 +694,7 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(batch * 5 / max(n0, n1)))
         env = Arena5v5(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics,
-                       n0=n0, n1=n1, replays=replays)
+                       n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0)
         adj = torch.as_tensor(mp.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * b_ep, 64))
         h1 = torch.zeros((n1 * b_ep, 64))
@@ -669,7 +709,7 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
                 x0, s0, e0, m0 = tensors(obs0, "cpu")
                 o0 = def_net(x0, adj, s0, e0, h0)
                 h0 = next_memory(h0, o0.hidden, s0, m0)
-                a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
+                a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
                 a0_np = a0.numpy()
                 lead_act = a0[lead_rows]
                 lf, lg = o0.fused[lead_rows], o0.g[lead_rows, lead_act]
@@ -683,24 +723,24 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
                         act_counts[int(c_id)] += 1
                 g2_d = g2_decide(g2_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)[0]
                 cf0, cl0, _ = env.combat_features(0)
-                cmb_d = combat_decide(combat_net, h0, cf0, cl0, sample=False)[0]
+                cmb_d = combat_decide(combat_net, h0, cf0, cl0, sample=False, env=env, side=0)[0]
                 if arch == "neural":
                     obs1 = env.observe_attacker()
                     x1, s1, e1, m1 = tensors(obs1, "cpu")
                     o1 = atk_net(x1, adj, s1, e1, h1)
                     h1 = next_memory(h1, o1.hidden, s1, m1)
-                    a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
+                    a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
                     a1_np = a1.numpy()
                     g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)[0]
                     cf1, cl1, _ = env.combat_features(1)
-                    cmb_a = combat_decide(combat_net, h1, cf1, cl1, sample=False)[0]
+                    cmb_a = combat_decide(combat_net, h1, cf1, cl1, sample=False, env=env, side=1)[0]
                 else:
                     a1_np, g2_a, cmb_a = None, None, None
                 dr, _ = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
                 dr_l = torch.as_tensor(dr.reshape(b_ep, n0).mean(axis=1), dtype=torch.float32)
                 hist.append((lf, lg, cf, cpick, c_old, o0.value[lead_rows], alive_l, dr_l))
         lf_s, lg_s, cf_s, cp_s, co_s, val_s, al_s, rw_s = map(torch.stack, zip(*hist))
-        adv, _ = gae(rw_s, val_s, al_s, 0.996, 0.97)
+        adv, _ = gae(rw_s, val_s, al_s, 0.996 ** (env.dt / 1.5), 0.97 ** (env.dt / 1.5))
         mask = (al_s & (cf_s[:, :, 0] > 0.5)).reshape(-1)
         if int(mask.sum()) >= 16:
             lf_m, lg_m, cf_m = lf_s.reshape(-1, 64)[mask], lg_s.reshape(-1, 32)[mask], cf_s.reshape(-1, 12)[mask]
@@ -765,7 +805,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(batch * 5 / max(n0, n1)))
         env = Arena5v5(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics,
-                       n0=n0, n1=n1, replays=replays)
+                       n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0)
         adj = torch.as_tensor(mp.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * b_ep, 64))
         h1 = torch.zeros((n1 * b_ep, 64))
@@ -780,7 +820,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                 x0, s0, e0, m0 = tensors(obs0, "cpu")
                 o0 = def_net(x0, adj, s0, e0, h0)
                 h0 = next_memory(h0, o0.hidden, s0, m0)
-                a0 = decode(logits(o0.scores, x0, m0).argmax(1), x0)
+                a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
                 a0_np = a0.numpy()
                 lead_act = a0[lead_rows]
                 cf = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
@@ -796,18 +836,18 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                     x1, s1, e1, m1 = tensors(obs1, "cpu")
                     o1 = atk_net(x1, adj, s1, e1, h1)
                     h1 = next_memory(h1, o1.hidden, s1, m1)
-                    a1 = decode(logits(o1.scores, x1, m1).argmax(1), x1)
+                    a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
                     a1_np = a1.numpy()
                     g2_a, _, _ = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)
                     cf1, cl1, _ = env.combat_features(1)
-                    cmb_a, _, _, _ = combat_decide(combat_base, h1, cf1, cl1, sample=False)
+                    cmb_a, _, _, _ = combat_decide(combat_base, h1, cf1, cl1, sample=False, env=env, side=1)
                 else:
                     a1_np, g2_a, cmb_a = None, None, None
                 dr, _ = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
                 hist.append((h0, ft0, lg0, old_lp, pick, torch.as_tensor(ca0, dtype=torch.bool),
                              o0.value, alive, torch.as_tensor(dr)))
         hh, ft, lg, olp, pk, act_m, val, al, rw = map(torch.stack, zip(*hist))
-        adv, _ = gae(rw, val, al, 0.996, 0.97)
+        adv, _ = gae(rw, val, al, 0.996 ** (env.dt / 1.5), 0.97 ** (env.dt / 1.5))
         mask = (al & act_m).reshape(-1)
         if int(mask.sum()) >= 16:
             hh_m, ft_m, lg_m = hh.reshape(-1, 64)[mask], ft.reshape(-1, 18)[mask], lg.reshape(-1, 6)[mask]
@@ -815,7 +855,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
             adv_m = (adv_m - adv_m.mean()) / (adv_m.std() + 1e-6)
             for _ in range(3):
                 raw = c_net(hh_m, ft_m).masked_fill(~lg_m, -1e9)
-                dist = torch.distributions.Categorical(logits=raw)
+                dist = torch.distributions.Categorical(logits=raw / LEARNER_TEMPERATURE)
                 lp = dist.log_prob(pk_m)
                 ratio = (lp - olp_m).exp()
                 loss = -torch.minimum(ratio * adv_m, ratio.clamp(0.8, 1.2) * adv_m).mean() - 0.022 * dist.entropy().mean()
@@ -838,12 +878,15 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
     return c_net, old_hold, new_hold, dist_info
 
 
-def evolve_tactics(base_tac: dict, def_net, def_cmd, atk_net, g2_net, val_maps, hold_maps, rng):
+def evolve_tactics(base_tac: dict, def_net, def_cmd, atk_net, g2_net, val_maps, hold_maps, rng, *, combat_net):
     """Evolutionary Gaussian hill-climbing over the 10 fairness-clamped tactics.json CQB parameters."""
     def _eval_tac(t_cand, maps, b_sz, sd):
-        sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, t_cand, base_tac)
-        sc_h = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 30, "rush_breach", g2_net, None, t_cand, base_tac)
-        sc_g = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 40, "grenade_siege", g2_net, None, t_cand, base_tac)
+        sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, t_cand, base_tac,
+                        combat_def_net=combat_net, combat_atk_net=combat_net)
+        sc_h = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 30, "rush_breach", g2_net, None, t_cand, base_tac,
+                        combat_def_net=combat_net)
+        sc_g = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 40, "grenade_siege", g2_net, None, t_cand, base_tac,
+                        combat_def_net=combat_net)
         return 0.45 * sc_m["defWinRate"] + 0.30 * sc_h["defWinRate"] + 0.25 * sc_g["defWinRate"]
 
     best_val = _eval_tac(base_tac, val_maps, 16, 69000)
@@ -936,7 +979,7 @@ def train_generation(args):
         else:
             arch, opp_a = HUMAN_ARCHETYPES[int(rng.integers(len(HUMAN_ARCHETYPES)))], None
         env = Arena5v5(mp, b_ep, args.seed + 1000 * gen + r_i, atk_archetype=arch,
-                       tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, replays=replays)
+                       tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0)
         adj, traj = collect_defender(env, def_net, def_base, def_cmd, opp_a, g2_net=g2_base, combat_net=combat_base)
         ppo_update(def_net, def_base, opt_d, act_d, crt_d, adj, traj, anchor=args.anchor, cmd_head=def_cmd,
                    critic_only=(r_i <= args.warmup))
@@ -972,7 +1015,7 @@ def train_generation(args):
         else:
             opp_d, opp_c = None, None
         env = Arena5v5(mp, b_ep, args.seed + 2000 * gen + r_i, atk_archetype="neural",
-                       tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1)
+                       tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, sparring=r_i % 4 != 0)
         adj, traj = collect_attacker(env, atk_net, atk_base, opp_d, opp_c, g2_net=g2_base, combat_net=combat_base)
         ppo_update(atk_net, atk_base, opt_a, act_a, crt_a, adj, traj, anchor=args.anchor,
                    critic_only=(r_i <= args.warmup))
@@ -994,8 +1037,8 @@ def train_generation(args):
 
     chk_d = check_model(cand_def_g1, "sector")
     chk_a = check_model(cand_atk_g1, "hunt")
-    g2_d = g2_alignment(Policy.restore(cand_def_g1.read_bytes()), def_base, hold_maps[0], 73000)
-    g2_a = g2_alignment(Policy.restore(cand_atk_g1.read_bytes()), atk_base, hold_maps[0], 73001)
+    g2_d = g2_alignment(Policy.restore(cand_def_g1.read_bytes()), def_base, val_maps[0], 73000, mode="sector", g2_path=LEAGUE / manifest["championG2"])
+    g2_a = g2_alignment(Policy.restore(cand_atk_g1.read_bytes()), atk_base, val_maps[0], 73001, g2_path=LEAGUE / manifest["championG2"])
 
     # 4. Full-League Anti-Forgetting Holdout Exam (full-stack G2+CombatHead+Tactics, reduced exam overhead)
     def score_defender(dn, dc):
@@ -1122,7 +1165,7 @@ def train_generation(args):
     if getattr(args, "train_g2", True):
         g2_cand, g2_old_sc, g2_new_sc, g2_stats = fine_tune_g2(
             g2_base, eff_def_net, eff_def_cmd, eff_atk_net, train_maps, val_maps, hold_maps,
-            rng, args.seed + 3000 * gen, rounds=14, batch=32, tactics=tac_base,
+            rng, args.seed + 3000 * gen, rounds=14, batch=32, tactics=tac_base, combat_net=combat_base,
         )
         cand_g2_path = RUNS / f"sp_gen{gen}_g2.json"
         save(g2_cand, cand_g2_path, ModuleHeads)
@@ -1142,7 +1185,7 @@ def train_generation(args):
     eff_g2 = ModuleHeads.restore((LEAGUE / manifest["championG2"]).read_bytes()).float()
     if getattr(args, "evolve_tactics", True):
         tac_cand, tac_old_sc, tac_new_sc = evolve_tactics(
-            tac_base, eff_def_net, eff_def_cmd, eff_atk_net, eff_g2, val_maps, hold_maps, rng,
+            tac_base, eff_def_net, eff_def_cmd, eff_atk_net, eff_g2, val_maps, hold_maps, rng, combat_net=combat_base,
         )
         cand_tac_path = RUNS / f"sp_gen{gen}_tactics.json"
         cand_tac_path.write_text(json.dumps(tac_cand, indent=2) + "\n")

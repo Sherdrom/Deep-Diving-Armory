@@ -176,6 +176,8 @@ def main():
     p.add_argument('--seeds', nargs='+', type=int, default=[27255, 27256])
     p.add_argument('--mode', choices=['mirror', 'vs-rule', 'both'], default='both')
     p.add_argument('--workers', type=int, default=4)
+    p.add_argument('--tier', type=int, choices=(7, 8, 9), default=7,
+                   help="N7 Coalition vs Separatists, N8 Ghost mirror, N9 Grizzlies mirror")
     p.add_argument('--max-frames', type=int, default=7200)
     p.add_argument('--no-traj', action='store_true')
     p.add_argument('--team0-g1', type=Path, default=None)
@@ -204,8 +206,10 @@ def main():
             home, target = choices[(seed - SEEDS[0]) % len(choices)]
             side = random.Random(seed).choice([-1, 1])
             f0, f1 = ('co', 'sep') if seed % 2 == 1 else ('sep', 'co')
+            if args.tier >= 8:
+                f0 = f1 = 'ghost' if args.tier == 8 else 'grizzly'
             for arm in arms:
-                jobs.append(dict(
+                jobs.append(dict(tier=args.tier,
                     arm=arm, map=name, seed=seed, home=home, target=target, side=side,
                     team0Faction=f0, team1Faction=f1,
                     team0Neural=True, team1Neural=(arm == 'mirror'),

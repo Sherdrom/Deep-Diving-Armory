@@ -4,6 +4,7 @@ from collections import defaultdict
 import json
 from pathlib import Path
 
+from guard_runtime import DAMAGE_MODEL
 from sim_env import library
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -191,6 +192,7 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
     )
 
     fresh = dict(
+        damageModel=DAMAGE_MODEL,
         episodes=len(lines),
         decisiveRate=round(decisive / len(lines), 4),
         team0WinRate=round(team0_wins / len(lines), 4),
@@ -212,13 +214,14 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
     if resting > 0:
         fresh["recoveryPerRestSecond"] = round(hp_recovered / resting, 6)
 
-    # The fixed room, role and weapon multipliers change the realized loss
-    # per contact. Estimate their aggregate effect on identical training starts.
+    # Estimate residual loss per contact only on matching training starts and damage models.
     if paired is not None:
         baseline = json.loads(paired.read_bytes())
+        if baseline.get("damageModel") != DAMAGE_MODEL:
+            raise ValueError("paired report uses a different damage model")
         jobs = [json.loads(line)["job"] for line in lines]
-        expected = sorted((j["map"], j["seed"], j["home"], j["target"]) for j in jobs)
-        actual = sorted((r["map"], r["seed"], r["home"], r["entry"]) for r in baseline["rows"])
+        expected = sorted((j["map"], j["seed"], j["home"], j["target"], j.get("tier", 7)) for j in jobs)
+        actual = sorted((r["map"], r["seed"], r["home"], r["entry"], r.get("tier", 7)) for r in baseline["rows"])
         if expected != actual or not {j["map"] for j in jobs} <= {m.ship for m in library("train")}:
             raise ValueError("calibration requires matching training starts")
         sim_loss = sum(r["hpLost"] for r in baseline["rows"])
@@ -229,7 +232,7 @@ def calibrate(traj_paths, out_path: Path, ema: float = 0.5, paired=None):
 
     if out_path.is_file() and 0.0 < ema < 1.0:
         old = json.loads(out_path.read_text())
-        if paired is None and "weaponScale" in old:
+        if paired is None and old.get("damageModel") == DAMAGE_MODEL and "weaponScale" in old:
             fresh["weaponScale"] = old["weaponScale"]
         for key in ("damagePerContactSecond", "recoveryPerRestSecond",
                     "hitsPerContactSecond", "movesPerContactSecond"):

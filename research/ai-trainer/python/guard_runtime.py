@@ -2,6 +2,15 @@
 import numpy as np
 
 
+DAMAGE_MODEL = "individual-fire/1"
+
+
+def weapon_scale(calibration):
+    # Earlier coefficients calibrated stacked room fire and its role/cover bonuses.
+    # Measured loss per contact-second is portable, the residual correction is not.
+    return calibration.get("weaponScale", 1.) if calibration.get("damageModel") == DAMAGE_MODEL else 1.
+
+
 class Ammunition:
     """One representative firearm plus finite reserve magazines per actor."""
     def __init__(self, spares, armed=True):
@@ -161,3 +170,38 @@ def orders(layout, directive, target, home, positions, idle, sniper, blocked, pe
         distance = float(np.sum((layout.centers[here] - layout.centers[target])**2))
         candidates.append((priority, distance, u, goal, watch))
     return [row[2:] for row in sorted(candidates)[:2 if directive >= 2 else 1]]
+
+
+def native_choice(scores, legal, ids, now, tier, *, combat=False, keep=None):
+    """PatrolRoute.Select and CombatModel.Choose in native candidate order."""
+    scores = np.asarray(scores, dtype=float)
+    ids = np.asarray(ids, dtype=np.uint64).reshape(-1)
+    valid = legal.any(1)
+    masked = np.where(legal, scores, -np.inf)
+    best = masked.argmax(1)
+    peak = np.where(valid, masked.max(1), 0.)
+    if keep is not None:
+        ties = keep & legal & (masked == peak[:, None])
+        best = np.where(ties.any(1), ties.argmax(1), best)
+    if tier < 8:
+        tick = int(now * 4.)
+        if combat:
+            h = ((ids * 397 + tick) * 2654435761) & 0xffffffff
+            draw = (h ^ (h >> 16)) / 4294967295.
+        else:
+            h = (ids * 2654435761 ^ (tick * 2246822519) ^ 0x9e3779b9) & 0xffffffff
+            h = ((h ^ (h >> 16)) * 3266489917) & 0xffffffff
+            draw = ((h ^ (h >> 15)) & 0xffffff) / 16777216.
+        temp = .35 if tier >= 6 else .90
+        weights = np.exp(np.clip((masked - peak[:, None]) / temp, -20 if combat else -30, 0.)) * legal
+        acc = weights.cumsum(1)
+        picked = legal & (acc >= (draw * acc[:, -1])[:, None])
+        best = np.where(picked.any(1), picked.argmax(1), best)
+    return np.where(valid, best, -1)
+
+
+def exploration_bonus(own, peer, now, clue):
+    age = now - np.maximum(own, peer)
+    bonus = np.select([np.isinf(age), ~np.isfinite(own) | (age >= 45.), age >= 30.],
+                      [.45, .28, .15], 0.)
+    return np.where(clue[:, None], 0., bonus).astype(np.float32)

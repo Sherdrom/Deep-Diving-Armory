@@ -36,27 +36,38 @@ class Layout:
         self.hops = np.empty((n,n), int)
         self.cost = np.zeros((n,n))
         self.vertical = np.zeros((n,n), bool)
+        self.windows = np.zeros((n,n), bool)
+        self.doors = np.zeros((n,n), bool)
+        self.opened = np.zeros((n,n), bool)
+        self.operable = np.zeros((n,n), bool)
+        self.light = np.clip([(r.get("sight", 2100.) - 320.) / 1780. for r in row["rooms"]], 0., 1.)
         for e in row["edges"]:
             a,b = e["a"],e["b"]
             self.vertical[a,b] = self.vertical[b,a] = bool(e["vertical"])
+            for field, matrix in (("door", self.doors), ("window", self.windows),
+                                  ("opened", self.opened), ("control", self.operable)):
+                matrix[a,b] = matrix[b,a] = e.get(field, False)
             self.cost[a,b] = self.cost[b,a] = max(1, e["length"]*(1.3 if e["vertical"] else 1))
         for i,near in enumerate(self.links):
-            self.adj[i,near] = 1/len(near)
+            if near:
+                self.adj[i,near] = 1/len(near)
             d = bfs(self.links, i)
-            self.hops[i] = [d[j] for j in range(n)]
+            self.hops[i] = [d.get(j, n+1) for j in range(n)]
             domain(self.ids, self.links, i)
+        self.reachable = self.hops <= n
+        self.spawn = np.flatnonzero(self.reachable.sum(1) >= min(6, self.reachable.sum(1).max()))
         self.legal = (self.hops > 0) & (self.hops <= 6)
         self.inverse = self.legal/np.maximum(1,self.hops)
         # Shortest hop routes. Resolve ties by total travel cost, then room order.
         self.next = np.tile(np.arange(n)[:,None], (1,n))
         travel = np.zeros((n,n))
-        for depth in range(1, self.hops.max()+1):
+        for depth in range(1, self.hops[self.reachable].max()+1):
             for i,j in zip(*np.where(self.hops == depth)):
                 travel[i,j], self.next[i,j] = min(
                     (self.cost[i,k]+travel[k,j],k) for k in self.links[i] if self.hops[k,j]==depth-1)
 
-        # Authentic .sub interior pixel waypoints per room (padded to K_SPACE=12 with pt_valid mask)
-        self.k_space = 12
+        # Pad to this ship's largest valid candidate set.
+        self.k_space = max([1] + [len(r.get("points", [])) for r in row["rooms"] if len(r.get("points", [])) <= 64])
         self.pt_xy = np.zeros((n, self.k_space, 2), dtype=np.float32)
         self.pt_u = np.zeros((n, self.k_space), dtype=np.float32)
         self.pt_v = np.zeros((n, self.k_space), dtype=np.float32)
@@ -69,7 +80,8 @@ class Layout:
             cx, cy = float(self.centers[i, 0]), float(self.centers[i, 1])
             rw, rh = max(1.0, float(self.widths[i])), max(1.0, float(self.heights[i]))
             raw_pts = rm.get("points") or [[float(self.xy[i, 0]), float(self.xy[i, 1]), 1, 0, 120.0]]
-            raw_pts = raw_pts[:self.k_space]
+            if len(raw_pts) > 64:
+                raw_pts = [[*self.xy[i], 1, 0, 0.]]
             self.pt_count[i] = len(raw_pts)
             for k, pt in enumerate(raw_pts):
                 px, py, deg, ih, dd = float(pt[0]), float(pt[1]), float(pt[2]), float(pt[3]), float(pt[4])
@@ -148,7 +160,7 @@ class Batch:
             self.metrics.update(cmdHold=0.,cmdPush=0.,cmdConverge=0.,cmdOverwatch=0.,ordReports=0.,overwatchCross=0.)
         # Hunt squads usually spawn co-located in the same room (matching Probe/campaign);
         # sector elites anchor around the defended sector core with 2 ordinary garrison troopers.
-        self.core = r.integers(n,size=batch)
+        self.core = r.choice(layout.spawn, size=batch)
         d = layout.hops[self.core]
         starts = np.argsort(r.random(d.shape) + np.where((d>0)&(d<=2),0,2),axis=1)[:,:agents]
         starts[:,0] = self.core
@@ -180,6 +192,7 @@ class Batch:
             self.ord_report_at = np.full((batch, self.ord_n), -np.inf)
             self.ord_speed = (c["signedSpeed"]["mean"] if inertia else c["positiveSpeed"]["median"]) * r.uniform(.82, 1.05, size=(batch, self.ord_n))
         far = layout.hops[starts].min(1)
+        far = np.where(layout.reachable[self.core], far, -1)
         cut = np.minimum(far.max(1), max(2,min(6,n//7)))
         self.prey = (r.random(far.shape) + (far>=cut[:,None])*2).argmax(1)
         self.prev_prey = self.prey.copy()
@@ -345,7 +358,8 @@ class Batch:
         feat[:,7] = ((now - self.ord_report_at) < 4.0).any(1)[ep]
         feat[:,8] = (idle[:, 0] if self.ord_n else np.zeros(self.b, bool))[ep]
         feat[:,9] = np.maximum(np.maximum(self.water[ep, target], self.fire[ep, target]), self.breach_haz[ep, target])
-        feat[:,10] = np.clip(1.0 - np.minimum(self.ammo, self.vitality / self.maximum), 0.0, 1.0)
+        readiness = np.minimum(self.ammo, self.vitality / self.maximum)
+        feat[:,10] = np.clip(1.0 - np.minimum(readiness, self.ord_mag.ratio.min(1)[ep]), 0.0, 1.0)
         feat[:,11] = self.heat[ep, target]
         return feat
 

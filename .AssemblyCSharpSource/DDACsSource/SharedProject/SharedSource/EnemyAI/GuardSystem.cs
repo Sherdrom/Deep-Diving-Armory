@@ -428,6 +428,9 @@ internal static class GuardSystem
         {
             if (guard.Station is not { Role: StationRole.Ordinary } peer || c == caller.Actor || c.Removed ||
                 c.IsIncapacitated || c.CurrentHull is not { } hull || !peer.LinkedTo(caller)) continue;
+            // A linked guard who is busy fighting still contributes to squad readiness.
+            minReadiness = Math.Min(minReadiness, Math.Min(GuardCombatTactics.AmmoRatio(c),
+                c.CharacterHealth != null && c.MaxVitality > 0 ? Math.Clamp(c.Vitality / c.MaxVitality, 0, 1) : 1));
             if (now - peer.LastAlertAt < 4) anyAlert = true;
             if (!peer.IsIdleOrdinary || guard.Visible != null || guard.Trial != null) continue;
             idleCount++;

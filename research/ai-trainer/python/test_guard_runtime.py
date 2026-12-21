@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -10,10 +11,10 @@ import torch
 from calibrate_arena import calibrate
 from eval_sim import decode, logits, next_memory, tensors
 from graph_torch import CombatHead, choose
-from guard_runtime import Ammunition, footsteps, orders
+from guard_runtime import DAMAGE_MODEL, Ammunition, exploration_bonus, footsteps, native_choice, orders, weapon_scale
 from selfplay_train import combat_decide
 from selfplay_env import Arena5v5, DT as ARENA_DT
-from sim_env import Batch, DT, handwritten_follow
+from sim_env import Batch, DT, handwritten_follow, library
 from verify_sim import lock_layout
 
 
@@ -26,8 +27,9 @@ class GuardRuntimeTests(unittest.TestCase):
         e.locked[:] = -1
         e.has_thermal[:] = e.trans_wall[:] = False
         e.water[:] = e.breach[:] = e.fire[:] = 0
-        e.clue_at[:] = e.last_seen_t[:] = -np.inf
-        e.clue[:] = -1
+        e.heard_at[:] = e.last_seen_t[:] = -np.inf
+        e.personal_clue[:] = -1
+        e.listen_until.fill(0.)
         e._sense_both()
         return e
 
@@ -89,7 +91,7 @@ class GuardRuntimeTests(unittest.TestCase):
         e.t += int(44.5 / ARENA_DT)
         e._sense_both()
         self.assertTrue(e.awake[0].all())
-        e.t += 1
+        e.t += int(.5 / ARENA_DT)
         e._sense_both()
         self.assertFalse(e.awake[0].any())
         self.assertTrue((e.goal[0] == -1).all())
@@ -145,15 +147,15 @@ class GuardRuntimeTests(unittest.TestCase):
         e.goal[0, 0, 0] = 3
         e.speed.fill(0)
         e._substep()
-        self.assertEqual(e.claim0[1, 3], .5)
+        self.assertEqual(e.claim0[1, 3], ARENA_DT)
         e._substep()
-        self.assertEqual(e.peer0[1, 0], .5)
+        self.assertEqual(e.peer0[1, 0], ARENA_DT)
         e.goal[0, 0, 0] = 1
         e.speed.fill(1000.)
         e._substep()
-        self.assertEqual(e.peer0[1, 1], 1.5)
-        self.assertEqual(e.claim0[1, 1], 1.5)
-        self.assertEqual(e.claim0[1, 3], .5)
+        self.assertEqual(e.peer0[1, 1], 3 * ARENA_DT)
+        self.assertEqual(e.claim0[1, 1], 3 * ARENA_DT)
+        self.assertEqual(e.claim0[1, 3], ARENA_DT)
 
     def test_resolved_order_exclusion_and_replacement(self):
         positions = np.array([0, 1, 2])
@@ -184,15 +186,15 @@ class GuardRuntimeTests(unittest.TestCase):
         e.goal[0] = 1
         e.until[0, 0, 1] = 10.
         e.dyn_lock_a[:], e.dyn_lock_b[:], e.dyn_lock_t[:] = 0, 1, 100.
-        for i in range(6):
+        for i in range(int(2.5 / ARENA_DT) + 1):
             e._advance_units(0, i * ARENA_DT)
         self.assertLess(e.mag.loaded[0, 0, 0], 1.)  # sidearm can keep readiness full
         self.assertEqual(e.retry[0, 0, 0, 1], 22.5)
         self.assertEqual(e.goal[0, 0, 1], 1)
-        for i in range(6, 9):
+        for i in range(int(2.5 / ARENA_DT) + 1, int(4 / ARENA_DT) + 1):
             e._advance_units(0, i * ARENA_DT)
-        self.assertEqual(e.retry[0, 0, 1, 1], 24.)
-        self.assertEqual(e.order_ready[0, 0, 1], 7.)
+        self.assertEqual(e.retry[0, 0, 1, 1], 23.5 + ARENA_DT)
+        self.assertEqual(e.order_ready[0, 0, 1], 6.5 + ARENA_DT)
         self.assertEqual(e.until[0, 0, 1], 0.)
 
     def test_no_target_does_not_reserve_room_zero(self):
@@ -208,12 +210,12 @@ class GuardRuntimeTests(unittest.TestCase):
         e.goal[0, 0, 1] = 1
         e.until[0, 0, 1] = 10.
         e.speed.fill(0.)
-        for i in range(9):
+        for i in range(int(4 / ARENA_DT) + 1):
             e._advance_units(0, i * ARENA_DT)
-        e.t = 8
+        e.t = int(4 / ARENA_DT)
         self.assertFalse(e.observe_defender()[3][1, 1])
         # The leader's next directive must not reissue the failed order.
-        e.t = 15
+        e.t = int(7.5 / ARENA_DT)
         e.clue[0, 0] = 1
         e.clue_at[0, 0] = e.clue_since[0, 0] = e.t * ARENA_DT
         e.step(np.array([1, 1]), np.array([1]), np.array([4]))
@@ -253,6 +255,7 @@ class GuardRuntimeTests(unittest.TestCase):
         e.move_chance = 0.
         e.hit_chance = 1.
         e._sense_both()
+        e.fire_at[:] = 0.  # Already aimed unless the test explicitly resets contact.
         return e
 
     def test_roster_and_ammo_inputs_on_both_sides(self):
@@ -301,6 +304,7 @@ class GuardRuntimeTests(unittest.TestCase):
         e._set_combat(0, np.array([5]))
         e.at[1] = e.seg[1] = 1
         e.hp[1] *= .8
+        e.t += int(.25 / ARENA_DT)
         e._sense_both()
         np.testing.assert_array_equal(e.combat_features(0)[0], f)
         hp = e.hp[1].copy()
@@ -337,6 +341,7 @@ class GuardRuntimeTests(unittest.TestCase):
         e = self.duel(n1=2)
         e.local_x[1, 0, 0] = 110.
         e.hp[1, 0, 1] *= .6
+        e.medicine.fill(0)
         e.smoke[0, 0] = 5.
         e._sense_both()
         hp = e.hp.copy()
@@ -355,6 +360,8 @@ class GuardRuntimeTests(unittest.TestCase):
         self.assertTrue(e.combat_features(0)[1][0, 5])
         e.has_thermal[0, 0, 0] = True
         e.high_pen_layers[0, 0, 0] = 1
+        # The 280px thermal cell must land inside the test target hull.
+        self.m.xy[1, 0] = 560.
         e.at[1] = e.seg[1] = 1
         e.local_x[1] = 400.
         e._sense_both()
@@ -471,6 +478,247 @@ class GuardRuntimeTests(unittest.TestCase):
         e._advance_units(0, 0.)
         self.assertEqual(e.local_x[0, 0, 0], 0.)
 
+    def test_patrol_sampling_temperature_exploration_and_keep(self):
+        scores = np.zeros((8, 3))
+        legal = np.ones_like(scores, bool)
+        ids = np.arange(1, 9)
+        np.testing.assert_array_equal(native_choice(scores, legal, ids, 3.25, 7), [1, 1, 1, 0, 1, 1, 2, 2])
+        np.testing.assert_array_equal(native_choice(scores, legal, ids, 3.25, 7, combat=True), [1, 2, 0, 1, 2, 0, 1, 2])
+        keep = np.zeros_like(legal)
+        keep[:, 2] = True
+        legal[0] = False
+        np.testing.assert_array_equal(native_choice(scores, legal, ids, 3.25, 8, keep=keep), [-1] + [2] * 7)
+        own = np.array([[-np.inf, -np.inf, 5., 20., 21.]] * 2)
+        peer = np.array([[-np.inf, 50., 1., 1., 1.]] * 2)
+        np.testing.assert_allclose(exploration_bonus(own, peer, 50., np.array([False, True])),
+                                   [[.45, .28, .28, .15, 0.], [0.] * 5])
+
+    def test_patrol_deadline_preserves_goal_g2_and_memory(self):
+        e = self.arena(n0=1)
+        e.speed.fill(0.)
+        e.actor_id.fill(7)
+        act = np.array([1])
+        e.step(act, None, np.array([4]))
+        self.assert_wait(e.observe_defender(), np.array([0]))
+        self.assertAlmostEqual(e.next_patrol[0, 0, 0], .55)
+        g2 = {key: np.array([0.]) for key in ("slot", "claim", "run", "seal", "breach")}
+        e.step(np.array([2]), None, np.array([3]), g2_def=g2)
+        self.assertEqual(e.goal[0, 0, 0], 1)
+        self.assertEqual(e.g2_claim[0, 0, 0], 1.)
+        self.assertFalse(e.patrol_due(0).any())
+        e.t += 1
+        self.assertTrue(e.patrol_due(0).all())
+        self.assertEqual(e.observe_defender()[1][0, 9], .75)
+        e.next_patrol.fill(4.)
+        e.personal_clue[0] = 2
+        self.assertTrue(e.patrol_due(0).all())
+
+    def test_high_tier_patrol_combat_and_two_door_entry(self):
+        e = Arena5v5(self.m, 1, 1, n0=2, n1=1, tier=8, openings=[(1, 6)])
+        e.has_thermal.fill(False)
+        e.personal_clue.fill(-1)
+        e.listen_until.fill(0.)
+        e.actor_id.fill(7)
+        e.speed.fill(0.)
+        e.step(np.array([1, 1]), np.array([0]), np.array([4]))
+        self.assertAlmostEqual(e.next_patrol[0, 0, 0], .2)
+        e.at[:] = e.seg[:] = 0
+        e._sense_both()
+        e._set_combat(0, np.array([0, 0]))
+        self.assertTrue((e.combat_act[0] == 0).all())
+        e.t += 4
+        self.assertFalse(e.combat_features(0)[2].any())
+        e._set_combat(0, np.array([-1, -1]))
+        self.assertTrue((e.combat_act[0] == 0).all())
+        e.t += 1
+        self.assertTrue(e.combat_features(0)[2].all())
+        e.in_contact.fill(False)
+        e.roles[0][1] = 4
+        e.at[0] = [0, 2]
+        e.goal[0] = e.personal_clue[0] = 1
+        e.cue_confirmed[0] = True
+        e.map.doors[[0, 2], 1] = True
+        e.map.cost[2, 1] = 600.
+        np.testing.assert_array_equal(e._entry_wait(0, 2, 2.), [[True, False]])
+        self.assertFalse(e._entry_wait(0, 2, 3.5).any())
+        self.assertFalse(e._entry_wait(0, 2, 4.).any())
+
+    def test_one_way_report_cannot_issue_order_or_share_readiness(self):
+        e = self.arena()
+        e.at[0, 0, 1] = e.seg[0, 0, 1] = 5
+        e.radio_rx[0, 0, 1] = False
+        e.ammo[0, 0] = [1., .1]
+        e._sense_both()
+        self.assertTrue(e.personal_clue[0, 0, 0] >= 0)
+        self.assertEqual(e.visual[0, 0, 0], -1)
+        self.assertFalse(e.linked[0, 0, 0, 1])
+        self.assertEqual(e.defender_cmd_features(np.array([1]))[0, 10], 0.)
+        e.radio_rx[0, 0, 1] = True
+        e._sense_both()
+        self.assertTrue(e.linked[0, 0, 0, 1])
+        self.assertAlmostEqual(e.defender_cmd_features(np.array([1]))[0, 10], .9)
+        e.alive[0, 0, 1] = False
+        e._sense_both()
+        self.assertEqual(e.defender_cmd_features(np.array([1]))[0, 10], 0.)
+
+    def test_no_remote_visits_or_claims_without_radio(self):
+        e = self.arena()
+        e.at[0, 0, 1] = e.seg[0, 0, 1] = 2
+        e.radio_tx[0] = False
+        e.speed.fill(0.)
+        e.goal[0, 0, 0] = 3
+        e._sense_both()
+        e._substep()
+        self.assertFalse(np.isfinite(e.peer0[1, 0]) or np.isfinite(e.claim0[1, 3]))
+        e.at[0, 0, 1] = e.seg[0, 0, 1] = 0
+        e._sense_both()
+        self.assertTrue(e.linked[0, 0, 0, 1])
+
+    def test_facing_darkness_and_first_shot_delay(self):
+        e = self.duel()
+        e.facing[0] = -1
+        e._sense_both()
+        self.assertEqual(e.visual[0, 0, 0], -1)
+        e.night_vision.fill(False)
+        e.light.fill(0.)
+        e.facing[0] = 1
+        e._sense_both()
+        self.assertEqual(e.visual[0, 0, 0], -1)
+        e.night_vision[0] = True
+        e.heard_at.fill(-np.inf)
+        e.last_seen_t.fill(-np.inf)
+        e.lost_at.fill(-np.inf)
+        e._sense_both()
+        self.assertAlmostEqual(e.fire_at[0, 0, 0], .72)
+        e._substep()
+        self.assertFalse(e.shot[0].any())
+        e._substep()
+        e._substep()
+        self.assertTrue(e.shot[0].any())
+
+    def test_distinct_footstep_ranges_and_muffling(self):
+        e = self.arena(False)
+        e.local_x[1] = 300.
+        e.hearing_gain[0, 0] = [1., 3.]
+        e.motion[1] = True
+        e._sense_both()
+        np.testing.assert_array_equal(e.awake[0], [[False, True]])
+        self.assertEqual(e.cue_xy[0, 0, 1, 0], 640.)
+        self.assertFalse(e.patrol_due(0).any())
+        e.t += 2
+        e._sense_both()
+        self.assertTrue(e.patrol_due(0)[0, 1])
+        e.shot[1] = True
+        e.motion[1] = False
+        e.heard_at.fill(-np.inf)
+        e._sense_both()
+        self.assertFalse(e.awake[0].any())
+
+    def test_cover_bleeding_reload_and_finite_treatment(self):
+        e = self.duel()
+        i = 0, 0, 0
+        e.bleeding[i] = 21.
+        e.tac[0]["heavyBleedThreshold"] = 25.
+        e._cover(0, 0.)
+        self.assertEqual(e.cover_until[i], 0.)
+        e.tac[0]["heavyBleedThreshold"] = 20.
+        e._cover(0, 0.)
+        self.assertEqual(e.cover_until[i], 2.)
+        e.mag.loaded[i] = e.mag.backup_loaded[i] = 0.
+        e.tac[0]["reloadCoverDuration"] = 1.8
+        e._cover(0, 3.)
+        e._cover(0, 4.9)
+        self.assertLessEqual(e.cover_until[i], 4.9)
+        self.assertAlmostEqual(e.next_reload_cover[i], 8.9)
+        e.medicine[i] = 1
+        e.hp[i] = .4
+        e.visual[i] = -1
+        e._treat_injuries(e.live, 5., e.hp.copy())
+        self.assertEqual(e.medicine[i], 0)
+        treated = e.hp[i]
+        self.assertGreater(treated, .4)
+        e._treat_injuries(e.live, 12., e.hp.copy())
+        self.assertEqual(e.hp[i], treated)
+
+    def test_seal_only_closes_real_operable_doors(self):
+        for door in (False, True):
+            e = self.arena(n0=1)
+            e.map.doors[0, 1] = e.map.operable[0, 1] = door
+            e.fire[0, 0] = .9
+            e.speed.fill(1000.)
+            e.goal[0] = 1
+            e._advance_units(0, 0.)
+            self.assertEqual(e.metrics["seals"], int(door))
+            self.assertFalse(e.door_open[0, 0, 1])
+        losses = []
+        for seal in (0., 1.):
+            e = self.arena(n0=1)
+            e.g2_seal[0] = seal
+            e.fire[0, 0] = .9
+            e._substep()
+            losses.append(e.hp[0, 0, 0])
+        self.assertEqual(*losses)
+
+    def test_incapacitation_and_mutual_wipe(self):
+        e = self.duel()
+        e.incapacitated[1] = True
+        e._substep()
+        self.assertEqual(e.winner[0], 1)
+        e = self.duel()
+        e.hp.fill(.001)
+        e._substep()
+        self.assertFalse(e.alive.any())
+        self.assertEqual(e.winner[0], 1)
+
+    def test_return_link_loss_releases_active_order(self):
+        e = self.arena()
+        e.at[0, 0, 1] = e.seg[0, 0, 1] = 2
+        e.goal[0, 0, 1] = e.watch[0, 0, 1] = 1
+        e.until[0, 0, 1] = 8.
+        e._sense_both()
+        self.assertEqual(e.until[0, 0, 1], 8.)
+        e.channel[0, 0, 1] = 2
+        e._sense_both()
+        self.assertEqual(e.until[0, 0, 1], 0.)
+        self.assertEqual(e.goal[0, 0, 1], -1)
+        self.assertEqual(e.watch[0, 0, 1], -1)
+
+    def test_isolated_hulls_and_wide_candidate_sets(self):
+        ships = {m.ship: m for m in library("train")}
+        close = ships["deep_close_combat_4"]
+        i = close.ids.index(153)
+        self.assertFalse(close.legal[i].any())
+        self.assertNotIn(i, close.spawn)
+        self.assertFalse(close.legal[:, i].any())
+        for ship in ("deep_frozen_armory", "deep_meet_on_the_battleground"):
+            m = ships[ship]
+            self.assertGreater(m.pt_count.max(), 12)
+            self.assertLessEqual(m.pt_count.max(), 64)
+            np.testing.assert_array_equal(m.pt_valid.sum(1), m.pt_count)
+        e = Arena5v5(close, 64, 17)
+        self.assertTrue(close.reachable[e.core, e.entry].all())
+
+    def test_g2_and_tactics_score_with_current_combat_head(self):
+        import selfplay_train as train
+        combat, maps = object(), [self.m]
+        rng = np.random.default_rng(14)
+        g2 = train.ModuleHeads.restore((train.WEIGHTS / "g2_model.json").read_bytes())
+        def score(*args, **kwargs):
+            self.assertIs(kwargs["combat_def_net"], combat)
+            if args[6] == "neural":
+                self.assertIs(kwargs["combat_atk_net"], combat)
+            return dict(defWinRate=.5, atkWinRate=.5)
+        with patch.object(train, "eval_5v5", side_effect=score) as calls:
+            train.fine_tune_g2(g2, None, None, None, maps, maps, maps, rng, 21, rounds=0, combat_net=combat)
+            self.assertTrue(calls.called)
+            calls.reset_mock()
+            train.evolve_tactics(train.DEFAULT_TACTICS, None, None, None, g2, maps, maps, rng, combat_net=combat)
+            self.assertTrue(calls.called)
+
+    def test_legacy_room_damage_scale_is_not_reused(self):
+        self.assertEqual(weapon_scale({"weaponScale": .3}), 1.)
+        self.assertEqual(weapon_scale({"weaponScale": .3, "damageModel": DAMAGE_MODEL}), .3)
+
     def test_calibration_uses_contact_exposure(self):
         def frame(hp):
             return dict(units=[dict(id="1", role="Assault", alive="1", eng="1", hp=hp, ammo=1, hull="1")])
@@ -488,13 +736,14 @@ class GuardRuntimeTests(unittest.TestCase):
             path.write_text(json.dumps(ep))
             paired = Path(tmp) / "paired.json"
             row = dict(map="deep_close_combat_4", seed=1, home=114, entry=142, hpLost=1., contactSeconds=10.)
-            paired.write_text(json.dumps(dict(weaponScale=1., rows=[row])))
+            paired.write_text(json.dumps(dict(damageModel=DAMAGE_MODEL, weaponScale=1., rows=[row])))
             fit = calibrate(path, Path(tmp) / "fit.json", paired=paired)
             self.assertEqual(fit["weaponScale"], .5)
-            row["seed"] = 2
-            paired.write_text(json.dumps(dict(weaponScale=1., rows=[row])))
-            with self.assertRaises(ValueError):
-                calibrate(path, Path(tmp) / "bad.json", paired=paired)
+            for mismatch in (dict(seed=2), dict(tier=9)):
+                with self.subTest(mismatch=mismatch):
+                    paired.write_text(json.dumps(dict(damageModel=DAMAGE_MODEL, weaponScale=1., rows=[row | mismatch])))
+                    with self.assertRaisesRegex(ValueError, "matching training starts"):
+                        calibrate(path, Path(tmp) / "bad.json", paired=paired)
 
 
 if __name__ == "__main__":
