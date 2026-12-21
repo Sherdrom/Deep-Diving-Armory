@@ -483,6 +483,7 @@
   <dda.contract.variant.coalition>当前：联盟军</dda.contract.variant.coalition>
   <dda.contract.variant.ghost>当前：幽灵小队</dda.contract.variant.ghost>
   <dda.contract.variant.grizzlies>当前：灰熊小队</dda.contract.variant.grizzlies>
+  <dda.contract.variant.pigcat>当前：深潜小队</dda.contract.variant.pigcat>
 
   <!-- #00 旧约 -->
   <dda.contract.no_dealth.name>最终防线</dda.contract.no_dealth.name>

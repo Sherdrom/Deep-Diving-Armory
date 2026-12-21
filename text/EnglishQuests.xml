@@ -483,6 +483,7 @@
   <dda.contract.variant.coalition>Active: Coalition</dda.contract.variant.coalition>
   <dda.contract.variant.ghost>Active: GHOST Squad</dda.contract.variant.ghost>
   <dda.contract.variant.grizzlies>Active: Grizzlies</dda.contract.variant.grizzlies>
+  <dda.contract.variant.pigcat>Active: Deep Diving Squad</dda.contract.variant.pigcat>
 
   <!-- #00 Old Contract -->
   <dda.contract.no_dealth.name>Last Stand</dda.contract.no_dealth.name>
