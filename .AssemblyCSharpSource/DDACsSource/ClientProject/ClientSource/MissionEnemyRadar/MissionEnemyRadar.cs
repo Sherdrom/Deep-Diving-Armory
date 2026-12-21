@@ -1,27 +1,24 @@
+using System.Xml.Linq;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace MissionEnemyRadar;
 
 /// <summary>
-/// 回合内检测到指定的 OutpostDestroy 战斗任务（联盟/海盗/分离主义/幽灵/灰熊/猪猫等）后即常驻启用，
-/// 任务完成后触发的增援仍属于本回合；存活敌人数量在 1~2 之间时在屏幕中心绘制方位标记，
-/// 标出每名剩余敌人的方位与距离；下个回合自动关闭。
+/// 回合内检测到声明了 <c>deep_enable_enemyRadar="true"</c> 的任务后即常驻启用，
+/// 任务完成后触发的增援仍属于本回合；存活且未声明 <c>deep_exclude_enemyRadar="true"</c> 的
+/// 深潜敌人数量在 1~2 之间时在屏幕中心绘制方位标记，标出每名剩余敌人的方位与距离；下个回合自动关闭。
 /// 纯客户端功能，单机与多人通用，不产生网络消息。
 /// </summary>
 internal static class EnemyRadar
 {
-    private static readonly string[] TargetMissionIds =
-    {
-        "deep_destory_coalition_base_hard",
-        "deep_destory_pirate_base_easy",
-        "deep_destory_pirate_base_normal",
-        "deep_destory_pirate_base_hard",
-        "deep_destory_separatist_base_normal",
-        "deep_destory_separatist_base_hard",
-        "deep_destory_ghost_base_hard",
-        "deep_destory_grizzlies_base_hard",
-        "deep_destory_pigcatteam_nightmare_first"
-    };
+    private const string LogPrefix = "[MissionEnemyRadar] ";
+    private const string EnableMissionAttribute = "deep_enable_enemyRadar";
+    private const string ExcludeNpcAttribute = "deep_exclude_enemyRadar";
+
+    // Swap whole sets on Warm so readers never observe a half-built rule set.
+    private static HashSet<uint> enabledMissionIds = new();
+    private static HashSet<Identifier> excludedNpcIds = new();
+    private static string? lastSignature;
 
     private const int MaxRemaining = 2;
     private const float ScanInterval = 0.5f;
@@ -87,6 +84,7 @@ internal static class EnemyRadar
             if (character.TeamID == CharacterTeamType.Team1) { continue; }
 
             if (!TalentsEnemy.EnemyTalentsPatch.IsAnyDeepEnemy(character)) { continue; }
+            if (IsExcludedNpc(character)) { continue; }
 
             trackedEnemies.Add(character);
         }
@@ -102,14 +100,115 @@ internal static class EnemyRadar
         }
     }
 
+    /// <summary>
+    /// 扫描任务与 NPC XML，预热 <c>deep_enable_enemyRadar</c> 与 <c>deep_exclude_enemyRadar</c> 规则缓存。
+    /// 在 <c>OnContentLoaded</c> 与 <c>RoundStarted</c> 均调用，确保后加载扩展包（如 SupporterPack）同样生效。
+    /// </summary>
+    internal static void Warm()
+    {
+        var missions = new HashSet<uint>();
+        var missionNames = new List<string>();
+        foreach (MissionPrefab prefab in MissionPrefab.Prefabs)
+        {
+            if (prefab is null || prefab.UintIdentifier == 0) { continue; }
+            if (!TryParseBoolAttribute(
+                    prefab.ConfigElement,
+                    EnableMissionAttribute,
+                    $"mission \"{prefab.Identifier}\"",
+                    prefab.ContentPackage))
+            {
+                continue;
+            }
+            missions.Add(prefab.UintIdentifier);
+            missionNames.Add(prefab.Identifier.Value);
+        }
+
+        var excludedNpcs = new HashSet<Identifier>();
+        var excludedNames = new List<string>();
+        foreach (NPCSet set in NPCSet.Sets)
+        {
+            if (set.Humans.IsDefaultOrEmpty) { continue; }
+            foreach (HumanPrefab prefab in set.Humans)
+            {
+                if (prefab is null || prefab.Identifier.IsEmpty) { continue; }
+                if (!TryParseBoolAttribute(
+                        prefab.Element,
+                        ExcludeNpcAttribute,
+                        $"npc \"{prefab.Identifier}\"",
+                        prefab.ContentPackage))
+                {
+                    continue;
+                }
+                if (excludedNpcs.Add(prefab.Identifier))
+                {
+                    excludedNames.Add(prefab.Identifier.Value);
+                }
+            }
+        }
+
+        enabledMissionIds = missions;
+        excludedNpcIds = excludedNpcs;
+
+        missionNames.Sort(StringComparer.OrdinalIgnoreCase);
+        excludedNames.Sort(StringComparer.OrdinalIgnoreCase);
+        string signature = $"{string.Join(",", missionNames)}|{string.Join(",", excludedNames)}";
+        if (signature == lastSignature) { return; }
+        lastSignature = signature;
+
+        DebugConsole.NewMessage(
+            $"{LogPrefix}{missions.Count} mission(s) enabled ({EnableMissionAttribute}), " +
+            $"{excludedNpcs.Count} npc(s) excluded ({ExcludeNpcAttribute}).");
+    }
+
+    private static bool TryParseBoolAttribute(XElement? element, string name, string owner, ContentPackage? contentPackage)
+    {
+        if (element is null) { return false; }
+
+        XAttribute? attribute = GetAttributeIgnoreCase(element, name);
+        if (attribute is null) { return false; }
+
+        string value = attribute.Value.Trim();
+        if (value.Equals("true", StringComparison.OrdinalIgnoreCase)) { return true; }
+        if (value.Equals("false", StringComparison.OrdinalIgnoreCase)) { return false; }
+
+        DebugConsole.ThrowError(
+            $"{LogPrefix}{owner} has an invalid {name} value \"{attribute.Value}\" (expected true or false); it is ignored.",
+            contentPackage: contentPackage);
+        return false;
+    }
+
+    private static XAttribute? GetAttributeIgnoreCase(XElement element, string name)
+    {
+        foreach (XAttribute attr in element.Attributes())
+        {
+            if (attr.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return attr;
+            }
+        }
+        return null;
+    }
+
+    private static bool IsExcludedNpc(Character character)
+    {
+        if (excludedNpcIds.Count == 0) { return false; }
+        Identifier npcId = character.HumanPrefab?.Identifier ?? Identifier.Empty;
+        if (npcId.IsEmpty && character.Info is not null)
+        {
+            npcId = character.Info.HumanPrefabIds.NpcIdentifier;
+        }
+        return !npcId.IsEmpty && excludedNpcIds.Contains(npcId);
+    }
+
     private static Mission? FindTargetMission()
     {
+        if (enabledMissionIds.Count == 0) { return null; }
         IEnumerable<Mission>? missions = GameMain.GameSession?.Missions;
         if (missions is null) { return null; }
 
         foreach (Mission mission in missions)
         {
-            if (IsTargetMission(mission.Prefab.Identifier.Value))
+            if (mission?.Prefab is { UintIdentifier: > 0 } prefab && enabledMissionIds.Contains(prefab.UintIdentifier))
             {
                 return mission;
             }
@@ -118,14 +217,11 @@ internal static class EnemyRadar
         return null;
     }
 
-    private static bool IsTargetMission(string missionId)
+    internal static void ClearRules()
     {
-        foreach (string target in TargetMissionIds)
-        {
-            if (string.Equals(missionId, target, StringComparison.OrdinalIgnoreCase)) { return true; }
-        }
-
-        return false;
+        enabledMissionIds = new HashSet<uint>();
+        excludedNpcIds = new HashSet<Identifier>();
+        lastSignature = null;
     }
 
     internal static void Clear()

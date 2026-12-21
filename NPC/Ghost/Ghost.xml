@@ -2,6 +2,7 @@
 <npcsets>
 	<npcset identifier="deep_ghost">
 		<npc identifier="deep_ghost_Fearless_Vanguard" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="ghost_Fearless_Vanguard" />
 			<DeepResistanceLimit>
 				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
@@ -34,7 +35,6 @@
 				<!--近战武器-->
 
 				<!--天赋-->
-				<Item identifier="deep_talent_ghost_Fearless_Vanguard" />
 				<!--天赋-->
 
 				<!--随机装备: 服饰/护甲(SpawnBlindBox)-->
@@ -100,6 +100,7 @@
 		</npc>
 
 		<npc identifier="deep_ghost_sniper" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="ghost_sniper" />
 			<DeepResistanceLimit>
 				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
@@ -136,7 +137,6 @@
 				<!--爆破物-->
 
 				<!--天赋-->
-				<Item identifier="deep_talent_ghost_sniper" />
 				<!--天赋-->
 
 				<!--随机装备: 服饰/护甲(SpawnBlindBox)-->
@@ -199,6 +199,7 @@
 		</npc>
 
 		<npc identifier="deep_ghost_special_forces" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="ghost_special_forces" />
 			<DeepResistanceLimit>
 				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
@@ -234,7 +235,6 @@
 				<!--爆破物-->
 
 				<!--天赋-->
-				<Item identifier="deep_talent_ghost_special_forces" />
 				<!--天赋-->
 
 				<!--随机装备: 服饰/护甲(SpawnBlindBox)-->
@@ -305,6 +305,7 @@
 		</npc>
 
 		<npc identifier="deep_ghost_leader" commonness="0" tags="bandit,HideInThermalGoggles,dda_ghost" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="ghost_leader" />
 			<DeepResistanceLimit>
 				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
@@ -351,7 +352,6 @@
 				<!--爆破物-->
 
 				<!--天赋-->
-				<Item identifier="deep_talent_ghost_leader" />
 				<!--天赋-->
 
 				<!--随机装备: 背包(SpawnBlindBox)-->

@@ -1471,7 +1471,7 @@
       <damagemodifier afflictionidentifiers="bitewounds,explosiondamage" armorsector="0.0,360.0" damagemultiplier="0.5" damagesound="ricochet" deflectprojectiles="true" />
       <damagemodifier afflictiontypes="bleeding" armorsector="0.0,360.0" damagemultiplier="0.1" damagesound="ricochet" deflectprojectiles="true" />
       <damagemodifier afflictionidentifiers="concussion" armorsector="0.0,360.0" damagemultiplier="0.0" damagesound="ricochet" deflectprojectiles="true" />
-      <sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="5,4,107,98" origin="0.55,0.62">
+      <sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="false" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="5,4,107,98" origin="0.55,0.62">
       </sprite>
       <SkillModifier skillidentifier="weapons" skillvalue="10" />
     </Wearable>
@@ -1678,7 +1678,7 @@
       <damagemodifier afflictionidentifiers="bitewounds,explosiondamage" armorsector="0.0,360.0" damagemultiplier="0.5" damagesound="LimbArmor" deflectprojectiles="true" />
       <damagemodifier afflictiontypes="bleeding" armorsector="0.0,360.0" damagemultiplier="0.1" damagesound="LimbArmor" deflectprojectiles="true" />
       <damagemodifier afflictionidentifiers="concussion" armorsector="0.0,360.0" damagemultiplier="0.0" damagesound="" deflectprojectiles="true" />
-      <sprite texture="%ModDir%/jobgear/armor/armor.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="714,555,123,96" origin="0.5,0.62" />
+      <sprite texture="%ModDir%/jobgear/armor/armor.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="false" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="714,555,123,96" origin="0.5,0.62" />
       <SkillModifier skillidentifier="weapons" skillvalue="10" />
     </Wearable>
     <ItemContainer capacity="1" maxstacksize="1" autoinject="true">

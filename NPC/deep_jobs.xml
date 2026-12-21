@@ -3,6 +3,7 @@
   <Job identifier="deep_securityofficer_enemy" minkarma="0" uicolor="0.57,0.48,0.43" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Patrol" hiddenjob="true" deep_attackdistancelimit="1100" deep_counterattackbypassseconds="1.0" deep_canreport="false" deep_forceoffensive="true" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true" deep_enemytier="common" deep_monsterattackbonus="1" deep_upperlimb_gunshot_mult="0.5" deep_lowerlimb_gunshot_mult="0.3" deep_suppressstun="true" deep_ignorenofriendlyfire="true">
     <DeepAbilityModify>
       <DeepCharacterAbilityModifyStat stattype="RangedSpreadReduction" value="10" />
+      <DeepCharacterAbilityModifyStat stattype="TeamAttackMultiplier" value="-1" />
       <DeepCharacterAbilityModifyResistance resistanceid="alieninfection" multiplier="0" />
       <DeepCharacterAbilityModifyResistance resistanceid="poison" multiplier="0" />
       <DeepCharacterAbilityModifyResistance resistanceid="blunttrauma" multiplier="0" />
@@ -32,6 +33,7 @@
   <Job identifier="deep_medicaldoctor_enemy" minkarma="0" uicolor="0.81,0.31,0.19" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Active" hiddenjob="true" deep_attackdistancelimit="1100" deep_counterattackbypassseconds="1.0" deep_canreport="false" deep_forceoffensive="false" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true" deep_enemytier="common" deep_monsterattackbonus="1" deep_upperlimb_gunshot_mult="0.5" deep_lowerlimb_gunshot_mult="0.3" deep_suppressstun="true" deep_ignorenofriendlyfire="true">
     <DeepAbilityModify>
       <DeepCharacterAbilityModifyStat stattype="RangedSpreadReduction" value="10" />
+      <DeepCharacterAbilityModifyStat stattype="TeamAttackMultiplier" value="-1" />
       <DeepCharacterAbilityModifyResistance resistanceid="alieninfection" multiplier="0" />
       <DeepCharacterAbilityModifyResistance resistanceid="poison" multiplier="0" />
       <DeepCharacterAbilityModifyResistance resistanceid="blunttrauma" multiplier="0" />
@@ -61,6 +63,7 @@
   <Job identifier="deep_securityofficer_enemy_elite" minkarma="0" uicolor="0.57,0.48,0.43" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Patrol" hiddenjob="true" deep_attackdistancelimit="1100" deep_counterattackbypassseconds="1.0" deep_canreport="false" deep_forceoffensive="true" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true" deep_enemytier="elite" deep_monsterattackbonus="1" deep_upperlimb_gunshot_mult="0.5" deep_lowerlimb_gunshot_mult="0.3" deep_suppressstun="true" deep_ignorenofriendlyfire="true">
     <DeepAbilityModify>
       <DeepCharacterAbilityModifyStat stattype="RangedSpreadReduction" value="10" />
+      <DeepCharacterAbilityModifyStat stattype="TeamAttackMultiplier" value="-1" />
       <DeepCharacterAbilityModifyResistance resistanceid="alieninfection" multiplier="0" />
       <DeepCharacterAbilityModifyResistance resistanceid="poison" multiplier="0" />
       <DeepCharacterAbilityModifyResistance resistanceid="blunttrauma" multiplier="0" />
@@ -98,6 +101,7 @@
   <Job identifier="deep_medicaldoctor_enemy_elite" minkarma="0" uicolor="0.81,0.31,0.19" vitalitymodifier="0" pricemultiplier="1.15" idlebehavior="Active" hiddenjob="true" deep_attackdistancelimit="1100" deep_counterattackbypassseconds="1.0" deep_canreport="false" deep_forceoffensive="false" deep_targetupdatetimemultiplier="1.0" deep_spotenemiesinterval="0.5" deep_nocrouch="true" deep_enemytier="elite" deep_monsterattackbonus="1" deep_upperlimb_gunshot_mult="0.5" deep_lowerlimb_gunshot_mult="0.3" deep_suppressstun="true" deep_ignorenofriendlyfire="true">
     <DeepAbilityModify>
       <DeepCharacterAbilityModifyStat stattype="RangedSpreadReduction" value="10" />
+      <DeepCharacterAbilityModifyStat stattype="TeamAttackMultiplier" value="-1" />
       <DeepCharacterAbilityModifyResistance resistanceid="alieninfection" multiplier="0" />
       <DeepCharacterAbilityModifyResistance resistanceid="poison" multiplier="0" />
       <DeepCharacterAbilityModifyResistance resistanceid="blunttrauma" multiplier="0" />

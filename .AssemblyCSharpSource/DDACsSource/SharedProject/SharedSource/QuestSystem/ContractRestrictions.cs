@@ -368,7 +368,8 @@ internal static class ContractRestrictions
     {
         if (_anyBannedMask == 0UL || item is null || item.Removed) { return true; }
         if (!__instance.IsIndexInRange(i) || __instance.SlotTypes[i] == InvSlotType.Any) { return true; }
-        if (__instance.Owner is not Character owner || owner.Removed || !owner.IsOnPlayerTeam) { return true; }
+        if (__instance.Owner is not Character owner || owner.Removed || !owner.IsOnPlayerTeam ||
+            ContractCrewEffects.IsContractExempt(owner)) { return true; }
 
         // Only block equipping banned items themselves. Unbanned weapons/armor carrying banned attachments
         // are allowed to enter the slot and PostfixPutItem strips those attachments on the authoritative side.
@@ -391,7 +392,8 @@ internal static class ContractRestrictions
 #if !SERVER
         if (GameMain.IsMultiplayer) { return; }
 #endif
-        if (__instance.Owner is not Character owner || owner.Removed || owner.IsDead || !owner.IsOnPlayerTeam) { return; }
+        if (__instance.Owner is not Character owner || owner.Removed || owner.IsDead || !owner.IsOnPlayerTeam ||
+            ContractCrewEffects.IsContractExempt(owner)) { return; }
         if (IsBanned(item.Prefab.UintIdentifier)) { return; }
 
         StripBannedAttachments(__instance, owner, item);
@@ -414,6 +416,7 @@ internal static class ContractRestrictions
         // Items stored in Any inventory slots, backpacks, crates or on enemies may keep attachments for looting.
         if (containerItem.ParentInventory is not CharacterInventory charInv ||
             charInv.Owner is not Character owner || owner.Removed || !owner.IsOnPlayerTeam ||
+            ContractCrewEffects.IsContractExempt(owner) ||
             !IsEquippedInNonAnySlot(charInv, containerItem))
         {
             return true;
@@ -440,7 +443,8 @@ internal static class ContractRestrictions
         var seen = new HashSet<Item>();
         foreach (Character character in Character.CharacterList)
         {
-            if (character is null || character.Removed || character.IsDead || !character.IsOnPlayerTeam) { continue; }
+            if (character is null || character.Removed || character.IsDead || !character.IsOnPlayerTeam ||
+                ContractCrewEffects.IsContractExempt(character)) { continue; }
             CharacterInventory? inventory = character.Inventory;
             if (inventory is null) { continue; }
 

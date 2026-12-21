@@ -628,12 +628,14 @@ deep_adjustpenetration="0"
 | `<DeepConditionTransfer>` / `<DeepTransfer>` | `<Item>` 子元素 / `<DeepConditionTransfer>` 子元素 | 见 §21.1：`deep_interval`、`deep_containeronly`；`<DeepTransfer>` 的 `deep_target`（必填）、`deep_source`、`deep_gain`（必填）、`deep_drain`、`deep_full` | 配方声明块：把来源物品的耐久按 `deep_drain / deep_gain` 比例转移给目标物品（`deep_target` 可写物品 identifier 或 tag） | `ConditionTransfer` |
 | `deep_attackdistancelimit` / `deep_counterattackbypassseconds` / `deep_attackdistancelimitbypassaffliction` / `deep_canreport` / `deep_forceoffensive` / `deep_targetupdatetimemultiplier` / `deep_spotenemiesinterval` / `deep_nocrouch` / `deep_visionfov` / `deep_randomweaponswitch` / `deep_weaponswitchinterval` | `<Job>` 定义元素（`NPC/deep_jobs.xml` 已标注四深潜敌人职业） | 见 §22.1：正/非负有限浮点 / `true` / `false` / 伤病 identifier | 敌对职业 AI 战斗行为：射程限制（受击后 `deep_counterattackbypassseconds` 内自动放开反击，默认 `1.0`）、呼救与反击、目标扫描节流、视野 FOV、随机换武器等；不写 = 原版行为 | `EnemyBattleBehavior` |
 | `deep_enemytier` / `deep_monsterattackbonus` / `deep_upperlimb_gunshot_mult` / `deep_lowerlimb_gunshot_mult` / `deep_suppressstun` / `deep_ignorenofriendlyfire` / `<DeepAbilityModify>` / `<DeepDownedResistance>` / `<DeepNearbyResistance>` / `<DeepAffliction>` | `<Job>` 定义元素及子元素（`NPC/deep_jobs.xml` 已配置四深潜敌人职业） | 见 §34：`common`/`elite`、有限/正有限浮点、`true`/`false`、`StatTypes`、`人数:增量` 档位串（块内属性无 `deep_` 前缀） | XML 驱动敌人职业属性（任意 `StatTypes` 加算与 `AbilityResistance` 乘算）、四肢枪伤倍率、眩晕抑制、友伤芯片豁免、倒地与周围敌人动态抗性曲线；`deep_enemytier` 同时供雷达、回收站、合约及 `<DeepConditional enemytier>` 复用 | `EnemyTalents` |
+| `<DeepNpcAbility>` / `<Preset>` | `<npc>` 子元素（主包全部派系与支持者包 `Pigcat1/2.xml`）与 `NPC/deep_npc_abilities.xml` | 见 §35：`preset`、`extends`（逗号分隔）；块内无 `deep_` 前缀 | C# 直算 NPC 能力档案（替代全部 6 派系敌人天赋 XML、占位天赋物品及 `0.1s-5s` `AbilityGroupInterval` 轮询），支持 `Stat` / `Flag` / `Resistance` / `NearbyEnemy` / `AttackBonus` / `SpawnAffliction` / `AllyAura` / `OnDeathAllyAffliction` / `HideWornItems` | `EnemyNpcAbilities` |
 | `deep_aiorder` / `deep_aiforceorder` / `deep_aimlimb` / `deep_executeplayers` | affliction 定义元素（`Afflictions/afflictions.xml`） | 见 §22.2：`deep_aiorder`（`dismiss` 或 `OrderPrefab` identifier）、`deep_aiforceorder`（`true`/`false`）、`deep_aimlimb`（`head`/`thigh`/`legs`/`torso`）、`deep_executeplayers`（`true`/`false`） | 伤病触发 AI 指令、强制瞄准目标肢体、不放弃未死玩家；不写 = 不启用 | `EnemyBattleBehavior` |
 | `deep_aifleerange` / `deep_aifleethreshold` | `<Item>` 元素本身（手雷等威胁物品，`weapon/explosive/explosive.xml`） | 正有限浮点（世界像素）/ 有限浮点（默认 `90`） | 人类 AI 感知并倒退逃离该威胁物品的半径与触发阈值（`Item.Condition < deep_aifleethreshold` 视为已激活）；不写 `deep_aifleerange` = 不启用 | `EnemyBattleBehavior` |
 | `<DeepShotgunReload>` | `<Item>` 下的自闭合子元素（已注册原生 `ItemComponent`） | 见 §28.1：`deep_style`（`pump`\|`semiauto`\|`lever`）、`deep_ammo`、`deep_hangtime` / `deep_inserttime` / `deep_closetime`、`deep_cycledelay` / `deep_cycletime`、`deep_interruptible`、`deep_fastreloadtag` / `deep_fastreloadbatch`、`deep_opensourcerect`、`deep_hangsound` / `deep_insertsound`、`deep_volume` / `deep_range` / `deep_frequencymultiplier` | 霰弹枪真实装填与射后循环状态机（空仓挂机→逐发/弹药带快装→闭锁，射后抽拉/拨杆/枪机循环）；不写 = 原版行为 | `ShotgunReload` |
 | `<DeepManualMagazineLoading>` | `<Item>` 下的自闭合子元素（已注册原生 `ItemComponent`） | 无属性 | 虚弹匣手动压弹/卸弹状态机（`weapon/ammo/NewMag/NewMag.xml`）；元素在 2026-12-16 前缀统一中改名为 `<DeepManualMagazineLoading>`，不写 = 原版弹匣行为 | `DDA.AmmoLoading` |
 | `<DeepAmmoLoader>` | `<Item>` 下的子元素（原生 `ItemComponent`） | `inputcontainerindex` / `outputcontainerindex` / `targetcontainerindex` / `usesupplystorage` / `textprefix` 是 C# `[Serialize]` 字段，**属性名保持不变**；`canbeselected` / `msg` 为原版 `ItemComponent` 属性 | 弹药装填器；元素名原本已带 `Deep` 前缀，本次不改 | `DeepAmmoLoader` |
 | `deep_ragdollseconds` / `deep_flashseconds` / `deep_blockbyragdoll` | 物品 `<StatusEffect>` 内的 `<Explosion>` 元素（`weapon/explosive/explosive.xml`） | 两个时长是非负有限浮点秒；`deep_blockbyragdoll` 是 `true` / `false`（见 §30） | 该爆炸把范围内存活生物击入布娃娃状态持续配置秒数，并对范围内本地玩家做全屏白屏渐隐贴图闪光（`Screen.ColorFade`，非 affliction）；`deep_blockbyragdoll="true"` 时已处于布娃娃状态的生物强制眩晕与闪光都不生效；不写 = 原版爆炸行为 | `StunGrenadeRagdoll` |
+| `deep_enable_enemyRadar` / `deep_exclude_enemyRadar` | 任意任务定义元素（`<OutpostDestroyMission>` 等）/ `<npc>` 元素 | `true` / `false`（属性名大小写不敏感，见 §36） | `deep_enable_enemyRadar="true"` 标记本回合启用交战区最后剩余敌人雷达的任务（常驻至回合结束）；`deep_exclude_enemyRadar="true"` 标记不计入雷达剩余敌人数且不被箭头标出的 NPC（如永恒追猎追猎者） | `MissionEnemyRadar` |
 
 ## 11. 肢体伤害倍率：`<DeepLimbDamageMultiplier>` / `<DeepLimbDamage>`
 
@@ -1860,4 +1862,38 @@ DDA 主包与 Supporter-Pack 中重复的 `deep_saintpredator` 均已同步更�
   - `<DeepDownedResistance afflictions="damage,Shrapnel_residue" delta="-1.0" />`：角色 `Vitality <= 0` 时对列出的伤病（匹配 `Identifier` 或 `AfflictionType`）叠加抗性偏移（可出现多条；当前四职业均已配置）。
   - `<DeepNearbyResistance range="2000" cacheinterval="0.9">`：内含 `<DeepAffliction id="damage" matchtype="true" tiers="2:0.2, 3:0.4, 4:0.6, 5:0.7" />`（每条伤病一行，`tiers` 为逗号分隔的 `人数:抗性增量`）；仅在对应伤病触发 `GetResistance` 查询时懒计算同潜艇存活非友军数（达最高人数提前终止扫图），按 `cacheinterval` 秒缓存于 `ConditionalWeakTable`（`ClearRound`/`Dispose` 清空）。`matchtype` 缺省 `false`（仅匹配 `Identifier`），`true` 时同时匹配 `AfflictionType`。
 - **`<DeepConditional enemytier="common|elite" />`**：`AdjustEquipmentStat` 支持 `EffectConditionKind.DeepEnemyTier`（复用 `EnemyTalentsPatch.IsCommon/IsElite`），取代 `SupporterPack/Weapon/melee/wuchuan.xml` 的 `hastalent="deep_talent_elite_enemy"`。
+
+## 35. NPC 专属能力档案：`<DeepNpcAbility>` 与 `NPC/deep_npc_abilities.xml`（全派系 + 支持者包）
+
+实现模块：`SharedProject/SharedSource/TalentsEnemy/`（`EnemyNpcAbilityRules.cs`、`EnemyNpcAbilityPatch.cs`），注册名 `EnemyNpcAbilities`。按内容包目录自动读取 `NPC/deep_npc_abilities.xml`（无需在 `filelist.xml` 注册）。
+
+- **预设与内联写法（所有块内属性均无 `deep_` 前缀）**：
+  - `NPC/deep_npc_abilities.xml` 根元素 `<DeepNpcAbilityPresets>` 下声明 `<Preset name="..." extends="parent1,parent2">`（支持多父模板继承与环检测）。
+  - `<npc>` 下写 `<DeepNpcAbility preset="coalition_soldier" />`（支持逗号分隔多 preset，亦可在元素内直接内联子元素追加/覆盖）。
+- **支持的子元素**：
+  - `<Stat type="StatTypes" value="float" />`：加算至 `CharacterHealth.GetStatValue`（以活跃枚举布尔掩码快速短路）。
+  - `<Flag name="AbilityFlags" />`：`CharacterHealth.HasFlag` 直接置 `true`。
+  - `<Resistance id="identifier" multiplier="float" />`：`Character.GetAbilityResistance` 乘算（匹配 `Identifier` 或 `AfflictionType`，`0` 立即置零短路）。
+  - `<NearbyEnemy distance="800" count="1" cacheinterval="0.9">`：仅在内部属性/抗性被查询时懒计算同潜艇存活非友军数，按 `(Character, distanceSq)` 缓存于 `ConditionalWeakTable`（最多 4 槽位，`ClearRound`/`Dispose` 清空）；内可放 `<Stat>` / `<Flag>` / `<Resistance>`。
+  - `<AttackBonus addeddamagemultiplier="0.2" weapontype="handheldranged" excludeturret="false" targetfullhealth="false" distance="1000" count="1" cacheinterval="0.9" />`：在 `Character.ApplyAttack` Prefix 缩放 `Attack.DamageMultiplier` 并在 `finalizer` 精确还原原值与 `initialDamageMultiplier`。
+  - `<SpawnAffliction id="deep_pigca_team_equipment_invisible" strength="3.2" />`：在 `HumanPrefab.GiveItems` Postfix 仅出生施加一次（零轮询）。
+  - `<AllyAura id="deep_talent_grizzlies_political_commissar_alive" amount="10" interval="1.0" allowself="true" />`：仅追踪存活持有者小集合，空集合时 `Update` 零开销。
+  - `<OnDeathAllyAffliction id="deep_revengesquad_grizzlies_nightmare" amount="180" />`：挂 `Character.Kill` `Prefix + Finalizer` 存活→死亡跃迁，严格触发一次给同阵营存活队友施加 buff。
+  - `<HideWornItems alpha="0" keepinner="true">`：在双端（含联机客户端）的 `HumanPrefab.GiveItems`、`OnRoundStarted`、`CharacterInventory.PutItem` 时将非 `Any`/手部/`Card`/`HealthInterface` 的已穿戴物品 `Item.SpriteColor.A` 设为 `alpha`（`keepinner="true"` 默认跳过 `InnerClothes`）；子元素 `<Keep id="..." />` 强制保持可见（如双槽连体服 `deep_heyuanmu_suit`），`<Override id="..." alpha="50" />` 覆盖指定物品透明度（优先于 `keepinner`，如 `deep_koishi_suit`）；物品移至非穿戴槽或经 `RemoveItem` 离开背包时自动还原原始 `Alpha`（防玩家拾取隐身战利品）。
+- **迁移状态（2026-12-21）**：已完成主包全部 6 派系（联盟 / 幽灵 / 灰熊 / 猪猫 / 海盗 / 分离主义，含 `missionnpc.xml` 中 `deep_pigcat_easy`/`deep_pigcat_medium`）及支持者包 `SupporterPack/NPC/Pigcat/{Pigcat1,Pigcat2}.xml`（65 个 NPC）全量迁移，共计 **65 个 Preset**。已删除 `Talents/{Coalition,Ghost,Grizzlies,PigCat,Pirate,Separatists}Talent/` 全部 18 份 XML 及 `filelist.xml` 注册（保留 `Talents/talents.xml`、`Talents/talent_item.xml`、`Talents/DeepTalenttrees.xml` 供先辈/合约房 NPC 使用）。
+
+## 36. 交战区剩余敌人雷达：`deep_enable_enemyRadar` / `deep_exclude_enemyRadar`
+
+实现模块：`ClientProject/ClientSource/MissionEnemyRadar/MissionEnemyRadar.cs`（纯客户端，单机与多人通用，零网络消息）。
+
+| 属性名 | 作用元素 | 取值 | 缺省 | 失败策略 | 语义 |
+|---|---|---|---|---|---|
+| `deep_enable_enemyRadar` | 任意任务定义元素（如 `<OutpostDestroyMission>`） | `true` / `false` | `false` | 非法值报错并忽略 | `true` = 本回合检测到该任务即常驻启用剩余敌人雷达（直至回合结束或切换 `GameSession`）；存活的非排除深潜敌人数在 `1..2` 时在屏幕中心绘制方位箭头与距离 |
+| `deep_exclude_enemyRadar` | `<npc>` 定义元素 | `true` / `false` | `false` | 非法值报错并忽略 | `true` = 该 NPC 不计入雷达剩余敌人数且不被箭头标出（用于永恒追猎追猎者等额外增援） |
+
+- **当前配置（2026-12-21）**：
+  - 任务（9 个）：主包 `Missions/Missions.xml` 中 8 个 `OutpostDestroyMission` + `SupporterPack/Missions/mission_pigcat_nightmare.xml` 中 `deep_destory_pigcatteam_nightmare_first`。
+  - NPC（11 个）：主包 `deep_co_hunter_elite`、`deep_ghost_hunter_elite`、`deep_grizzlies_hunter_elite`、`deep_pirate_hunter_elite`、`deep_separatist_hunter_elite` + `SupporterPack` `deep_pigcat_team_{douzi,fl,baidi,paidaxing,renhan,thesun}_hunter`。
+- **热路径与卸载安全**：`OnContentLoaded()` 与 `RoundStarted()` 预热 `HashSet<uint>`（任务 `UintIdentifier`）与 `HashSet<Identifier>`（排除 NPC identifier），不持有任何 `MissionPrefab` / `HumanPrefab` 实例；`Dispose()` 调用 `ClearRules()` 清空缓存。属性名读取大小写不敏感。
+- **联机客户端说明**：客户端通过 `Character.HumanPrefab.Identifier`（为空时回退 `Character.Info.HumanPrefabIds.NpcIdentifier`，原版随 `CharacterInfo` 同步）匹配排除名单，单机与多人行为一致。
 

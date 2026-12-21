@@ -28,6 +28,8 @@ internal static class ContractCrewEffects
 
     private static readonly Identifier BleedingId = AfflictionPrefab.BleedingType;
     private static readonly Identifier ContractResistanceReinforceId = "deep_contract_resistance_reinforce".ToIdentifier();
+    private static readonly Identifier PigcatReinforceEasyId = "deep_pigcat_reinforce_easy".ToIdentifier();
+    private static readonly Identifier PigcatContractRoomPirateId = "deep_pigcat_contract_room_pirate".ToIdentifier();
 
     private static bool _readyOrNotActive;
     private static bool _neitherPainfulActive;
@@ -96,6 +98,23 @@ internal static class ContractCrewEffects
         _anyActive = false;
     }
 
+    /// <summary>
+    /// Returns true for reinforcement/contract-room senpai NPCs (checked by prefab ID so spawn frame 0
+    /// is covered before the 0.9s talent interval applies) and any character carrying
+    /// <c>deep_contract_resistance_reinforce</c>.
+    /// </summary>
+    internal static bool IsContractExempt(Character? character)
+    {
+        if (character is null) { return false; }
+        if (character.HumanPrefab?.Identifier is Identifier npcId &&
+            (npcId == PigcatReinforceEasyId || npcId == PigcatContractRoomPirateId))
+        {
+            return true;
+        }
+        return character.CharacterHealth is { } health &&
+               health.GetAfflictionStrengthByIdentifier(ContractResistanceReinforceId) > 0f;
+    }
+
     private static bool IsAffectedCrew(CharacterHealth health)
     {
         Character? character = health.Character;
@@ -103,7 +122,7 @@ internal static class ContractCrewEffects
         {
             return false;
         }
-        return health.GetAfflictionStrengthByIdentifier(ContractResistanceReinforceId) <= 0f;
+        return !IsContractExempt(character);
     }
 
     private static void PostfixGetStatValue(CharacterHealth __instance, StatTypes statType, ref float __result)

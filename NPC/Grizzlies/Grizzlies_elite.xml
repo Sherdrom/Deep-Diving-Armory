@@ -2,6 +2,7 @@
 <npcsets>
     <npcset identifier="deep_grizzlies_elite">
         <npc identifier="deep_grizzlies_team_juggernaut_elite" commonness="0" tags="bandit,dda_grizzlies" job="deep_securityofficer_enemy_elite" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<DeepNpcAbility preset="team_juggernaut_elite" />
         	<DeepResistanceLimit>
         		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
@@ -45,12 +46,11 @@
                 </Item>
                 <Item identifier="deep_rgd5_weapon">
                 </Item>
-                <Item identifier="deep_talent_team_juggernaut_elite">
-                </Item>
             </ItemSet>
         </npc>
 
         <npc identifier="deep_grizzlies_political_commissar_elite" commonness="0" tags="bandit,dda_grizzlies" job="deep_medicaldoctor_enemy_elite" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<DeepNpcAbility preset="grizzlies_political_commissar_elite" />
         	<DeepResistanceLimit>
         		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
@@ -95,12 +95,11 @@
                 </Item>
                 <Item identifier="deep_stun_grenade_weapon">
                 </Item>
-                <Item identifier="deep_talent_grizzlies_political_commissar_elite">
-                </Item>
             </ItemSet>
         </npc>
 
         <npc identifier="deep_grizzlies_machinegun_fort_elite" commonness="0" tags="bandit,dda_grizzlies" job="deep_securityofficer_enemy_elite" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<DeepNpcAbility preset="grizzlies_machinegun_fort_elite" />
         	<DeepResistanceLimit>
         		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
@@ -137,13 +136,12 @@
                 </Item>
                 <Item identifier="deep_knife">
                 </Item>
-                <Item identifier="deep_talent_grizzlies_machinegun_fort_elite">
-                </Item>
                 <Item identifier="deep_ssd" amount="2" />
             </ItemSet>
         </npc>
 
         <npc identifier="deep_grizzlies_heavy_gunner_elite" commonness="0" tags="bandit,dda_grizzlies" job="deep_medicaldoctor_enemy_elite" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<DeepNpcAbility preset="grizzlies_heavy_gunner_elite" />
         	<DeepResistanceLimit>
         		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
@@ -180,12 +178,11 @@
                 </Item>
                 <Item identifier="deep_m18_weapon">
                 </Item>
-                <Item identifier="deep_talent_grizzlies_heavy_gunner_elite">
-                </Item>
             </ItemSet>
         </npc>
 
         <npc identifier="deep_grizzlies_heavy_gl_elite" commonness="0" tags="bandit,dda_grizzlies" job="deep_medicaldoctor_enemy_elite" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<DeepNpcAbility preset="grizzlies_heavy_gl_elite" />
         	<DeepResistanceLimit>
         		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
@@ -237,12 +234,11 @@
                 </Item>
                 <Item identifier="deep_rgd5_weapon">
                 </Item>
-                <Item identifier="deep_talent_grizzlies_heavy_gl_elite">
-                </Item>
             </ItemSet>
         </npc>
 
         <npc identifier="deep_grizzlies_leader_elite" commonness="0" tags="bandit,dda_grizzlies" job="deep_securityofficer_enemy_elite" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="1000">
+        	<DeepNpcAbility preset="grizzlies_leader_elite" />
         	<DeepResistanceLimit>
         		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
@@ -290,12 +286,11 @@
                 </Item>
                 <Item identifier="deep_f1_weapon">
                 </Item>
-                <Item identifier="deep_talent_grizzlies_leader_elite">
-                </Item>
             </ItemSet>
         </npc>
 
-        <npc identifier="deep_grizzlies_hunter_elite" commonness="0" tags="bandit,HideInThermalGoggles,dda_grizzlies" job="deep_securityofficer_enemy_elite" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+        <npc identifier="deep_grizzlies_hunter_elite" commonness="0" tags="bandit,HideInThermalGoggles,dda_grizzlies" job="deep_securityofficer_enemy_elite" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000" deep_exclude_enemyRadar="true">
+        	<DeepNpcAbility preset="grizzlies_leader_elite" />
         	<DeepResistanceLimit>
         		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
@@ -343,7 +338,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_talent_grizzlies_leader_elite" />
                 <!--天赋-->
 
             </ItemSet>
@@ -392,7 +386,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_talent_grizzlies_leader_elite" />
                 <!--天赋-->
 
             </ItemSet>

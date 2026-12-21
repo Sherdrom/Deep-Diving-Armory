@@ -1,0 +1,745 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DeepNpcAbilityPresets>
+  <!-- 共享基础模板：原天赋物品附带的 deep_water_protect（防压 + 免溺水窒息） -->
+  <Preset name="deep_water_protect">
+    <Flag name="ImmuneToPressure" />
+    <Resistance id="oxygenlow" multiplier="0" />
+  </Preset>
+
+  <!-- ==================== 联盟（Coalition）普通兵种 ==================== -->
+  <Preset name="coalition_soldier" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.3" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="0.2" />
+      <Stat type="RangedAttackMultiplier" value="0.3" />
+    </NearbyEnemy>
+  </Preset>
+
+  <Preset name="coalition_striker" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.3" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="0.7" />
+    </NearbyEnemy>
+  </Preset>
+
+  <Preset name="coalition_heavy" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.3" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.4" />
+    </NearbyEnemy>
+  </Preset>
+
+  <Preset name="coalition_sniper" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.3" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Stat type="RangedAttackMultiplier" value="1" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="AttackMultiplier" value="-0.7" />
+    </NearbyEnemy>
+  </Preset>
+
+  <Preset name="coalition_leader" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.3" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Resistance id="stun" multiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="2" addeddamagemultiplier="0.2" />
+  </Preset>
+
+  <Preset name="coalition_blaster" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.3" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.3" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="600" count="1">
+      <Stat type="AttackMultiplier" value="-0.9" />
+    </NearbyEnemy>
+  </Preset>
+
+  <!-- ==================== 联盟（Coalition）精英兵种 ==================== -->
+  <Preset name="coalition_soldier_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Stat type="RangedAttackMultiplier" value="0.4" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="0.3" />
+      <Stat type="RangedAttackMultiplier" value="0.3" />
+    </NearbyEnemy>
+  </Preset>
+
+  <Preset name="coalition_striker_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="AttackMultiplier" value="1" />
+    </NearbyEnemy>
+  </Preset>
+
+  <Preset name="coalition_heavy_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="RangedAttackMultiplier" value="0.4" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.4" />
+    </NearbyEnemy>
+  </Preset>
+
+  <Preset name="coalition_sniper_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Stat type="RangedAttackMultiplier" value="1" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="AttackMultiplier" value="-0.6" />
+    </NearbyEnemy>
+    <AttackBonus excludeturret="true" targetfullhealth="true" addeddamagemultiplier="1" />
+  </Preset>
+
+  <Preset name="coalition_leader_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Stat type="RangedAttackMultiplier" value="0.4" />
+    <Resistance id="stun" multiplier="0.1" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="2" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="3" addeddamagemultiplier="0.2" />
+  </Preset>
+
+  <Preset name="coalition_blaster_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="600" count="1">
+      <Stat type="AttackMultiplier" value="-0.9" />
+    </NearbyEnemy>
+  </Preset>
+
+  <!-- 猪猫小队装备隐身模板（原 deep_talent_pigcat_equipment_invisible，已改为 C# 直控贴图透明度） -->
+  <Preset name="pigcat_invisible">
+    <HideWornItems alpha="0" keepinner="true">
+      <Keep id="deep_heyuanmu_suit" />
+      <Override id="deep_koishi_suit" alpha="50" />
+    </HideWornItems>
+  </Preset>
+
+  <!-- ==================== Ghost (Talents\GhostTalent\talents_ghost.xml) ==================== -->
+  <Preset name="ghost_special_forces" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="0.25" />
+      <Stat type="RangedAttackMultiplier" value="0.3" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="ghost_Fearless_Vanguard" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.4" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="ghost_sniper" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Stat type="RangedAttackMultiplier" value="1.5" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="-1" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="ghost_leader" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Stat type="RangedAttackMultiplier" value="0.4" />
+    <Resistance id="stun" multiplier="0.1" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="2" addeddamagemultiplier="0.2" />
+  </Preset>
+
+  <!-- ==================== Ghost (Talents\GhostTalent\talents_ghost_elite.xml) ==================== -->
+  <Preset name="ghost_special_forces_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Stat type="RangedAttackMultiplier" value="0.5" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="0.35" />
+      <Stat type="RangedAttackMultiplier" value="0.3" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="ghost_Fearless_Vanguard_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.9" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Resistance id="stun" multiplier="0" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.4" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="ghost_sniper_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Stat type="RangedAttackMultiplier" value="1.3" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="-1" />
+    </NearbyEnemy>
+    <AttackBonus excludeturret="true" targetfullhealth="true" addeddamagemultiplier="1" />
+  </Preset>
+  <Preset name="ghost_leader_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Stat type="RangedAttackMultiplier" value="0.7" />
+    <Resistance id="stun" multiplier="0.1" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="2" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="3" addeddamagemultiplier="0.2" />
+  </Preset>
+
+  <!-- ==================== Grizzlies (Talents\GrizzliesTalent\talents_grizzlies.xml) ==================== -->
+  <Preset name="grizzlies_team_juggernaut" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.3" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="0.3" />
+      <Stat type="RangedAttackSpeed" value="0.3" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="grizzlies_political_commissar" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Stat type="RangedAttackMultiplier" value="0.5" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <OnDeathAllyAffliction id="deep_revengesquad_grizzlies_nightmare" amount="180" />
+    <AllyAura id="deep_talent_grizzlies_political_commissar_alive" amount="10.0" interval="1.0" allowself="true" />
+  </Preset>
+  <Preset name="grizzlies_machinegun_fort" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.3" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.3" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="grizzlies_heavy_gunner" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Stat type="RangedAttackMultiplier" value="1" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="-0.7" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="grizzlies_heavy_gl" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Stat type="RangedAttackMultiplier" value="1" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="600" count="1">
+      <Stat type="AttackMultiplier" value="-0.9" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="grizzlies_leader" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Stat type="RangedAttackMultiplier" value="0.7" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="2" addeddamagemultiplier="0.2" />
+  </Preset>
+
+  <!-- ==================== Grizzlies (Talents\GrizzliesTalent\talents_grizzlies_elite.xml) ==================== -->
+  <Preset name="team_juggernaut_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Stat type="RangedAttackMultiplier" value="0.45" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="0.5" />
+      <Stat type="RangedAttackSpeed" value="0.3" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="grizzlies_political_commissar_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Stat type="RangedAttackMultiplier" value="0.6" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <OnDeathAllyAffliction id="deep_revengesquad_grizzlies_nightmare" amount="180" />
+    <AllyAura id="deep_talent_grizzlies_political_commissar_alive" amount="10.0" interval="1.0" allowself="true" />
+  </Preset>
+  <Preset name="grizzlies_machinegun_fort_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Stat type="RangedAttackMultiplier" value="0.45" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.3" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="grizzlies_heavy_gunner_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Stat type="RangedAttackMultiplier" value="1" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="-1" />
+    </NearbyEnemy>
+    <AttackBonus excludeturret="true" targetfullhealth="true" addeddamagemultiplier="1" />
+  </Preset>
+  <Preset name="grizzlies_heavy_gl_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Stat type="RangedAttackMultiplier" value="1" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="600" count="1">
+      <Stat type="AttackMultiplier" value="-0.9" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="grizzlies_leader_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Stat type="RangedAttackMultiplier" value="1" />
+    <Stat type="RangedSpreadReduction" value="2" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="2" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="3" addeddamagemultiplier="0.2" />
+  </Preset>
+
+  <!-- ==================== PigCat (Talents\PigCatTalent\talents_pigcat.xml) ==================== -->
+  <Preset name="pigcat_soldier" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Stat type="RangedAttackMultiplier" value="0.6" />
+    <Stat type="RangedAttackSpeed" value="0.3" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="700" count="1">
+      <Stat type="RangedAttackMultiplier" value="0.5" />
+    </NearbyEnemy>
+    <AttackBonus weapontype="handheldranged" distance="1200" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1200" count="2" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1200" count="3" addeddamagemultiplier="0.2" />
+  </Preset>
+  <Preset name="pigcat_striker" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Stat type="RangedAttackMultiplier" value="0.6" />
+    <Stat type="RangedAttackSpeed" value="0.1" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="1.2" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="pigcat_blaster" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.3" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Stat type="RangedAttackSpeed" value="0.1" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+  </Preset>
+  <Preset name="pigcat_sniper" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Stat type="RangedAttackMultiplier" value="0.6" />
+    <Stat type="RangedAttackSpeed" value="0.3" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="-1" />
+    </NearbyEnemy>
+    <AttackBonus excludeturret="true" targetfullhealth="true" addeddamagemultiplier="1" />
+  </Preset>
+  <Preset name="pigcat_machinegunner" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Stat type="RangedAttackMultiplier" value="0.6" />
+    <Stat type="RangedAttackSpeed" value="0.3" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.3" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="pigcat_thesun" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="1" />
+    <Stat type="RangedAttackMultiplier" value="0.6" />
+    <Stat type="RangedAttackSpeed" value="0.3" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.3" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="pigcat_renhan" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2.5" />
+    <Stat type="MeleeAttackMultiplier" value="2" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.8" />
+    <Stat type="RangedAttackMultiplier" value="0.6" />
+    <Stat type="RangedAttackSpeed" value="0.3" />
+    <Stat type="WeaponsSkillBonus" value="200" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="300" count="1">
+      <Stat type="MaximumHealthMultiplier" value="-1" />
+    </NearbyEnemy>
+  </Preset>
+
+  <!-- ==================== Pirate (Talents\PirateTalent\talents_pirate.xml) ==================== -->
+  <Preset name="pirate_common" extends="deep_water_protect">
+    <Stat type="MeleeAttackMultiplier" value="3" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Resistance id="stun" multiplier="0.5" />
+  </Preset>
+  <Preset name="pirate_leader" extends="deep_water_protect">
+    <Stat type="MeleeAttackMultiplier" value="3" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Resistance id="stun" multiplier="0.7" />
+  </Preset>
+
+  <!-- ==================== Pirate (Talents\PirateTalent\talents_pirate_elite.xml) ==================== -->
+  <Preset name="pirate_soidier_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="0.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.1" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="0.1" />
+      <Stat type="RangedAttackMultiplier" value="0.2" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="pirate_scout_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="0.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.2" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="0.3" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="pirate_heavy_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="0.7" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.4" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="pirate_leader_normal_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="0.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.2" />
+    <Resistance id="stun" multiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1200" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1200" count="2" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1200" count="3" addeddamagemultiplier="0.2" />
+  </Preset>
+
+  <!-- ==================== Separatists (Talents\SeparatistsTalent\talents_separatists_moderate.xml) ==================== -->
+  <Preset name="separatists_soidier_moderate" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.3" />
+    <Stat type="RangedAttackMultiplier" value="0.15" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="0.1" />
+      <Stat type="RangedAttackMultiplier" value="0.2" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_striker_moderate" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="0.5" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_heavy_moderate" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="RangedAttackMultiplier" value="0.15" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.4" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_sniper_moderate" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Stat type="RangedAttackMultiplier" value="0.5" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="-0.7" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_blaster_moderate" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.1" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="600" count="1">
+      <Stat type="AttackMultiplier" value="-0.9" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_dreadnaught" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="2" />
+    <Stat type="MeleeAttackMultiplier" value="5" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.6" />
+    <Resistance id="stun" multiplier="0.1" />
+    <Resistance id="fractures" multiplier="0" />
+    <Resistance id="t_amputation" multiplier="0" />
+    <NearbyEnemy distance="300" count="1">
+      <Stat type="MaximumHealthMultiplier" value="-1" />
+    </NearbyEnemy>
+  </Preset>
+
+  <!-- ==================== Separatists (Talents\SeparatistsTalent\talents_separatists_hard.xml) ==================== -->
+  <Preset name="separatists_soidier_hard" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.3" />
+    <Stat type="RangedAttackMultiplier" value="0.2" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="0.15" />
+      <Stat type="AttackMultiplier" value="0.25" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_striker_hard" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="AttackMultiplier" value="0.6" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_heavy_hard" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="RangedAttackMultiplier" value="0.2" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Resistance id="stun" multiplier="0.1" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.4" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_sniper_hard" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="RangedAttackMultiplier" value="0.9" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.3" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="AttackMultiplier" value="-0.7" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_blaster_hard" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.3" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="600" count="1">
+      <Stat type="AttackMultiplier" value="-0.9" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_leader_hard" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.2" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="RangedAttackMultiplier" value="0.2" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.3" />
+    <Resistance id="stun" multiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="2" addeddamagemultiplier="0.2" />
+  </Preset>
+
+  <!-- ==================== Separatists (Talents\SeparatistsTalent\talents_separatists_elite.xml) ==================== -->
+  <Preset name="separatists_soidier_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="0.2" />
+      <Stat type="RangedAttackMultiplier" value="0.2" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_striker_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="MovementSpeed" value="0.4" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="0.6" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_heavy_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackSpeed" value="-0.4" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_sniper_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="RangedAttackMultiplier" value="1" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="800" count="1">
+      <Stat type="RangedAttackMultiplier" value="-0.7" />
+    </NearbyEnemy>
+    <AttackBonus excludeturret="true" targetfullhealth="true" addeddamagemultiplier="0.5" />
+  </Preset>
+  <Preset name="separatists_blaster_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Resistance id="stun" multiplier="0.2" />
+    <NearbyEnemy distance="600" count="1">
+      <Stat type="AttackMultiplier" value="-0.9" />
+    </NearbyEnemy>
+  </Preset>
+  <Preset name="separatists_leader_elite" extends="deep_water_protect">
+    <Stat type="MaximumHealthMultiplier" value="1.5" />
+    <Stat type="MeleeAttackMultiplier" value="10" />
+    <Stat type="MeleeAttackSpeed" value="1" />
+    <Stat type="RangedAttackMultiplier" value="0.3" />
+    <Stat type="MovementSpeed" value="0.5" />
+    <Resistance id="stun" multiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="1" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="2" addeddamagemultiplier="0.2" />
+    <AttackBonus weapontype="handheldranged" distance="1000" count="3" addeddamagemultiplier="0.2" />
+  </Preset>
+</DeepNpcAbilityPresets>

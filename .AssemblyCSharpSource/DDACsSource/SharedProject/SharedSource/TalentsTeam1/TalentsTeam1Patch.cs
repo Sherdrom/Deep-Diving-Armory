@@ -196,7 +196,8 @@ internal static class TalentsTeam1Patch
     }
 
     private static bool IsLastStandAlly(Character character)
-        => character.Info is not null && !character.IsPet && character.TeamID == CharacterTeamType.Team1;
+        => character.Info is not null && !character.IsPet && character.TeamID == CharacterTeamType.Team1 &&
+           !ContractCrewEffects.IsContractExempt(character);
 
     private static void BroadcastLastStandTriggered(Character deadCharacter)
     {

@@ -87,6 +87,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("CorpseRemover", "[CorpseRemover] ", () => CorpseRemover.CorpseRemoverPatch.Install(harmony));
         ModuleMonitor.Install("TalentsTeam1", "[TalentsTeam1] ", () => TalentsTeam1.TalentsTeam1Patch.Install(harmony));
         ModuleMonitor.Install("EnemyTalents", "[EnemyTalents] ", () => TalentsEnemy.EnemyTalentsPatch.Install(harmony));
+        ModuleMonitor.Install("EnemyNpcAbilities", "[EnemyNpcAbilities] ", () => TalentsEnemy.EnemyNpcAbilityPatch.Install(harmony));
         ModuleMonitor.Install("StunGrenadeRagdoll", "[StunGrenadeRagdoll] ", () => StunGrenadeRagdoll.StunGrenadeRagdollPatch.Install(harmony));
         ModuleMonitor.Install("WeaponModify", "[WeaponModify] ", () => WeaponModifyMod.WeaponModifyPatches.Install(harmony));
         ModuleMonitor.Install("ContractRestrictions", "[ContractRestrictions] ", () => Quests.ContractRestrictions.Install(harmony));
@@ -102,6 +103,7 @@ public sealed class Plugin : IBarotraumaPlugin
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(EnemyBattleBehavior.EnemyBattleBehaviorPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(CorpseRemover.CorpseRemoverPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(TalentsTeam1.TalentsTeam1Patch.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(TalentsEnemy.EnemyNpcAbilityPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(Quests.ContractEnemyEffects.Update);
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
@@ -123,6 +125,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("SightZoom", "[SightZoom] ", () => global::SightZoom.SightZoomPatch.Install(harmony));
         // Client-only visual module: the item component is registered above; Warm() logs on the first round.
         ModuleMonitor.Track("SpinningBarrels", "[SpinningBarrels] ");
+        ModuleMonitor.Track("MissionEnemyRadar", "[MissionEnemyRadar] ");
         ModuleMonitor.Install("DynamicalParticleEmitter", "[DynamicalParticleEmitter] ", () => global::DynamicalParticleEmitter.DynamicalParticleEmitterPatch.Install(harmony));
         WeaponSyncFix.WeaponUseFeedback.Register();
 #else
@@ -184,12 +187,14 @@ public sealed class Plugin : IBarotraumaPlugin
         ShotgunReload.ShotgunReloadRules.Warm();
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
         TalentsEnemy.EnemyJobProfileRules.Warm();
+        TalentsEnemy.EnemyNpcAbilityRules.Warm();
         DeepArmor.DeepArmorRules.Warm();
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
         // Rebuild the deep_ragdollseconds/deep_flashseconds explosion rule table.
         StunGrenadeRagdoll.StunGrenadeRagdollRules.Warm();
         Quests.ContractRestrictions.Warm();
 #if CLIENT
+        global::MissionEnemyRadar.EnemyRadar.Warm();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
         global::SpinningBarrels.DeepSpinningBarrels.Warm();
@@ -246,11 +251,13 @@ public sealed class Plugin : IBarotraumaPlugin
         ShotgunReload.ShotgunReloadRules.Warm();
         EnemyBattleBehavior.EnemyBattleBehaviorRules.Warm();
         TalentsEnemy.EnemyJobProfileRules.Warm();
+        TalentsEnemy.EnemyNpcAbilityRules.Warm();
         DeepArmor.DeepArmorRules.Warm(contentFinal: true);
         DeepSlotExpanded.DeepSlotExpandedPlugin.WarmPrefabCache();
         StunGrenadeRagdoll.StunGrenadeRagdollRules.Warm();
         Quests.ContractRestrictions.Warm();
 #if CLIENT
+        global::MissionEnemyRadar.EnemyRadar.Warm();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
         global::SpinningBarrels.DeepSpinningBarrels.Warm();
@@ -259,6 +266,7 @@ public sealed class Plugin : IBarotraumaPlugin
         global::ShotgunReload.DeepShotgunReload.PreloadSounds();
 #endif
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.OnRoundStarted();
+        TalentsEnemy.EnemyNpcAbilityPatch.OnRoundStarted();
         HeadShotMultiplier.HeadShotMultiplierRule.Warm();
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
@@ -293,6 +301,7 @@ public sealed class Plugin : IBarotraumaPlugin
         CorpseRemover.CorpseRemoverPatch.ClearRound();
         TalentsTeam1.TalentsTeam1Patch.ClearRound();
         TalentsEnemy.EnemyTalentsPatch.ClearRound();
+        TalentsEnemy.EnemyNpcAbilityPatch.ClearRound();
         global::DeepHitmarker.HitmarkerSync.ClearRound();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();
@@ -333,6 +342,8 @@ public sealed class Plugin : IBarotraumaPlugin
         TalentsTeam1.TalentsTeam1Patch.Dispose();
         TalentsEnemy.EnemyTalentsPatch.Dispose();
         TalentsEnemy.EnemyJobProfileRules.Clear();
+        TalentsEnemy.EnemyNpcAbilityPatch.Dispose();
+        TalentsEnemy.EnemyNpcAbilityRules.Clear();
         Quests.ContractRestrictions.Clear();
         Quests.ContractEnemyEffects.Dispose();
         DDA.AmmoLoading.Plugin.Dispose();
@@ -355,6 +366,7 @@ public sealed class Plugin : IBarotraumaPlugin
         global::GrenadeReload.DeepGrenadeReload.DisposeGraphics();
         global::ShotgunReload.DeepShotgunReload.DisposeGraphics();
         global::WeaponModifyMod.WeaponModify.UnregisterDiagnostics();
+        global::MissionEnemyRadar.EnemyRadar.ClearRules();
 #endif
         ModuleMonitor.Dispose();
     }
