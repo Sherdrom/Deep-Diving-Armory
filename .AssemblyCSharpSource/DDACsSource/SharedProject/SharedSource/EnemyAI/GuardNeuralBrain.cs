@@ -267,6 +267,7 @@ internal sealed class GuardNeuralBrain
             startedAt = now;
             Started = true;
             Point = ChoosePoint(map.Rooms[chosen]);
+            if (Point != null) GuardSystem.Counters(actor).SpatialPicks++;
             gap = Gap(Point ?? map.Goals[chosen]);
         }
         lastGap = gap;
@@ -281,6 +282,7 @@ internal sealed class GuardNeuralBrain
             int targetIdx = clue >= 0 ? clue : task;
             station.WriteCommandFeatures(map, sectorHome, here, targetIdx, clue >= 0, confirmedClue, now, cmdLocal);
             Directive = model.Command(state, task, cmdLocal);
+            GuardSystem.Counters(actor).CommandCalls++;
         }
         else Directive = -1;
         return task;

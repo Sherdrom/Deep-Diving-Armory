@@ -69,6 +69,7 @@ internal static class GuardSystem
     internal struct NeuralCounters
     {
         internal long Inferences, SafetySkips, SameFrameSafetyYield, BlockedReplans, ReachedRoom, ReachedPoint;
+        internal long CommandCalls, SpatialPicks;
         internal long OrdReports, OrdDelivered, CmdHold, CmdPush, CmdConverge, CmdOverwatch, GrenadeFlees, SidearmSwaps, CoverDucks;
         internal long SniperOverwatch, SuppressShots, AntiStacks, GrenadeStaggers, FlashBreaches, SyncBreaches, SelfHeals, Scavenges;
         internal long DoubleStackCrouches, DoorCloses, HitTurns, BuddyDownAlerts, SensoryEvades;
@@ -118,6 +119,7 @@ internal static class GuardSystem
         return new NeuralCounters
         {
             Inferences = a.Inferences + b.Inferences, SafetySkips = a.SafetySkips + b.SafetySkips,
+            CommandCalls = a.CommandCalls + b.CommandCalls, SpatialPicks = a.SpatialPicks + b.SpatialPicks,
             SameFrameSafetyYield = a.SameFrameSafetyYield + b.SameFrameSafetyYield, BlockedReplans = a.BlockedReplans + b.BlockedReplans,
             ReachedRoom = a.ReachedRoom + b.ReachedRoom, ReachedPoint = a.ReachedPoint + b.ReachedPoint,
             OrdReports = a.OrdReports + b.OrdReports, OrdDelivered = a.OrdDelivered + b.OrdDelivered,
@@ -1264,6 +1266,7 @@ internal static class GuardSystem
             string combatWeights = combM == null ? "rule" : (filterTeam >= 0 && teamCombatOverride[filterTeam] != null ? "override" : "loaded");
             Reply($"DDANEURAL mode={(modeOn ? "on" : "off")} weights={weights} sector={sectorWeights} combat={combatWeights}" +
                 $" active={active} sectorActive={sectorActive} inferences={c.Inferences}" +
+                $" g2Override={(filterTeam >= 0 && teamG2Path[filterTeam] != null ? 1 : 0)} commandCalls={c.CommandCalls} spatialPicks={c.SpatialPicks}" +
                 $" preUrgentSkipped={c.SafetySkips} sameFrameSafetyYield={c.SameFrameSafetyYield}" +
                 $" blockedReplans={c.BlockedReplans} reachedRoom={c.ReachedRoom} reachedPoint={c.ReachedPoint}" +
                 $" ordReports={c.OrdReports} ordDelivered={c.OrdDelivered} cmdHold={c.CmdHold} cmdPush={c.CmdPush} cmdConverge={c.CmdConverge} cmdOverwatch={c.CmdOverwatch} grenadeFlees={c.GrenadeFlees} sidearmSwaps={c.SidearmSwaps} coverDucks={c.CoverDucks}" +
