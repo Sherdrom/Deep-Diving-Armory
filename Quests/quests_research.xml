@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Quests>
-  <!-- 联盟防护研究所 · 马库斯·哈兰德博士 (7) -->
+  <!-- 暂时注释：目前仅保留深潜武装猪咪先辈（liaison） -->
+  <!-- 联盟防护研究所 · 马库斯·哈兰德博士 (7)
   <Quest id="res_radio_rumor" npc="harland" category="main" repeatable="false" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="crawlers" type="KillTag" target="crawler" count="6" />
@@ -94,4 +95,5 @@
       <Item id="chip_cqb" count="1" />
     </Rewards>
   </Quest>
+  -->
 </Quests>

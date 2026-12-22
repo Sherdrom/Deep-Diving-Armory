@@ -52,6 +52,19 @@
   <dda.quest.ui.obj.killtag>Defeat [target]</dda.quest.ui.obj.killtag>
   <dda.quest.ui.obj.reachlocation>Reach [target]</dda.quest.ui.obj.reachlocation>
   <dda.quest.ui.obj.custom>Complete [target]</dda.quest.ui.obj.custom>
+  <dda.quest.ui.obj.completemission>Complete voyage mission: [target]</dda.quest.ui.obj.completemission>
+  <dda.quest.ui.mission.onaccept>Dispatches to route on accept</dda.quest.ui.mission.onaccept>
+  <dda.quest.ui.mission.dispatched>Dispatched to current route</dda.quest.ui.mission.dispatched>
+  <dda.quest.ui.mission.selected>Selected on route</dda.quest.ui.mission.selected>
+  <dda.quest.ui.mission.missing>Not at current outpost</dda.quest.ui.mission.missing>
+  <dda.quest.ui.mission.incompatible>Incompatible outpost</dda.quest.ui.mission.incompatible>
+  <dda.quest.ui.mission.redispatch>Redispatch</dda.quest.ui.mission.redispatch>
+  <dda.quest.ui.mission.redispatch_tip>Dispatch this voyage mission to the current outpost again</dda.quest.ui.mission.redispatch_tip>
+  <dda.quest.ui.mission.conflict>Conflicts with same-group missions</dda.quest.ui.mission.conflict>
+  <dda.quest.ui.mission.base_reward>Voyage mission reward</dda.quest.ui.mission.base_reward>
+  <dda.quest.ui.mission.base_reward_desc>Paid via vanilla mission settlement upon completion</dda.quest.ui.mission.base_reward_desc>
+  <dda.quest.ui.mindifficulty>Level difficulty ≥ [value]</dda.quest.ui.mindifficulty>
+  <dda.quest.ui.interact>[use] View contracts</dda.quest.ui.interact>
   <dda.quest.ui.turninpanel>Open the contracts panel to turn in</dda.quest.ui.turninpanel>
   <dda.quest.faction.location>Neutral &amp; local guilds</dda.quest.faction.location>
   <dda.quest.faction.coalition>Europa Coalition</dda.quest.faction.coalition>
@@ -83,7 +96,7 @@
   <dda.quest.npc.harland.faction>Coalition Defense Institute</dda.quest.npc.harland.faction>
   <dda.quest.npc.harland.location>Research outpost · Supply bay</dda.quest.npc.harland.location>
 
-  <dda.quest.npc.liaison.name>D.D.A. Rotating Liaison</dda.quest.npc.liaison.name>
+  <dda.quest.npc.liaison.name>Deep Diving Armory PigCat Senpai</dda.quest.npc.liaison.name>
   <dda.quest.npc.liaison.role>Field liaison</dda.quest.npc.liaison.role>
   <dda.quest.npc.liaison.faction>Deep-Diving Armory (Unlisted)</dda.quest.npc.liaison.faction>
   <dda.quest.npc.liaison.location>Outpost admin / External docking pod</dda.quest.npc.liaison.location>
@@ -94,7 +107,7 @@
   <charactername.dda_npc_sterling>Col. Eileen Sterling</charactername.dda_npc_sterling>
   <charactername.dda_npc_natalia>Commissar Natalia</charactername.dda_npc_natalia>
   <charactername.dda_npc_harland>Dr. Marcus Harland</charactername.dda_npc_harland>
-  <charactername.dda_npc_liaison>D.D.A. Rotating Liaison</charactername.dda_npc_liaison>
+  <charactername.dda_npc_liaison>Deep Diving Armory PigCat Senpai</charactername.dda_npc_liaison>
 
   <dda.quest.dialog.open_contracts>View contracts</dda.quest.dialog.open_contracts>
   <dda.quest.dialog.leave>Leave</dda.quest.dialog.leave>
@@ -420,6 +433,47 @@
   <dda.quest.dda_tidal_list.quote>“…target crew broke both GHOST and Grizzlies lines; zero neural rejection under high pulse load. Added to Tidal Hunt final list; keep watching quietly—[CLICK!] Aw crap, wrong channel! That was a radio drama next door, ignore that!”</dda.quest.dda_tidal_list.quote>
   <dda.quest.dda_tidal_list.obj.tungsten_phy>Deliver tungsten-physicorium</dda.quest.dda_tidal_list.obj.tungsten_phy>
   <dda.quest.dda_tidal_list.obj.du_ammo>Deliver depleted-uranium reloading ammo box</dda.quest.dda_tidal_list.obj.du_ammo>
+
+  <!-- ==================== PigCat Senpai · Voyage Mission Contracts (8) ==================== -->
+  <dda.quest.op_mine_saltpeter.title>Mine Saltpeter</dda.quest.op_mine_saltpeter.title>
+  <dda.quest.op_mine_saltpeter.desc>Running low on gunpowder lately! Accepting this contract unlocks a Saltpeter mining mission on your current route map—dig up 8 or 9 chunks and bring them back. Marks and XP settle directly through the voyage mission; turning in here grants Senpai trust.</dda.quest.op_mine_saltpeter.desc>
+  <dda.quest.op_mine_saltpeter.quote>"Running low on gunpowder—go dig up 10, or maybe 9!"</dda.quest.op_mine_saltpeter.quote>
+  <dda.quest.op_mine_saltpeter.obj.mission>Complete voyage mission: Mine Saltpeter</dda.quest.op_mine_saltpeter.obj.mission>
+
+  <dda.quest.op_mine_sulfur.title>Mine Sulfur</dda.quest.op_mine_sulfur.title>
+  <dda.quest.op_mine_sulfur.desc>Saltpeter alone does not make gunpowder—you need sulfur too! Accepting unlocks a Sulfur mining mission on your current route map. Marks and XP settle directly through the voyage mission; turning in here grants Senpai trust.</dda.quest.op_mine_sulfur.desc>
+  <dda.quest.op_mine_sulfur.quote>"Cannot press good powder without both ingredients."</dda.quest.op_mine_sulfur.quote>
+  <dda.quest.op_mine_sulfur.obj.mission>Complete voyage mission: Mine Sulfur</dda.quest.op_mine_sulfur.obj.mission>
+
+  <dda.quest.op_clear_wreck.title>Clear Wreck</dda.quest.op_clear_wreck.title>
+  <dda.quest.op_clear_wreck.desc>We lost contact with a transport nearby and sonar readings look nasty. Accepting unlocks the wreck-clearing mission on your current route—go rip out the Thalamus brain. Marks and XP settle via the voyage mission; turning in grants Senpai trust.</dda.quest.op_clear_wreck.desc>
+  <dda.quest.op_clear_wreck.quote>"Turns out it was a Thalamus. Time to brew a stronger herbicide."</dda.quest.op_clear_wreck.quote>
+  <dda.quest.op_clear_wreck.obj.mission>Complete voyage mission: Clear Wreck</dda.quest.op_clear_wreck.obj.mission>
+
+  <dda.quest.op_clear_husk_beacon.title>Europa Bedtime Story</dda.quest.op_clear_husk_beacon.title>
+  <dda.quest.op_clear_husk_beacon.desc>Strange noises are echoing out of an abandoned beacon station nearby. Kids call it the Crabman—I call it husks throwing a party. Select it on the route map after accepting (mutually exclusive with pirate beacon missions).</dda.quest.op_clear_husk_beacon.desc>
+  <dda.quest.op_clear_husk_beacon.quote>"No Crabmen on Europa—husks are far more likely."</dda.quest.op_clear_husk_beacon.quote>
+  <dda.quest.op_clear_husk_beacon.obj.mission>Complete voyage mission: Europa Bedtime Story</dda.quest.op_clear_husk_beacon.obj.mission>
+
+  <dda.quest.op_clear_husk_ruin.title>Voice from the Ruins</dda.quest.op_clear_husk_ruin.title>
+  <dda.quest.op_clear_husk_ruin.desc>The normally silent ruins started broadcasting eerie noises, and Europa Radio is eating it up. Head in, clear out every husk inside, and shut those announcers up for a bit.</dda.quest.op_clear_husk_ruin.desc>
+  <dda.quest.op_clear_husk_ruin.quote>"Gear up and push into the ruins!"</dda.quest.op_clear_husk_ruin.quote>
+  <dda.quest.op_clear_husk_ruin.obj.mission>Complete voyage mission: Voice from the Ruins</dda.quest.op_clear_husk_ruin.obj.mission>
+
+  <dda.quest.op_beacon_pirate_normal.title>Close Encounter (Moderate)</dda.quest.op_beacon_pirate_normal.title>
+  <dda.quest.op_beacon_pirate_normal.desc>Pirates seized a nearby beacon station. Want fast cash? Clear them out, loot the hard drive off their leader, and reactivate the beacon. Select it on the route map after accepting (conflicts with other beacon missions).</dda.quest.op_beacon_pirate_normal.desc>
+  <dda.quest.op_beacon_pirate_normal.quote>"Thirty minutes, fifty grand (in Marks)."</dda.quest.op_beacon_pirate_normal.quote>
+  <dda.quest.op_beacon_pirate_normal.obj.mission>Complete voyage mission: Close Encounter (Moderate)</dda.quest.op_beacon_pirate_normal.obj.mission>
+
+  <dda.quest.op_beacon_pirate_hard.title>Close Encounter (Hard)</dda.quest.op_beacon_pirate_hard.title>
+  <dda.quest.op_beacon_pirate_hard.desc>Elite pirate troopers are holding this beacon station—expect heavy fire. Secure the leader's hard drive and bring the beacon back online for a bigger payout (conflicts with other beacon missions).</dda.quest.op_beacon_pirate_hard.desc>
+  <dda.quest.op_beacon_pirate_hard.quote>"The classic road is still the best road..."</dda.quest.op_beacon_pirate_hard.quote>
+  <dda.quest.op_beacon_pirate_hard.obj.mission>Complete voyage mission: Close Encounter (Hard)</dda.quest.op_beacon_pirate_hard.obj.mission>
+
+  <dda.quest.op_battleground_separatists.title>Armed Conflict (Separatist - Hard)</dda.quest.op_battleground_separatists.title>
+  <dda.quest.op_battleground_separatists.desc>Separatists stashed confidential intel inside a battlefield wreck ahead, and the Coalition is paying well for it. The documents are locked in a safe—grab an encrypted keycard off an enemy before cracking it open.</dda.quest.op_battleground_separatists.desc>
+  <dda.quest.op_battleground_separatists.quote>"Bring plenty of ammo—enemy reinforcements show up fast."</dda.quest.op_battleground_separatists.quote>
+  <dda.quest.op_battleground_separatists.obj.mission>Complete voyage mission: Armed Conflict (Separatist - Hard)</dda.quest.op_battleground_separatists.obj.mission>
 
   <!-- ==================== Deep Diving Contract System ==================== -->
   <dda.contract.ui.tab>Contracts</dda.contract.ui.tab>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Quests>
-  <!-- 联盟战区 · 艾琳·斯特林上校 (9) -->
+  <!-- 暂时注释：目前仅保留深潜武装猪咪先辈（liaison） -->
+  <!-- 联盟战区 · 艾琳·斯特林上校 (9)
   <Quest id="co_pirate_patrol" npc="sterling" category="main" repeatable="false" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="pirates" type="KillTag" target="dda_pirate" count="5" />
@@ -128,4 +129,5 @@
       <Item id="deep_ammobox_tungsten_physicorium" count="1" />
     </Rewards>
   </Quest>
+  -->
 </Quests>

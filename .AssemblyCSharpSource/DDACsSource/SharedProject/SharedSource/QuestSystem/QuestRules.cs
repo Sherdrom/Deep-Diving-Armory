@@ -3,16 +3,16 @@ using System.Xml.Linq;
 
 namespace DeepDivingArmory.Quests;
 
-internal enum ObjectiveType { DeliverItem, KillTag, ReachLocation, Custom }
+internal enum ObjectiveType { DeliverItem, KillTag, ReachLocation, Custom, CompleteMission }
 internal enum QuestStatus { Locked, Available, Active, Ready, Completed }
-internal enum QuestAction : byte { Sync, Accept, Abandon, Submit, Deliver }
+internal enum QuestAction : byte { Sync, Accept, Abandon, Submit, Deliver, Dispatch }
 internal sealed record Publisher(string Id, string Identifier, string[] Tags, string Texture, string SourceRect, string Color, string Faction);
-internal sealed record Objective(string Id, ObjectiveType Type, string Target, int Count);
+internal sealed record Objective(string Id, ObjectiveType Type, string Target, int Count, bool Dispatch = true);
 internal sealed record TrustRequirement(string Npc, int Count);
 internal sealed record ItemAmount(string Id, int Count);
 internal sealed record Rewards(int Marks, int Trust, IReadOnlyDictionary<string, int> Reputation, ItemAmount[] Items, string[] Unlock);
 internal sealed record Quest(string Id, string Npc, string Category, bool Repeatable, bool Remote,
-    string[] Requires, TrustRequirement[] Trust, Objective[] Objectives, Rewards Rewards);
+    string[] Requires, TrustRequirement[] Trust, Objective[] Objectives, Rewards Rewards, int MinDifficulty = 0);
 
 internal sealed class QuestRules
 {
@@ -81,18 +81,23 @@ internal sealed class QuestRules
             {
                 string kind = (string?)o.Attribute("type") ?? o.Name.LocalName;
                 if (!Enum.TryParse<ObjectiveType>(kind, true, out var type) || !Enum.IsDefined(type)) { throw new FormatException($"Unknown objective {kind}"); }
-                return new Objective(Required(o, "id"), type, Required(o, "target"), Number(o, "count", 1, 1, 65535));
+                bool dispatch = (bool?)o.Attribute("dispatch") ?? true;
+                return new Objective(Required(o, "id"), type, Required(o, "target"), Number(o, "count", 1, 1, 65535), dispatch);
             }).ToArray() ?? [];
             if (!rules.Npcs.ContainsKey(npc) || category is not ("chain" or "main" or "repeat" or "bounty") ||
                 objectives.Length == 0 || objectives.Select(o => o.Id).Distinct().Count() != objectives.Length)
             { throw new FormatException($"Invalid publisher, category or objectives on {id}"); }
+            int minDifficulty = pre?.Element("RequireDifficulty") is { } diffElem
+                ? Number(diffElem, "min", 0, 0, 100)
+                : 0;
             rules.Quests.Add(id, new Quest(id, npc, category, (bool?)q.Attribute("repeatable") ?? false,
                 (bool?)q.Attribute("allowRemoteTurnIn") ?? false,
                 pre?.Elements("RequireQuest").Select(e => Required(e, "id")).ToArray() ?? [],
                 pre?.Elements("RequireTrust").Select(e => new TrustRequirement((string?)e.Attribute("npc") ?? npc, Number(e, "count", 0, 1))).ToArray() ?? [],
                 objectives, new Rewards(Number(rewards, "marks"), Number(rewards, "trust"), ReputationChanges(rewards, rules.Npcs[npc].Faction, id),
                     rewards.Elements("Item").Select(e => new ItemAmount(Required(e, "id"), Number(e, "count", 1, 1, 255))).ToArray(),
-                    Split(Attr(rewards, "unlock")))));
+                    Split(Attr(rewards, "unlock"))),
+                minDifficulty));
         }
         foreach (var q in rules.Quests.Values)
         {
@@ -125,7 +130,7 @@ internal sealed class QuestRules
     }
 }
 
-internal sealed class QuestText(Func<string, string> lookup, Func<string, string> itemName)
+internal sealed class QuestText(Func<string, string> lookup, Func<string, string> itemName, Func<string, string>? missionName = null)
 {
     private string Get(string key, string fallback = "") =>
         lookup("dda.quest." + key) is { Length: > 0 } value ? value : fallback;
@@ -137,7 +142,12 @@ internal sealed class QuestText(Func<string, string> lookup, Func<string, string
     {
         string value = Get(q.Id + ".obj." + o.Id);
         if (value.Length > 0) { return value; }
-        string target = o.Type == ObjectiveType.DeliverItem ? itemName(o.Target) : o.Target;
+        string target = o.Type switch
+        {
+            ObjectiveType.DeliverItem => itemName(o.Target),
+            ObjectiveType.CompleteMission => missionName?.Invoke(o.Target) ?? o.Target,
+            _ => o.Target
+        };
         return Ui("obj." + o.Type.ToString().ToLowerInvariant()).Replace("[target]", target);
     }
 }

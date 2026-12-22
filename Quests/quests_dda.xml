@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Quests>
-  <!-- 幕后黑箱 D.D.A. · 轮值对接员 (7) -->
+  <!-- 幕后黑箱 D.D.A. · 深潜武装猪咪先辈 (7) -->
   <Quest id="dda_route_slip" npc="liaison" category="main" repeatable="false" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="zone" type="ReachLocation" target="deep_outpost_fight" count="1" />
@@ -79,8 +79,10 @@
   <Quest id="dda_tidal_list" npc="liaison" category="chain" repeatable="false" allowRemoteTurnIn="true">
     <Prerequisites>
       <RequireQuest id="dda_duplex_stress" />
+      <!-- 暂时注释：其他角色任务已隐藏，恢复时取消以下两行注释
       <RequireQuest id="sp_ghost_hunt" />
       <RequireQuest id="co_grizzlies_wall" />
+      -->
       <RequireTrust npc="liaison" count="30" />
     </Prerequisites>
     <Objectives>

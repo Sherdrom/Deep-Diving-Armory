@@ -5,7 +5,8 @@ namespace DeepDivingArmory.Quests;
 internal sealed partial class QuestPanel : GUIFrame
 {
     internal static readonly QuestText Text = new(key => TextManager.Get(key).Fallback("").Value,
-        id => ItemPrefab.FindByIdentifier(id.ToIdentifier())?.Name.Value ?? id);
+        id => ItemPrefab.FindByIdentifier(id.ToIdentifier())?.Name.Value ?? id,
+        id => MissionPrefab.Prefabs.TryGet(id.ToIdentifier(), out var prefab) && prefab != null ? prefab.Name.Value : id);
     private readonly Publisher? publisher;
     private readonly ushort speaker;
     private readonly bool preview;

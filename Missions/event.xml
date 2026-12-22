@@ -1421,6 +1421,7 @@
       <SpawnAction npcsetidentifier="deep_separatists_hard" npcidentifier="deep_separatist_grenadier_hard" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>-->
   </EventPrefabs>
+  <!-- 暂时注释：旧版 deep_pigcat_easy/medium 对话派发已接入 NPC 委托系统（由 dda_npc_liaison / 深潜武装猪咪先辈统一发放）
   <EventSet identifier="deep_outpost_mission_easy" leveltype="outpost" locationtype="deep_mobile_city_typhoon,outpost,city,research,military,mine,colony,settlement,construction,camp,base,blockade,survey,extraction,study,lab,clinic,hospital,surgery,hydroponics,biosphere,nourishment,factory,shipyard,fusion,MilitaryForces,HuskChurch,SinkingCircus" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="15" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true">
     <EventSet identifier="deep_pigcat_easy_man" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" chooserandom="false" campaign="false" selectalways="true" additive="true">
       <ScriptedEvent identifier="deep_pigcat_easy" commonness="100" probability="1" triggercooldown="false" />
@@ -1431,6 +1432,7 @@
       <ScriptedEvent identifier="deep_pigcat_medium" commonness="100" probability="1" triggercooldown="false" />
     </EventSet>
   </EventSet>
+  -->
   <EventSet identifier="deep_outpost_indestructible" leveltype="outpost" locationtype="deep_mobile_city_typhoon" allowatstart="true" minleveldifficulty="15" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true">
     <EventSet identifier="deep_outpost_indestructible_2" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" chooserandom="false" campaign="false" selectalways="true" additive="true">
       <ScriptedEvent identifier="deep_abandoned_indestructible" commonness="100" probability="1" triggercooldown="false" />

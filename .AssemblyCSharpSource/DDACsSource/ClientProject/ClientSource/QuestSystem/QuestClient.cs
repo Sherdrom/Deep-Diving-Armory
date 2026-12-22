@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 
 namespace DeepDivingArmory.Quests;
@@ -26,6 +27,12 @@ public static partial class QuestRuntime
     private static string? badgeRound;
     private static ushort dialogueSpeaker;
     private static IDebugConsole? console;
+    private static readonly Color IndicatorGreen = new(98, 224, 126);
+    private static readonly Action<Character, Character> DirectInteractHandler = OnDirectInteract;
+    private static LocalizedString? directInteractPrompt;
+    private static Sprite? talkIndicatorSprite;
+    private static Sprite? talkBubbleSprite;
+    private static float bindInteractTimer;
 
     static partial void RegisterSide(ISimpleHookService hooks)
     {
@@ -88,6 +95,15 @@ public static partial class QuestRuntime
 
     static partial void UpdateSide()
     {
+        if (Screen.Selected == GameMain.GameScreen && GameMain.GameSession?.Campaign != null)
+        {
+            bindInteractTimer -= (float)Timing.Step;
+            if (bindInteractTimer <= 0f)
+            {
+                bindInteractTimer = 0.25f;
+                BindDirectInteract();
+            }
+        }
         if (dialog != null && (dialog.Closed || !GUIMessageBox.MessageBoxes.Contains(dialog) ||
             (dialogueSpeaker != 0 && (Entity.FindEntityByID(dialogueSpeaker) is not Character npc ||
                 npc.IsDead || !InReach(Character.Controlled, npc))))) { CloseDialogue(); }
@@ -391,8 +407,108 @@ public static partial class QuestRuntime
         { OpenDialogue(npc, c.Speaker.ID, false); }
     }
 
+    private static void OnDirectInteract(Character npc, Character interactor)
+    {
+        if (interactor != Character.Controlled || interactor.IsDead || interactor.IsIncapacitated ||
+            GameMain.GameSession?.Campaign == null || GUI.PauseMenuOpen || DebugConsole.IsOpen)
+        {
+            return;
+        }
+        if (Match(npc) is { } publisher && InReach(interactor, npc))
+        {
+            OpenDialogue(publisher, npc.ID, false);
+        }
+    }
+
+    private static LocalizedString GetDirectInteractPrompt() =>
+        directInteractPrompt ??= TextManager.ParseInputTypes(TextManager.Get("dda.quest.ui.interact").Fallback("[use] 查看委托"));
+
+    private static void BindDirectInteract()
+    {
+        var prompt = GetDirectInteractPrompt();
+        var list = Character.CharacterList;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var npc = list[i];
+            if (Match(npc) == null) { continue; }
+            if (npc.onCustomInteract != DirectInteractHandler)
+            {
+                npc.SetCustomInteract(DirectInteractHandler, prompt);
+            }
+        }
+    }
+
+    internal static void DrawPublisherIndicators(SpriteBatch spriteBatch, Character character, Camera cam)
+    {
+        if (GUI.DisableHUD || character != Character.Controlled || GameMain.GameSession?.Campaign == null ||
+            Screen.Selected != GameMain.GameScreen || GUI.PauseMenuOpen || GameSession.IsTabMenuOpen ||
+            dialog != null || CharacterHUD.IsCampaignInterfaceOpen)
+        {
+            return;
+        }
+
+        talkIndicatorSprite ??= GUIStyle.GetComponentStyle("CampaignInteractionIcon.Talk")?.GetDefaultSprite();
+        talkBubbleSprite ??= GUIStyle.GetComponentStyle("CampaignInteractionBubble.Talk")?.GetDefaultSprite();
+        if (talkIndicatorSprite is { } ind)
+        {
+            ind.EnsureLazyLoaded();
+            if (ind.Texture is not { IsDisposed: false }) { talkIndicatorSprite = null; }
+        }
+        if (talkBubbleSprite is { } bub)
+        {
+            bub.EnsureLazyLoaded();
+            if (bub.Texture is not { IsDisposed: false }) { talkBubbleSprite = null; }
+        }
+
+        var prompt = GetDirectInteractPrompt();
+        var list = Character.CharacterList;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var npc = list[i];
+            if (Match(npc) == null || npc.IsIncapacitated) { continue; }
+            if (npc.onCustomInteract != DirectInteractHandler)
+            {
+                npc.SetCustomInteract(DirectInteractHandler, prompt);
+            }
+            // 原版已有头顶/追踪图标时不重复绘制。
+            if (npc.CampaignInteractionType != CampaignMode.InteractionType.None) { continue; }
+
+            float hideDist = npc.CurrentHull == character.CurrentHull ? 500.0f : 100.0f;
+            float dist = Vector2.Distance(character.WorldPosition, npc.WorldPosition);
+            if (dist < hideDist)
+            {
+                if (talkBubbleSprite is { } bubble && bubble.Texture is { IsDisposed: false } && cam.Zoom > 0.4f)
+                {
+                    Vector2 headPos = npc.AnimController?.GetLimb(LimbType.Head)?.body?.DrawPosition
+                        ?? (npc.DrawPosition + Vector2.UnitY * 100.0f);
+                    Vector2 screenPos = cam.WorldToScreen(headPos);
+                    float bubbleScale = (30.0f / Math.Max(1f, bubble.size.X)) * GUI.Scale;
+                    bubble.Draw(spriteBatch, screenPos + new Vector2(-30.0f, -45.0f) * GUI.Scale,
+                        IndicatorGreen, scale: bubbleScale);
+                }
+            }
+            else if (talkIndicatorSprite is { } indicator && indicator.Texture is { IsDisposed: false })
+            {
+                float distFactor = 1.0f - MathUtils.InverseLerp(1000.0f, 3000.0f, dist);
+                float alpha = MathHelper.Lerp(0.45f, 1.0f, distFactor);
+                GUI.DrawIndicator(
+                    spriteBatch,
+                    npc.DrawPosition,
+                    cam,
+                    new Range<float>(hideDist, float.PositiveInfinity),
+                    indicator,
+                    IndicatorGreen * alpha,
+                    label: npc.Info?.Title);
+            }
+        }
+    }
+
     static partial void ClearSide()
     {
+        talkIndicatorSprite = null;
+        talkBubbleSprite = null;
+        directInteractPrompt = null;
+        bindInteractTimer = 0f;
         ReleaseTrackedHud();
         CloseDialogue();
         ReleaseTab();
@@ -428,6 +544,9 @@ internal static class QuestEntrances
 {
     [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), nameof(GameScreen.AddToGUIUpdateList))]
     private static void Hud() => QuestRuntime.CollectTrackedHud();
+    [HarmonyPostfix, HarmonyPatch(typeof(CharacterHUD), nameof(CharacterHUD.Draw))]
+    private static void PublisherIndicators(SpriteBatch spriteBatch, Character character, Camera cam)
+        => QuestRuntime.DrawPublisherIndicators(spriteBatch, character, cam);
     [HarmonyPostfix, HarmonyPatch(typeof(TabMenu), nameof(TabMenu.CreateInfoFrame))]
     private static void Added(TabMenu __instance, TabMenu.InfoFrameTab selectedTab) => QuestRuntime.AddTab(__instance, selectedTab);
     [HarmonyPostfix, HarmonyPatch(typeof(TabMenu), nameof(TabMenu.SelectInfoFrameTab))]

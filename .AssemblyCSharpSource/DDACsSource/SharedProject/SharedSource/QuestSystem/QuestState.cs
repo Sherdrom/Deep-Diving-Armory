@@ -4,12 +4,17 @@ namespace DeepDivingArmory.Quests;
 
 internal sealed class QuestState
 {
+    internal const int MaxTrust = 100;
     internal int LastPort = -1;
+    // Transient snapshot-only current campaign difficulty (0..100), never persisted to campaign save.
+    internal int LevelDifficulty;
     internal readonly Dictionary<string, Dictionary<string, int>> Active = new();
     internal readonly HashSet<string> Completed = [];
     internal readonly HashSet<string> Unlocked = [];
     internal readonly Dictionary<string, int> Trust = new();
     internal readonly Dictionary<string, int> Stock = new(StringComparer.OrdinalIgnoreCase);
+    // Transient snapshot-only state per MissionPrefab.Identifier: 0=missing, 1=available, 2=selected/active, 3=location incompatible.
+    internal readonly Dictionary<string, int> Missions = new(StringComparer.OrdinalIgnoreCase);
 
     internal QuestStatus Status(QuestRules rules, Quest q)
     {
@@ -18,7 +23,8 @@ internal sealed class QuestState
         if (Completed.Contains(q.Id) && !q.Repeatable) { return QuestStatus.Completed; }
         bool gated = rules.Quests.Values.Any(p => p.Rewards.Unlock.Contains(q.Id));
         bool available = (!gated || Unlocked.Contains(q.Id)) && q.Requires.All(Completed.Contains) &&
-            q.Trust.All(t => Trust.GetValueOrDefault(t.Npc) >= t.Count);
+            q.Trust.All(t => Trust.GetValueOrDefault(t.Npc) >= t.Count) &&
+            (q.MinDifficulty <= 0 || LevelDifficulty >= q.MinDifficulty);
         return available ? QuestStatus.Available : QuestStatus.Locked;
     }
 
@@ -55,7 +61,7 @@ internal sealed class QuestState
                 Active.Remove(q.Id);
                 Completed.Add(q.Id);
                 Unlocked.UnionWith(q.Rewards.Unlock);
-                Trust[q.Npc] = (int)Math.Min(int.MaxValue, (long)Trust.GetValueOrDefault(q.Npc) + q.Rewards.Trust);
+                Trust[q.Npc] = (int)Math.Min(MaxTrust, (long)Trust.GetValueOrDefault(q.Npc) + q.Rewards.Trust);
                 return true;
             default:
                 return false;
@@ -87,7 +93,12 @@ internal sealed class QuestState
         static XElement Ids(string name, HashSet<string> ids) => new(name, ids.Select(id => new XElement("q", new XAttribute("id", id))));
         var root = new XElement("crew", new XAttribute("version", 1), new XAttribute("port", LastPort), Ids("done", Completed), Ids("unlock", Unlocked), Counts("trust", Trust),
             Active.Select(p => new XElement("quest", new XAttribute("id", p.Key), Counts("progress", p.Value))));
-        if (snapshot) { root.Add(Counts("stock", Stock)); }
+        if (snapshot)
+        {
+            root.Add(new XAttribute("difficulty", LevelDifficulty));
+            root.Add(Counts("stock", Stock));
+            if (Missions.Count > 0) { root.Add(Counts("missions", Missions)); }
+        }
         return root.ToString(SaveOptions.DisableFormatting);
     }
 
@@ -98,15 +109,17 @@ internal sealed class QuestState
         var root = XElement.Parse(xml);
         if (root.Name != "crew" || (int?)root.Attribute("version") != 1) { throw new FormatException("Unsupported quest state"); }
         static string Id(XElement e) => (string?)e.Attribute("id") ?? throw new FormatException("Missing state id");
-        static void Counts(XElement? parent, Dictionary<string, int> target)
+        static void Counts(XElement? parent, Dictionary<string, int> target, int max = int.MaxValue)
         {
-            foreach (var e in parent?.Elements("n") ?? []) { target.Add(Id(e), Math.Max(0, (int)e.Attribute("v")!)); }
+            foreach (var e in parent?.Elements("n") ?? []) { target.Add(Id(e), Math.Clamp((int)e.Attribute("v")!, 0, max)); }
         }
         state.LastPort = (int?)root.Attribute("port") ?? -1;
+        state.LevelDifficulty = Math.Clamp((int?)root.Attribute("difficulty") ?? 0, 0, 100);
         state.Completed.UnionWith(root.Element("done")?.Elements("q").Select(Id) ?? []);
         state.Unlocked.UnionWith(root.Element("unlock")?.Elements("q").Select(Id) ?? []);
-        Counts(root.Element("trust"), state.Trust);
+        Counts(root.Element("trust"), state.Trust, MaxTrust);
         Counts(root.Element("stock"), state.Stock);
+        Counts(root.Element("missions"), state.Missions);
         foreach (var e in root.Elements("quest"))
         {
             var counts = new Dictionary<string, int>();

@@ -77,12 +77,32 @@ public static partial class QuestRuntime
         bool debug = DebugBypass && GameMain.IsSingleplayer;
         bool atPublisher = debug || (preview && GameMain.IsSingleplayer) || (Match(speaker)?.Id == q.Npc && InReach(actor, speaker!));
         var action = (QuestAction)req.Action;
-        bool changed = action == QuestAction.Deliver
-            ? State.Deliver(q, req.ObjectiveId, atPublisher, (target, remaining) => TakeItems(target, remaining, actor))
-            : State.Apply(Rules, q, action, atPublisher, quest => Settle(quest, actor));
+        bool changed;
+        if (action == QuestAction.Deliver)
+        {
+            changed = State.Deliver(q, req.ObjectiveId, atPublisher, (target, remaining) => TakeItems(target, remaining, actor));
+        }
+        else if (action == QuestAction.Dispatch)
+        {
+            changed = State.Active.ContainsKey(q.Id) &&
+                QuestMissionBridge.DispatchQuestMissions(mode, q, State, onlyUnfinished: true);
+        }
+        else
+        {
+            changed = State.Apply(Rules, q, action, atPublisher, quest => Settle(quest, actor));
+            if (changed && action == QuestAction.Accept)
+            {
+                QuestMissionBridge.DispatchQuestMissions(mode, q, State, onlyUnfinished: true);
+            }
+            else if (changed && action == QuestAction.Abandon)
+            {
+                QuestMissionBridge.RemoveUnusedOnAbandon(mode, Rules, State, q);
+            }
+        }
         if (changed && debug && action is QuestAction.Submit or QuestAction.Accept) { ReadyAvailable(); }
         bool stockChanged = RefreshStock();
-        if (changed || stockChanged) { Changed(changed); }
+        bool missionChanged = QuestMissionBridge.RefreshStates(mode, Rules, State);
+        if (changed || stockChanged || missionChanged) { Changed(changed); }
         return changed;
     }
 }

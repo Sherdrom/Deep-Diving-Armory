@@ -52,6 +52,19 @@
   <dda.quest.ui.obj.killtag>击败 [target]</dda.quest.ui.obj.killtag>
   <dda.quest.ui.obj.reachlocation>抵达 [target]</dda.quest.ui.obj.reachlocation>
   <dda.quest.ui.obj.custom>完成 [target]</dda.quest.ui.obj.custom>
+  <dda.quest.ui.obj.completemission>完成航道任务：[target]</dda.quest.ui.obj.completemission>
+  <dda.quest.ui.mission.onaccept>接取后派发至航道</dda.quest.ui.mission.onaccept>
+  <dda.quest.ui.mission.dispatched>已派发至当前航道</dda.quest.ui.mission.dispatched>
+  <dda.quest.ui.mission.selected>当前航道已勾选</dda.quest.ui.mission.selected>
+  <dda.quest.ui.mission.missing>当前站点未派发</dda.quest.ui.mission.missing>
+  <dda.quest.ui.mission.incompatible>当前站点不兼容</dda.quest.ui.mission.incompatible>
+  <dda.quest.ui.mission.redispatch>重新派发</dda.quest.ui.mission.redispatch>
+  <dda.quest.ui.mission.redispatch_tip>将该航道任务重新派发到当前前哨站</dda.quest.ui.mission.redispatch_tip>
+  <dda.quest.ui.mission.conflict>同组航道任务互斥</dda.quest.ui.mission.conflict>
+  <dda.quest.ui.mission.base_reward>航道任务报酬</dda.quest.ui.mission.base_reward>
+  <dda.quest.ui.mission.base_reward_desc>出航完成时按原版规则另行结算</dda.quest.ui.mission.base_reward_desc>
+  <dda.quest.ui.mindifficulty>地图难度 ≥ [value]</dda.quest.ui.mindifficulty>
+  <dda.quest.ui.interact>[use] 查看委托</dda.quest.ui.interact>
   <dda.quest.ui.turninpanel>打开委托面板提交</dda.quest.ui.turninpanel>
   <dda.quest.faction.location>中立与当地商团</dda.quest.faction.location>
   <dda.quest.faction.coalition>木卫二联盟</dda.quest.faction.coalition>
@@ -83,7 +96,7 @@
   <dda.quest.npc.harland.faction>联盟防护研究所</dda.quest.npc.harland.faction>
   <dda.quest.npc.harland.location>科研前哨 · 补给站</dda.quest.npc.harland.location>
 
-  <dda.quest.npc.liaison.name>D.D.A. 轮值对接员</dda.quest.npc.liaison.name>
+  <dda.quest.npc.liaison.name>深潜武装猪咪先辈</dda.quest.npc.liaison.name>
   <dda.quest.npc.liaison.role>外勤联络员</dda.quest.npc.liaison.role>
   <dda.quest.npc.liaison.faction>深潜武装（匿名）</dda.quest.npc.liaison.faction>
   <dda.quest.npc.liaison.location>前哨行政区 / 外挂接驳舱</dda.quest.npc.liaison.location>
@@ -94,7 +107,7 @@
   <charactername.dda_npc_sterling>艾琳·斯特林上校</charactername.dda_npc_sterling>
   <charactername.dda_npc_natalia>政委 娜塔莉亚</charactername.dda_npc_natalia>
   <charactername.dda_npc_harland>马库斯·哈兰德博士</charactername.dda_npc_harland>
-  <charactername.dda_npc_liaison>D.D.A. 轮值对接员</charactername.dda_npc_liaison>
+  <charactername.dda_npc_liaison>深潜武装猪咪先辈</charactername.dda_npc_liaison>
 
   <dda.quest.dialog.open_contracts>查看委托</dda.quest.dialog.open_contracts>
   <dda.quest.dialog.leave>先走了</dda.quest.dialog.leave>
@@ -420,6 +433,47 @@
   <dda.quest.dda_tidal_list.quote>“……目标船队先后击穿 GHOST 与灰熊防线，高强度脉冲下未出现神经排异反应。已列入《猎潮》最终名单，保持暗中观察——【啪！】卧槽切错频段了！隔壁放广播剧呢，听不见听不见！”</dda.quest.dda_tidal_list.quote>
   <dda.quest.dda_tidal_list.obj.tungsten_phy>交付钨刚</dda.quest.dda_tidal_list.obj.tungsten_phy>
   <dda.quest.dda_tidal_list.obj.du_ammo>交付贫铀复装弹药箱</dda.quest.dda_tidal_list.obj.du_ammo>
+
+  <!-- ==================== 深潜武装猪咪先辈 · 原版航道任务委托 (8) ==================== -->
+  <dda.quest.op_mine_saltpeter.title>开采硝石</dda.quest.op_mine_saltpeter.title>
+  <dda.quest.op_mine_saltpeter.desc>最近有点缺火药！附近涵道里有硝石矿点，接单后会在当前航道地图刷出对应采矿任务，去挖个 8 块甚至 9 块带回来吧。基础酬金与经验由航道任务直接结算，交单额外记你的先辈信任度。</dda.quest.op_mine_saltpeter.desc>
+  <dda.quest.op_mine_saltpeter.quote>“最近有点缺火药，去挖 10 个甚至 9 个吧！”</dda.quest.op_mine_saltpeter.quote>
+  <dda.quest.op_mine_saltpeter.obj.mission>完成航道采矿任务：开采硝石</dda.quest.op_mine_saltpeter.obj.mission>
+
+  <dda.quest.op_mine_sulfur.title>开采硫磺</dda.quest.op_mine_sulfur.title>
+  <dda.quest.op_mine_sulfur.desc>光有硝石还不够压火药，还得配点硫磺！接单后航道地图会开放硫磺采矿任务，带回样本就能完成。基础酬金与经验由航道任务直接结算，交单额外记你的先辈信任度。</dda.quest.op_mine_sulfur.desc>
+  <dda.quest.op_mine_sulfur.quote>“火药原料缺一不可，顺路一块儿捞上来吧。”</dda.quest.op_mine_sulfur.quote>
+  <dda.quest.op_mine_sulfur.obj.mission>完成航道采矿任务：开采硫磺</dda.quest.op_mine_sulfur.obj.mission>
+
+  <dda.quest.op_clear_wreck.title>沉船清理</dda.quest.op_clear_wreck.title>
+  <dda.quest.op_clear_wreck.desc>最近和一艘运输船失联了，声呐上看着不对劲。接单后航道地图会出现沉船清理任务，把里面的丘脑核心拆了就行——30 分钟，5 万（指马克，雾）。基础酬金由航道任务直接结算，交单记信任度。</dda.quest.op_clear_wreck.desc>
+  <dda.quest.op_clear_wreck.quote>“原来是丘脑搞的鬼，看来得研发新的除草剂了。”</dda.quest.op_clear_wreck.quote>
+  <dda.quest.op_clear_wreck.obj.mission>完成航道任务：沉船清理</dda.quest.op_clear_wreck.obj.mission>
+
+  <dda.quest.op_clear_husk_beacon.title>木卫二睡前故事</dda.quest.op_clear_husk_beacon.title>
+  <dda.quest.op_clear_husk_beacon.desc>声呐显示附近一处废弃信标站里传出怪声，小孩说那是捕蟹人，我可不信——八成又是画皮在开派对。接单后在航道地图勾选出发（注意与海盗信标站任务互斥）。</dda.quest.op_clear_husk_beacon.desc>
+  <dda.quest.op_clear_husk_beacon.quote>“木卫二可没有捕蟹人，画皮的可能性更大。”</dda.quest.op_clear_husk_beacon.quote>
+  <dda.quest.op_clear_husk_beacon.obj.mission>完成航道任务：木卫二睡前故事</dda.quest.op_clear_husk_beacon.obj.mission>
+
+  <dda.quest.op_clear_husk_ruin.title>遗迹之声</dda.quest.op_clear_husk_ruin.title>
+  <dda.quest.op_clear_husk_ruin.desc>原本寂静的遗迹竟然传出了怪声，木卫二广播电台炒得沸沸扬扬。去把里面那些会喘气的画皮怪物全清了，顺便让那群大嘴巴安静会儿。</dda.quest.op_clear_husk_ruin.desc>
+  <dda.quest.op_clear_husk_ruin.quote>“压力马斯内！准备好了就往遗迹里冲吧。”</dda.quest.op_clear_husk_ruin.quote>
+  <dda.quest.op_clear_husk_ruin.obj.mission>完成航道任务：遗迹之声</dda.quest.op_clear_husk_ruin.obj.mission>
+
+  <dda.quest.op_beacon_pirate_normal.title>短兵相接（适中）</dda.quest.op_beacon_pirate_normal.title>
+  <dda.quest.op_beacon_pirate_normal.desc>一伙海盗占了附近的信标站，想赚快钱就去把他们端掉、顺手重启信标站。别忘了摸敌方首领身上的硬盘！接单后在航道地图勾选出发（与其他信标站任务互斥）。</dda.quest.op_beacon_pirate_normal.desc>
+  <dda.quest.op_beacon_pirate_normal.quote>“30 分钟，5 万（指马克）。”</dda.quest.op_beacon_pirate_normal.quote>
+  <dda.quest.op_beacon_pirate_normal.obj.mission>完成航道任务：短兵相接（适中）</dda.quest.op_beacon_pirate_normal.obj.mission>
+
+  <dda.quest.op_beacon_pirate_hard.title>短兵相接（困难）</dda.quest.op_beacon_pirate_hard.title>
+  <dda.quest.op_beacon_pirate_hard.desc>这回守在信标站里的是海盗精锐小队，火力比平时凶得多。摸清首领位置、拿到硬盘并重新激活信标站，酬金自然更厚实（与其他信标站任务互斥）。</dda.quest.op_beacon_pirate_hard.desc>
+  <dda.quest.op_beacon_pirate_hard.quote>“果然我还是王道征途……”</dda.quest.op_beacon_pirate_hard.quote>
+  <dda.quest.op_beacon_pirate_hard.obj.mission>完成航道任务：短兵相接（困难）</dda.quest.op_beacon_pirate_hard.obj.mission>
+
+  <dda.quest.op_battleground_separatists.title>兵戎相见（分离派 - 困难）</dda.quest.op_battleground_separatists.title>
+  <dda.quest.op_battleground_separatists.desc>分离派在前方残骸区藏了一批绝密情报，联盟那边开出了高价。接单后航道地图会刷出对应的兵戎相见打捞任务——记住，机密文件锁在保险箱里，得先从敌人身上拿到加密卡。</dda.quest.op_battleground_separatists.desc>
+  <dda.quest.op_battleground_separatists.quote>“压力马斯内！别忘了带足家伙，对面增援来得很快。”</dda.quest.op_battleground_separatists.quote>
+  <dda.quest.op_battleground_separatists.obj.mission>完成航道任务：兵戎相见（分离派 - 困难）</dda.quest.op_battleground_separatists.obj.mission>
 
   <!-- ==================== 深潜合约系统 ==================== -->
   <dda.contract.ui.tab>深潜合约</dda.contract.ui.tab>

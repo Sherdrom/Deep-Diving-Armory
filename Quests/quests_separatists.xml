@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Quests>
-  <!-- 分离前线 · 政委 娜塔莉亚 (8) -->
+  <!-- 暂时注释：目前仅保留深潜武装猪咪先辈（liaison） -->
+  <!-- 分离前线 · 政委 娜塔莉亚 (8)
   <Quest id="sp_break_embargo" npc="natalia" category="main" repeatable="false" allowRemoteTurnIn="false">
     <Objectives>
       <Objective id="saltpeter" type="DeliverItem" target="deep_refine_saltpeter" count="3" />
@@ -118,4 +119,5 @@
       <Item id="deep_plate_ceramic_10" count="1" />
     </Rewards>
   </Quest>
+  -->
 </Quests>

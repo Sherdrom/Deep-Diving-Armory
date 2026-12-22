@@ -114,6 +114,19 @@ internal sealed partial class QuestPanel
         }
     }
 
+    private static void DrawMissionIcon(GUIComponent cell, MissionPrefab? prefab)
+    {
+        if (prefab?.Icon is { } icon)
+        {
+            icon.EnsureLazyLoaded();
+            if (icon.Texture is { IsDisposed: false })
+            {
+                new GUIImage(new RectTransform(new Vector2(.83f), cell.RectTransform, Anchor.Center), icon, scaleToFit: true)
+                    { CanBeFocused = false, Color = prefab.IconColor };
+            }
+        }
+    }
+
     private void Objectives(Quest q)
     {
         int[] current = q.Objectives.Select(o => QuestRuntime.State.Progress(q, o)).ToArray();
@@ -130,6 +143,7 @@ internal sealed partial class QuestPanel
             var o = q.Objectives[i];
             bool complete = current[i] >= o.Count;
             bool delivery = o.Type == ObjectiveType.DeliverItem;
+            bool missionObj = o.Type == ObjectiveType.CompleteMission;
             bool handIn = delivery && isActive;
             Color color = complete ? Green : Cyan;
             var row = Surface(block, new(p, y, width, 1), Tile, Edge);
@@ -137,8 +151,64 @@ internal sealed partial class QuestPanel
             int left = check + 3 * p;
             int nameW = Math.Max(1, count.X - left - p);
             int textH = Paragraph(row, left, p, nameW, Text.Objective(q, o), Ink, GUIStyle.Font);
-            int topH = Math.Max(check, textH) + 2 * p + (!delivery && o.Count > 1 ? p : 0);
+            int topH = Math.Max(check, textH) + 2 * p + (!delivery && !missionObj && o.Count > 1 ? p : 0);
             int height = topH;
+            if (missionObj)
+            {
+                MissionPrefab.Prefabs.TryGet(o.Target.ToIdentifier(), out var mPrefab);
+                string mName = mPrefab?.Name.Value ?? o.Target;
+                string mDesc = mPrefab?.Description.Value ?? "";
+                int mState = QuestRuntime.State.Missions.GetValueOrDefault(o.Target, QuestMissionBridge.StateMissing);
+                bool showRedispatch = isActive && !complete && o.Dispatch && mState == QuestMissionBridge.StateMissing;
+                string caption = showRedispatch ? Text.Ui("mission.redispatch") : "";
+                int buttonW = showRedispatch ? Math.Min(width / 4, Math.Max(GUI.IntScale(92), Measure(caption, GUIStyle.Font) + 4 * p)) : 0;
+                int itemY = topH;
+                int infoX = p + slot + p, infoW = Math.Max(1, width - infoX - p - (showRedispatch ? buttonW + p : 0));
+                var info = Surface(row, new(infoX, itemY, infoW, slot), Panel, Edge);
+                int textPad = Math.Max(2, p / 2);
+                string statusTag = complete
+                    ? Text.Ui("achieved")
+                    : !isActive
+                        ? Text.Ui("mission.onaccept")
+                        : mState switch
+                        {
+                            QuestMissionBridge.StateSelectedOrActive => Text.Ui("mission.selected"),
+                            QuestMissionBridge.StateAvailable => Text.Ui("mission.dispatched"),
+                            QuestMissionBridge.StateIncompatible => Text.Ui("mission.incompatible"),
+                            _ => Text.Ui("mission.missing")
+                        };
+                Color statusTone = complete || mState == QuestMissionBridge.StateSelectedOrActive ? Green
+                    : mState == QuestMissionBridge.StateAvailable ? Cyan
+                    : mState == QuestMissionBridge.StateIncompatible ? Red : Amber;
+                int tagW = Math.Min(infoW / 2, Measure(statusTag) + 2 * p);
+                Label(info, new(p, textPad, Math.Max(1, infoW - tagW - 3 * p), itemLine), Fit(mName, GUIStyle.Font, Math.Max(1, infoW - tagW - 3 * p)), Ink, GUIStyle.Font);
+                Chip(info, new(infoW - p - tagW, textPad, tagW, itemLine), statusTag, statusTone);
+                int descY = textPad + itemLine, descH = 0;
+                GUITextBlock? descText = null;
+                string cleanDesc = mDesc.Length > 0 ? QuestRichText.CleanDescription(mDesc.Replace("[location1]", "—").Replace("[location2]", "—")) : "";
+                if (cleanDesc.Length > 0)
+                {
+                    descText = Label(info, new(p, descY, Math.Max(1, infoW - 2 * p), Math.Max(1, slot - descY)), cleanDesc, Sub, wrap: true);
+                    descText.CalculateHeightFromText();
+                    descH = descText.Rect.Height;
+                }
+                int itemH = Math.Max(slot, descY + descH + p);
+                Finish(info, itemH);
+                descText?.RectTransform.Resize(new Point(Math.Max(1, infoW - 2 * p), Math.Max(1, descH)));
+                var iconSlot = Surface(row, new(p, itemY + (itemH - slot) / 2, slot, slot), Deep, Color.Lerp(Edge, statusTone, .55f));
+                iconSlot.CanBeFocused = true;
+                iconSlot.ToolTip = Rich(mDesc.Length > 0 ? mName + "\n" + mDesc : mName);
+                DrawMissionIcon(iconSlot, mPrefab);
+                if (showRedispatch)
+                {
+                    var button = Button(row, new(width - p - buttonW, itemY, buttonW, itemH), caption,
+                        () => QuestRuntime.Request(QuestAction.Dispatch, q.Id, speaker, preview, o.Id));
+                    button.Enabled = canAct;
+                    Paint(button, false, Amber, canAct);
+                    button.ToolTip = Text.Ui("mission.redispatch_tip");
+                }
+                height = itemY + itemH + p;
+            }
             if (delivery)
             {
                 var prefab = ItemPrefab.FindByIdentifier(o.Target.ToIdentifier()) as ItemPrefab;
@@ -201,7 +271,7 @@ internal sealed partial class QuestPanel
             Finish(row, height);
             var square = Surface(row, new(p, (topH - check) / 2, check, check), complete ? Tint(Green) : Deep, color);
             if (complete) { Label(square, new(0, 0, check, check), "✓", Green, align: Alignment.Center); }
-            if (!delivery && o.Count > 1) { Meter(row, new(left, topH - p, nameW, Math.Max(2, p / 2)), (float)current[i] / o.Count, color); }
+            if (!delivery && !missionObj && o.Count > 1) { Meter(row, new(left, topH - p, nameW, Math.Max(2, p / 2)), (float)current[i] / o.Count, color); }
             Label(row, new(count.X, 0, Math.Max(1, count.Width - p), topH), numbers[i], color, align: Alignment.CenterRight).UserData = "count";
             y += height + p;
         }
@@ -210,7 +280,17 @@ internal sealed partial class QuestPanel
         void Gate(string value, bool met) => tags.Add(((met ? "✓ " : "✕ ") + value, met ? Green : Red));
         foreach (string id in q.Requires) { Gate(Text.Ui("requires") + " · " + Text.Title(id), state.Completed.Contains(id)); }
         foreach (var t in q.Trust) { Gate(Text.Npc(t.Npc, "name") + " · " + Text.Ui("trust") + " ≥ " + t.Count, state.Trust.GetValueOrDefault(t.Npc) >= t.Count); }
+        if (q.MinDifficulty > 0) { Gate(Text.Ui("mindifficulty").Replace("[value]", q.MinDifficulty.ToString()), state.LevelDifficulty >= q.MinDifficulty); }
         if (q.Repeatable) { tags.Add(("✓ " + Text.Ui("canrepeat"), Cyan)); }
+        foreach (var mo in q.Objectives.Where(o => o.Type == ObjectiveType.CompleteMission))
+        {
+            if (MissionPrefab.Prefabs.TryGet(mo.Target.ToIdentifier(), out var mp) && mp != null &&
+                AvoidMissionConflicts.AvoidMissionConflictsRules.TryGetGroups(mp.UintIdentifier, out var groups) && groups.Length > 0)
+            {
+                tags.Add(("! " + Text.Ui("mission.conflict"), Amber));
+                break;
+            }
+        }
         tags.Add((q.Remote ? "✓ " + Text.Ui("remote") : "! " + Text.Ui("inperson"), q.Remote ? Green : Amber));
         Finish(block, Chips(block, y, tags) + p);
     }
@@ -262,6 +342,14 @@ internal sealed partial class QuestPanel
         {
             string title = Text.Ui("marks"), sub = Text.Ui("marksdesc");
             cards.Add(new("rewardstat", title, "+" + q.Rewards.Marks, sub, "mk", Amber, Tile, null, title + " +" + q.Rewards.Marks + "\n" + sub));
+        }
+        foreach (var mo in q.Objectives.Where(o => o.Type == ObjectiveType.CompleteMission))
+        {
+            if (MissionPrefab.Prefabs.TryGet(mo.Target.ToIdentifier(), out var mp) && mp != null && mp.Reward > 0)
+            {
+                string title = Text.Ui("mission.base_reward"), sub = Text.Ui("mission.base_reward_desc");
+                cards.Add(new("rewardstat", title, "+" + mp.Reward, sub, "mk", Sub, Tile, null, mp.Name.Value + "\n" + title + " +" + mp.Reward + "\n" + sub));
+            }
         }
         foreach (var item in q.Rewards.Items)
         {

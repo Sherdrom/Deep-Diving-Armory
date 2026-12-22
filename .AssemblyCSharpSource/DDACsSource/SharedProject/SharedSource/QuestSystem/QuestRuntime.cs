@@ -35,11 +35,22 @@ public static partial class QuestRuntime
 
     private static void StartRound(GameSession session)
     {
-        if (Authority && session.Campaign is { } mode && EnsureCampaign(mode) &&
-            Level.Loaded?.Type == LevelData.LevelType.LocationConnection && State.LastPort >= 0)
+        QuestMissionBridge.ValidatePrefabsOnce(Rules);
+        if (Authority && session.Campaign is { } mode && EnsureCampaign(mode))
         {
-            State.LastPort = -1;
-            Changed(true);
+            bool changed = false;
+            if (Level.Loaded?.Type == LevelData.LevelType.LocationConnection && State.LastPort >= 0)
+            {
+                State.LastPort = -1;
+                changed = true;
+            }
+            else if (Level.Loaded?.Type == LevelData.LevelType.Outpost)
+            {
+                QuestMissionBridge.DispatchMissingActive(mode, Rules, State);
+            }
+            bool missionsChanged = QuestMissionBridge.RefreshStates(mode, Rules, State);
+            bool diffChanged = RefreshDifficulty(mode);
+            if (changed || missionsChanged || diffChanged) { Changed(changed); }
         }
         StartSide();
         ContractRuntime.StartRound(session);
@@ -55,6 +66,19 @@ public static partial class QuestRuntime
         Round = Guid.NewGuid().ToString("N");
         Revision = 0;
         readable = true;
+        RefreshDifficulty(mode);
+        return true;
+    }
+
+    private static bool RefreshDifficulty(CampaignMode mode, Location? location = null)
+    {
+        float raw = location?.LevelData?.Difficulty
+            ?? mode.Map?.CurrentLocation?.LevelData?.Difficulty
+            ?? Level.Loaded?.Difficulty
+            ?? 0f;
+        int value = Math.Clamp((int)MathF.Floor(raw), 0, 100);
+        if (State.LevelDifficulty == value) { return false; }
+        State.LevelDifficulty = value;
         return true;
     }
 
@@ -64,7 +88,10 @@ public static partial class QuestRuntime
         int port = mode.Map.Locations.IndexOf(location);
         if (port < 0 || port == State.LastPort) { return; }
         State.LastPort = port;
+        RefreshDifficulty(mode, location);
         State.Advance(Rules, ObjectiveType.ReachLocation, id => id == "*" || location.Type.Identifier == id || location.NameIdentifier == id);
+        QuestMissionBridge.DispatchMissingActive(mode, Rules, State);
+        QuestMissionBridge.RefreshStates(mode, Rules, State);
         Changed(true);
     }
 
@@ -76,7 +103,9 @@ public static partial class QuestRuntime
         stockTimer -= deltaTime;
         if (stockTimer > 0) { return; }
         stockTimer = 1;
-        if (RefreshStock()) { Changed(false); }
+        bool stockChanged = RefreshStock();
+        bool missionChanged = QuestMissionBridge.RefreshStates(mode, Rules, State);
+        if (stockChanged || missionChanged) { Changed(false); }
     }
 
     internal static bool InReach(Character? actor, Character npc)
@@ -144,11 +173,11 @@ public static partial class QuestRuntime
         }
         if (modeArg == "trust")
         {
-            int target = args.Length > 1 && int.TryParse(args[1], out int parsed) ? Math.Max(0, parsed) : 30;
+            int target = args.Length > 1 && int.TryParse(args[1], out int parsed) ? Math.Clamp(parsed, 0, QuestState.MaxTrust) : 30;
             foreach (string npc in Rules.Npcs.Keys) { State.Trust[npc] = target; }
             int promoted = DebugBypass ? ReadyAvailable() : 0;
             Changed(true);
-            return $"[DDA] 已将全部发布者信任度设为 {target}" + (promoted > 0 ? $"，当前可提交任务：{promoted}。" : "。");
+            return $"[DDA] 已将全部发布者信任度设为 {target}/{QuestState.MaxTrust}" + (promoted > 0 ? $"，当前可提交任务：{promoted}。" : "。");
         }
         bool all = modeArg is "all" or "unlockall";
         bool strict = modeArg == "strict";
@@ -184,6 +213,7 @@ public static partial class QuestRuntime
     {
         DisposeSide();
         ContractRuntime.Dispose();
+        QuestMissionBridge.ResetValidation();
         Rules = new();
     }
 

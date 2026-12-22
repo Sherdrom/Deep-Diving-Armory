@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Quests>
-  <!-- 台风大百货 · 桃帽 (8) -->
+  <!-- 暂时注释：目前仅保留深潜武装猪咪先辈（liaison） -->
+  <!-- 台风大百货 · 桃帽 (8)
   <Quest id="typhoon_dock_run" npc="peachhat" category="main" repeatable="false" allowRemoteTurnIn="false">
     <Objectives>
       <Objective id="typhoon" type="ReachLocation" target="deep_mobile_city_typhoon" count="1" />
@@ -105,8 +106,9 @@
       <Item id="mk17_peach_design" count="1" />
     </Rewards>
   </Quest>
+  -->
 
-  <!-- 枪匠 · 氧化苯 (9) -->
+  <!-- 枪匠 · 氧化苯 (9)
   <Quest id="gunsmith_plastic_test" npc="benzene" category="main" repeatable="false" allowRemoteTurnIn="false">
     <Objectives>
       <Objective id="plastic" type="DeliverItem" target="engineeringplastic" count="4" />
@@ -223,4 +225,5 @@
       <Item id="tungsten_phy_barrel" count="1" />
     </Rewards>
   </Quest>
+  -->
 </Quests>

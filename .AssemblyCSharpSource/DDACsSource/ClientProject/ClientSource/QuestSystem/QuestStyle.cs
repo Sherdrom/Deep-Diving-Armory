@@ -116,10 +116,8 @@ internal sealed class QuestDialogueHeader : GUIFrame
             int infoWidth = Math.Min(end / 2, GUI.IntScale(380)), left = end - infoWidth;
             int half = infoWidth / 2;
             QuestStyle.Label(this, new(left, p, half - p, h), t.Npc(npc.Id, "location"), QuestStyle.Sub, align: Alignment.CenterRight);
-            QuestStyle.Label(this, new(left + half, p, half, h - p), t.Ui("trust") + "  " + trust, QuestStyle.Cyan);
-            int threshold = QuestRuntime.Rules.Quests.Values.SelectMany(q => q.Trust)
-                .Where(r => r.Npc == npc.Id && r.Count > trust).Select(r => r.Count).DefaultIfEmpty(Math.Max(1, trust)).Min();
-            QuestStyle.Meter(this, new(left + half, p + h - Math.Max(2, p / 2), half, Math.Max(2, p / 2)), (float)trust / threshold, QuestStyle.Cyan);
+            QuestStyle.Label(this, new(left + half, p, half, h - p), $"{t.Ui("trust")}  {trust} / {QuestState.MaxTrust}", QuestStyle.Cyan);
+            QuestStyle.Meter(this, new(left + half, p + h - Math.Max(2, p / 2), half, Math.Max(2, p / 2)), (float)trust / QuestState.MaxTrust, QuestStyle.Cyan);
             end = left - p;
         }
         QuestStyle.Label(this, new(p, p, end - p, h), npc == null ? t.Ui("tab") : t.Npc(npc.Id, "name"), QuestStyle.Ink, GUIStyle.SubHeadingFont);
