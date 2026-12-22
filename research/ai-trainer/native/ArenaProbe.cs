@@ -318,6 +318,39 @@ static class ArenaProbe
         Command($"tactics {team} {tac}", "DDATACTICS ok");
     }
 
+    // Stage-five referee only. Read the live model selected for each actor, not
+    // just the filenames passed to the console, without making an AI decision.
+    static object ReleaseAudit(JsonElement job, Character[] actors)
+    {
+        var guard=tierOf.Method.DeclaringType;
+        var model=guard.GetMethod("GetCombatModel",Flags);
+        var slot=guard.GetMethod("TeamSlot",Flags);
+        object At(string key, int i) => ((Array)guard.GetField(key,Flags).GetValue(null)).GetValue(i);
+        var origin=Submarine.MainSub.WorldPosition;
+        return new {
+            files=job.EnumerateObject().Where(k=>k.Name.StartsWith("team") &&
+                k.Value.ValueKind==JsonValueKind.String && k.Value.GetString().EndsWith(".json"))
+                .ToDictionary(k=>k.Name,k=>Hash(k.Value.GetString())),
+            actors=actors.Select((c,i)=>{
+                var side=(int)slot.Invoke(null,new object[]{c});
+                var net=model.Invoke(null,new object[]{c});
+                var gate=net.GetType().GetField("Movement",Flags).GetValue(net);
+                var squad=Squad(job.GetProperty($"team{side}Faction").GetString())[i%5];
+                return new {
+                    id=c.ID, team=side, slot=squad.Slot, prefab=squad.Id,
+                    x=c.WorldPosition.X-origin.X, y=c.WorldPosition.Y-origin.Y,
+                    hull=c.CurrentHull?.ID, vitality=c.Vitality, active=!c.IsDead && !c.IsIncapacitated,
+                    g1=At(side==0?"teamSectorPath":"teamHuntPath",side),
+                    command=At("teamSectorCmdPath",side), space=At("teamG2Path",side),
+                    tactics=At("teamTacticsOverride",side)!=null,
+                    combat=ReferenceEquals(net,At("teamCombatOverride",side)),
+                    window=gate==null ? 0 : (int)gate.GetType().GetField("window",Flags).GetValue(gate),
+                    weights=gate==null ? null : (double[])gate.GetType().GetField("weights",Flags).GetValue(gate)
+                };
+            }).ToArray()
+        };
+    }
+
     static void Play(JsonElement job)
     {
         double start=Clock.Elapsed.TotalSeconds;
@@ -333,6 +366,7 @@ static class ArenaProbe
         int maxFrames=job.TryGetProperty("maxFrames", out var mf) ? mf.GetInt32() : 7200;
         bool recordTraj=job.TryGetProperty("recordTraj", out var rt) && rt.GetBoolean();
         bool openingStats=job.TryGetProperty("openingStats", out var os) && os.GetBoolean();
+        bool paired=job.TryGetProperty("pairedAudit",out var auditFlag) && auditFlag.GetBoolean();
 
         Load(map,seed);
         Command("sparring on","DDASPARRING on");
@@ -464,6 +498,10 @@ static class ArenaProbe
         Command("combat registered","DDACOMBAT registered");
         foreach(var c in all) Command($"breach {c.ID} on","DDABREACH on");
 
+        var release=paired ? ReleaseAudit(job,all) : null;
+        if(paired) File.WriteAllText("opening.json",JsonSerializer.Serialize(new { job, opening, release }));
+        int? firstRemnant=null;
+        int?[] firstTeamSight=new int?[2], firstTeamDown=new int?[2];
         int frames=0;
         int? firstSight=null, firstDown=null;
         string winner="timeout";
@@ -473,11 +511,14 @@ static class ArenaProbe
         {
             Pump(true);
             frames++;
-            if(openingStats && firstSight==null && frames%15==0)
+            if(openingStats && (firstSight==null || (paired && firstTeamSight.Contains(null))) && frames%15==0)
             {
                 var snapshot=Command("arenastate").Where(s=>s.StartsWith("DDAARENA ")).ToArray();
-                Need(snapshot.Length>0 && snapshot.All(s=>s.Contains(" eng=")), "missing sight telemetry");
-                if(snapshot.Any(s=>s.Contains(" eng=1 "))) firstSight=frames;
+                Need((firstSight!=null || snapshot.Length>0) && snapshot.All(s=>s.Contains(" eng=")), "missing sight telemetry");
+                if(snapshot.Any(s=>s.Contains(" eng=1 "))) firstSight??=frames;
+                if(paired)
+                    for(int s=0;s<2;s++)
+                        if(snapshot.Any(x=>x.Contains($" team={s} ") && x.Contains(" eng=1 "))) firstTeamSight[s]??=frames;
             }
             if(recordTraj && frames%30==0)
             {
@@ -491,6 +532,12 @@ static class ArenaProbe
             int alive0=team0.Count(c=>!c.IsDead && !c.IsIncapacitated);
             int alive1=team1.Count(c=>!c.IsDead && !c.IsIncapacitated);
             if(firstDown==null && alive0+alive1<10) firstDown=frames;
+            if(paired)
+            {
+                if(alive0<5) firstTeamDown[0]??=frames;
+                if(alive1<5) firstTeamDown[1]??=frames;
+                if(Math.Min(alive0,alive1) is 1 or 2) firstRemnant??=frames;
+            }
             if(alive1==0) { winner="team0"; break; }
             if(alive0==0) { winner="team1"; break; }
         }
@@ -503,6 +550,7 @@ static class ArenaProbe
         var nLine1=Command("neural team1 status","DDANEURAL").First(s=>s.StartsWith("DDANEURAL"));
         var nf0=Fields(nLine0);
         var nf1=Fields(nLine1);
+        var ending=paired ? all.Select(c=>new { id=c.ID,dead=c.IsDead,incapacitated=c.IsIncapacitated }).ToArray() : null;
         Clear();
 
         var row=new {
@@ -512,7 +560,11 @@ static class ArenaProbe
             neural0=nf0, neural1=nf1,
             wall=Clock.Elapsed.TotalSeconds-start
         };
-        var result=openingStats
+        var result=paired
+            ? JsonSerializer.Serialize(new { row.job, row.winner, row.frames, row.seconds, row.alive0, row.alive1,
+                row.rolesAlive0, row.rolesAlive1, row.neural0, row.neural1, row.wall, opening, firstSight, firstDown,
+                release, ending, firstTeamSight, firstTeamDown, firstRemnant })
+            : openingStats
             ? JsonSerializer.Serialize(new { row.job, row.winner, row.frames, row.seconds, row.alive0, row.alive1,
                 row.rolesAlive0, row.rolesAlive1, row.neural0, row.neural1, row.wall, opening, firstSight, firstDown })
             : JsonSerializer.Serialize(row);
