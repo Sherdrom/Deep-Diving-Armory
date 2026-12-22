@@ -212,13 +212,16 @@ def select(fixed, fresh):
                 eligible=bool(qualified), published=False)
 
 
-def offline(out, cfg, workers):
+def offline(out, cfg, workers, *, until=None):
     """Only completed checkpoints go to the workers, never scores back into training."""
     for stage in STAGES:
         (out / stage).mkdir(exist_ok=True)
         (out / "mining" / stage).mkdir(parents=True, exist_ok=True)
     last = max([int(g.name[3:]) for g in out.glob("gen[0-9]*") if g.name[3:].isdigit()], default=0)
+    after = cfg.get("startAfter", 0)
     target = cfg["generations"]
+    if not after <= last <= target:
+        raise ValueError("incomplete or unexpected checkpoint history")
     fixed_seed, fresh_seed = cfg["validationSeeds"]
     with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool, \
             ThreadPoolExecutor(max_workers=1) as reader:
@@ -241,14 +244,19 @@ def offline(out, cfg, workers):
             results.append(reader.submit(lambda: evaluate("fixed", fixed_seed, gen, ref.result())))
             write(out / "progress.json", dict(trained=gen, target=target, stage="training" if gen < target else "fixed"))
 
-        for gen in range(1, last+1):
+        for gen in range(after+1, last+1):
             enqueue(gen)
         if last < target:
             nets = models(checked_files(out))
             torch.manual_seed(cfg["seed"])
             initial = load_continuation(out, last) if last else (nets[4], {}, sha256_file(out / "initial.json"))
-            fit_range(out, last+1, target, nets, *initial, on_generation=enqueue)
+            fit_range(out, last+1, target, nets, *initial, on_generation=enqueue, until=until)
         fixed = [ref.result(), *(job.result() for job in results)]
+        if after + len(results) < target:
+            # All completed generations have fixed and mining results. Resume this
+            # window later without running a partial top-three or native check.
+            write(out / "progress.json", dict(trained=after+len(results), target=target, stage="paused"))
+            return None
         finalists = rank(fixed[1:], fixed[0])[:3]
         write(out / "progress.json", dict(trained=target, target=target, stage="fresh",
                                           topThree=[r["gen"] for r in finalists]))

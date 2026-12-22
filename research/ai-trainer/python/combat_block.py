@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import tempfile
-from time import perf_counter
+from time import perf_counter, time
 
 import numpy as np
 import torch
@@ -123,7 +123,8 @@ def load_continuation(out, gen):
     return learner, saved["adam"], info["sha256"]
 
 
-def fit_range(out, first, last, networks, learner, state, prior, on_generation=None, after_block=None):
+def fit_range(out, first, last, networks, learner, state, prior, on_generation=None, after_block=None,
+              *, until=None):
     cfg = json.loads((out / "config.json").read_bytes())
     seed, rounds, batch = cfg["seed"], cfg["rounds"], cfg["batch"]
     override, pilot = cfg["override"], cfg.get("pilot")
@@ -140,6 +141,8 @@ def fit_range(out, first, last, networks, learner, state, prior, on_generation=N
             raise ValueError("training layout split changed")
     replays, _ = replay_partitions()
     for gen in range(first, last + 1):
+        if until is not None and time() >= until:
+            break
         checked_files(out)
         # Only complete generations become visible to validators and future restarts.
         path = Path(tempfile.mkdtemp(prefix=f".gen{gen}-", dir=out))
