@@ -75,6 +75,7 @@ internal static class GuardSystem
         internal long HazardSeals, BloodRushes, LastStands, Callouts;
         internal long CombatHoldFrames, CombatPushFrames, CombatStopFrames;
         internal long CombatDecisions, CombatFrags, CombatSmokes, CombatCovers, NeuralBreaches;
+        internal GuardMovementIntent.Counts Intent;
         internal long SwitchDec, ReloadDec, MeleeDec, SwitchDone, ReloadDone, MeleeDone, ThrowDone;
         internal long SwitchAbort, MeleeAbort;
         internal long NativeSwaps, NativeReloads, NativeSwings;
@@ -136,6 +137,7 @@ internal static class GuardSystem
             CombatPushFrames = a.CombatPushFrames + b.CombatPushFrames,
             CombatStopFrames = a.CombatStopFrames + b.CombatStopFrames,
             CombatDecisions = a.CombatDecisions + b.CombatDecisions, CombatFrags = a.CombatFrags + b.CombatFrags,
+            Intent = a.Intent + b.Intent,
             CombatSmokes = a.CombatSmokes + b.CombatSmokes, CombatCovers = a.CombatCovers + b.CombatCovers,
             NeuralBreaches = a.NeuralBreaches + b.NeuralBreaches,
             SwitchDec = a.SwitchDec + b.SwitchDec, ReloadDec = a.ReloadDec + b.ReloadDec, MeleeDec = a.MeleeDec + b.MeleeDec,
@@ -1271,6 +1273,8 @@ internal static class GuardSystem
                 $" hazardSeals={c.HazardSeals} bloodRushes={c.BloodRushes} lastStands={c.LastStands} callouts={c.Callouts}" +
                 $" combatHoldFrames={c.CombatHoldFrames} combatPushFrames={c.CombatPushFrames} combatStopFrames={c.CombatStopFrames}" +
                 $" combatDec={c.CombatDecisions} combatFrag={c.CombatFrags} combatSmoke={c.CombatSmokes} combatCover={c.CombatCovers} neuralBreach={c.NeuralBreaches}" +
+                $" intentChoices={c.Intent.Choices} intentHeld={c.Intent.Held} intentEarly={c.Intent.Early}" +
+                $" intentForced={c.Intent.Forced} intentSafety={c.Intent.Safety} intentIllegal={c.Intent.Illegal}" +
                 $" switchDec={c.SwitchDec} reloadDec={c.ReloadDec} meleeDec={c.MeleeDec} switchDone={c.SwitchDone} reloadDone={c.ReloadDone} meleeDone={c.MeleeDone} throwDone={c.ThrowDone} switchAbort={c.SwitchAbort} meleeAbort={c.MeleeAbort}" +
                 $" nativeSwaps={c.NativeSwaps} nativeReloads={c.NativeReloads} nativeSwings={c.NativeSwings}");
             return;

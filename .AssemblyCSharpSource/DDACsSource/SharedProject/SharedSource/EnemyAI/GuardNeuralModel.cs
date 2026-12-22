@@ -48,6 +48,7 @@ internal sealed class GuardNeuralModel
     {
         private readonly Layer hidden, logits;
         private readonly Layer? weaponOverride;
+        internal readonly GuardMovementIntent? Movement;
         internal bool Fallback => weaponOverride != null;
         internal readonly bool Weapons;
         internal int ActionCount => Weapons ? 9 : 6;
@@ -77,6 +78,11 @@ internal sealed class GuardNeuralModel
             CheckCols(root, "actions", "shoot_hold shoot_push shoot_retreat_cover throw_frag throw_smoke suppress" +
                 (Weapons ? " switch_weapon reload melee" : ""));
             var l = root.GetProperty("layers");
+            if (root.TryGetProperty("movementIntent", out var movement))
+            {
+                if (Weapons) throw new JsonException("intent requires combat-head/1");
+                Movement = new GuardMovementIntent(movement);
+            }
             if (schema == "combat-head/3") weaponOverride = new(l, "override", 38, 3);
             hidden = new(l, "hidden", Weapons && !Fallback ? 88 : 82, 32);
             logits = new(l, "logits", 32, Fallback ? 6 : ActionCount);

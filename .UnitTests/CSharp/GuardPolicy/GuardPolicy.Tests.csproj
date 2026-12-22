@@ -14,6 +14,7 @@
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/PatrolRoute.cs" Link="PatrolRoute.cs" />
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardTrial.cs" Link="GuardTrial.cs" />
     <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardNeuralModel.cs" Link="GuardNeuralModel.cs" />
+    <Compile Include="../../../.AssemblyCSharpSource/DDACsSource/SharedProject/SharedSource/EnemyAI/GuardMovementIntent.cs" Link="GuardMovementIntent.cs" />
     <!-- Compile the frozen, allocating reference only in this test executable. -->
     <Compile Include="../../../research/ai-trainer/csharp/GraphModel.cs" Link="Reference/GraphModel.cs" />
     <Compile Include="../../../research/ai-trainer/csharp/ModuleModel.cs" Link="Reference/ModuleModel.cs" />

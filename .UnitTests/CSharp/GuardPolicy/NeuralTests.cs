@@ -242,6 +242,7 @@ internal static class NeuralTests
         // The embedded champion may still use v1. Exercise the extended ABI independently.
         CheckWeaponHead();
         var combatBytes = Resource("DDA.GuardCombatWeights");
+        MovementTests.Run(combatBytes);
         var combatModel = GuardNeuralModel.CombatInstance ?? throw new Exception("Embedded combat head failed to load.");
         if (GuardNeuralModel.TryLoadCombat(new MemoryStream(combatBytes, 0, 20)) != null)
             throw new Exception("Invalid combat head weights must fail cleanly.");

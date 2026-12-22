@@ -43,6 +43,7 @@ internal sealed class GuardController
     private double idleStalledSince = -1;
     private double fleeUntil, nextWeaponCheck, nextCombatEval, coverActiveUntil = double.NegativeInfinity, lastHitTurnAt = double.NegativeInfinity, lastDamagedAt = double.NegativeInfinity, lastCombatAt = double.NegativeInfinity;
     private GuardCombatAction neuralCombatAction = GuardCombatAction.None;
+    private GuardMovementIntent.Window movement;
     private float lastVitality = float.NaN;
     private GuardCombatCover cover;
     private GuardTacticalRole role;
@@ -425,6 +426,7 @@ internal sealed class GuardController
             clueSince = clueTime = now;
             Visible = null;
             evaluatedTarget = null;
+            CancelMovement(false);
             neuralCombatAction = GuardCombatAction.None;
             ReleaseCombat();
             guard.ClearInput(InputType.Shoot);
@@ -645,6 +647,8 @@ internal sealed class GuardController
         if (registerCombat) UpdateRegisteredCombat(manager,next);
         // Registration can discover a hazard or clear a previous one. Respect both observations.
         bool urgent = preUrgent || Emergency();
+        if (movement.Active && (urgent || environmentalEmergency || NeedsSafety()))
+            CancelMovement(true);
         if (urgent && Trial == null && Duty?.Route?.Brain is { Started: true })
             GuardSystem.Counters(guard).SameFrameSafetyYield++;
         bool neuralSector = Duty?.Route?.Brain is { IsSector: true };
@@ -702,6 +706,7 @@ internal sealed class GuardController
         }
         if (TryFleeGrenade())
         {
+            CancelMovement(true);
             FinishWeapon(false);
             evadingSensory = false;
             doubleStackCrouching = false;
@@ -709,6 +714,7 @@ internal sealed class GuardController
         }
         if (TryEvadeSensory())
         {
+            CancelMovement(true);
             FinishWeapon(false);
             doubleStackCrouching = false;
             return false;
@@ -1167,16 +1173,27 @@ internal sealed class GuardController
         return Vector2.DistanceSquared(clue.World, guard.WorldPosition) > direction.LengthSquared() &&
             Vector2.Dot(ally.AnimController.Collider.LinearVelocity, direction) > 20;
     }
+    private void CancelMovement(bool danger)
+    {
+        if (!movement.Active) return;
+        movement.Cancel(danger, ref GuardSystem.Counters(guard).Intent);
+        neuralCombatAction = GuardCombatAction.None;
+        nextCombatEval = now;
+    }
+
     private void EvaluateCombatHead(bool allowThermal = false)
     {
         if (ContinueWeapon()) return;
         if (!GuardSystem.NeuralEnabledFor(guard) || Policy.Tier < 6 ||
             GuardSystem.GetCombatModel(guard) is not { } combatModel)
         {
+            CancelMovement(false);
             neuralCombatAction = GuardCombatAction.None;
             return;
         }
         bool vis = Visible != null;
+        if (movement.Active && (!vis || evaluatedTarget != Visible || combatModel.Movement == null || Policy.Tier != 7))
+            CancelMovement(false);
         bool freshLoss = !vis && ((Cue == CueKind.LastSeen && now - lostAt < 3.0) || allowThermal);
         if (!vis && !freshLoss)
         {
@@ -1258,6 +1275,7 @@ internal sealed class GuardController
         }
         if (!legal.Contains(true))
         {
+            CancelMovement(false);
             neuralCombatAction = GuardCombatAction.None;
             return;
         }
@@ -1266,6 +1284,20 @@ internal sealed class GuardController
         ReadOnlySpan<double> hidden = brain != null ? brain.HiddenState : ReadOnlySpan<double>.Empty;
         uint seed = unchecked((uint)(guard.ID * 397 + (int)(now * 4)));
         int picked = combatModel.Choose(hidden, feats, legal, GuardCombatPolicy.DecisionTemperature(Policy.Tier), seed);
+        if (Policy.Tier == 7 && combatModel.Movement is { } intent)
+        {
+            bool safe = !environmentalEmergency && !fleeingGrenade && !evadingSensory && !NeedsSafety();
+            ref var stats = ref GuardSystem.Counters(guard).Intent;
+            int proposal = picked;
+            picked = movement.Decide(intent, proposal, vis ? Visible!.ID : -1, now, safe, feats, legal, seed, ref stats);
+            if (picked != proposal && (!safe || !vis || picked is < 0 or > 2 || !legal[picked] ||
+                proposal is < 0 or > 2 || !legal[proposal] || picked != (int)neuralCombatAction))
+            {
+                stats.Illegal++;
+                CancelMovement(!safe);
+                picked = proposal;
+            }
+        }
         var prev = neuralCombatAction;
         neuralCombatAction = picked >= 0 ? (GuardCombatAction)picked : GuardCombatAction.None;
         if (combatModel.Fallback && !combatModel.OwnsWeapon(neuralCombatAction)) requestedWeapon = null;
@@ -1316,7 +1348,7 @@ internal sealed class GuardController
 
     private void UpdateCombatTactics()
     {
-        if (Visible == null) { FinishWeapon(false); cover.Clear(); neuralCombatAction = GuardCombatAction.None; return; }
+        if (Visible == null) { CancelMovement(false); FinishWeapon(false); cover.Clear(); neuralCombatAction = GuardCombatAction.None; return; }
         EvaluateCombatHead();
         if (pending != GuardCombatAction.None) { cover.Clear(); return; }
         if (!ControlsWeapon && combat != null && now >= nextWeaponCheck)
