@@ -49,8 +49,8 @@ public static partial class QuestRuntime
                 QuestMissionBridge.DispatchMissingActive(mode, Rules, State);
             }
             bool missionsChanged = QuestMissionBridge.RefreshStates(mode, Rules, State);
-            bool diffChanged = RefreshDifficulty(mode);
-            if (changed || missionsChanged || diffChanged) { Changed(changed); }
+            bool gateChanged = RefreshMapGates(mode);
+            if (changed || missionsChanged || gateChanged) { Changed(changed); }
         }
         StartSide();
         ContractRuntime.StartRound(session);
@@ -66,20 +66,24 @@ public static partial class QuestRuntime
         Round = Guid.NewGuid().ToString("N");
         Revision = 0;
         readable = true;
-        RefreshDifficulty(mode);
+        RefreshMapGates(mode);
         return true;
     }
 
-    private static bool RefreshDifficulty(CampaignMode mode, Location? location = null)
+    private static bool RefreshMapGates(CampaignMode mode, Location? location = null)
     {
-        float raw = location?.LevelData?.Difficulty
-            ?? mode.Map?.CurrentLocation?.LevelData?.Difficulty
+        var current = location ?? mode.Map?.CurrentLocation;
+        float raw = current?.LevelData?.Difficulty
             ?? Level.Loaded?.Difficulty
             ?? 0f;
-        int value = Math.Clamp((int)MathF.Floor(raw), 0, 100);
-        if (State.LevelDifficulty == value) { return false; }
-        State.LevelDifficulty = value;
-        return true;
+        int difficulty = Math.Clamp((int)MathF.Floor(raw), 0, 100);
+        int zone = (mode.Map != null && current != null)
+            ? Math.Clamp(mode.Map.GetZoneIndex(current.MapPosition.X), 0, 20)
+            : 0;
+        bool changed = State.LevelDifficulty != difficulty || State.MapZone != zone;
+        State.LevelDifficulty = difficulty;
+        State.MapZone = zone;
+        return changed;
     }
 
     private static void EnterOutpost(CampaignMode mode, Location location, Submarine outpost)
@@ -88,7 +92,7 @@ public static partial class QuestRuntime
         int port = mode.Map.Locations.IndexOf(location);
         if (port < 0 || port == State.LastPort) { return; }
         State.LastPort = port;
-        RefreshDifficulty(mode, location);
+        RefreshMapGates(mode, location);
         State.Advance(Rules, ObjectiveType.ReachLocation, id => id == "*" || location.Type.Identifier == id || location.NameIdentifier == id);
         QuestMissionBridge.DispatchMissingActive(mode, Rules, State);
         QuestMissionBridge.RefreshStates(mode, Rules, State);
@@ -196,10 +200,37 @@ public static partial class QuestRuntime
             : $"[DDA] 任务调试已开启（{(strict ? "保留当前信任度" : "信任度已补至30")}）：当前 {count} 个任务已可提交，按 TAB 提交后会自动解锁并就绪下一环。";
     }
 
+    internal static void PenalizeTrustOnKill(string npcId, int penalty)
+    {
+        if (!Authority || penalty <= 0 || GameMain.GameSession?.Campaign is not { } mode || !EnsureCampaign(mode)) { return; }
+        int prev = State.Trust.GetValueOrDefault(npcId);
+        int next = Math.Max(0, prev - penalty);
+        if (next != prev)
+        {
+            State.Trust[npcId] = next;
+            Changed(true);
+        }
+#if CLIENT
+        string name = QuestPanel.Text.Npc(npcId, "name");
+        GUI.AddMessage(QuestPanel.Text.Ui("trust_kill_penalty")
+            .Replace("[npc]", name)
+            .Replace("[loss]", (prev - next).ToString())
+            .Replace("[trust]", next.ToString())
+            .Replace("[max]", QuestState.MaxTrust.ToString()), GUIStyle.Orange);
+#else
+        if (GameMain.Server != null)
+        {
+            string msg = $"[DDA] {npcId} was killed by the player team. Trust -{prev - next} ({next}/{QuestState.MaxTrust}).";
+            GameServer.Log(msg, ServerLog.MessageType.ServerMessage);
+        }
+#endif
+    }
+
     internal static void ClearRound()
     {
         ClearSide();
         ContractRuntime.ClearRound();
+        QuestRewardCalc.ClearScope();
         DebugBypass = false;
         campaign = null;
         readable = false;
@@ -234,6 +265,37 @@ internal static class QuestKill
         {
             QuestRuntime.Advance(ObjectiveType.KillTag, id => target.MatchesSpeciesNameOrGroup(id.ToIdentifier()) ||
             target.Params.HasTag(id.ToIdentifier()) || target.HumanPrefab?.GetTags().Contains(id.ToIdentifier()) == true);
+        }
+    }
+}
+
+[HarmonyPatch(typeof(Character), nameof(Character.Kill),
+    [typeof(CauseOfDeathType), typeof(Affliction), typeof(bool), typeof(bool)])]
+internal static class QuestPublisherKill
+{
+    private static void Prefix(Character __instance, out (bool WasAlive, Publisher? Publisher) __state)
+    {
+        __state = (!__instance.IsDead && !__instance.Removed, QuestRuntime.Match(__instance));
+    }
+
+    private static void Finalizer(Character __instance, (bool WasAlive, Publisher? Publisher) __state)
+    {
+        if (!__state.WasAlive || !__instance.IsDead || __state.Publisher is not { } publisher) { return; }
+        bool byPlayerTeam = __instance.CauseOfDeath?.Killer is { IsOnPlayerTeam: true } killer && killer != __instance;
+        if (!byPlayerTeam && __instance.CharacterHealth != null)
+        {
+            foreach (var aff in __instance.CharacterHealth.GetAllAfflictions())
+            {
+                if (aff.Strength > 0f && !aff.Prefab.IsBuff && aff.Source is { IsOnPlayerTeam: true } src && src != __instance)
+                {
+                    byPlayerTeam = true;
+                    break;
+                }
+            }
+        }
+        if (byPlayerTeam)
+        {
+            QuestRuntime.PenalizeTrustOnKill(publisher.Id, QuestState.KillTrustPenalty);
         }
     }
 }

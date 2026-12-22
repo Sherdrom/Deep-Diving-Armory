@@ -15,7 +15,7 @@ internal readonly record struct Box(int X, int Y, int Width, int Height)
 
 internal sealed class QuestLayout
 {
-    internal readonly Box Left, Right, Publisher, Filters, List, Summary, Header, Body, Actions;
+    internal readonly Box Left, Right, Publisher, Filters, FiltersRow2, List, Summary, Header, Body, Actions;
     internal readonly int Gap, Padding, Row;
     internal QuestLayout(int width, int height, float scale)
     {
@@ -31,8 +31,10 @@ internal sealed class QuestLayout
         var r = Right.Inset(Padding);
         Publisher = new(l.X, l.Y, l.Width, Row + Padding);
         Filters = new(l.X, Publisher.Bottom + Padding, l.Width, Row);
+        int row2H = Math.Max(12, Row - Px(4));
+        FiltersRow2 = new(l.X, Filters.Bottom + Math.Max(2, Padding / 2), l.Width, row2H);
         Summary = new(l.X, l.Bottom - Row, l.Width, Row);
-        List = new(l.X, Filters.Bottom + Padding, l.Width, Summary.Y - Filters.Bottom - 2 * Padding);
+        List = new(l.X, FiltersRow2.Bottom + Padding, l.Width, Summary.Y - FiltersRow2.Bottom - 2 * Padding);
         Actions = new(r.X, r.Bottom - Row, r.Width, Row);
         Header = new(r.X, r.Y, r.Width, Math.Min(Px(95), r.Height / 3));
         Body = new(r.X, Header.Bottom + Padding, r.Width, Actions.Y - Header.Bottom - 2 * Padding);

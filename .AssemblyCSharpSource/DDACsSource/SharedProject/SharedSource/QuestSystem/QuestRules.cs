@@ -9,10 +9,12 @@ internal enum QuestAction : byte { Sync, Accept, Abandon, Submit, Deliver, Dispa
 internal sealed record Publisher(string Id, string Identifier, string[] Tags, string Texture, string SourceRect, string Color, string Faction);
 internal sealed record Objective(string Id, ObjectiveType Type, string Target, int Count, bool Dispatch = true);
 internal sealed record TrustRequirement(string Npc, int Count);
-internal sealed record ItemAmount(string Id, int Count);
-internal sealed record Rewards(int Marks, int Trust, IReadOnlyDictionary<string, int> Reputation, ItemAmount[] Items, string[] Unlock);
+internal sealed record ItemAmount(string Id, int Count, float Condition = 1f, bool ToShip = false, bool InCrate = false, bool PerPlayer = false);
+internal sealed record Rewards(int Marks, int Trust, IReadOnlyDictionary<string, int> Reputation, ItemAmount[] Items, string[] Unlock,
+    IReadOnlyDictionary<string, int>? OpposingReputation = null);
 internal sealed record Quest(string Id, string Npc, string Category, bool Repeatable, bool Remote,
-    string[] Requires, TrustRequirement[] Trust, Objective[] Objectives, Rewards Rewards, int MinDifficulty = 0);
+    string[] Requires, TrustRequirement[] Trust, Objective[] Objectives, Rewards Rewards, int MinDifficulty = 0, int MinZone = 0,
+    ItemAmount[]? OnAcceptItems = null);
 
 internal sealed class QuestRules
 {
@@ -84,20 +86,35 @@ internal sealed class QuestRules
                 bool dispatch = (bool?)o.Attribute("dispatch") ?? true;
                 return new Objective(Required(o, "id"), type, Required(o, "target"), Number(o, "count", 1, 1, 65535), dispatch);
             }).ToArray() ?? [];
-            if (!rules.Npcs.ContainsKey(npc) || category is not ("chain" or "main" or "repeat" or "bounty") ||
-                objectives.Length == 0 || objectives.Select(o => o.Id).Distinct().Count() != objectives.Length)
+            if (!rules.Npcs.ContainsKey(npc) || category is not ("chain" or "side" or "main" or "repeat" or "bounty") ||
+                objectives.Select(o => o.Id).Distinct().Count() != objectives.Length)
             { throw new FormatException($"Invalid publisher, category or objectives on {id}"); }
             int minDifficulty = pre?.Element("RequireDifficulty") is { } diffElem
                 ? Number(diffElem, "min", 0, 0, 100)
                 : 0;
+            int minZone = pre?.Element("RequireZone") is { } zoneElem
+                ? Number(zoneElem, "min", 0, 0, 20)
+                : 0;
+            ItemAmount[]? onAcceptItems = q.Element("OnAccept")?.Elements("Item").Select(e =>
+            {
+                float condition = 1f;
+                if (e.Attribute("condition") is { } condAttr)
+                {
+                    if (!float.TryParse(condAttr.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out condition) ||
+                        !float.IsFinite(condition) || condition <= 0f || condition > 1f)
+                    { throw new FormatException($"Invalid condition '{condAttr.Value}' on {e} (expected 0 < condition <= 1)"); }
+                }
+                bool toShip = (bool?)e.Attribute("toship") ?? false;
+                bool inCrate = (bool?)e.Attribute("incrate") ?? false;
+                bool perPlayer = (bool?)e.Attribute("perplayer") ?? false;
+                return new ItemAmount(Required(e, "id"), Number(e, "count", 1, 1, 255), condition, toShip, inCrate, perPlayer);
+            }).ToArray();
             rules.Quests.Add(id, new Quest(id, npc, category, (bool?)q.Attribute("repeatable") ?? false,
                 (bool?)q.Attribute("allowRemoteTurnIn") ?? false,
                 pre?.Elements("RequireQuest").Select(e => Required(e, "id")).ToArray() ?? [],
                 pre?.Elements("RequireTrust").Select(e => new TrustRequirement((string?)e.Attribute("npc") ?? npc, Number(e, "count", 0, 1))).ToArray() ?? [],
-                objectives, new Rewards(Number(rewards, "marks"), Number(rewards, "trust"), ReputationChanges(rewards, rules.Npcs[npc].Faction, id),
-                    rewards.Elements("Item").Select(e => new ItemAmount(Required(e, "id"), Number(e, "count", 1, 1, 255))).ToArray(),
-                    Split(Attr(rewards, "unlock"))),
-                minDifficulty));
+                objectives, ParseRewards(rewards, rules.Npcs[npc].Faction, id),
+                minDifficulty, minZone, onAcceptItems is { Length: > 0 } ? onAcceptItems : null));
         }
         foreach (var q in rules.Quests.Values)
         {
@@ -110,9 +127,44 @@ internal sealed class QuestRules
         return rules;
     }
 
-    private static Dictionary<string, int> ReputationChanges(XElement rewards, string publisherFaction, string quest)
+    private static Rewards ParseRewards(XElement rewards, string publisherFaction, string quest)
+    {
+        static string Attr(XElement e, string key) => ((string?)e.Attribute(key) ?? "").Trim();
+        static string Required(XElement e, string key) => Attr(e, key) is { Length: > 0 } value ? value :
+            throw new FormatException($"Missing {key} on {e.Name}");
+        static string[] Split(string value) => value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        static int Number(XElement e, string name, int fallback = 0, int min = 0, int max = int.MaxValue)
+        {
+            int value = (int?)e.Attribute(name) ?? fallback;
+            return value >= min && value <= max ? value : throw new FormatException($"Invalid {name} on {e}");
+        }
+        var (reputation, opposing) = ReputationChanges(rewards, publisherFaction, quest);
+        return new Rewards(
+            Number(rewards, "marks"),
+            Number(rewards, "trust"),
+            reputation,
+            rewards.Elements("Item").Select(e =>
+            {
+                float condition = 1f;
+                if (e.Attribute("condition") is { } condAttr)
+                {
+                    if (!float.TryParse(condAttr.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out condition) ||
+                        !float.IsFinite(condition) || condition <= 0f || condition > 1f)
+                    { throw new FormatException($"Invalid condition '{condAttr.Value}' on {e} (expected 0 < condition <= 1)"); }
+                }
+                bool toShip = (bool?)e.Attribute("toship") ?? false;
+                bool inCrate = (bool?)e.Attribute("incrate") ?? false;
+                bool perPlayer = (bool?)e.Attribute("perplayer") ?? false;
+                return new ItemAmount(Required(e, "id"), Number(e, "count", 1, 1, 255), condition, toShip, inCrate, perPlayer);
+            }).ToArray(),
+            Split(Attr(rewards, "unlock")),
+            opposing);
+    }
+
+    private static (Dictionary<string, int> Reputation, Dictionary<string, int>? Opposing) ReputationChanges(XElement rewards, string publisherFaction, string quest)
     {
         var totals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        var opposingTotals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         if (rewards.Attribute("reputation") is { } legacy)
         {
             if (!int.TryParse(legacy.Value, CultureInfo.InvariantCulture, out int amount)) { throw new FormatException($"Invalid reputation '{legacy.Value}' on {quest}"); }
@@ -124,9 +176,21 @@ internal sealed class QuestRules
             if (faction.Length == 0 || !int.TryParse((string?)entry.Attribute("amount"), CultureInfo.InvariantCulture, out int amount) || amount is 0 or < -100 or > 100)
             { throw new FormatException($"Invalid reputation on {quest}: {entry} (expected a faction and a nonzero amount from -100 to 100)"); }
             totals[faction] = totals.GetValueOrDefault(faction) + amount;
+            if (entry.Attribute("amountforopposingfaction") is { } oppAttr)
+            {
+                if (!int.TryParse(oppAttr.Value, CultureInfo.InvariantCulture, out int oppAmount) || oppAmount is < -100 or > 100)
+                { throw new FormatException($"Invalid amountforopposingfaction on {quest}: {entry} (expected an integer from -100 to 100)"); }
+                if (oppAmount != 0)
+                {
+                    opposingTotals[faction] = opposingTotals.GetValueOrDefault(faction) + oppAmount;
+                }
+            }
         }
-        if (totals.Values.Any(v => v is < int.MinValue or > int.MaxValue)) { throw new FormatException($"Reputation sum out of range on {quest}"); }
-        return totals.Where(p => p.Value != 0).ToDictionary(p => p.Key.ToLowerInvariant(), p => (int)p.Value, StringComparer.OrdinalIgnoreCase);
+        if (totals.Values.Any(v => v is < int.MinValue or > int.MaxValue) || opposingTotals.Values.Any(v => v is < int.MinValue or > int.MaxValue))
+        { throw new FormatException($"Reputation sum out of range on {quest}"); }
+        var rep = totals.Where(p => p.Value != 0).ToDictionary(p => p.Key.ToLowerInvariant(), p => (int)p.Value, StringComparer.OrdinalIgnoreCase);
+        var opp = opposingTotals.Where(p => p.Value != 0).ToDictionary(p => p.Key.ToLowerInvariant(), p => (int)p.Value, StringComparer.OrdinalIgnoreCase);
+        return (rep, opp.Count > 0 ? opp : null);
     }
 }
 

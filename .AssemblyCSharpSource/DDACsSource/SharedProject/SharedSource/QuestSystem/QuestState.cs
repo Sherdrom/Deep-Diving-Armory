@@ -5,12 +5,22 @@ namespace DeepDivingArmory.Quests;
 internal sealed class QuestState
 {
     internal const int MaxTrust = 100;
+    internal const float MaxTrustMarksBonus = 0.20f;
+    internal const int KillTrustPenalty = 8;
+
+    internal static float TrustMarksBonus(int trust)
+        => Math.Clamp(trust, 0, MaxTrust) / (float)MaxTrust * MaxTrustMarksBonus;
+
+    internal static int TrustMarksBonusPercent(int trust)
+        => (int)MathF.Round(TrustMarksBonus(trust) * 100f);
     internal int LastPort = -1;
-    // Transient snapshot-only current campaign difficulty (0..100), never persisted to campaign save.
+    // Transient snapshot-only current campaign difficulty (0..100) and map zone (1=first biome, 2=second, ...), never persisted to save.
     internal int LevelDifficulty;
+    internal int MapZone;
     internal readonly Dictionary<string, Dictionary<string, int>> Active = new();
     internal readonly HashSet<string> Completed = [];
     internal readonly HashSet<string> Unlocked = [];
+    internal readonly HashSet<string> GrantedOnAccept = [];
     internal readonly Dictionary<string, int> Trust = new();
     internal readonly Dictionary<string, int> Stock = new(StringComparer.OrdinalIgnoreCase);
     // Transient snapshot-only state per MissionPrefab.Identifier: 0=missing, 1=available, 2=selected/active, 3=location incompatible.
@@ -24,7 +34,8 @@ internal sealed class QuestState
         bool gated = rules.Quests.Values.Any(p => p.Rewards.Unlock.Contains(q.Id));
         bool available = (!gated || Unlocked.Contains(q.Id)) && q.Requires.All(Completed.Contains) &&
             q.Trust.All(t => Trust.GetValueOrDefault(t.Npc) >= t.Count) &&
-            (q.MinDifficulty <= 0 || LevelDifficulty >= q.MinDifficulty);
+            (q.MinDifficulty <= 0 || LevelDifficulty >= q.MinDifficulty) &&
+            (q.MinZone <= 0 || MapZone >= q.MinZone);
         return available ? QuestStatus.Available : QuestStatus.Locked;
     }
 
@@ -91,11 +102,13 @@ internal sealed class QuestState
         static XElement Counts(string name, Dictionary<string, int> counts) =>
             new(name, counts.Select(p => new XElement("n", new XAttribute("id", p.Key), new XAttribute("v", p.Value))));
         static XElement Ids(string name, HashSet<string> ids) => new(name, ids.Select(id => new XElement("q", new XAttribute("id", id))));
-        var root = new XElement("crew", new XAttribute("version", 1), new XAttribute("port", LastPort), Ids("done", Completed), Ids("unlock", Unlocked), Counts("trust", Trust),
+        var root = new XElement("crew", new XAttribute("version", 1), new XAttribute("port", LastPort), Ids("done", Completed), Ids("unlock", Unlocked),
+            Ids("granted", GrantedOnAccept), Counts("trust", Trust),
             Active.Select(p => new XElement("quest", new XAttribute("id", p.Key), Counts("progress", p.Value))));
         if (snapshot)
         {
             root.Add(new XAttribute("difficulty", LevelDifficulty));
+            root.Add(new XAttribute("zone", MapZone));
             root.Add(Counts("stock", Stock));
             if (Missions.Count > 0) { root.Add(Counts("missions", Missions)); }
         }
@@ -115,8 +128,10 @@ internal sealed class QuestState
         }
         state.LastPort = (int?)root.Attribute("port") ?? -1;
         state.LevelDifficulty = Math.Clamp((int?)root.Attribute("difficulty") ?? 0, 0, 100);
+        state.MapZone = Math.Clamp((int?)root.Attribute("zone") ?? 0, 0, 20);
         state.Completed.UnionWith(root.Element("done")?.Elements("q").Select(Id) ?? []);
         state.Unlocked.UnionWith(root.Element("unlock")?.Elements("q").Select(Id) ?? []);
+        state.GrantedOnAccept.UnionWith(root.Element("granted")?.Elements("q").Select(Id) ?? []);
         Counts(root.Element("trust"), state.Trust, MaxTrust);
         Counts(root.Element("stock"), state.Stock);
         Counts(root.Element("missions"), state.Missions);

@@ -14,9 +14,34 @@
   <dda.quest.ui.summary>[count] contracts</dda.quest.ui.summary>
   <dda.quest.ui.empty>No matching contracts</dda.quest.ui.empty>
   <dda.quest.ui.trust>Trust</dda.quest.ui.trust>
+  <dda.quest.ui.trust_marks_tooltip>Current trust: [trust] / [max]&#10;Marks bonus: +[bonus]%</dda.quest.ui.trust_marks_tooltip>
+  <dda.quest.ui.trust_kill_penalty>[npc] was killed by the player team. Trust -[loss] ([trust] / [max])</dda.quest.ui.trust_kill_penalty>
+  <dda.quest.ui.no_objectives>No objectives required — ready to turn in</dda.quest.ui.no_objectives>
+  <dda.quest.ui.reward_toship>Delivered to main sub cargo</dda.quest.ui.reward_toship>
+  <dda.quest.ui.reward_toship_crate>Delivered to cargo in recycle crate</dda.quest.ui.reward_toship_crate>
+  <dda.quest.ui.reward_toship_note>Includes cargo delivery</dda.quest.ui.reward_toship_note>
+  <dda.quest.ui.reward_toship_delivered>Some quest rewards have been delivered to the main submarine's cargo spawn.</dda.quest.ui.reward_toship_delivered>
+  <dda.quest.ui.reward_perplayer>In multiplayer, grants one per active player</dda.quest.ui.reward_perplayer>
+  <dda.quest.ui.onaccept_tag>Task item</dda.quest.ui.onaccept_tag>
+  <dda.quest.ui.onaccept_tag_claimed>Claimed</dda.quest.ui.onaccept_tag_claimed>
+  <dda.quest.ui.onaccept_item_once>Granted on accept (once only)</dda.quest.ui.onaccept_item_once>
+  <dda.quest.ui.onaccept_item_claimed>Task item already claimed</dda.quest.ui.onaccept_item_claimed>
+  <dda.quest.ui.onaccept_granted>Task item added to your inventory.</dda.quest.ui.onaccept_granted>
+  <dda.quest.ui.cat_main>Main</dda.quest.ui.cat_main>
+  <dda.quest.ui.cat_side>Side</dda.quest.ui.cat_side>
+  <dda.quest.ui.cat_repeat>Repeat</dda.quest.ui.cat_repeat>
+  <dda.quest.ui.side>Side</dda.quest.ui.side>
+  <dda.quest.ui.zone_fallback>Zone [value]</dda.quest.ui.zone_fallback>
+  <dda.quest.zone.1>Cold Caverns</dda.quest.zone.1>
+  <dda.quest.zone.2>Europan Ridge</dda.quest.zone.2>
+  <dda.quest.zone.3>Aphotic Plateau</dda.quest.zone.3>
+  <dda.quest.zone.4>Great Sea</dda.quest.zone.4>
+  <dda.quest.zone.5>Hydrothermal Wastes</dda.quest.zone.5>
   <dda.quest.ui.reputation>Faction reputation</dda.quest.ui.reputation>
   <dda.quest.ui.marks>Marks</dda.quest.ui.marks>
-  <dda.quest.ui.marksdesc>Campaign bank payout</dda.quest.ui.marksdesc>
+  <dda.quest.ui.marksdesc>Bank marks payout</dda.quest.ui.marksdesc>
+  <dda.quest.ui.talent_bonus>Base [base], talent bonus applied</dda.quest.ui.talent_bonus>
+  <dda.quest.ui.opposing_faction>Opposing faction</dda.quest.ui.opposing_faction>
   <dda.quest.ui.rewards>Rewards</dda.quest.ui.rewards>
   <dda.quest.ui.description>Briefing</dda.quest.ui.description>
   <dda.quest.ui.achieved>Met</dda.quest.ui.achieved>
@@ -38,6 +63,12 @@
   <dda.quest.ui.nostock>No supplies available on the main submarine or its crew.</dda.quest.ui.nostock>
   <dda.quest.ui.submit>Turn in</dda.quest.ui.submit>
   <dda.quest.ui.abandon>Abandon</dda.quest.ui.abandon>
+  <dda.quest.ui.abandon_title>Abandon contract?</dda.quest.ui.abandon_title>
+  <dda.quest.ui.abandon_body>Abandon "[title]"? Current progress and its linked voyage mission will be removed.</dda.quest.ui.abandon_body>
+  <dda.quest.ui.abandon_yes>Abandon</dda.quest.ui.abandon_yes>
+  <dda.quest.ui.abandon_cancel>Cancel</dda.quest.ui.abandon_cancel>
+  <dda.quest.ui.abandon_host_admin_only>Only the host and admins can abandon contracts.</dda.quest.ui.abandon_host_admin_only>
+  <dda.quest.ui.abandon_denied>Permission denied: only the host and admins can abandon contracts.</dda.quest.ui.abandon_denied>
   <dda.quest.ui.track>Track</dda.quest.ui.track>
   <dda.quest.ui.untrack>Untrack</dda.quest.ui.untrack>
   <dda.quest.ui.visit>Visit [npc]</dda.quest.ui.visit>
@@ -54,9 +85,11 @@
   <dda.quest.ui.obj.custom>Complete [target]</dda.quest.ui.obj.custom>
   <dda.quest.ui.obj.completemission>Complete voyage mission: [target]</dda.quest.ui.obj.completemission>
   <dda.quest.ui.mission.onaccept>Dispatches to route on accept</dda.quest.ui.mission.onaccept>
+  <dda.quest.ui.mission.manual_accept>Accept matching contract</dda.quest.ui.mission.manual_accept>
   <dda.quest.ui.mission.dispatched>Dispatched to current route</dda.quest.ui.mission.dispatched>
   <dda.quest.ui.mission.selected>Selected on route</dda.quest.ui.mission.selected>
   <dda.quest.ui.mission.missing>Not at current outpost</dda.quest.ui.mission.missing>
+  <dda.quest.ui.mission.manual_missing>Contract not accepted</dda.quest.ui.mission.manual_missing>
   <dda.quest.ui.mission.incompatible>Incompatible outpost</dda.quest.ui.mission.incompatible>
   <dda.quest.ui.mission.redispatch>Redispatch</dda.quest.ui.mission.redispatch>
   <dda.quest.ui.mission.redispatch_tip>Dispatch this voyage mission to the current outpost again</dda.quest.ui.mission.redispatch_tip>
@@ -64,9 +97,13 @@
   <dda.quest.ui.mission.base_reward>Voyage mission reward</dda.quest.ui.mission.base_reward>
   <dda.quest.ui.mission.base_reward_desc>Paid via vanilla mission settlement upon completion</dda.quest.ui.mission.base_reward_desc>
   <dda.quest.ui.mindifficulty>Level difficulty ≥ [value]</dda.quest.ui.mindifficulty>
+  <dda.quest.ui.mindifficulty_accept_hint>Requires level difficulty ≥ [value] to accept</dda.quest.ui.mindifficulty_accept_hint>
+  <dda.quest.ui.minzone>Unlocked in [zone]+</dda.quest.ui.minzone>
+  <dda.quest.ui.minzone_short>[zone]+</dda.quest.ui.minzone_short>
+  <dda.quest.ui.minzone_accept_hint>Must be accepted in [zone]+</dda.quest.ui.minzone_accept_hint>
   <dda.quest.ui.interact>[use] View contracts</dda.quest.ui.interact>
   <dda.quest.ui.turninpanel>Open the contracts panel to turn in</dda.quest.ui.turninpanel>
-  <dda.quest.faction.location>Neutral &amp; local guilds</dda.quest.faction.location>
+  <dda.quest.faction.location>Europa Coalition</dda.quest.faction.location>
   <dda.quest.faction.coalition>Europa Coalition</dda.quest.faction.coalition>
   <dda.quest.faction.separatists>Jovian Separatists</dda.quest.faction.separatists>
 
@@ -99,7 +136,7 @@
   <dda.quest.npc.liaison.name>Deep Diving Armory PigCat Senpai</dda.quest.npc.liaison.name>
   <dda.quest.npc.liaison.role>Field liaison</dda.quest.npc.liaison.role>
   <dda.quest.npc.liaison.faction>Deep-Diving Armory (Unlisted)</dda.quest.npc.liaison.faction>
-  <dda.quest.npc.liaison.location>Outpost admin / External docking pod</dda.quest.npc.liaison.location>
+  <dda.quest.npc.liaison.location></dda.quest.npc.liaison.location>
 
   <!-- 6 Dedicated Quest NPC Names & Native Conversations -->
   <charactername.dda_npc_peachhat>"Typhoon Emporium" Peachhat</charactername.dda_npc_peachhat>
@@ -392,87 +429,65 @@
   <dda.quest.res_chip_recall.obj.jammer>Deliver captured thermal imaging jammer</dda.quest.res_chip_recall.obj.jammer>
   <dda.quest.res_chip_recall.obj.parts>Deliver tungsten-physicorium weapon parts</dda.quest.res_chip_recall.obj.parts>
 
-  <!-- ==================== D.D.A. Rotating Liaison · Hidden Blackbox (7) — Address: Boss ==================== -->
-  <dda.quest.dda_field_trial.title>Outer-Rim Field Trial</dda.quest.dda_field_trial.title>
-  <dda.quest.dda_field_trial.desc>Boss, our tiny shop is short-handed and too broke to rent official ranges, so we pay tough passersby for live combat data! Pirates, Coalition, Separatists—doesn't matter who. Drop eight armed hostiles in any combat zone and send the data back to our docking pod terminal. Marks and a copper RIP box pay remotely, repeat as often as you want!</dda.quest.dda_field_trial.desc>
-  <dda.quest.dda_field_trial.obj.hostiles>Defeat armed hostiles in combat zones</dda.quest.dda_field_trial.obj.hostiles>
+  <!-- ==================== PigCat Senpai · Main Onboarding Quest ==================== -->
+  <dda.quest.dda_new_deep_diver.title>A New Deep Diver</dda.quest.dda_new_deep_diver.title>
+  <dda.quest.dda_new_deep_diver.desc>Want to become a Deep Diver? Welcome aboard—Deep-Diving Armory is always short on people with real deep-diving spirit! Sign in right here and I'll handle your onboarding right away!</dda.quest.dda_new_deep_diver.desc>
+  <dda.quest.dda_new_deep_diver.quote>I've been with Deep-Diving Armory a long time—consider me your senpai. The deep isn't forgiving, so take this welcome gift.</dda.quest.dda_new_deep_diver.quote>
 
-  <dda.quest.dda_route_slip.title>Fresh Past the Mines</dda.quest.dda_route_slip.title>
-  <dda.quest.dda_route_slip.desc>Yo, Boss! Whew… beat to hell—just swam in off a shift near Shipyard 103 and my boots are still full of cold water. Huh? Coalition mines and patrols sealed that lane for three days? Hahaha, no way, you just swim around the rocks if you know the shortcuts! Anyway, hit a combat zone, clear six pirates for me, and I will wire a titanium ammo box straight to your sub.</dda.quest.dda_route_slip.desc>
-  <dda.quest.dda_route_slip.quote>“Boots are still wet from swimming off shift at Yard 103—minefield blockade? Eh, just go around it.”</dda.quest.dda_route_slip.quote>
-  <dda.quest.dda_route_slip.obj.zone>Reach any combat zone</dda.quest.dda_route_slip.obj.zone>
-  <dda.quest.dda_route_slip.obj.pirates>Defeat pirate combatants</dda.quest.dda_route_slip.obj.pirates>
-  <dda.quest.dda_route_slip.location>Any combat zone</dda.quest.dda_route_slip.location>
+  <dda.quest.dda_pre_battle_prep.title>Pre-Battle Prep</dda.quest.dda_pre_battle_prep.title>
+  <dda.quest.dda_pre_battle_prep.desc>I can tell you're worried about ammo. The Deep-Diving Armory Fabricator can craft reloading ammo boxes—you'll need gunpowder for that.&#10;Look out for natural saltpeter and sulfur deposits in passages and caves, and bring them back to the sub.</dda.quest.dda_pre_battle_prep.desc>
+  <dda.quest.dda_pre_battle_prep.quote>Show me a sample of the gunpowder you made.</dda.quest.dda_pre_battle_prep.quote>
+  <dda.quest.dda_pre_battle_prep.obj.gunpowder>Deliver gunpowder</dda.quest.dda_pre_battle_prep.obj.gunpowder>
 
-  <dda.quest.dda_tide_gauge.title>Unmarked Current Logs</dda.quest.dda_tide_gauge.title>
-  <dda.quest.dda_tide_gauge.desc>Boss, quick favor on your next Great Sea run. Upstairs got weirdly into deep currents lately and wants flow readings off both a mining outpost and a combat zone. Just dock and head in—your hull sensors will auto-copy the current curve to our terminal. Don't ask why upstairs cares; supposedly the curve out of the Aphotic Plateau looks dead identical to the surge that crushed three abyssal stations seventeen years ago.</dda.quest.dda_tide_gauge.desc>
-  <dda.quest.dda_tide_gauge.quote>“Upstairs says the deep current looks just like seventeen years back—no clue what it means, I just collect logs.”</dda.quest.dda_tide_gauge.quote>
-  <dda.quest.dda_tide_gauge.obj.mine>Dock at a mining outpost</dda.quest.dda_tide_gauge.obj.mine>
-  <dda.quest.dda_tide_gauge.obj.zone>Reach any combat zone</dda.quest.dda_tide_gauge.obj.zone>
-  <dda.quest.dda_tide_gauge.location>Mining outpost &amp; combat zone</dda.quest.dda_tide_gauge.location>
+  <dda.quest.dda_armor_vs_ammo.title>Armor vs. Ammo</dda.quest.dda_armor_vs_ammo.title>
+  <dda.quest.dda_armor_vs_ammo.desc>Bullet penetration and armor protection tier are critical. Tier-4 penetration pierces Tier-4 armor—if your armor gets breached, you'll go down fast. I still have some ceramic plates in stock; take them.</dda.quest.dda_armor_vs_ammo.desc>
+  <dda.quest.dda_armor_vs_ammo.quote>Ceramic plates still reduce damage even when penetrated, but keep in mind they cannot withstand repeated hits.</dda.quest.dda_armor_vs_ammo.quote>
+  <dda.quest.dda_armor_vs_ammo.obj.carrier>Deliver plate carrier</dda.quest.dda_armor_vs_ammo.obj.carrier>
 
-  <dda.quest.dda_ballistic_audit.title>Anonymous Ballistic Test</dda.quest.dda_ballistic_audit.title>
-  <dda.quest.dda_ballistic_audit.desc>Boss, our little shop just tuned a new batch and needs one physicorium reloading box plus one Tier-5 ceramic plate for side-by-side testing. Transfer them straight off your sub for rush pay plus a fresh fulgurium-physicorium box. Relax, none of that cut-corner military junk; our crate stamps shine like new.</dda.quest.dda_ballistic_audit.desc>
-  <dda.quest.dda_ballistic_audit.quote>“Quit staring at that 0041 stamp on the lid—just our workshop batch number, stamped it for fun!”</dda.quest.dda_ballistic_audit.quote>
-  <dda.quest.dda_ballistic_audit.obj.phy_ammo>Deliver physicorium reloading ammo box</dda.quest.dda_ballistic_audit.obj.phy_ammo>
-  <dda.quest.dda_ballistic_audit.obj.plate5>Deliver Tier-5 ceramic plate</dda.quest.dda_ballistic_audit.obj.plate5>
-
-  <dda.quest.dda_deep_pressure.title>Grey Sea-Hound</dda.quest.dda_deep_pressure.title>
-  <dda.quest.dda_deep_pressure.desc>Boss, the water ahead is getting pitch black. Heard 'Greyhound'—that stone-faced creep—is on shift today, so keep your back off the air vents… wait, what did I just say? N-nothing! I meant the grey sea-hound outside! Ahem—this contract tests your reflexes inside thermal blind spots: drop four thermal-cloaked hostiles and a tungsten-physicorium box is yours.</dda.quest.dda_deep_pressure.desc>
-  <dda.quest.dda_deep_pressure.quote>“…how would a temp worker know GHOST rosters?! I said grey sea-hound—go earn your crate!”</dda.quest.dda_deep_pressure.quote>
-  <dda.quest.dda_deep_pressure.obj.cloaked>Defeat thermal-cloaked hostiles</dda.quest.dda_deep_pressure.obj.cloaked>
-
-  <dda.quest.dda_duplex_stress.title>Dual-Line Stress Test</dda.quest.dda_duplex_stress.title>
-  <dda.quest.dda_duplex_stress.desc>Boss, down in the Abyss, ordinary patrol numbers mean nothing. Upstairs specifically wants to see if one independent crew can survive both the Coalition's sneakiest GHOST killers and the Separatists' heaviest Grizzlies armor. Forget who is right or who is rebel—log three GHOST kills and three Grizzlies kills, and I will wire you a Marksman neural chip.</dda.quest.dda_duplex_stress.desc>
-  <dda.quest.dda_duplex_stress.quote>“Coalition ghosts and Separatist bears both hit hard, huh? Bring me combat logs from both sides and I will make it worth your while.”</dda.quest.dda_duplex_stress.quote>
-  <dda.quest.dda_duplex_stress.obj.ghosts>Defeat GHOST operatives</dda.quest.dda_duplex_stress.obj.ghosts>
-  <dda.quest.dda_duplex_stress.obj.grizzlies>Defeat Grizzlies heavy troopers</dda.quest.dda_duplex_stress.obj.grizzlies>
-
-  <dda.quest.dda_tidal_list.title>Eve of Tidal Hunt</dda.quest.dda_tidal_list.title>
-  <dda.quest.dda_tidal_list.desc>Yo, Boss! Word travels fast—Coalition's fancy ghosts and Separatist heavy bears both ate dirt against your crew? Incredible, you just blew up our little shop's leaderboard! One easy finale: set aside four tungsten-physicorium and one depleted-uranium reloading box, remote sign-off. Don't ask why a tiny shop wants DU rounds—currents down in the Hydrothermal Wastes sound eerie lately and the ice keeps groaning, so upstairs wants heavy metal on hand. Take your gold bars and see you around!</dda.quest.dda_tidal_list.desc>
-  <dda.quest.dda_tidal_list.quote>“…target crew broke both GHOST and Grizzlies lines; zero neural rejection under high pulse load. Added to Tidal Hunt final list; keep watching quietly—[CLICK!] Aw crap, wrong channel! That was a radio drama next door, ignore that!”</dda.quest.dda_tidal_list.quote>
-  <dda.quest.dda_tidal_list.obj.tungsten_phy>Deliver tungsten-physicorium</dda.quest.dda_tidal_list.obj.tungsten_phy>
-  <dda.quest.dda_tidal_list.obj.du_ammo>Deliver depleted-uranium reloading ammo box</dda.quest.dda_tidal_list.obj.du_ammo>
+  <dda.quest.dda_first_blood.title>First Blood</dda.quest.dda_first_blood.title>
+  <dda.quest.dda_first_blood.desc>With that gear, it looks like you're fully prepared. Lucky for you, a job just came up: the Coalition posted an open bounty—any crew that wipes out these pirates and reactivates the beacon station earns a hefty payout.</dda.quest.dda_first_blood.desc>
+  <dda.quest.dda_first_blood.quote>Oh, take this. Years of clearing tight rooms taught me one thing: toss it gently, and those pirates will be painted across the walls.</dda.quest.dda_first_blood.quote>
+  <dda.quest.dda_first_blood.obj.mission>Complete Close Encounter (Moderate)</dda.quest.dda_first_blood.obj.mission>
 
   <!-- ==================== PigCat Senpai · Voyage Mission Contracts (8) ==================== -->
   <dda.quest.op_mine_saltpeter.title>Mine Saltpeter</dda.quest.op_mine_saltpeter.title>
-  <dda.quest.op_mine_saltpeter.desc>Running low on gunpowder lately! Accepting this contract unlocks a Saltpeter mining mission on your current route map—dig up 8 or 9 chunks and bring them back. Marks and XP settle directly through the voyage mission; turning in here grants Senpai trust.</dda.quest.op_mine_saltpeter.desc>
-  <dda.quest.op_mine_saltpeter.quote>"Running low on gunpowder—go dig up 10, or maybe 9!"</dda.quest.op_mine_saltpeter.quote>
+  <dda.quest.op_mine_saltpeter.desc>Running a bit low on gunpowder? Our mineral scanner picked up a saltpeter deposit on a nearby route—go dig up 10, or maybe 9 chunks and bring them back!</dda.quest.op_mine_saltpeter.desc>
+  <dda.quest.op_mine_saltpeter.quote>"Remember not to deconstruct the minerals, or the mission will fail."</dda.quest.op_mine_saltpeter.quote>
   <dda.quest.op_mine_saltpeter.obj.mission>Complete voyage mission: Mine Saltpeter</dda.quest.op_mine_saltpeter.obj.mission>
 
   <dda.quest.op_mine_sulfur.title>Mine Sulfur</dda.quest.op_mine_sulfur.title>
-  <dda.quest.op_mine_sulfur.desc>Saltpeter alone does not make gunpowder—you need sulfur too! Accepting unlocks a Sulfur mining mission on your current route map. Marks and XP settle directly through the voyage mission; turning in here grants Senpai trust.</dda.quest.op_mine_sulfur.desc>
-  <dda.quest.op_mine_sulfur.quote>"Cannot press good powder without both ingredients."</dda.quest.op_mine_sulfur.quote>
+  <dda.quest.op_mine_sulfur.desc>Running a bit low on gunpowder? Our mineral scanner picked up a sulfur deposit on a nearby route—go dig up 10, or maybe 9 chunks and bring them back!</dda.quest.op_mine_sulfur.desc>
+  <dda.quest.op_mine_sulfur.quote>"Every ingredient matters—saltpeter + sulfur + carbon makes gunpowder."</dda.quest.op_mine_sulfur.quote>
   <dda.quest.op_mine_sulfur.obj.mission>Complete voyage mission: Mine Sulfur</dda.quest.op_mine_sulfur.obj.mission>
 
   <dda.quest.op_clear_wreck.title>Clear Wreck</dda.quest.op_clear_wreck.title>
-  <dda.quest.op_clear_wreck.desc>We lost contact with a transport nearby and sonar readings look nasty. Accepting unlocks the wreck-clearing mission on your current route—go rip out the Thalamus brain. Marks and XP settle via the voyage mission; turning in grants Senpai trust.</dda.quest.op_clear_wreck.desc>
-  <dda.quest.op_clear_wreck.quote>"Turns out it was a Thalamus. Time to brew a stronger herbicide."</dda.quest.op_clear_wreck.quote>
+  <dda.quest.op_clear_wreck.desc>We recently lost contact with a transport ship. Something feels off about it—doesn't look like a Hammerhead took it down.</dda.quest.op_clear_wreck.desc>
+  <dda.quest.op_clear_wreck.quote>"Stay sharp when approaching the wreck."</dda.quest.op_clear_wreck.quote>
   <dda.quest.op_clear_wreck.obj.mission>Complete voyage mission: Clear Wreck</dda.quest.op_clear_wreck.obj.mission>
 
   <dda.quest.op_clear_husk_beacon.title>Europa Bedtime Story</dda.quest.op_clear_husk_beacon.title>
-  <dda.quest.op_clear_husk_beacon.desc>Strange noises are echoing out of an abandoned beacon station nearby. Kids call it the Crabman—I call it husks throwing a party. Select it on the route map after accepting (mutually exclusive with pirate beacon missions).</dda.quest.op_clear_husk_beacon.desc>
-  <dda.quest.op_clear_husk_beacon.quote>"No Crabmen on Europa—husks are far more likely."</dda.quest.op_clear_husk_beacon.quote>
+  <dda.quest.op_clear_husk_beacon.desc>Sonar picked up strange noises from an abandoned beacon station nearby. Kids say it's the Crabman—just kids' tales though, there are no Crabmen on Europa.</dda.quest.op_clear_husk_beacon.desc>
+  <dda.quest.op_clear_husk_beacon.quote>"Mudraptors, Crawlers, and other native creatures may have nested inside the abandoned beacon station—bring plenty of ammo."</dda.quest.op_clear_husk_beacon.quote>
   <dda.quest.op_clear_husk_beacon.obj.mission>Complete voyage mission: Europa Bedtime Story</dda.quest.op_clear_husk_beacon.obj.mission>
 
   <dda.quest.op_clear_husk_ruin.title>Voice from the Ruins</dda.quest.op_clear_husk_ruin.title>
-  <dda.quest.op_clear_husk_ruin.desc>The normally silent ruins started broadcasting eerie noises, and Europa Radio is eating it up. Head in, clear out every husk inside, and shut those announcers up for a bit.</dda.quest.op_clear_husk_ruin.desc>
-  <dda.quest.op_clear_husk_ruin.quote>"Gear up and push into the ruins!"</dda.quest.op_clear_husk_ruin.quote>
+  <dda.quest.op_clear_husk_ruin.desc>The normally silent ruins started emitting strange noises, and Europa Radio is hyping it up nonstop. Clear out every breathing monster inside and shut those loudmouths up for a bit.</dda.quest.op_clear_husk_ruin.desc>
+  <dda.quest.op_clear_husk_ruin.quote>"Bring plenty of ammo and remember to install Underwater Drag Optimization on your weapons. Once ready, go clear the ruins."</dda.quest.op_clear_husk_ruin.quote>
   <dda.quest.op_clear_husk_ruin.obj.mission>Complete voyage mission: Voice from the Ruins</dda.quest.op_clear_husk_ruin.obj.mission>
 
   <dda.quest.op_beacon_pirate_normal.title>Close Encounter (Moderate)</dda.quest.op_beacon_pirate_normal.title>
-  <dda.quest.op_beacon_pirate_normal.desc>Pirates seized a nearby beacon station. Want fast cash? Clear them out, loot the hard drive off their leader, and reactivate the beacon. Select it on the route map after accepting (conflicts with other beacon missions).</dda.quest.op_beacon_pirate_normal.desc>
-  <dda.quest.op_beacon_pirate_normal.quote>"Thirty minutes, fifty grand (in Marks)."</dda.quest.op_beacon_pirate_normal.quote>
+  <dda.quest.op_beacon_pirate_normal.desc>Pirates seized a nearby beacon station. Want fast cash? Clear them out and reactivate the beacon. Don't forget to grab the hard drive off their leader!</dda.quest.op_beacon_pirate_normal.desc>
+  <dda.quest.op_beacon_pirate_normal.quote>"30 minutes, 50 grand (in Marks)"</dda.quest.op_beacon_pirate_normal.quote>
   <dda.quest.op_beacon_pirate_normal.obj.mission>Complete voyage mission: Close Encounter (Moderate)</dda.quest.op_beacon_pirate_normal.obj.mission>
 
   <dda.quest.op_beacon_pirate_hard.title>Close Encounter (Hard)</dda.quest.op_beacon_pirate_hard.title>
-  <dda.quest.op_beacon_pirate_hard.desc>Elite pirate troopers are holding this beacon station—expect heavy fire. Secure the leader's hard drive and bring the beacon back online for a bigger payout (conflicts with other beacon missions).</dda.quest.op_beacon_pirate_hard.desc>
+  <dda.quest.op_beacon_pirate_hard.desc>This time the beacon station is likely held by the Pirate King's elite lackeys, packing much heavier firepower. Bring F1 grenades to make clearing them twice as easy. Grab the hard drive and reactivate the beacon for a hefty payout.</dda.quest.op_beacon_pirate_hard.desc>
   <dda.quest.op_beacon_pirate_hard.quote>"The classic road is still the best road..."</dda.quest.op_beacon_pirate_hard.quote>
   <dda.quest.op_beacon_pirate_hard.obj.mission>Complete voyage mission: Close Encounter (Hard)</dda.quest.op_beacon_pirate_hard.obj.mission>
 
-  <dda.quest.op_battleground_separatists.title>Armed Conflict (Separatist - Hard)</dda.quest.op_battleground_separatists.title>
-  <dda.quest.op_battleground_separatists.desc>Separatists stashed confidential intel inside a battlefield wreck ahead, and the Coalition is paying well for it. The documents are locked in a safe—grab an encrypted keycard off an enemy before cracking it open.</dda.quest.op_battleground_separatists.desc>
-  <dda.quest.op_battleground_separatists.quote>"Bring plenty of ammo—enemy reinforcements show up fast."</dda.quest.op_battleground_separatists.quote>
+  <dda.quest.op_battleground_separatists.title>Armed Conflict (Separatists — Hard)</dda.quest.op_battleground_separatists.title>
+  <dda.quest.op_battleground_separatists.desc>The Separatists stashed confidential intel inside a military outpost, and the Coalition is paying a hefty price for it! Whoever turns in the intel will be richly rewarded.</dda.quest.op_battleground_separatists.desc>
+  <dda.quest.op_battleground_separatists.quote>"Gear up properly—the hostiles inside are no pushover pirates; they're a trained regular army."</dda.quest.op_battleground_separatists.quote>
   <dda.quest.op_battleground_separatists.obj.mission>Complete voyage mission: Armed Conflict (Separatist - Hard)</dda.quest.op_battleground_separatists.obj.mission>
 
   <!-- ==================== Deep Diving Contract System ==================== -->
@@ -490,23 +505,23 @@
   <dda.contract.ui.confirm_no>Cancel</dda.contract.ui.confirm_no>
   <dda.contract.ui.locked>Contracts Active</dda.contract.ui.locked>
   <dda.contract.ui.locked_none>No contracts active this round</dda.contract.ui.locked_none>
-  <dda.contract.ui.claim>Turn In Keycard</dda.contract.ui.claim>
+  <dda.contract.ui.claim>Turn in Keycard for Rewards</dda.contract.ui.claim>
   <dda.contract.ui.claimed>✓ Round rewards claimed</dda.contract.ui.claimed>
   <dda.contract.ui.keycard_ready>White keycard detected — ready to claim all rewards</dda.contract.ui.keycard_ready>
-  <dda.contract.ui.keycard_missing>Requires a White Keycard (dropped by first reinforcement leader)</dda.contract.ui.keycard_missing>
+  <dda.contract.ui.keycard_missing>Requires a White Keycard (granted after wiping out the 1st reinforcement wave)</dda.contract.ui.keycard_missing>
   <dda.contract.ui.rewards>Expected Rewards</dda.contract.ui.rewards>
   <dda.contract.ui.rewards_empty>No contracts selected</dda.contract.ui.rewards_empty>
-  <dda.contract.ui.visit_terminal>Press E at a Deep Diving Contract Terminal to confirm or claim</dda.contract.ui.visit_terminal>
+  <dda.contract.ui.visit_terminal>Interact (E) with the Contract Terminal to confirm or claim rewards</dda.contract.ui.visit_terminal>
   <dda.contract.ui.host_admin_only>Only the host and admins can select and lock contracts</dda.contract.ui.host_admin_only>
   <dda.contract.ui.unavailable>Unavailable in this mission</dda.contract.ui.unavailable>
   <dda.contract.ui.unavailable_mission>Only available during matching assault missions</dda.contract.ui.unavailable_mission>
-  <dda.contract.ui.denied>Action failed. Please refresh and try again.</dda.contract.ui.denied>
-  <dda.contract.ui.denied_locked>Contracts are already locked for this round.</dda.contract.ui.denied_locked>
-  <dda.contract.ui.denied_permission>Only the host and admins can confirm contracts.</dda.contract.ui.denied_permission>
-  <dda.contract.ui.denied_distance>Move closer to a Deep Diving Contract Terminal.</dda.contract.ui.denied_distance>
-  <dda.contract.ui.denied_keycard>No usable White Keycard found.</dda.contract.ui.denied_keycard>
-  <dda.contract.ui.denied_claimed>Round contract rewards have already been claimed.</dda.contract.ui.denied_claimed>
-  <dda.contract.ui.denied_empty>No contract rewards to claim this round.</dda.contract.ui.denied_empty>
+  <dda.contract.ui.denied>Action failed. Please refresh and try again</dda.contract.ui.denied>
+  <dda.contract.ui.denied_locked>Contracts are already locked for this round</dda.contract.ui.denied_locked>
+  <dda.contract.ui.denied_permission>Only the host and admins can confirm contracts</dda.contract.ui.denied_permission>
+  <dda.contract.ui.denied_distance>Move closer to the Contract Terminal to manage contracts</dda.contract.ui.denied_distance>
+  <dda.contract.ui.denied_keycard>No usable White Keycard found</dda.contract.ui.denied_keycard>
+  <dda.contract.ui.denied_claimed>Round contract rewards have already been claimed</dda.contract.ui.denied_claimed>
+  <dda.contract.ui.denied_empty>No contract rewards to claim this round</dda.contract.ui.denied_empty>
   <dda.contract.ui.no_round>Enter a round to manage Deep Diving Contracts</dda.contract.ui.no_round>
   <dda.contract.ui.presets>Presets</dda.contract.ui.presets>
   <dda.contract.ui.preset_empty>No presets yet</dda.contract.ui.preset_empty>

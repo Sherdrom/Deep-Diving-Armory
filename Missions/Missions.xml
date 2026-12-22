@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Missions>
-  <MineralMission identifier="deep_mine_saltpeter_mineral" textIdentifier="miningmission1" tags="collectminerals,collectminerals_set3" achievementidentifier="miningmission" type="Mineral" difficulty="2" commonness="200" resourceHandoverAmount="0.25" reward="3000">
+  <MineralMission identifier="deep_mine_saltpeter_mineral" textIdentifier="miningmission1" tags="collectminerals,collectminerals_set3" achievementidentifier="miningmission" type="Mineral" difficulty="2" commonness="200" resourceHandoverAmount="0.25" reward="0">
     <Items>
       <Item identifier="saltpeter_mineral" />
       <Item identifier="saltpeter_mineral" />
@@ -23,10 +23,9 @@
     <LocationType from="Research" to="Mine" />
     <LocationType from="Mine" to="AnyOutpost" />
     <LocationType from="deep_mobile_city_typhoon" to="AnyOutpost" />
-    <Reputation identifier="location" amount="1" amountforopposingfaction="-1" />
     <message header="missionheader0.deep_mine_saltpeter_mineral" text="missionmessage0.deep_mine_saltpeter_mineral" />
   </MineralMission>
-  <MineralMission identifier="deep_mine_sulfur_mineral" textIdentifier="miningmission1" tags="collectminerals,collectminerals_set3" achievementidentifier="miningmission" type="Mineral" difficulty="2" commonness="200" resourceHandoverAmount="0.25" reward="3000">
+  <MineralMission identifier="deep_mine_sulfur_mineral" textIdentifier="miningmission1" tags="collectminerals,collectminerals_set3" achievementidentifier="miningmission" type="Mineral" difficulty="2" commonness="200" resourceHandoverAmount="0.25" reward="0">
     <Items>
       <Item identifier="sulfur_mineral" />
       <Item identifier="sulfur_mineral" />
@@ -49,7 +48,6 @@
     <LocationType from="Research" to="Mine" />
     <LocationType from="Mine" to="AnyOutpost" />
     <LocationType from="deep_mobile_city_typhoon" to="AnyOutpost" />
-    <Reputation identifier="location" amount="1" amountforopposingfaction="-1" />
     <message header="missionheader0.deep_mine_sulfur_mineral" text="missionmessage0.deep_mine_sulfur_mineral" />
   </MineralMission>
   <OutpostDestroyMission identifier="deep_destory_pirate_base_easy" minleveldifficulty="0" maxleveldifficulty="15" tags="deep_outpost_fight" textidentifier="deep_destory_pirate_base_easy" type="OutpostDestroy" reward="5000" difficulty="3" commonness="100" allowretry="true" unhideentitysubcategories="abandonedhuman" achievementidentifier="deep_destory_pirate_base_easy" AllowRespawning="true" AllowUndocking="true" deep_enable_enemyRadar="true">
@@ -352,8 +350,7 @@
     <!--<TriggerEvent state="0" delay="1" eventidentifier="deep_contract_eternal_hunt_grizzlies" campaignonly="true" />-->
     <TriggerEvent state="0" delay="5" eventidentifier="deep_cancel_order_fightintruders" campaignonly="true" />
   </OutpostDestroyMission>
-  <EliminateTargetsMission identifier="deep_clear_wreck" tags="wreck,wreckthalamus" type="EliminateTargets" difficulty="4" commonness="200" reward="5000" sonarlabel="target" targetitems="thalamusbrain1" targetsub="wreck" requirethalamuswreck="true">
-    <Reputation identifier="location" amount="2" amountforopposingfaction="-2" />
+  <EliminateTargetsMission identifier="deep_clear_wreck" tags="wreck,wreckthalamus" type="EliminateTargets" difficulty="4" commonness="200" reward="0" sonarlabel="target" targetitems="thalamusbrain1" targetsub="wreck" requirethalamuswreck="true">
     <message header="missionheader0.deep_clear_wreck" text="missionmessage0.deep_clear_wreck" />
     <Portrait texture="Content/Map/LocationPortraits/Wreck1.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Portrait texture="Content/Map/LocationPortraits/Wreck2.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
@@ -362,13 +359,11 @@
     <Portrait texture="Content/Map/LocationPortraits/Wreck5.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="441,5,186,219" color="255,129,15" />
   </EliminateTargetsMission>
-  <EliminateTargetsMission identifier="deep_clear_husk_beacon" tags="deep_clear" type="EliminateTargets" difficulty="4" commonness="200" reward="5000" sonarlabel="target" targetenemies="Husk_chimera,Husk,Husk_exosuit" minenemycount="6" targetsub="BeaconStation" requireBeaconStation="true" deep_conflictteam="deep_beacon_fight">
-    <Reputation identifier="location" amount="2" amountforopposingfaction="-2" />
+  <EliminateTargetsMission identifier="deep_clear_husk_beacon" tags="deep_clear" type="EliminateTargets" difficulty="4" commonness="200" reward="0" sonarlabel="target" targetenemies="Husk_chimera,Husk,Husk_exosuit" minenemycount="6" targetsub="BeaconStation" requireBeaconStation="true" deep_conflictteam="deep_beacon_fight">
     <message header="missionheader0.deep_clear_husk_beacon" text="missionmessage0.deep_clear_husk_beacon" />
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="230,5,186,219" color="255,129,15" />
   </EliminateTargetsMission>
-  <EliminateTargetsMission identifier="deep_clear_husk_ruin" tags="deep_clear" type="EliminateTargets" difficulty="4" commonness="200" reward="7000" minleveldifficulty="35" maxleveldifficulty="100" sonarlabel="target" targetenemies="Deep_husk_chimera,Husk_exosuit" minenemycount="4" targetsub="Ruin" requireRuin="true">
-    <Reputation identifier="location" amount="3" amountforopposingfaction="-3" />
+  <EliminateTargetsMission identifier="deep_clear_husk_ruin" tags="deep_clear" type="EliminateTargets" difficulty="4" commonness="200" reward="0" sonarlabel="target" targetenemies="Deep_husk_chimera,Husk_exosuit" minenemycount="4" targetsub="Ruin" requireRuin="true">
     <message header="missionheader0.deep_clear_husk_ruin" text="missionmessage0.deep_clear_husk_ruin" />
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="230,5,186,219" color="255,129,15" />
   </EliminateTargetsMission>
@@ -430,16 +425,12 @@
     <message header="missionheader1.deep_beacon_fight_2" text="missionmessage1.deep_beacon_fight_2"/>
 	<OverrideMusic state="1" type="deep_pir_normal" />
   </PirateMission>-->
-  <BeaconMission identifier="deep_beacon_fight_pirate_normal" textidentifier="deep_beacon_fight_pirate_normal" achievementidentifier="deep_beacon_fight_pirate_normal" tags="deep_close_combat" beaconTags="deep_close_combat_pirate" type="Beacon" allowretry="false" difficulty="4" reward="6000" minleveldifficulty="0" maxleveldifficulty="100" sideobjective="false" deep_conflictteam="deep_beacon_fight" deep_fixroundspawn="true">
-    <Reputation identifier="coalition" amount="3" />
-    <Reputation identifier="separatists" amount="3" />
+  <BeaconMission identifier="deep_beacon_fight_pirate_normal" textidentifier="deep_beacon_fight_pirate_normal" achievementidentifier="deep_beacon_fight_pirate_normal" tags="deep_close_combat" beaconTags="deep_close_combat_pirate" type="Beacon" allowretry="false" difficulty="4" reward="0" minleveldifficulty="0" maxleveldifficulty="100" sideobjective="false" deep_conflictteam="deep_beacon_fight" deep_fixroundspawn="true">
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="8,0,190,220" color="243,146,55" />
     <!--<TriggerEvent state="0" delay="0" eventidentifier="deep_beaconstation_indestructible" campaignonly="true"/>-->
     <TriggerEvent state="0" delay="0" eventidentifier="deep_beacon_pirate_normal" campaignonly="true" />
   </BeaconMission>
-  <BeaconMission identifier="deep_beacon_fight_pirate_hard" textidentifier="deep_beacon_fight_pirate_hard" achievementidentifier="deep_beacon_fight_pirate_hard" tags="deep_close_combat" beaconTags="deep_close_combat_pirate" type="Beacon" allowretry="false" difficulty="4" reward="8000" minleveldifficulty="0" maxleveldifficulty="100" sideobjective="false" deep_conflictteam="deep_beacon_fight" deep_fixroundspawn="true">
-    <Reputation identifier="coalition" amount="5" />
-    <Reputation identifier="separatists" amount="5" />
+  <BeaconMission identifier="deep_beacon_fight_pirate_hard" textidentifier="deep_beacon_fight_pirate_hard" achievementidentifier="deep_beacon_fight_pirate_hard" tags="deep_close_combat" beaconTags="deep_close_combat_pirate" type="Beacon" allowretry="false" difficulty="4" reward="0" minleveldifficulty="0" maxleveldifficulty="100" sideobjective="false" deep_conflictteam="deep_beacon_fight" deep_fixroundspawn="true">
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="8,0,190,220" color="243,146,55" />
     <!--<TriggerEvent state="0" delay="0" eventidentifier="deep_beaconstation_indestructible" campaignonly="true"/>-->
     <TriggerEvent state="0" delay="0" eventidentifier="deep_beacon_pirate_hard" campaignonly="true" />
@@ -452,11 +443,9 @@
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="7,239,264,235" color="243,146,55"/>
     <TriggerEvent state="0" delay="0" eventidentifier="deep_test" campaignonly="true"/>
   </BeaconMission>-->
-  <SalvageMission identifier="deep_meet_on_the_battleground_separatists" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground" type="SalvageWreck" difficulty="5" commonness="0" reward="12000" minleveldifficulty="35" maxleveldifficulty="100" achievementidentifier="deep_meet_on_the_battleground_separatists" spawntype="wreck" itemidentifier="deep_separatist_confidential_information" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_separatists.pickedup" deep_conflictteam="deep_battleground_fight" deep_cleanwreck="true" deep_fixroundspawn="true" deep_allowenemypatrol="true">
+  <SalvageMission identifier="deep_meet_on_the_battleground_separatists" tags="deep_salvagewreck" wreckTags="deep_meet_on_the_battleground" type="SalvageWreck" difficulty="5" commonness="0" reward="0" achievementidentifier="deep_meet_on_the_battleground_separatists" spawntype="wreck" itemidentifier="deep_separatist_confidential_information" containertag="deep_securecontainer" PickedUpMessage="missionmessage.deep_meet_on_the_battleground_separatists.pickedup" deep_conflictteam="deep_battleground_fight" deep_cleanwreck="true" deep_fixroundspawn="true" deep_allowenemypatrol="true">
     <Portrait texture="Content/Map/LocationPortraits/WorkCampMilitary.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
     <Portrait texture="Content/Map/LocationPortraits/WorkCampResearchFacility1.png" sourcerect="0,0,2160,1080" premultiplyalpha="false" />
-    <Reputation identifier="coalition" amount="8" />
-    <Reputation identifier="separatists" amount="-8" />
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="305,750,253,226" color="243,146,55" origin="0.5,0.5" />
     <message header="missionheader0.deep_meet_on_the_battleground_separatists" text="missionmessage0.deep_meet_on_the_battleground_separatists" />
     <TriggerEvent state="0" delay="0" eventidentifier="deep_importantitem_del" campaignonly="true" />

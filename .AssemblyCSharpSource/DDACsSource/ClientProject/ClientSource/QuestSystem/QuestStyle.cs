@@ -115,9 +115,17 @@ internal sealed class QuestDialogueHeader : GUIFrame
         {
             int infoWidth = Math.Min(end / 2, GUI.IntScale(380)), left = end - infoWidth;
             int half = infoWidth / 2;
+            int bonusPct = QuestState.TrustMarksBonusPercent(trust);
+            string trustTip = t.Ui("trust_marks_tooltip")
+                .Replace("[trust]", trust.ToString())
+                .Replace("[max]", QuestState.MaxTrust.ToString())
+                .Replace("[bonus]", bonusPct.ToString());
             QuestStyle.Label(this, new(left, p, half - p, h), t.Npc(npc.Id, "location"), QuestStyle.Sub, align: Alignment.CenterRight);
             QuestStyle.Label(this, new(left + half, p, half, h - p), $"{t.Ui("trust")}  {trust} / {QuestState.MaxTrust}", QuestStyle.Cyan);
             QuestStyle.Meter(this, new(left + half, p + h - Math.Max(2, p / 2), half, Math.Max(2, p / 2)), (float)trust / QuestState.MaxTrust, QuestStyle.Cyan);
+            var trustHover = QuestStyle.Surface(this, new(left + half, p, half, h), Color.Transparent);
+            trustHover.CanBeFocused = true;
+            trustHover.ToolTip = trustTip;
             end = left - p;
         }
         QuestStyle.Label(this, new(p, p, end - p, h), npc == null ? t.Ui("tab") : t.Npc(npc.Id, "name"), QuestStyle.Ink, GUIStyle.SubHeadingFont);

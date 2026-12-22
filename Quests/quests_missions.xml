@@ -1,66 +1,139 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Quests>
+  <!-- 深潜武装猪咪先辈 · 主线入职任务 -->
+  <Quest id="dda_new_deep_diver" npc="liaison" category="main" repeatable="false" allowRemoteTurnIn="true">
+    <Objectives />
+    <Rewards marks="0" trust="0" unlock="dda_pre_battle_prep">
+      <Item id="deep_ammobox_lead" count="1" condition="0.5" toship="true" />
+      <Item id="deep_general_fabricator" count="1" toship="true" />
+      <Item id="deep_new_ammoloader" count="1" toship="true" />
+    </Rewards>
+  </Quest>
+
+  <!-- 深潜武装猪咪先辈 · 主线：战前筹备 -->
+  <Quest id="dda_pre_battle_prep" npc="liaison" category="main" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_new_deep_diver" />
+    </Prerequisites>
+    <Objectives>
+      <Objective id="gunpowder" type="DeliverItem" target="gun_powder" count="1" />
+    </Objectives>
+    <Rewards marks="300" trust="2" unlock="dda_armor_vs_ammo">
+      <Item id="deep_6b13" count="1" toship="true" incrate="true" perplayer="true" />
+      <Item id="green_combat_suit" count="1" toship="true" incrate="true" perplayer="true" />
+    </Rewards>
+  </Quest>
+
+  <!-- 深潜武装猪咪先辈 · 主线：甲弹对抗 -->
+  <Quest id="dda_armor_vs_ammo" npc="liaison" category="main" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_pre_battle_prep" />
+    </Prerequisites>
+    <Objectives>
+      <Objective id="carrier" type="DeliverItem" target="deep_plate_carrier" count="1" />
+    </Objectives>
+    <Rewards marks="300" trust="2" unlock="dda_first_blood,op_beacon_pirate_normal">
+      <Item id="deep_plate_ceramic_4" count="1" toship="true" incrate="true" perplayer="true" />
+      <Item id="deep_plate_repairtable" count="1" toship="true" />
+      <Item id="deep_plate_repair_tool_ceramic" count="1" toship="true" incrate="true" />
+    </Rewards>
+  </Quest>
+
+  <!-- 深潜武装猪咪先辈 · 主线：初露锋芒 -->
+  <Quest id="dda_first_blood" npc="liaison" category="main" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_armor_vs_ammo" />
+    </Prerequisites>
+    <OnAccept>
+      <Item id="deep_f1" count="1" />
+    </OnAccept>
+    <Objectives>
+      <Objective id="mission" type="CompleteMission" target="deep_beacon_fight_pirate_normal" count="1" dispatch="false" />
+    </Objectives>
+    <Rewards marks="500" trust="2" unlock="op_clear_husk_beacon,op_beacon_pirate_hard">
+      <Item id="6b47" count="1" toship="true" incrate="true" perplayer="true" />
+    </Rewards>
+  </Quest>
+
   <!-- 深潜武装猪咪先辈 · 原版航道任务桥接委托 (8) -->
-  <!-- 沿用 Missions/Missions.xml 中现有任务与事件：原版结算基础马克/经验/航道声望，委托仅额外结算信任度，避免双倍发奖 -->
+  <!-- 沿用 Missions/Missions.xml 中现有任务与事件：原版 XML 奖励已清除，马克与阵营声望统一由委托系统按船员天赋加成结算 -->
   <Quest id="op_mine_saltpeter" npc="liaison" category="repeat" repeatable="true" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_mine_saltpeter_mineral" count="1" />
     </Objectives>
-    <Rewards marks="0" trust="2" />
+    <Rewards marks="3000" trust="2" />
   </Quest>
 
   <Quest id="op_mine_sulfur" npc="liaison" category="repeat" repeatable="true" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_mine_sulfur_mineral" count="1" />
     </Objectives>
-    <Rewards marks="0" trust="2" />
+    <Rewards marks="3000" trust="2" />
   </Quest>
 
   <Quest id="op_clear_wreck" npc="liaison" category="bounty" repeatable="true" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_clear_wreck" count="1" />
     </Objectives>
-    <Rewards marks="0" trust="3" />
+    <Rewards marks="5000" trust="3">
+      <Reputation faction="location" amount="2" amountforopposingfaction="-2" />
+    </Rewards>
   </Quest>
 
   <Quest id="op_clear_husk_beacon" npc="liaison" category="bounty" repeatable="true" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_clear_husk_beacon" count="1" />
     </Objectives>
-    <Rewards marks="0" trust="3" />
+    <Rewards marks="5000" trust="3">
+      <Reputation faction="location" amount="2" amountforopposingfaction="-2" />
+    </Rewards>
   </Quest>
 
   <Quest id="op_clear_husk_ruin" npc="liaison" category="bounty" repeatable="true" allowRemoteTurnIn="true">
     <Prerequisites>
-      <RequireDifficulty min="35" />
+      <RequireZone min="2" />
     </Prerequisites>
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_clear_husk_ruin" count="1" />
     </Objectives>
-    <Rewards marks="0" trust="4" />
+    <Rewards marks="7000" trust="4">
+      <Reputation faction="location" amount="3" amountforopposingfaction="-3" />
+    </Rewards>
   </Quest>
 
   <Quest id="op_beacon_pirate_normal" npc="liaison" category="bounty" repeatable="true" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_armor_vs_ammo" />
+    </Prerequisites>
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_beacon_fight_pirate_normal" count="1" />
     </Objectives>
-    <Rewards marks="0" trust="3" />
+    <Rewards marks="6000" trust="3" unlock="op_clear_husk_beacon,op_beacon_pirate_hard">
+      <Reputation faction="coalition" amount="3" />
+      <Reputation faction="separatists" amount="3" />
+    </Rewards>
   </Quest>
 
   <Quest id="op_beacon_pirate_hard" npc="liaison" category="bounty" repeatable="true" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_beacon_fight_pirate_hard" count="1" />
     </Objectives>
-    <Rewards marks="0" trust="4" />
+    <Rewards marks="8000" trust="4">
+      <Reputation faction="coalition" amount="5" />
+      <Reputation faction="separatists" amount="5" />
+    </Rewards>
   </Quest>
 
   <Quest id="op_battleground_separatists" npc="liaison" category="bounty" repeatable="true" allowRemoteTurnIn="true">
     <Prerequisites>
-      <RequireDifficulty min="35" />
+      <RequireZone min="2" />
     </Prerequisites>
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_meet_on_the_battleground_separatists" count="1" />
     </Objectives>
-    <Rewards marks="0" trust="5" />
+    <Rewards marks="12000" trust="5">
+      <Reputation faction="coalition" amount="8" />
+      <Reputation faction="separatists" amount="-8" />
+    </Rewards>
   </Quest>
 </Quests>

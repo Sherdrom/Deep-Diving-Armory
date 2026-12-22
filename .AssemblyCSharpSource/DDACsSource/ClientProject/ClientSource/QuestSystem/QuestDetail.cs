@@ -94,10 +94,14 @@ internal sealed partial class QuestPanel
         if (desc.Length > 0) { y += Paragraph(block, p, y, width, desc, Ink, GUIStyle.Font); }
         if (!string.IsNullOrWhiteSpace(quote))
         {
+            string trimmed = quote.Trim();
+            string quoted = trimmed.StartsWith('“') || trimmed.StartsWith('"') || trimmed.StartsWith('「')
+                ? trimmed
+                : $"“{trimmed}”";
             y += p;
             var box = Surface(block, new(p, y, width, 1), Tile);
             box.UserData = "quote";
-            int height = Paragraph(box, 2 * p, p, width - 3 * p, quote, Sub, GUIStyle.SmallFont) + 2 * p;
+            int height = Paragraph(box, 2 * p, p, width - 3 * p, quoted, Sub, GUIStyle.SmallFont) + 2 * p;
             Finish(box, height);
             Surface(box, new(0, 0, Math.Max(2, p / 2), height), accent);
             y += height;
@@ -137,7 +141,15 @@ internal sealed partial class QuestPanel
         int slot = Math.Max(1, Math.Min(width / 3, GUI.IntScale(48)));
         int itemLine = Math.Max(12, layout.Row * 3 / 4);
         bool isActive = QuestRuntime.State.Active.ContainsKey(q.Id);
-        var (_, count) = QuestLayout.Objective(width, layout.Row, numbers.Max(s => Measure(s)) + 2 * p, p);
+        if (q.Objectives.Length == 0)
+        {
+            var noneRow = Surface(block, new(p, y, width, layout.Row), Tile, Edge);
+            Label(noneRow, new(p, 0, Math.Max(1, width - 2 * p), layout.Row), Text.Ui("no_objectives"), Green);
+            y += layout.Row + p;
+        }
+        var (_, count) = q.Objectives.Length > 0
+            ? QuestLayout.Objective(width, layout.Row, numbers.Max(s => Measure(s)) + 2 * p, p)
+            : default;
         for (int i = 0; i < q.Objectives.Length; i++)
         {
             var o = q.Objectives[i];
@@ -169,13 +181,13 @@ internal sealed partial class QuestPanel
                 string statusTag = complete
                     ? Text.Ui("achieved")
                     : !isActive
-                        ? Text.Ui("mission.onaccept")
+                        ? Text.Ui(o.Dispatch ? "mission.onaccept" : "mission.manual_accept")
                         : mState switch
                         {
                             QuestMissionBridge.StateSelectedOrActive => Text.Ui("mission.selected"),
                             QuestMissionBridge.StateAvailable => Text.Ui("mission.dispatched"),
                             QuestMissionBridge.StateIncompatible => Text.Ui("mission.incompatible"),
-                            _ => Text.Ui("mission.missing")
+                            _ => Text.Ui(o.Dispatch ? "mission.missing" : "mission.manual_missing")
                         };
                 Color statusTone = complete || mState == QuestMissionBridge.StateSelectedOrActive ? Green
                     : mState == QuestMissionBridge.StateAvailable ? Cyan
@@ -281,8 +293,9 @@ internal sealed partial class QuestPanel
         foreach (string id in q.Requires) { Gate(Text.Ui("requires") + " · " + Text.Title(id), state.Completed.Contains(id)); }
         foreach (var t in q.Trust) { Gate(Text.Npc(t.Npc, "name") + " · " + Text.Ui("trust") + " ≥ " + t.Count, state.Trust.GetValueOrDefault(t.Npc) >= t.Count); }
         if (q.MinDifficulty > 0) { Gate(Text.Ui("mindifficulty").Replace("[value]", q.MinDifficulty.ToString()), state.LevelDifficulty >= q.MinDifficulty); }
+        if (q.MinZone > 0) { Gate(Text.Ui("minzone").Replace("[zone]", ZoneName(q.MinZone)).Replace("[value]", q.MinZone.ToString()), state.MapZone >= q.MinZone); }
         if (q.Repeatable) { tags.Add(("✓ " + Text.Ui("canrepeat"), Cyan)); }
-        foreach (var mo in q.Objectives.Where(o => o.Type == ObjectiveType.CompleteMission))
+        foreach (var mo in q.Objectives.Where(o => o.Type == ObjectiveType.CompleteMission && o.Dispatch))
         {
             if (MissionPrefab.Prefabs.TryGet(mo.Target.ToIdentifier(), out var mp) && mp != null &&
                 AvoidMissionConflicts.AvoidMissionConflictsRules.TryGetGroups(mp.UintIdentifier, out var groups) && groups.Length > 0)
@@ -329,48 +342,121 @@ internal sealed partial class QuestPanel
     }
 
     private readonly record struct RewardCard(string Kind, string Title, string Value, string Subtitle,
-        string Badge, Color Accent, Color Fill, ItemPrefab? Prefab, string ToolTip);
+        string Badge, Color Accent, Color Fill, ItemPrefab? Prefab, string ToolTip, Sprite? CustomSprite = null, Color? SpriteColor = null);
+
+    private static string FormatDelta(float value)
+    {
+        float rounded = MathF.Round(value, 1);
+        string num = MathF.Abs(rounded - MathF.Round(rounded)) < 0.01f
+            ? ((int)MathF.Round(rounded)).ToString()
+            : rounded.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        return rounded > 0f ? "+" + num : num;
+    }
 
     private void RewardsBlock(Quest q)
     {
-        var block = Section("rewards", Amber, out int y);
+        bool hasToShip = q.Rewards.Items.Any(i => i.ToShip);
+        var block = Section("rewards", Amber, out int y, hasToShip ? Text.Ui("reward_toship_note") : "");
         var npc = QuestRuntime.Rules.Npcs[q.Npc];
+        var campaign = GameMain.GameSession?.Campaign;
         int p = layout.Padding, width = block.Rect.Width - 2 * p;
         int mark = Math.Max(2, GUI.IntScale(3));
         var cards = new List<RewardCard>();
         if (q.Rewards.Marks > 0)
         {
-            string title = Text.Ui("marks"), sub = Text.Ui("marksdesc");
-            cards.Add(new("rewardstat", title, "+" + q.Rewards.Marks, sub, "mk", Amber, Tile, null, title + " +" + q.Rewards.Marks + "\n" + sub));
+            int finalMarks = campaign != null ? QuestRewardCalc.CalculateMarks(campaign, q, triggerTalents: false) : q.Rewards.Marks;
+            bool boosted = finalMarks != q.Rewards.Marks;
+            int trustPct = QuestState.TrustMarksBonusPercent(QuestRuntime.State.Trust.GetValueOrDefault(q.Npc));
+            string title = Text.Ui("marks");
+            string sub = boosted
+                ? Text.Ui("talent_bonus").Replace("[base]", "+" + q.Rewards.Marks) + (trustPct > 0 ? $" · {Text.Ui("trust")} +{trustPct}%" : "")
+                : Text.Ui("marksdesc");
+            cards.Add(new("rewardstat", title, "+" + finalMarks, sub, "MK", Amber, Tile, null, title + " +" + finalMarks + "\n" + sub));
         }
         foreach (var mo in q.Objectives.Where(o => o.Type == ObjectiveType.CompleteMission))
         {
             if (MissionPrefab.Prefabs.TryGet(mo.Target.ToIdentifier(), out var mp) && mp != null && mp.Reward > 0)
             {
                 string title = Text.Ui("mission.base_reward"), sub = Text.Ui("mission.base_reward_desc");
-                cards.Add(new("rewardstat", title, "+" + mp.Reward, sub, "mk", Sub, Tile, null, mp.Name.Value + "\n" + title + " +" + mp.Reward + "\n" + sub));
+                cards.Add(new("rewardstat", title, "+" + mp.Reward, sub, "MK", Sub, Tile, null, mp.Name.Value + "\n" + title + " +" + mp.Reward + "\n" + sub));
+            }
+        }
+        int previewPlayers = GameMain.IsMultiplayer && GameMain.Client != null
+            ? Math.Max(1, GameMain.Client.ConnectedClients?.Count(c => c.InGame) ?? 1)
+            : 1;
+        if (q.OnAcceptItems is { Length: > 0 } acceptItems)
+        {
+            bool granted = QuestRuntime.State.GrantedOnAccept.Contains(q.Id);
+            foreach (var item in acceptItems)
+            {
+                var prefab = ItemPrefab.FindByIdentifier(item.Id.ToIdentifier()) as ItemPrefab;
+                string name = prefab?.Name.Value ?? item.Id, rawDesc = prefab?.Description.Value ?? "";
+                string title = name + " ×" + item.Count;
+                string sub = Text.Ui(granted ? "onaccept_item_claimed" : "onaccept_item_once");
+                string tip = (rawDesc.Length > 0 ? title + "\n" + rawDesc : title) + "\n" + sub;
+                cards.Add(new("rewarditem", title, Text.Ui(granted ? "onaccept_tag_claimed" : "onaccept_tag"), sub, "", granted ? Dim : Cyan, Tile, prefab, tip));
             }
         }
         foreach (var item in q.Rewards.Items)
         {
             var prefab = ItemPrefab.FindByIdentifier(item.Id.ToIdentifier()) as ItemPrefab;
             string name = prefab?.Name.Value ?? item.Id, rawDesc = prefab?.Description.Value ?? "";
-            string desc = QuestRichText.CleanDescription(rawDesc);
-            string title = name + " ×" + item.Count;
-            cards.Add(new("rewarditem", title, "", desc, "", Amber, Tile, prefab, rawDesc.Length > 0 ? title + "\n" + rawDesc : title));
+            string condSuffix = item.Condition < 1f ? $" ({(int)MathF.Round(item.Condition * 100f)}%)" : "";
+            int displayCount = item.PerPlayer ? item.Count * previewPlayers : item.Count;
+            string countSuffix = item.PerPlayer ? $" ×{displayCount}" : $" ×{item.Count}";
+            string title = name + countSuffix + condSuffix;
+            string shipKey = item.InCrate ? "reward_toship_crate" : "reward_toship";
+            string sub = item.ToShip ? Text.Ui(shipKey) : QuestRichText.CleanDescription(rawDesc);
+            string tip = rawDesc.Length > 0 ? title + "\n" + rawDesc : title;
+            if (item.ToShip) { tip += "\n" + Text.Ui(shipKey); }
+            if (item.PerPlayer) { tip += "\n" + Text.Ui("reward_perplayer"); }
+            cards.Add(new("rewarditem", title, "", sub, "", Amber, Tile, prefab, tip));
         }
         if (q.Rewards.Trust > 0)
         {
             string title = Text.Ui("trust");
             string npcName = Text.Npc(npc.Id, "name"), npcLoc = Text.Npc(npc.Id, "location");
             string sub = npcLoc.Length > 0 ? npcName + " · " + npcLoc : npcName;
-            cards.Add(new("rewardstat", title, "+" + q.Rewards.Trust, sub, "★", Cyan, Tile, null, title + " +" + q.Rewards.Trust + "\n" + sub));
+            int curTrust = QuestRuntime.State.Trust.GetValueOrDefault(npc.Id);
+            int curPct = QuestState.TrustMarksBonusPercent(curTrust);
+            string tip = title + " +" + q.Rewards.Trust + "\n" + sub + "\n" +
+                Text.Ui("trust_marks_tooltip")
+                    .Replace("[trust]", curTrust.ToString())
+                    .Replace("[max]", QuestState.MaxTrust.ToString())
+                    .Replace("[bonus]", curPct.ToString());
+            var handshake = QuestRuntime.HandshakeIcon();
+            cards.Add(new("rewardstat", title, "+" + q.Rewards.Trust, sub, "★", Cyan, Tile, null, tip, handshake, Color.Lerp(Cyan, Color.White, 0.25f)));
         }
         foreach (var (id, amount) in q.Rewards.Reputation)
         {
-            string title = Text.Ui("reputation"), value = amount > 0 ? "+" + amount : amount.ToString();
-            string sub = FactionName(id, npc);
-            cards.Add(new("rewardstat", title, value, sub, "flag", amount > 0 ? Green : Red, Tile, null, title + " " + value + "\n" + sub));
+            var faction = campaign != null ? QuestRewardCalc.ResolveFaction(campaign, id) : null;
+            float previewVal = campaign != null ? QuestRewardCalc.PreviewReputationTotal(campaign, q, faction, amount) : amount;
+            string title = Text.Ui("reputation"), value = FormatDelta(previewVal);
+            string baseStr = amount > 0 ? "+" + amount : amount.ToString();
+            bool boosted = MathF.Abs(previewVal - amount) >= 0.05f;
+            string sub = (faction != null ? faction.Prefab.Name.Value : FactionName(id, npc))
+                + (boosted ? " · " + Text.Ui("talent_bonus").Replace("[base]", baseStr) : "");
+            Sprite? factionIcon = faction?.Prefab?.Icon;
+            Color? iconColor = faction?.Prefab?.IconColor is { A: > 0 } fc ? fc : null;
+            cards.Add(new("rewardstat", title, value, sub, "flag", amount > 0 ? Green : Red, Tile, null, title + " " + value + "\n" + sub, factionIcon, iconColor));
+        }
+        if (q.Rewards.OpposingReputation is { Count: > 0 } opposingMap)
+        {
+            foreach (var (id, oppAmount) in opposingMap)
+            {
+                if (oppAmount == 0) { continue; }
+                var faction = campaign != null ? QuestRewardCalc.ResolveFaction(campaign, id) : null;
+                var opposing = campaign != null ? QuestRewardCalc.ResolveOpposingFaction(campaign, faction) : null;
+                float previewVal = campaign != null ? QuestRewardCalc.PreviewReputationTotal(campaign, q, opposing, oppAmount) : oppAmount;
+                string title = Text.Ui("reputation"), value = FormatDelta(previewVal);
+                string oppName = opposing != null ? opposing.Prefab.Name.Value : Text.Ui("opposing_faction");
+                string baseStr = oppAmount > 0 ? "+" + oppAmount : oppAmount.ToString();
+                bool boosted = MathF.Abs(previewVal - oppAmount) >= 0.05f;
+                string sub = oppName + (boosted ? " · " + Text.Ui("talent_bonus").Replace("[base]", baseStr) : "");
+                Sprite? oppIcon = opposing?.Prefab?.Icon;
+                Color? oppColor = opposing?.Prefab?.IconColor is { A: > 0 } oc ? oc : null;
+                cards.Add(new("rewardstat", title, value, sub, "flag", oppAmount > 0 ? Green : Red, Tile, null, title + " " + value + "\n" + sub, oppIcon, oppColor));
+            }
         }
         foreach (string id in q.Rewards.Unlock)
         {
@@ -396,6 +482,17 @@ internal sealed partial class QuestPanel
                 var box = Surface(frame, new(mark + p, (cardH - iconBox) / 2, iconBox, iconBox), Deep, Color.Lerp(Edge, card.Accent, .55f));
                 box.UserData = "itemslot";
                 if (card.Prefab != null) { DrawItemIcon(box, card.Prefab); }
+                else if (card.CustomSprite is { } customSpr)
+                {
+                    customSpr.EnsureLazyLoaded();
+                    if (customSpr.Texture is { IsDisposed: false })
+                    {
+                        new GUIImage(new RectTransform(new Vector2(.80f), box.RectTransform, Anchor.Center), customSpr, scaleToFit: true)
+                            { CanBeFocused = false, Color = card.SpriteColor ?? card.Accent };
+                    }
+                    else if (card.Badge == "flag") { DrawFlag(box, iconBox, card.Accent); }
+                    else if (card.Badge.Length > 0) { Label(box, new(0, 0, iconBox, iconBox), card.Badge, card.Accent, GUIStyle.Font, Alignment.Center); }
+                }
                 else if (card.Badge == "flag") { DrawFlag(box, iconBox, card.Accent); }
                 else if (card.Badge.Length > 0) { Label(box, new(0, 0, iconBox, iconBox), card.Badge, card.Accent, GUIStyle.Font, Alignment.Center); }
                 int metaX = mark + p + iconBox + p, metaW = Math.Max(1, cell.Width - metaX - p);
@@ -433,16 +530,22 @@ internal sealed partial class QuestPanel
         var buttons = new List<(string Label, Action Run, Color Accent, bool Primary, bool Enabled)>();
         void Command(string key, QuestAction op, Color color, bool primary, bool enabled = true) =>
             buttons.Add((Text.Ui(key), () => QuestRuntime.Request(op, q.Id, speaker, preview), color, primary, enabled && canAct));
+        bool mapLocked = IsMapGatedLocked(q, status);
         if (atNpc && status == QuestStatus.Available) { Command("accept", QuestAction.Accept, Amber, true); }
+        else if (atNpc && mapLocked) { Command("accept", QuestAction.Accept, Dim, false, false); }
         if (active)
         {
             if (atNpc || q.Remote) { Command("submit", QuestAction.Submit, Green, true, status == QuestStatus.Ready); }
             bool tracked = QuestRuntime.Tracked == q.Id;
             buttons.Add((Text.Ui(tracked ? "untrack" : "track"), () => { QuestRuntime.Tracked = tracked ? null : q.Id; listDirty = true; }, Cyan, tracked, true));
-            Command("abandon", QuestAction.Abandon, Red, false);
+            buttons.Add((Text.Ui("abandon"), () => OpenAbandonConfirm(q), Red, false, canAct));
         }
-        string hint = !atNpc && (status == QuestStatus.Available || active && !q.Remote)
-            ? Visit(q) : StatusText(status);
+        string hint = mapLocked
+            ? (q.MinZone > 0 && QuestRuntime.State.MapZone < q.MinZone
+                ? Text.Ui("minzone_accept_hint").Replace("[zone]", ZoneName(q.MinZone)).Replace("[value]", q.MinZone.ToString())
+                : Text.Ui("mindifficulty_accept_hint").Replace("[value]", q.MinDifficulty.ToString()))
+            : !atNpc && (status == QuestStatus.Available || active && !q.Remote)
+                ? Visit(q) : StatusText(status);
         if (atNpc && preview && GameMain.IsMultiplayer) { hint = Text.Ui("preview"); }
         if (QuestRuntime.Round.Length == 0) { hint = Text.Ui("campaign"); }
         int width = actions.Rect.Width, h = actions.Rect.Height, p = layout.Padding;

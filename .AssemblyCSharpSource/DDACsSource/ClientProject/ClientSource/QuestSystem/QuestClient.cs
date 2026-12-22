@@ -6,9 +6,12 @@ namespace DeepDivingArmory.Quests;
 
 public static partial class QuestRuntime
 {
-    private const TabMenu.InfoFrameTab QuestTab = (TabMenu.InfoFrameTab)0x4441;
+    internal const TabMenu.InfoFrameTab QuestTab = (TabMenu.InfoFrameTab)0x4441;
     internal static string? Tracked;
     private static readonly Dictionary<string, Sprite?> portraits = [];
+    private static Sprite? headsetIndicatorSprite;
+    private static string? trackedCampaignKey;
+    private static bool isDisposing;
     private static QuestPanel? tabPanel, dialoguePanel;
     private static ContractPanel? tabContractPanel;
     private static GUIFrame? tabHost, tabContent;
@@ -25,13 +28,18 @@ public static partial class QuestRuntime
     private static UISprite? tabIcon;
     private static int badgeRevision = -1;
     private static string? badgeRound;
+    private static GUIImage? questNotification;
+    private static GUIButton? boundTabMenuButton;
+    private static int notifRevision = -1;
+    private static string? notifRound;
+    private static bool hasReadyQuest;
+    private static readonly System.Reflection.FieldInfo? TabMenuButtonField = AccessTools.Field(typeof(GameSession), "tabMenuButton");
     private static ushort dialogueSpeaker;
     private static IDebugConsole? console;
     private static readonly Color IndicatorGreen = new(98, 224, 126);
     private static readonly Action<Character, Character> DirectInteractHandler = OnDirectInteract;
+    private static readonly Dictionary<string, LocalizedString> indicatorLabels = [];
     private static LocalizedString? directInteractPrompt;
-    private static Sprite? talkIndicatorSprite;
-    private static Sprite? talkBubbleSprite;
     private static float bindInteractTimer;
 
     static partial void RegisterSide(ISimpleHookService hooks)
@@ -50,6 +58,45 @@ public static partial class QuestRuntime
             args => console.NewMessage(DebugCommand(args)), () => [["on", "strict", "all", "trust", "reset", "off"]]);
     }
 
+    internal static Sprite? HandshakeIcon()
+        => TalentPrefab.TalentPrefabs.TryGet("peerlearning".ToIdentifier(), out var tp) ? tp.Icon : null;
+
+    private static Sprite? HeadsetIndicatorIcon()
+    {
+        if (headsetIndicatorSprite == null)
+        {
+            headsetIndicatorSprite = new Sprite(new ContentXElement(Plugin.Package, new XElement("Sprite",
+                new XAttribute("texture", "Content/UI/MainIconsAtlas.png"),
+                new XAttribute("sourcerect", "386,130,124,124"),
+                new XAttribute("origin", "0.5,0.5"))));
+        }
+        headsetIndicatorSprite.EnsureLazyLoaded();
+        if (headsetIndicatorSprite.Texture is not { IsDisposed: false })
+        {
+            headsetIndicatorSprite.Remove();
+            headsetIndicatorSprite = null;
+        }
+        return headsetIndicatorSprite;
+    }
+
+    internal static bool HasAbandonPermission()
+    {
+        if (GameMain.IsSingleplayer) { return true; }
+        var client = GameMain.Client;
+        if (client == null) { return false; }
+        return client.IsServerOwner ||
+            client.HasPermission(ClientPermissions.ManageSettings) ||
+            client.HasPermission(ClientPermissions.All);
+    }
+
+    private static string? CurrentCampaignKey()
+    {
+        if (GameMain.GameSession?.Campaign == null) { return null; }
+        return GameMain.IsSingleplayer
+            ? "sp:" + (GameMain.GameSession.DataPath.SavePath ?? "")
+            : "mp:" + (GameMain.Client?.ServerName ?? "");
+    }
+
     internal static Sprite? Portrait(Publisher npc)
     {
         if (portraits.TryGetValue(npc.Id, out var sprite)) { return sprite; }
@@ -65,6 +112,12 @@ public static partial class QuestRuntime
         if (GameMain.GameSession?.Campaign == null || string.IsNullOrEmpty(snapshot.Round) ||
             (Round == snapshot.Round && snapshot.Revision < Revision)) { return; }
         if (snapshot.Declined) { Declined(); }
+        string? campaignKey = CurrentCampaignKey();
+        if (campaignKey != null && trackedCampaignKey != null && !string.Equals(trackedCampaignKey, campaignKey, StringComparison.Ordinal))
+        {
+            Tracked = null;
+        }
+        trackedCampaignKey = campaignKey;
         State = QuestState.Read(snapshot.State);
         Round = snapshot.Round;
         Revision = snapshot.Revision;
@@ -85,6 +138,12 @@ public static partial class QuestRuntime
 
     static partial void StartSide()
     {
+        string? campaignKey = CurrentCampaignKey();
+        if (campaignKey == null || (trackedCampaignKey != null && !string.Equals(trackedCampaignKey, campaignKey, StringComparison.Ordinal)))
+        {
+            Tracked = null;
+        }
+        trackedCampaignKey = campaignKey;
         if (GameMain.IsMultiplayer) { Request(QuestAction.Sync, "", 0, false); }
     }
 
@@ -95,6 +154,11 @@ public static partial class QuestRuntime
 
     static partial void UpdateSide()
     {
+        if (Screen.Selected == GameMain.MainMenuScreen || Screen.Selected == GameMain.NetLobbyScreen)
+        {
+            Tracked = null;
+            trackedCampaignKey = null;
+        }
         if (Screen.Selected == GameMain.GameScreen && GameMain.GameSession?.Campaign != null)
         {
             bindInteractTimer -= (float)Timing.Step;
@@ -103,16 +167,26 @@ public static partial class QuestRuntime
                 bindInteractTimer = 0.25f;
                 BindDirectInteract();
             }
+            UpdateTabNotification();
+        }
+        else if (questNotification != null)
+        {
+            questNotification.Visible = false;
         }
         if (dialog != null && (dialog.Closed || !GUIMessageBox.MessageBoxes.Contains(dialog) ||
             (dialogueSpeaker != 0 && (Entity.FindEntityByID(dialogueSpeaker) is not Character npc ||
                 npc.IsDead || !InReach(Character.Controlled, npc))))) { CloseDialogue(); }
         if (conversation is { } c && (c.Box.Closed || !GUIMessageBox.MessageBoxes.Contains(c.Box))) { conversation = null; }
-        if (tabContractPanel != null && GameSession.IsTabMenuOpen && TabMenu.SelectedTab == QuestTab &&
-            !DebugConsole.IsOpen && !GUI.PauseMenuOpen && !GUI.SettingsMenuOpen &&
-            PlayerInput.SecondaryMouseButtonClicked())
+        if (!DebugConsole.IsOpen && !GUI.PauseMenuOpen && !GUI.SettingsMenuOpen && PlayerInput.SecondaryMouseButtonClicked())
         {
-            tabContractPanel.TryCloseModal();
+            if (tabPanel?.TryCloseAbandonModal() == true || dialoguePanel?.TryCloseAbandonModal() == true)
+            {
+                // consumed
+            }
+            else if (tabContractPanel != null && GameSession.IsTabMenuOpen && TabMenu.SelectedTab == QuestTab)
+            {
+                tabContractPanel.TryCloseModal();
+            }
         }
         if (Screen.Selected == GameMain.GameScreen && GameMain.GameSession != null && !DebugConsole.IsOpen &&
             GUI.KeyboardDispatcher?.Subscriber is not GUITextBox && !GUI.PauseMenuOpen &&
@@ -135,6 +209,7 @@ public static partial class QuestRuntime
 
     private static bool HandleEscape()
     {
+        if (tabPanel?.TryCloseAbandonModal() == true || dialoguePanel?.TryCloseAbandonModal() == true) { return true; }
         if (ContractRuntime.HandleContractEscape(tabContractPanel)) { return true; }
         if (dialog == null || DebugConsole.IsOpen || GUI.PauseMenuOpen || GUI.SettingsMenuOpen) { return false; }
         CloseDialogue();
@@ -438,6 +513,71 @@ public static partial class QuestRuntime
         }
     }
 
+    internal static void BindTabNotification(GameSession? session)
+    {
+        if (session == null || TabMenuButtonField?.GetValue(session) is not GUIButton btn)
+        {
+            ReleaseTabNotification();
+            return;
+        }
+        if (ReferenceEquals(boundTabMenuButton, btn) && questNotification != null) { return; }
+        ReleaseTabNotification();
+        boundTabMenuButton = btn;
+        questNotification = GameSession.CreateNotificationIcon(btn);
+        questNotification.Visible = false;
+        notifRevision = -1;
+        notifRound = null;
+        UpdateTabNotification();
+    }
+
+    private static void UpdateTabNotification()
+    {
+        if (GameMain.GameSession is not { Campaign: not null } session)
+        {
+            if (questNotification != null) { questNotification.Visible = false; }
+            return;
+        }
+        if (boundTabMenuButton == null || questNotification == null)
+        {
+            if (TabMenuButtonField?.GetValue(session) is GUIButton btn)
+            {
+                boundTabMenuButton = btn;
+                questNotification = GameSession.CreateNotificationIcon(btn);
+                questNotification.Visible = false;
+                notifRevision = -1;
+                notifRound = null;
+            }
+            else { return; }
+        }
+        if (notifRevision != Revision || notifRound != Round)
+        {
+            notifRevision = Revision;
+            notifRound = Round;
+            hasReadyQuest = Rules.Quests.Values.Any(q => State.Status(Rules, q) == QuestStatus.Ready);
+        }
+        bool show = hasReadyQuest && !GUI.DisableHUD;
+        if (show && !questNotification.Visible)
+        {
+            questNotification.Pulsate(Vector2.One, Vector2.One * 2f, 1.0f);
+        }
+        questNotification.Visible = show;
+    }
+
+    private static void ReleaseTabNotification()
+    {
+        if (questNotification != null)
+        {
+            questNotification.Visible = false;
+            questNotification.RemoveFromGUIUpdateList();
+            questNotification.RectTransform.Parent = null;
+            questNotification = null;
+        }
+        boundTabMenuButton = null;
+        notifRevision = -1;
+        notifRound = null;
+        hasReadyQuest = false;
+    }
+
     internal static void DrawPublisherIndicators(SpriteBatch spriteBatch, Character character, Camera cam)
     {
         if (GUI.DisableHUD || character != Character.Controlled || GameMain.GameSession?.Campaign == null ||
@@ -447,25 +587,13 @@ public static partial class QuestRuntime
             return;
         }
 
-        talkIndicatorSprite ??= GUIStyle.GetComponentStyle("CampaignInteractionIcon.Talk")?.GetDefaultSprite();
-        talkBubbleSprite ??= GUIStyle.GetComponentStyle("CampaignInteractionBubble.Talk")?.GetDefaultSprite();
-        if (talkIndicatorSprite is { } ind)
-        {
-            ind.EnsureLazyLoaded();
-            if (ind.Texture is not { IsDisposed: false }) { talkIndicatorSprite = null; }
-        }
-        if (talkBubbleSprite is { } bub)
-        {
-            bub.EnsureLazyLoaded();
-            if (bub.Texture is not { IsDisposed: false }) { talkBubbleSprite = null; }
-        }
-
+        if (HeadsetIndicatorIcon() is not { } headset) { return; }
         var prompt = GetDirectInteractPrompt();
         var list = Character.CharacterList;
         for (int i = 0; i < list.Count; i++)
         {
             var npc = list[i];
-            if (Match(npc) == null || npc.IsIncapacitated) { continue; }
+            if (Match(npc) is not { } publisher || npc.IsIncapacitated) { continue; }
             if (npc.onCustomInteract != DirectInteractHandler)
             {
                 npc.SetCustomInteract(DirectInteractHandler, prompt);
@@ -477,18 +605,25 @@ public static partial class QuestRuntime
             float dist = Vector2.Distance(character.WorldPosition, npc.WorldPosition);
             if (dist < hideDist)
             {
-                if (talkBubbleSprite is { } bubble && bubble.Texture is { IsDisposed: false } && cam.Zoom > 0.4f)
+                if (cam.Zoom > 0.4f)
                 {
                     Vector2 headPos = npc.AnimController?.GetLimb(LimbType.Head)?.body?.DrawPosition
                         ?? (npc.DrawPosition + Vector2.UnitY * 100.0f);
                     Vector2 screenPos = cam.WorldToScreen(headPos);
-                    float bubbleScale = (30.0f / Math.Max(1f, bubble.size.X)) * GUI.Scale;
-                    bubble.Draw(spriteBatch, screenPos + new Vector2(-30.0f, -45.0f) * GUI.Scale,
-                        IndicatorGreen, scale: bubbleScale);
+                    float iconSize = 34.0f * GUI.Scale;
+                    float iconScale = iconSize / MathF.Max(1f, headset.size.X);
+                    Vector2 drawPos = screenPos + new Vector2(-28.0f, -46.0f) * GUI.Scale;
+                    headset.Draw(spriteBatch, drawPos + Vector2.One, Color.Black * 0.65f, scale: iconScale);
+                    headset.Draw(spriteBatch, drawPos, IndicatorGreen, scale: iconScale);
                 }
             }
-            else if (talkIndicatorSprite is { } indicator && indicator.Texture is { IsDisposed: false })
+            else
             {
+                if (!indicatorLabels.TryGetValue(publisher.Id, out var label))
+                {
+                    label = QuestPanel.Text.Npc(publisher.Id, "name");
+                    indicatorLabels[publisher.Id] = label;
+                }
                 float distFactor = 1.0f - MathUtils.InverseLerp(1000.0f, 3000.0f, dist);
                 float alpha = MathHelper.Lerp(0.45f, 1.0f, distFactor);
                 GUI.DrawIndicator(
@@ -496,18 +631,19 @@ public static partial class QuestRuntime
                     npc.DrawPosition,
                     cam,
                     new Range<float>(hideDist, float.PositiveInfinity),
-                    indicator,
+                    headset,
                     IndicatorGreen * alpha,
-                    label: npc.Info?.Title);
+                    scaleMultiplier: 0.56f,
+                    label: label);
             }
         }
     }
 
     static partial void ClearSide()
     {
-        talkIndicatorSprite = null;
-        talkBubbleSprite = null;
+        ReleaseTabNotification();
         directInteractPrompt = null;
+        indicatorLabels.Clear();
         bindInteractTimer = 0f;
         ReleaseTrackedHud();
         CloseDialogue();
@@ -524,14 +660,23 @@ public static partial class QuestRuntime
         conversation = null;
         foreach (var sprite in portraits.Values) { sprite?.Remove(); }
         portraits.Clear();
+        headsetIndicatorSprite?.Remove();
+        headsetIndicatorSprite = null;
         tabIcon?.Sprite.Remove();
         tabIcon = null;
-        Tracked = null;
+        // 跨巡回进入下一关时保留当前战役的追踪委托；仅在回主菜单/大厅、切存档、提交/放弃或插件卸载时清空。
+        if (isDisposing || Screen.Selected == GameMain.MainMenuScreen || Screen.Selected == GameMain.NetLobbyScreen)
+        {
+            Tracked = null;
+            trackedCampaignKey = null;
+        }
     }
 
     static partial void DisposeSide()
     {
+        isDisposing = true;
         ClearSide();
+        isDisposing = false;
         console?.DeregisterCommand("dda_quest_ui");
         console?.DeregisterCommand("dda_quest_npc");
         console?.DeregisterCommand("dda_quest_debug");
@@ -547,6 +692,17 @@ internal static class QuestEntrances
     [HarmonyPostfix, HarmonyPatch(typeof(CharacterHUD), nameof(CharacterHUD.Draw))]
     private static void PublisherIndicators(SpriteBatch spriteBatch, Character character, Camera cam)
         => QuestRuntime.DrawPublisherIndicators(spriteBatch, character, cam);
+    [HarmonyPostfix, HarmonyPatch(typeof(GameSession), "CreateTopLeftButtons")]
+    private static void TopLeftButtons(GameSession __instance) => QuestRuntime.BindTabNotification(__instance);
+    // Elevate the quest tab above order-0 HUD elements such as the bottom-right health bar.
+    [HarmonyPrefix, HarmonyPatch(typeof(TabMenu), nameof(TabMenu.AddToGUIUpdateList))]
+    private static bool TabLayer(TabMenu __instance)
+    {
+        if (TabMenu.SelectedTab != QuestRuntime.QuestTab) { return true; }
+        __instance.infoFrame?.AddToGUIUpdateList(order: 1);
+        NetLobbyScreen.JobInfoFrame?.AddToGUIUpdateList(order: 1);
+        return false;
+    }
     [HarmonyPostfix, HarmonyPatch(typeof(TabMenu), nameof(TabMenu.CreateInfoFrame))]
     private static void Added(TabMenu __instance, TabMenu.InfoFrameTab selectedTab) => QuestRuntime.AddTab(__instance, selectedTab);
     [HarmonyPostfix, HarmonyPatch(typeof(TabMenu), nameof(TabMenu.SelectInfoFrameTab))]

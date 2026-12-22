@@ -158,10 +158,9 @@
     </ScriptedEvent>
     -->
 
-    <!-- 深潜武装猪咪先辈：刷出后原地待命，由客户端 QuestClient 绑定按 E 直开委托界面与绿色省略号追踪图标（无需聊天） -->
+    <!-- 深潜武装猪咪先辈：刷出后原地待命，由客户端 QuestClient 绑定按 E 直开委托界面与耳机追踪图标（无无敌，被玩家队伍击杀扣信赖度） -->
     <ScriptedEvent identifier="dda_quest_event_liaison">
-      <SpawnAction npcsetidentifier="dda_quest_npcs" npcidentifier="dda_npc_liaison" targettag="dda_npc_liaison" spawnlocation="Outpost" spawnpointtype="Path" />
-      <GodModeAction targettag="dda_npc_liaison" enabled="true" />
+      <SpawnAction npcsetidentifier="dda_quest_npcs" npcidentifier="dda_npc_liaison" targettag="dda_npc_liaison" spawnlocation="Outpost" spawnpointtype="Path" targetmoduletags="admin,adminmodule" />
       <NPCFollowAction npctag="dda_npc_liaison" targettag="dda_npc_liaison" abandononreset="false" />
     </ScriptedEvent>
   </EventPrefabs>

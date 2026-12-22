@@ -58,7 +58,7 @@ public static partial class QuestRuntime
         int width = Math.Min(GUI.IntScale(365), safe.Width);
         int top = safe.Top + p, row = line + p, footer = ready ? line + p : 0;
         int available = Math.Min(GameMain.GraphicsHeight / 3, safe.Bottom - top) - 3 * p - line - footer;
-        int visibleRows = Math.Clamp(available / row, 1, q.Objectives.Length);
+        int visibleRows = q.Objectives.Length == 0 ? 0 : Math.Clamp(available / row, 1, q.Objectives.Length);
         int rowsHeight = visibleRows * row;
         int height = 3 * p + line + rowsHeight + footer;
         var rect = new RectTransform(new Point(width, height), GUI.Canvas, Anchor.TopRight, isFixedSize: true);
@@ -96,7 +96,25 @@ public static partial class QuestRuntime
             string count = $"{current} / {objective.Count}";
             int countWidth = Math.Min(inner / 3, Measure(count) + p);
             Label(item, new(0, 0, line, line), done ? "✓" : "□", done ? Green : Dim);
-            Label(item, new(line, 0, inner - line - countWidth - p, line), text.Objective(q, objective), Sub);
+            int textX = line;
+            if (objective.Type == ObjectiveType.DeliverItem &&
+                ItemPrefab.FindByIdentifier(objective.Target.ToIdentifier()) is ItemPrefab itemPrefab &&
+                (itemPrefab.InventoryIcon ?? itemPrefab.Sprite) is { } objIcon)
+            {
+                objIcon.EnsureLazyLoaded();
+                if (objIcon.Texture is { IsDisposed: false })
+                {
+                    int iconSide = Math.Max(10, line - 4);
+                    new GUIImage(new RectTransform(new Point(iconSide, iconSide), item.RectTransform)
+                        { AbsoluteOffset = new Point(line, (line - iconSide) / 2) }, objIcon, scaleToFit: true)
+                    {
+                        CanBeFocused = false,
+                        Color = itemPrefab.InventoryIcon != null ? itemPrefab.InventoryIconColor : itemPrefab.SpriteColor
+                    };
+                    textX = line + iconSide + Math.Max(2, p / 2);
+                }
+            }
+            Label(item, new(textX, 0, Math.Max(1, inner - textX - countWidth - p), line), text.Objective(q, objective), Sub);
             Label(item, new(inner - countWidth, 0, countWidth, line), count, done ? Green : Ink, align: Alignment.CenterRight);
             Meter(item, new(line, line, inner - line, Math.Max(1, GUI.IntScale(2))), (float)current / objective.Count, done ? Green : Cyan);
         }
