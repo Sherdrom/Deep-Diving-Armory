@@ -310,7 +310,7 @@ header {
 }
 
 .new-quest {
-    margin: 14px 0 0;
+    margin: 10px 0 0;
     width: 100%;
     padding: 8px 12px;
     background: transparent;
@@ -326,6 +326,36 @@ header {
     border-style: solid;
     border-color: var(--npc-accent);
     color: #ffffff;
+}
+
+.shelf-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.shelf-actions button {
+    padding: 6px 8px;
+    background: var(--hull-elevated);
+    border: 1px solid var(--hull-line);
+    color: var(--hull-muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+.shelf-actions button:hover:not(:disabled),
+.shelf-actions button[aria-pressed="true"] {
+    background: var(--hull-hover);
+    border-color: var(--npc-accent);
+    color: #ffffff;
+}
+
+.nav-empty {
+    margin: 8px 6px;
+    color: var(--hull-muted);
+    font-size: var(--text-sm);
+    opacity: 0.78;
 }
 
 .navhead {
@@ -729,7 +759,7 @@ article {
 }
 
 /* Subtle add & remove actions (avoid heavy button walls) */
-#ruleForm [data-add] {
+#ruleForm [data-add], #npcForm [data-add] {
     border: 1px dashed var(--line-strong);
     background: transparent;
     color: var(--accent);
@@ -738,7 +768,7 @@ article {
     margin-top: 4px;
 }
 
-#ruleForm [data-add]:hover:not(:disabled) {
+#ruleForm [data-add]:hover:not(:disabled), #npcForm [data-add]:hover:not(:disabled) {
     border-style: solid;
     border-color: var(--accent);
     background: var(--accent-soft);
@@ -757,6 +787,215 @@ article {
     background: var(--warn-soft);
     border-color: rgba(166, 58, 31, 0.25);
     color: var(--warn);
+}
+
+/* Inline checkboxes inside objective / item / NPC rows */
+.row-flags {
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    padding-top: 2px;
+}
+
+.row-flags label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.row-flags input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.row-flags input[type="number"] {
+    display: inline-block;
+    width: 78px;
+    height: 30px;
+    margin: 0;
+    padding: 0 8px;
+}
+
+.rule-grid.compact-gates {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+}
+
+/* Empty publisher state */
+.empty-state {
+    margin-top: 24px;
+    padding: 36px 28px;
+    background: var(--surface);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius);
+    text-align: center;
+}
+
+.empty-state h2 {
+    font-family: var(--font-serif);
+    font-size: var(--text-heading);
+    margin-bottom: 8px;
+}
+
+.empty-state p {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    margin-bottom: 18px;
+}
+
+.empty-obj {
+    color: var(--accent);
+    font-size: var(--text-sm);
+    margin: 8px 0 4px;
+}
+
+/* NPC Editor */
+#npcForm fieldset {
+    min-inline-size: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 16px 0 4px;
+    margin: 22px 0 0;
+}
+
+#npcForm > fieldset:first-child {
+    margin-top: 4px;
+}
+
+#npcForm legend {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--ink);
+    padding: 0 10px 0 0;
+}
+
+.npc-portrait-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 12px 0 14px;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--npc-preview-color, var(--accent));
+    border-radius: var(--radius);
+}
+
+.npc-portrait-bar canvas {
+    width: 84px;
+    height: 70px;
+    flex: none;
+    background: #1a2736;
+    border: 1px solid #2b3e52;
+    border-radius: var(--radius-sm);
+}
+
+.npc-portrait-meta {
+    flex: 1;
+    min-width: 0;
+}
+
+.npc-portrait-meta strong {
+    display: block;
+    font-size: var(--text-body);
+}
+
+.npc-portrait-meta small {
+    display: block;
+    margin-top: 2px;
+}
+
+.color-pair {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 5px;
+}
+
+.color-pair input[type="color"] {
+    width: 40px;
+    height: 36px;
+    padding: 2px;
+    margin-top: 0;
+    flex: none;
+    cursor: pointer;
+}
+
+.color-pair input[type="text"] {
+    flex: 1;
+    margin-top: 0;
+}
+
+.preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 10px;
+}
+
+.preset-chips button {
+    padding: 4px 10px;
+    font-size: var(--text-sm);
+}
+
+.field-hint {
+    margin: 4px 0 0;
+    font-size: var(--text-sm);
+    color: var(--muted);
+}
+
+.danger-btn {
+    border-color: rgba(166, 58, 31, 0.35);
+    color: var(--warn);
+    margin-right: auto;
+}
+
+.danger-btn:hover:not(:disabled) {
+    background: var(--warn-soft);
+    border-color: var(--warn);
+    color: var(--warn);
+}
+
+.rule-footer.split-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.rule-footer.split-footer #npcError {
+    flex: 1 0 100%;
+}
+
+.rule-row.npc-inline {
+    margin: 8px 0;
+}
+
+.rule-row.npc-inline > .target-field {
+    flex: 1 1 240px;
+}
+
+.badge-note {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--surface-alt);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.75rem;
 }
 
 /* Objectives section */

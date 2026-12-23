@@ -4,8 +4,9 @@ const targetIndex = Object.fromEntries(Object.entries(catalog.groups).map(([type
 const pickerOrder = new Intl.Collator("zh-CN", {numeric:true});
 
 function targetName(type, id) {
+    const lookupType = type === "LocationAppend" ? "ReachLocation" : type;
     const key = id?.trim().toLowerCase();
-    return targetIndex[type]?.get(key)?.name || (type === "Faction" && packs.zh.labels["faction." + key]) || "";
+    return targetIndex[lookupType]?.get(key)?.name || (lookupType === "Faction" && packs.zh.labels["faction." + key]) || "";
 }
 function pickerField(type, labeledControl) {
     return '<div class="target-field" data-type="' + escape(type) + '">' + labeledControl +
@@ -17,19 +18,23 @@ function targetField(caption, field, value, type) {
 }
 function questCandidates(select) {
     return Array.from(select.options, o => questById(o.value)).filter(Boolean).map(q => {
-        const id = gameId(q), publisher = people[q.npc];
+        const id = gameId(q), publisher = npcName(q.npc, "zh");
         const terms = [id, get(q,"title","zh"), get(q,"title","en"), publisher, q.npc,
-            packs.en.labels["npc." + q.npc + ".name"]].join(" ").toLowerCase();
+            npcName(q.npc, "en")].join(" ").toLowerCase();
         return {id, value:q.id, name:title(q.id), categories:[publisher], source:q.npc, terms};
     });
 }
-function candidateRows(type) {
+function candidateRows(rawType) {
+    const type = rawType === "LocationAppend" ? "ReachLocation" : rawType;
     const used = new Map();
     function markUsed(id) {
+        if (!id) return;
         const key = id.toLowerCase();
         if (!used.has(key)) used.set(key, {id, hints:new Set()});
     }
     if (type === "Faction") Object.values(npcs).forEach(n => markUsed(n.faction));
+    if (type === "NpcIdent") Object.values(npcs).forEach(n => markUsed(n.npcIdentifier));
+    if (type === "NpcTag") Object.values(npcs).forEach(n => (n.tags || "").split(",").forEach(t => markUsed(t.trim())));
     for (const q of quests) {
         for (const o of q.objectives) {
             if (o.type !== type) continue;
@@ -41,14 +46,15 @@ function candidateRows(type) {
         }
         if (type === "DeliverItem") {
             for (const i of q.items) markUsed(i.id);
+            for (const i of q.onAccept || []) markUsed(i.id);
         } else if (type === "Faction") {
             for (const r of q.reputation) markUsed(r.faction);
         }
     }
-    const index = new Map(targetIndex[type]);
+    const index = new Map(targetIndex[type] || []);
     for (const [key, {id}] of used) {
         if (!index.has(key)) index.set(key, {id, name:targetName(type, id),
-            categories:[type === "Faction" ? "委托阵营" : types[type] + "目标"], source:"委托"});
+            categories:[type === "Faction" ? "委托阵营" : (types[type] || "已使用") + "目标"], source:"委托"});
     }
     return [...index.entries()].map(([id, row]) => {
         const hints = [...(used.get(id)?.hints || [])];
@@ -74,7 +80,9 @@ function openPicker(button) {
     const row = button.closest(".rule-row");
     const type = button.closest(".target-field").dataset.type;
     const isQuest = type === "Quest";
-    const subject = isQuest ? "委托" : type === "Faction" ? "阵营" : "目标";
+    const isAppend = type === "LocationAppend" || type === "NpcTag";
+    const subject = isQuest ? "委托" : type === "Faction" ? "阵营" : type === "NpcIdent" ? "NPC 标识"
+        : type === "NpcTag" ? "NPC 标签" : type === "CompleteMission" ? "航道任务" : "目标";
     const groupBy = isQuest ? "发布者" : "分类";
     const prompt = isQuest ? "搜索委托名称、ID 或发布者" : "搜索中文名、标识或分类";
     const input = row.querySelector(".target-field [name]");
@@ -106,11 +114,14 @@ function openPicker(button) {
         if (query) matches.sort((a,b) => Number(exact(b)) - Number(exact(a)));
         const start = page * pageSize;
         const current = input.value.trim();
+        const currentList = isAppend ? current.split(",").map(s => s.trim().toLowerCase()).filter(Boolean) : [];
         panel.querySelector("tbody").innerHTML = matches.slice(start, start + pageSize).map(r => {
             const image = r.image == null ? '<span class="no-icon" title="无独立图标">—</span>' :
                 '<img alt="" width="42" height="36" src="data:image/webp;base64,' + catalog.images[r.image] + '">';
             const value = r.value ?? r.id;
-            const selected = type === "Custom" || isQuest ? value === current : value.toLowerCase() === current.toLowerCase();
+            const selected = isAppend
+                ? currentList.includes(value.toLowerCase())
+                : (type === "Custom" || isQuest ? value === current : value.toLowerCase() === current.toLowerCase());
             return '<tr data-pick="' + escape(value) + '"' + (selected ? ' class="is-picked"' : '') + '>' +
                 (isQuest ? '' : '<td>' + image + '</td>') + '<td><button type="button" class="pick-name" aria-label="选用 ' + escape([r.name, r.id].filter(Boolean).join(" ")) + '">' +
                 escape(r.name || r.hint || r.id) + '</button>' + (r.name || r.hint ? '<code>' + escape(r.id) + '</code>' : '') +
@@ -139,9 +150,20 @@ function openPicker(button) {
         if (move) { page += Number(move.dataset.page); draw(); return; }
         const choice = e.target.closest("[data-pick]");
         if (!choice) return;
+        const picked = choice.dataset.pick;
+        if (isAppend) {
+            const list = input.value.split(",").map(s => s.trim()).filter(Boolean);
+            const idx = list.findIndex(s => s.toLowerCase() === picked.toLowerCase());
+            if (idx >= 0) list.splice(idx, 1);
+            else if (picked !== "*") list.push(picked);
+            input.value = list.join(",");
+            input.dispatchEvent(new Event("input", {bubbles: true}));
+            draw();
+            return;
+        }
         closePicker(panel, true);
         if (choice.classList.contains("is-picked")) return;
-        input.value = choice.dataset.pick;
+        input.value = picked;
         input.dispatchEvent(new Event("input", {bubbles:true}));
     });
     draw();
@@ -158,6 +180,9 @@ $("paper").addEventListener("input", e => {
     if (panel) closePicker(panel);
     if (e.target.name === "ref") return;
     const field = row.querySelector(".target-field");
+    if (!field) return;
     if (e.target.name === "type") field.dataset.type = e.target.value;
-    field.querySelector("small").textContent = targetName(field.dataset.type, field.querySelector("input").value);
+    const hint = field.querySelector("small");
+    const ctrl = field.querySelector("input");
+    if (hint && ctrl) hint.textContent = targetName(field.dataset.type, ctrl.value);
 });

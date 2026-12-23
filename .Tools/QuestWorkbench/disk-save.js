@@ -63,9 +63,46 @@ function diskMessage(message, action = "", path = "") {
     $("diskDialog").showModal();
 }
 
+function buildWriteTargets() {
+    const targets = [];
+    targets.push({
+        folder: "Quests", name: npcFile.name, baseline: npcFile, isNew: false,
+        changed: () => hasNpcFileChanges(), build: () => exportNpcsFile()
+    });
+    if (npcAssets?.questNpcsFile) {
+        targets.push({
+            folder: "NPC", name: npcAssets.questNpcsFile.name, baseline: npcAssets.questNpcsFile, isNew: false,
+            changed: () => hasSpawnNpcChanges(), build: () => exportQuestNpcsFile()
+        });
+    }
+    if (npcAssets?.questEventsFile) {
+        targets.push({
+            folder: "Missions", name: npcAssets.questEventsFile.name, baseline: npcAssets.questEventsFile, isNew: false,
+            changed: () => hasSpawnEventChanges(), build: () => exportQuestEventsFile()
+        });
+    }
+    for (const fileName of allQuestFiles()) {
+        const baseline = files[fileName] || null;
+        targets.push({
+            folder: "Quests", name: fileName, baseline, isNew: !baseline,
+            changed: () => quests.some(q => q.file === fileName && hasRuleChanges(q)),
+            build: () => exportRules(baseline || {name: fileName, isNew: true, newline: "\r\n"})
+        });
+    }
+    for (const l of langs) {
+        targets.push({
+            folder: "text", name: packs[l].name, baseline: packs[l], isNew: false,
+            changed: () => Object.keys(changes(l)).length > 0,
+            build: () => exportFile(l)
+        });
+    }
+    return targets;
+}
+
 async function writeProject(choose, progress, checkDraft) {
     let record = await diskRecord();
-    if (!record && !quests.some(hasRuleChanges) && !langs.some(l => Object.keys(changes(l)).length)) return;
+    const targets = buildWriteTargets();
+    if (!record && !targets.some(t => t.changed())) return;
     if (!record && !choose) {
         const path = suggestedModPath(location);
         let message = "首次保存时，请在系统选择框中选中含有 Quests 和 text 两个文件夹的模组根目录，然后确认选择。浏览器询问写入权限时，请点击「允许」。";
@@ -93,29 +130,44 @@ async function writeProject(choose, progress, checkDraft) {
     const pending = [];
     // Stage all affected files before closing any stream. Closing commits a file.
     try {
-        for (const [id, file] of Object.entries({...files, ...packs})) {
-            const langFile = langs.includes(id);
-            const folder = langFile ? "text" : "Quests";
-            const path = folder + "/" + file.name;
+        for (const t of targets) {
+            const path = t.folder + "/" + t.name;
             const previous = record.hashes[path];
-            const changed = langFile ? Object.keys(changes(id)).length :
-                quests.some(q => q.file === file.name && hasRuleChanges(q));
+            const changed = t.changed();
             if (!changed && !previous) continue;
-            const originalHash = await digest(decode(file));
-            const blob = langFile ? exportFile(id) : exportRules(file);
+            if (!folders[t.folder]) {
+                try { folders[t.folder] = await record.directory.getDirectoryHandle(t.folder); }
+                catch { throw new Error("模组目录下缺少 " + t.folder + " 文件夹。"); }
+            }
+            const originalHash = t.baseline ? await digest(decode(t.baseline)) : "";
+            const blob = t.build();
             const next = await digest(await blob.arrayBuffer());
             if (next === (previous || originalHash)) continue;
             progress.path = path;
-            const handle = await folders[folder].getFileHandle(file.name);
+            let handle, existed = true;
+            try {
+                handle = await folders[t.folder].getFileHandle(t.name);
+            } catch (err) {
+                if (t.isNew && err.name === "NotFoundError") {
+                    existed = false;
+                    handle = await folders[t.folder].getFileHandle(t.name, {create: true});
+                } else {
+                    throw err;
+                }
+            }
             const stream = await handle.createWritable({mode:"exclusive"});
             const entry = {path, handle, stream, next, originalHash};
             pending.push(entry);
-            const current = await digest(await (await handle.getFile()).arrayBuffer());
-            if (current === next) {
+            const currentBytes = await (await handle.getFile()).arrayBuffer();
+            const current = await digest(currentBytes);
+            if (existed && current === next) {
                 await stream.abort();
                 entry.stream = null;
             } else {
-                if (current !== (previous || originalHash)) throw new Error("磁盘内容已更改。请导出 XML 并合并差异。");
+                const expected = previous || originalHash;
+                if (existed && currentBytes.byteLength > 0 && current !== expected) {
+                    throw new Error("磁盘内容已更改。请导出 XML 并合并差异。");
+                }
                 entry.before = current;
                 await stream.write(blob);
             }
@@ -130,7 +182,7 @@ async function writeProject(choose, progress, checkDraft) {
                 entry.stream = null;
                 progress.written.push(entry.path);
             }
-            if (entry.next === entry.originalHash) delete record.hashes[entry.path];
+            if (entry.originalHash && entry.next === entry.originalHash) delete record.hashes[entry.path];
             else record.hashes[entry.path] = entry.next;
             await diskRecord(record);
         }
@@ -141,7 +193,7 @@ async function writeProject(choose, progress, checkDraft) {
 }
 
 async function saveToDisk(choose = false) {
-    if ($("diskSave").disabled || !flushRules()) return;
+    if ($("diskSave").disabled || !flushActiveForms()) return;
     let draftOnDisk;
     if (saved) {
         try { restore(); draftOnDisk = localStorage.getItem(storageKey); }

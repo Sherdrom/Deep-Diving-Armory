@@ -128,23 +128,28 @@ def build_catalog(mod):
     if game:
         manifests.insert(0, (game / "Content/ContentPackages/Vanilla.xml", "原版"))
     labels, item_defs, creatures = {}, {}, {}
-    groups = {key: {} for key in ("DeliverItem", "ReachLocation", "KillTag", "Custom", "Faction")}
+    groups = {key: {} for key in ("DeliverItem", "ReachLocation", "KillTag", "CompleteMission", "Custom", "Faction", "NpcIdent", "NpcTag")}
 
     def add(kind, ident, name, categories, source, icon=None):
         groups[kind][ident.lower()] = dict(id=ident, name=name, categories=categories, source=source, sprite=icon)
 
-    def tags(raw, category, source):
+    def tags(raw, category, source, kinds=("KillTag",)):
         for tag in (s.strip() for s in raw.split(",")):
-            if tag and tag.lower() not in groups["KillTag"]:
-                add("KillTag", tag, "", [category], source)
+            if not tag:
+                continue
+            for kind in kinds:
+                if tag.lower() not in groups[kind]:
+                    add(kind, tag, "", [category], source)
 
     files = []
     for manifest, source in manifests:
         for entry in ET.parse(manifest).getroot():
             kind = entry.tag.lower()
-            if kind not in ("item", "locationtypes", "character", "npcsets", "factions", "text"):
+            if kind not in ("item", "locationtypes", "character", "npcsets", "factions", "missions", "text"):
                 continue
             file = asset(entry.get("file"), manifest, mod, game)
+            if not file or not file.is_file():
+                continue
             if kind != "text":
                 files.append((kind, file, source))
             else:
@@ -170,7 +175,26 @@ def build_catalog(mod):
         elif kind == "npcsets":
             for n in root.iter():
                 if n.tag.lower() == "npc":
-                    tags(attrs(n).get("tags", ""), "NPC 标签", source)
+                    na = attrs(n)
+                    npc_id = na.get("identifier", "")
+                    if npc_id:
+                        job = na.get("job", "")
+                        job_label = translated("jobname.", job) or job or "NPC"
+                        npc_name = translated("charactername.", npc_id) or translated("npcname.", npc_id)
+                        add("NpcIdent", npc_id, npc_name, [job_label], source)
+                    tags(na.get("tags", ""), "NPC 标签", source, ("KillTag", "NpcTag"))
+        elif kind == "missions":
+            nodes = entries(root) if root.tag.lower() in ("missions", "override") else [root]
+            for n in nodes:
+                a = attrs(n)
+                ident = a.get("identifier", "")
+                if not ident:
+                    continue
+                children = {c.tag.lower(): c for c in reversed(list(n))}
+                text_id = a.get("textidentifier") or ident
+                name = translated("missionname.", ident) or translated("missionname.", text_id)
+                mtype = a.get("type") or n.tag
+                add("CompleteMission", ident, name, [mtype], source, sprite(children.get("icon"), file, mod, game))
         else:
             nodes = entries(root) if root.tag.lower() in ("items", "locationtypes", "factions", "override") else [root]
             for n in nodes:

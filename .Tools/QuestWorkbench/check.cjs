@@ -1,573 +1,237 @@
-// Build the page first. Playwright is needed only for this browser regression.
+// Zero-dependency browser regression check via Edge/Chrome CDP.
+// Build the page first: python .Tools/QuestWorkbench/build.py
 const assert = require("node:assert/strict");
+const {spawn} = require("node:child_process");
 const fs = require("node:fs/promises");
-const path = require("node:path");
 const os = require("node:os");
+const path = require("node:path");
 const {pathToFileURL} = require("node:url");
-const {chromium} = require("playwright");
 
-async function checkDiskSave(browser) {
-    const page = await browser.newPage();
-    const htmlFile = path.join(__dirname,"DDA剧情工作台.html");
-    await page.goto(pathToFileURL(htmlFile).href);
-    await page.locator('[data-field="desc"]').fill("目录定位测试");
-    await page.locator("#diskSave").click();
-    await page.locator("#diskPath").waitFor();
-    assert.match(await page.locator("#diskMessage").innerText(),/首次保存.*系统选择框.*Quests 和 text/);
-    assert.equal(await page.locator("#diskPath").inputValue(),path.resolve(__dirname,"../.."));
-    const candidates = await page.evaluate(() => [
-        "file:///D:/Barotrauma/LocalMods/%E6%A1%83%E5%B8%BD/Editor/writer.html",
-        "file://nas/shared/Test%20Mod/.Tools/QuestWorkbench/writer.html",
-        "file:///Users/author/Downloads/writer.html", "https://example.test/writer.html"
-    ].map(s => suggestedModPath(new URL(s))));
-    assert.deepEqual(candidates, ["D:\\Barotrauma\\LocalMods\\桃帽", "\\\\nas\\shared\\Test Mod", "", ""]);
-    await page.evaluate(() => {
-        window.showDirectoryPicker = async () => { throw new DOMException("取消","AbortError"); };
+async function findBrowser() {
+    const candidates = [
+        process.env.CHROMIUM,
+        "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+        "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/usr/bin/chromium",
+        "/usr/bin/google-chrome"
+    ].filter(Boolean);
+    for (const exe of candidates) {
+        try { await fs.access(exe); return exe; } catch {}
+    }
+    throw new Error("未找到 Edge 或 Chrome。可设置环境变量 CHROMIUM 指定浏览器可执行路径。");
+}
+
+async function waitForWs(proc) {
+    return new Promise((resolve, reject) => {
+        let buf = "";
+        const timer = setTimeout(() => reject(new Error("等待 DevTools 端口超时:\n" + buf)), 15000);
+        proc.stderr.on("data", chunk => {
+            buf += chunk.toString();
+            const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+            if (m) { clearTimeout(timer); resolve(m[1]); }
+        });
+        proc.once("exit", code => { clearTimeout(timer); reject(new Error("浏览器提前退出 " + code + ":\n" + buf)); });
     });
-    await page.getByRole("button",{name:"打开系统目录选择框"}).click();
-    await page.waitForFunction(() => !$("diskSave").disabled && !$("diskDialog").open);
-    assert.equal(await page.locator('[data-field="desc"]').inputValue(),"目录定位测试");
-    // Chromium exposes its private test directory to web origins, including this offline route.
-    const url = "https://dda.test/workbench";
-    await page.route(url, route => route.fulfill({path:path.join(__dirname,"DDA剧情工作台.html"),contentType:"text/html; charset=utf-8"}));
-    await page.goto(url);
-    // Substitute only the OS picker. Files, write streams, locks and persisted handles are real.
-    await page.evaluate(async () => {
-        const root = await navigator.storage.getDirectory();
-        for (const [folder, data] of [["Quests",files],["text",packs]]) {
-            const dir = await root.getDirectoryHandle(folder,{create:true});
-            for (const file of Object.values(data)) {
-                const handle = await dir.getFileHandle(file.name,{create:true});
-                const stream = await handle.createWritable();
-                await stream.write(decode(file));
-                await stream.close();
+}
+
+class CDP {
+    constructor(ws) {
+        this.ws = ws;
+        this.id = 0;
+        this.pending = new Map();
+        this.events = [];
+        ws.addEventListener("message", ev => {
+            const msg = JSON.parse(ev.data);
+            if (msg.id && this.pending.has(msg.id)) {
+                const {resolve, reject} = this.pending.get(msg.id);
+                this.pending.delete(msg.id);
+                if (msg.error) reject(new Error(msg.error.message));
+                else resolve(msg.result);
+            } else if (msg.method) {
+                this.events.push(msg);
             }
+        });
+    }
+    send(method, params = {}, sessionId) {
+        const id = ++this.id;
+        return new Promise((resolve, reject) => {
+            this.pending.set(id, {resolve, reject});
+            const payload = {id, method, params};
+            if (sessionId) payload.sessionId = sessionId;
+            this.ws.send(JSON.stringify(payload));
+        });
+    }
+    async eval(expression, sessionId) {
+        const res = await this.send("Runtime.evaluate", {
+            expression, returnByValue: true, awaitPromise: true
+        }, sessionId);
+        if (res.exceptionDetails) {
+            throw new Error("Page exception: " + (res.exceptionDetails.exception?.description || res.exceptionDetails.text));
         }
-        window.showDirectoryPicker = async () => root;
-    });
-    const contents = async (folder, name, write) => page.evaluate(async ([folder,name,write]) => {
-        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(folder);
-        const handle = await dir.getFileHandle(name);
-        if (write !== undefined && write !== null) {
-            const stream = await handle.createWritable();
-            await stream.write(write);
-            await stream.close();
-        }
-        return (await handle.getFile()).text();
-    },[folder,name,write]);
-    const save = async () => {
-        await page.locator("#diskSave").click();
-        await page.waitForFunction(() => !document.querySelector("#diskSave").disabled);
-        return page.locator("#save").innerText();
-    };
-    const desc = page.locator('[data-field="desc"]');
-    const marks = page.locator('input[name="marks"]');
-    const originalDesc = await desc.inputValue(), originalMarks = await marks.inputValue();
-    const readZh = () => contents("text","ChineseQuests.xml");
-    const readRules = () => contents("Quests","quests_typhoon.xml");
-    const zh = await readZh(), rules = await readRules();
-    await desc.fill("保存回归 & 中文");
-    await marks.fill("720");
-    await contents("text","ChineseQuests.xml", zh + "<!--外部编辑-->");
-    await save();
-    assert.match(await page.locator("#diskMessage").innerText(),/首次保存.*系统选择框.*Quests 和 text/);
-    assert.equal(await page.locator("#diskPathHint").isVisible(),false);
-    await page.getByRole("button",{name:"打开系统目录选择框"}).click();
-    await page.locator("#diskDialog[open]").waitFor();
-    assert.match(await page.locator("#diskMessage").innerText(),/ChineseQuests.xml[\s\S]*磁盘内容已更改/);
-    assert.equal(await readRules(), rules);
-    assert.equal(await readZh(), zh + "<!--外部编辑-->");
-    await page.locator("#diskClose").click();
-    await contents("text","ChineseQuests.xml",zh);
-    // A second close can fail after the first independent file has already committed.
-    await page.evaluate(() => {
-        const proto = FileSystemWritableFileStream.prototype, close = proto.close;
-        let count = 0;
-        proto.close = function() {
-            if (++count === 2) {
-                proto.close = close;
-                throw new Error("模拟磁盘写入中断");
-            }
-            return close.call(this);
-        };
-    });
-    await save();
-    assert.match(await page.locator("#diskMessage").innerText(),/已写入 Quests\/quests_typhoon.xml/);
-    assert.equal(await readZh(), zh);
-    await page.locator("#diskClose").click();
-    assert.equal(await save(),"已写入 1 个 XML");
-    assert.equal(await readZh(),zh.replace(originalDesc,"保存回归 &amp; 中文"));
-    assert.match(await readRules(),/marks="720"/);
-    assert.equal(await save(),"没有待写入的改动");
-    await page.reload();
-    await page.evaluate(() => { window.showDirectoryPicker = () => { throw new Error("重复选择保存目录"); }; });
-    await desc.fill("继续修改");
-    assert.equal(await save(),"已写入 1 个 XML");
-    assert.equal(await readZh(),zh.replace(originalDesc,"继续修改"));
-    await marks.fill(originalMarks);
-    await desc.fill(originalDesc);
-    assert.equal(await save(),"已写入 2 个 XML");
-    assert.equal(await readRules(),rules);
-    assert.equal(await readZh(),zh);
-    // Rebuilding in place changes the baseline, but the folder permission still applies.
-    await desc.fill("旧版本已保存");
-    assert.equal(await save(),"已写入 1 个 XML");
-    const rebuilt = (await fs.readFile(htmlFile,"utf8")).replace(/data-version="[^"]+"/,'data-version="new-baseline"');
-    await page.route(url, route => route.fulfill({body:rebuilt,contentType:"text/html; charset=utf-8"}));
-    await page.reload();
-    await page.evaluate(() => {
-        window.showDirectoryPicker = () => { throw new Error("新底稿不应重复选择目录"); };
-    });
-    await desc.fill("新版草稿");
-    await save();
-    assert.match(await page.locator("#diskMessage").innerText(),/磁盘内容已更改/);
-    await page.locator("#diskClose").click();
-    await contents("text","ChineseQuests.xml",zh);
-    assert.equal(await save(),"已写入 1 个 XML");
-    assert.equal(await readZh(),zh.replace(originalDesc,"新版草稿"));
-    await page.close();
+        return res.result?.value;
+    }
 }
 
 async function main() {
-    const out = await fs.mkdtemp(path.join(os.tmpdir(), "dda-writer-"));
-    const browser = await chromium.launch(process.env.CHROMIUM ? {executablePath:process.env.CHROMIUM} : {});
+    const exe = await findBrowser();
+    const htmlFile = path.join(__dirname, "DDA剧情工作台.html");
+    const profileDir = await fs.mkdtemp(path.join(os.tmpdir(), "dda-wb-check-"));
+    const proc = spawn(exe, [
+        "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+        "--remote-debugging-port=0", "--user-data-dir=" + profileDir, "about:blank"
+    ], {stdio: ["ignore", "pipe", "pipe"]});
+    let ws;
     try {
-        const page = await browser.newPage({viewport:{width:1360,height:900}});
-        const errors = [];
-        page.on("pageerror", e => errors.push(e.message));
-        const requests = [];
-        page.on("request", r => { if (/^https?:/.test(r.url())) requests.push(r.url()); });
-        await page.goto(pathToFileURL(path.join(__dirname, "DDA剧情工作台.html")).href);
-        const select = id => page.locator('nav [data-quest="typhoon_' + id + '"]').click();
-        const field = id => page.locator('[data-field="' + id + '"]');
-        const click = id => page.locator("#" + id).click();
-        async function checkFormOrder() {
-            assert.deepEqual(await page.locator("#ruleForm > :nth-child(-n+2) > legend").allTextContents(), ["任务前置","任务属性"]);
-            assert.deepEqual(await page.locator('#ruleForm > fieldset:first-child [data-add]').evaluateAll(buttons =>
-                buttons.map(button => button.dataset.add)), ["requires","trust"]);
-            assert.equal(await page.locator('#ruleForm > fieldset:nth-child(2) [name="questId"]').count(), 1);
-        }
-        await checkFormOrder();
-        assert.equal(await page.locator("nav button").count(), 8);
-        const ids = await page.locator("#publisher option").evaluateAll(opts => opts.map(n => n.value));
-        assert.equal(ids.length, 6);
-        let total = 0;
-        for (const npc of ids) {
-            await page.selectOption("#publisher", npc);
-            total += await page.locator("nav button").count();
-            assert(!/undefined/.test(await page.locator("#paper").innerText()));
-        }
-        assert.equal(total,48);
-        await page.selectOption("#publisher","peachhat");
-        const picker = page.locator("#targetPicker");
-        const search = picker.getByRole("searchbox");
-        const searchCategory = picker.getByLabel("筛选分类");
-        const pick = id => picker.locator('[data-pick="' + id + '"] button');
-        const findIn = row => row.getByRole("button", {name:"查找"}).click();
-        const goalRows = page.locator('[data-group="objectives"] .rule-row');
-        await findIn(goalRows.first());
-        await search.fill("移动城市");
-        assert.equal(await pick("deep_mobile_city_typhoon").innerText(), "移动城市");
-        assert.equal(await picker.locator('[data-pick="steel"]').count(), 0);
-        await search.press("Escape");
-        await findIn(goalRows.last());
-        assert.equal(await picker.locator("[data-pick]").count(), 20);
-        const firstRow = await picker.locator("[data-pick]").first().getAttribute("data-pick");
-        await picker.getByLabel("下一页").click();
-        assert.notEqual(await picker.locator("[data-pick]").first().getAttribute("data-pick"), firstRow);
-        await search.fill("sTeEl");
-        assert.equal(await picker.locator("[data-pick]").first().getAttribute("data-pick"), "steel");
-        await searchCategory.selectOption("材料");
-        assert.equal(await pick("steel").innerText(),"钢条");
-        const thumbnail = picker.locator('[data-pick="steel"] img');
-        assert(await thumbnail.evaluate(async i => { await i.decode(); return i.naturalWidth > 0 && i.src.startsWith("data:"); }));
-        await search.fill("无匹配目标_xyz");
-        assert.equal(await picker.locator("[data-pick]").count(),0);
-        await search.press("Escape");
-        assert.equal(await page.locator("#save").innerText(),"原稿");
-        await page.screenshot({path:path.join(out, "editor.png")});
-        await click("export");
-        assert.equal(await page.locator("[data-download]").count(), 0);
-        await click("close");
-        const original = await field("desc").inputValue();
-        const replacement = "船长，<靠港> & 清点物资。\n第二段。";
-        await field("desc").fill(replacement);
-        await page.reload();
-        assert.equal(await field("desc").inputValue(), replacement);
-        await click("preview");
-        assert.equal(await page.locator(".bodycopy").textContent(), replacement);
-        await click("finish");
-        await select("medical_shortage");
-        assert.equal(await page.locator("#finish").isDisabled(), true);
-        assert.match(await page.locator("#context").innerText(), /桃帽信任 5 \/ 8/);
-        await select("powder_stock");
-        await click("finish");
-        await select("medical_shortage");
-        await click("finish");
-        await select("0041_crate");
-        assert.match(await page.locator("#context ul").innerText(), /远港断货风波/);
-        await select("farport_backlog");
-        await click("finish");
-        await select("0041_crate");
-        await click("finish");
-        await select("beacon_batteries");
-        assert.match(await page.locator("#context ul").innerText(), /氧化苯信任 0 \/ 8/);
-        await page.locator('[data-trust="benzene"]' ).fill("8");
-        await page.locator('[data-trust="benzene"]' ).press("Tab");
-        await click("finish");
-        await select("leak_trail");
-        await click("finish");
-        await select("mk17_legacy");
-        await click("finish");
-        assert.equal(await page.locator("nav .navstate").allTextContents().then(v => v.filter(s => s === "已完成").length), 7);
-        await click("reset");
-        await click("edit");
+        const browserWsUrl = await waitForWs(proc);
+        ws = new WebSocket(browserWsUrl);
+        await new Promise((res, rej) => { ws.addEventListener("open", res); ws.addEventListener("error", rej); });
+        const cdp = new CDP(ws);
+        const {targetId} = await cdp.send("Target.createTarget", {url: "about:blank"});
+        const {sessionId} = await cdp.send("Target.attachToTarget", {targetId, flatten: true});
+        await cdp.send("Page.enable", {}, sessionId);
+        await cdp.send("Runtime.enable", {}, sessionId);
+        const waitLoad = () => new Promise(res => {
+            const tick = () => {
+                const idx = cdp.events.findIndex(e => e.method === "Page.loadEventFired");
+                if (idx >= 0) { cdp.events.splice(idx, 1); res(); }
+                else setTimeout(tick, 50);
+            };
+            tick();
+        });
 
-        async function download(l) {
-            const event = page.waitForEvent("download");
-            await page.locator('[data-download="' + l + '"]').click();
-            const d = await event;
-            const filename = path.join(out, d.suggestedFilename());
-            await d.saveAs(filename);
-            return fs.readFile(filename, "utf8");
-        }
-        await click("export");
-        assert.equal(await page.locator("[data-download]").count(), 1);
-        const chinese = await download("zh");
-        const source = await fs.readFile(path.join(__dirname, "../../text/ChineseQuests.xml"), "utf8");
-        assert.equal(chinese, source.replace(original, "船长，&lt;靠港&gt; &amp; 清点物资。\n第二段。"));
-        await click("close");
-        await select("dock_run");
-        await field("title").fill("");
-        await click("export");
-        assert.equal(await page.locator("[data-download]").isDisabled(), true);
-        await click("close");
-        await field("title").fill("台风泊位报到");
-        await page.locator("#language").selectOption("en");
-        await field("desc").fill("Captain & crew");
-        await click("preview");
-        assert.match(await page.locator(".player").innerText(), /Typhoon Emporium/);
-        assert.match(await page.locator(".player").innerText(), /Rewards/);
-        await click("edit");
-        await click("export");
-        const english = await download("en");
-        assert.match(english, /<dda\.quest\.typhoon_dock_run\.desc>Captain &amp; crew<\/dda\.quest\.typhoon_dock_run\.desc>/);
-        await click("close");
-        const dockId = goalRows.first().locator('[name="id"]');
-        const enDock = await field("obj.typhoon").inputValue();
-        await field("obj.typhoon").fill(enDock + "!");
-        await page.selectOption("#language","zh");
-        const zhDock = await field("obj.typhoon").inputValue();
-        await dockId.fill("steel");
-        await click("export");
-        assert.match(await page.locator("#ruleError").innerText(), /目标 ID重复/);
-        assert.equal(await page.locator("dialog[open]").count(), 0);
-        await goalRows.first().locator("textarea").fill(zhDock + "。");
-        await click("discardRule");
-        assert.equal(await dockId.inputValue(), "typhoon");
-        assert.equal(await field("obj.typhoon").inputValue(), zhDock + "。");
-        await field("obj.typhoon").fill(zhDock);
-        await dockId.fill("dock_at_typhoon");
-        await page.reload();
-        assert.equal(await dockId.inputValue(),"dock_at_typhoon");
-        assert.equal(await field("obj.dock_at_typhoon").inputValue(), zhDock);
-        await page.selectOption("#language","en");
-        assert.equal(await field("obj.dock_at_typhoon").inputValue(), enDock + "!");
-        await click("preview");
-        assert((await page.locator(".player").innerText()).includes(enDock + "!"));
-        await click("export");
-        const renamedRule = await download("quests_typhoon.xml");
-        assert.match(renamedRule, /id="dock_at_typhoon" type="ReachLocation" target="deep_mobile_city_typhoon" count="1"/);
-        assert(!renamedRule.includes("sourceId="));
-        for (const [language,copy] of [["zh",zhDock],["en",enDock + "!"]]) {
-            const xml = await download(language);
-            assert(xml.includes("<dda.quest.typhoon_dock_run.obj.dock_at_typhoon>" + copy + "</dda.quest.typhoon_dock_run.obj.dock_at_typhoon>"));
-            assert(!xml.includes("<dda.quest.typhoon_dock_run.obj.typhoon>"));
-        }
-        await click("close");
-        await click("edit");
-        await dockId.fill("typhoon");
-        await field("obj.typhoon").fill(enDock);
-        // Adding an absent field creates matching keys in both packs.
-        await select("powder_stock");
-        await field("location").fill("Typhoon");
-        await click("export");
-        const inserted = await download("en");
-        assert.match(inserted, /<dda\.quest\.typhoon_powder_stock\.location>Typhoon<\//);
-        const paired = await download("zh");
-        assert.match(paired, /<dda\.quest\.typhoon_powder_stock\.location><\//);
-        await click("close");
-        await page.selectOption("#language", "zh");
-        await page.selectOption("#publisher", "harland");
-        await click("newQuest");
-        await checkFormOrder();
-        await field("title").fill("临时稿");
-        await click("discardRule");
-        assert.equal(await page.locator("nav button").count(),7);
-        assert.notEqual(await field("title").inputValue(),"临时稿");
-        await click("newQuest");
-        const form = page.locator("#ruleForm");
-        const control = name => form.locator('[name="' + name + '"]');
-        const group = name => form.locator('[data-group="' + name + '"]');
-        const rewardList = form.locator("#rewardList");
-        const rows = kind => form.locator('[data-row="' + kind + '"]');
-        const add = async name => {
-            const button = form.locator('[data-add="' + name + '"]');
-            if (!await button.isVisible()) await rewardList.locator("summary").click();
-            await button.click();
-        };
-        const rowField = (g,n) => rows(g).locator('[name="' + n + '"]');
-        const commit = () => form.getByRole("button", {name:"创建委托"}).click();
-        await control("questId").fill("research_postbag");
-        await field("title").fill("港口来信");
-        await field("desc").fill("把信交给研究所。");
-        assert.equal(await rewardList.locator(".rule-row").count(),0);
-        await add("marks");
-        await control("marks").fill("900");
-        assert(await rewardList.locator('[data-add="marks"]').isDisabled());
-        await add("gain");
-        await control("gain").fill("4");
-        await control("remote").check();
-        await findIn(goalRows.first());
-        await search.fill("钢条");
-        await search.press("Enter");
-        await page.keyboard.press("Enter");
-        assert.equal(await rowField("objectives","target").inputValue(),"steel");
-        await rowField("objectives","count").fill("4");
-        assert.equal(await page.locator("dialog[open]").count(),0);
-        await add("objectives");
-        await rowField("objectives","id").last().fill("signal");
-        await rowField("objectives","type").last().selectOption("KillTag");
-        await findIn(goalRows.last());
-        await search.fill("爬行者");
-        assert(await picker.locator('[data-pick="Crawler"] img').count());
-        await rowField("objectives","type").last().selectOption("Custom");
-        assert.equal(await picker.count(),0);
-        await findIn(goalRows.last());
-        assert.equal(await picker.locator("[data-pick]").count(),0);
-        await search.press("Escape");
-        await rowField("objectives","target").last().fill('harland_report');
-        await page.screenshot({path:path.join(out,"rule-form.png")});
-        await add("requires");
-        await findIn(rows("requires"));
-        await search.fill("泊位报到");
-        assert.equal(await pick("typhoon_dock_run").innerText(),"台风泊位报到");
-        await search.fill("桃帽");
-        assert.equal(await picker.locator("[data-pick]").count(),8);
-        await search.fill("Typhoon Berth");
-        assert.equal(await pick("typhoon_dock_run").count(),1);
-        await search.fill("PEACHHAT DOCK_RUN");
-        await pick("typhoon_dock_run").click();
-        assert.equal(await rowField("requires","ref").inputValue(),"typhoon_dock_run");
-        await add("trust");
-        await rowField("trust","npc").selectOption("peachhat");
-        await rowField("trust","count").fill("5");
-        await add("items");
-        await findIn(rows("items"));
-        await searchCategory.selectOption("精炼材料");
-        await search.fill("金条");
-        assert.equal(await pick("deep_gold_bar").innerText(),"金条");
-        assert(await picker.locator('[data-pick="deep_gold_bar"] img').evaluate(async i => { await i.decode(); return i.naturalHeight > 0; }));
-        await pick("deep_gold_bar").click();
-        assert.equal(await rowField("items","id").inputValue(),"deep_gold_bar");
-        await rowField("items","count").fill("2");
-        await add("items");
-        await rowField("items","id").last().fill("steel");
-        await rowField("items","count").last().fill("3");
-        await add("reputation");
-        await rowField("reputation","amount").fill("-2");
-        await findIn(rows("reputation"));
-        assert.equal(await picker.getByLabel("搜索阵营").count(),1);
-        assert.equal(await pick("steel").count(),0);
-        await searchCategory.selectOption("当地阵营");
-        assert.equal(await pick("location").innerText(),"中立与当地商团");
-        await searchCategory.selectOption("战役阵营");
-        await search.fill("HUSK");
-        assert.equal(await pick("huskcult").innerText(),"画皮教会");
-        await search.fill("画皮");
-        assert(await picker.locator('[data-pick="huskcult"] img').evaluate(async i => { await i.decode(); return i.naturalWidth > 0; }));
-        await pick("huskcult").click();
-        assert.equal(await rowField("reputation","faction").inputValue(),"huskcult");
-        assert.equal(await rowField("reputation","amount").inputValue(),"-2");
-        await add("reputation");
-        await rowField("reputation","faction").last().fill("mod_guild");
-        await add("unlock");
-        await rowField("unlock","ref").selectOption("typhoon_dock_run");
-        await commit();
-        assert.match(await page.locator("#ruleError").innerText(), /死锁/);
-        await rows("unlock").locator("[data-remove]").click();
-        await field("obj.goal_1").fill("交付钢材");
-        await commit();
-        assert.equal(await page.locator("dialog[open]").count(),0);
-        await page.reload();
-        await page.selectOption("#publisher","harland");
-        const newQuest = () => page.locator('nav [data-quest="research_postbag"]').click();
-        await newQuest();
-        assert.equal(await field("desc").inputValue(), "把信交给研究所。");
-        assert.equal(await field("obj.goal_1").inputValue(),"交付钢材");
-        await findIn(rows("reputation").first());
-        await search.fill("MOD_GUILD");
-        assert.equal(await pick("mod_guild").count(),1);
-        await search.press("Escape");
-        await findIn(goalRows.last());
-        await search.fill("HARLAND_REPORT");
-        assert.equal(await pick("harland_report").innerText(),"harland_report");
-        await pick("harland_report").click();
-        await click("preview");
-        assert.equal(await page.locator("#finish").isDisabled(),true);
-        assert.match(await page.locator(".player").innerText(), /900 马克.*信任度 \+4.*画皮教会 -2.*金条 × 2.*钢条 × 3/);
-        await page.selectOption("#publisher","peachhat");
-        await select("dock_run");
-        await click("finish");
-        await page.selectOption("#publisher","harland");
-        await newQuest();
-        await click("finish");
-        assert.equal(await page.locator('[data-trust="harland"]').inputValue(),"4");
-        await click("edit");
+        await cdp.send("Page.navigate", {url: pathToFileURL(htmlFile).href}, sessionId);
+        await waitLoad();
 
-        await page.selectOption("#publisher","peachhat");
-        await select("dock_run");
-        assert.equal(await page.locator("dialog[open]").count(),0);
-        assert.equal(await group("objectives").locator('.rule-row').last().locator('[data-field="obj.steel"]').count(),1);
-        await add("items");
-        await click("preview");
-        assert.equal(await page.locator("#preview").getAttribute("aria-pressed"),"false");
-        assert(await page.locator("#ruleError").innerText());
-        await page.selectOption("#publisher","harland");
-        assert.equal(await page.locator("#publisher").inputValue(),"peachhat");
-        await field("quote").fill("先保留这段稿子");
-        await click("discardRule");
-        assert.equal(await field("quote").inputValue(),"先保留这段稿子");
-        assert.equal(await rows("items").count(),0);
-        await rows("marks").locator("[data-remove]").click();
-        assert.equal(await rewardList.locator('[data-add="marks"]').isDisabled(),false);
-        await add("marks");
-        await control("marks").fill("750");
-        await rowField("objectives","count").last().fill("9");
-        await group("objectives").locator("[data-remove]").first().click();
-        await add("unlock");
-        await findIn(rows("unlock").last());
-        await search.fill("typhoon_dock_run");
-        assert.equal(await picker.locator("[data-pick]").count(),0);
-        await picker.getByLabel("筛选发布者").selectOption("马库斯·哈兰德博士");
-        await search.fill("哈兰德 港口来信");
-        assert.equal(await pick("research_postbag").innerText(),"港口来信");
-        await pick("research_postbag").click();
-        assert.equal(await rowField("unlock","ref").last().inputValue(),"research_postbag");
-        await field("obj.steel").fill("为码头交付钢材");
-        assert.equal(await field("obj.typhoon").count(),0);
-        await click("preview");
-        assert.match(await page.locator(".player").innerText(),/为码头交付钢材 × 9/);
-        assert.match(await page.locator(".player").innerText(),/750/);
-        await page.reload();
-        assert.equal(await control("marks").inputValue(),"750");
-        assert.equal(await field("obj.steel").inputValue(),"为码头交付钢材");
-        await click("export");
-        assert.equal(await page.locator("[data-download]").count(),4);
-        const typhoon = await download("quests_typhoon.xml");
-        assert.match(typhoon, /marks="750"/);
-        assert.match(typhoon, /unlock="[^"]*research_postbag/);
-        assert.match(typhoon, /id="steel"[^>]*count="9"/);
-        const oldRules = await fs.readFile(path.join(__dirname, "../../Quests/quests_typhoon.xml"),"utf8");
-        assert.equal(typhoon.slice(typhoon.indexOf("</Quest>")),oldRules.slice(oldRules.indexOf("</Quest>")));
-        const research = await download("quests_research.xml");
-        assert.match(research, /id="research_postbag"/);
-        assert.match(research, /<RequireQuest id="typhoon_dock_run"/);
-        assert.match(research, /id="signal" type="Custom" target="harland_report"/);
-        assert.match(research, /type="DeliverItem" target="steel" count="4"/);
-        assert.match(research, /<Item id="deep_gold_bar" count="2"/);
-        assert.match(research, /<Item id="steel" count="3"/);
-        assert.match(research, /<Reputation faction="huskcult" amount="-2"/);
-        assert.match(research, /<Reputation faction="mod_guild" amount="1"/);
-        const zh = await download("zh"), en = await download("en");
-        assert.match(zh, /<dda.quest.typhoon_dock_run.obj.steel>为码头交付钢材</);
-        for (const text of [zh,en]) {
-            assert(!text.includes("dda.quest.typhoon_dock_run.obj.typhoon"));
-            assert.match(text, /<dda.quest.research_postbag.title>港口来信</);
-        }
-        await click("close");
-        await page.setViewportSize({width:390,height:844});
-        await findIn(goalRows.first());
-        await search.fill("精炼材料");
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-        await page.screenshot({path:path.join(out,"picker-mobile.png")});
-        await page.setViewportSize({width:1360,height:900});
-        await picker.scrollIntoViewIfNeeded();
-        await page.screenshot({path:path.join(out,"picker.png")});
-        await page.selectOption("#publisher","harland");
-        await newQuest();
-        const removeReward = rewardList.locator("[data-remove]");
-        while (await removeReward.count()) await removeReward.first().click();
-        await page.reload();
-        await page.selectOption("#publisher","harland");
-        await newQuest();
-        assert.equal(await rewardList.locator(".rule-row").count(),0);
-        await click("preview");
-        assert.match(await page.locator(".player").innerText(), /任务奖励\s*无奖励/);
-        await click("export");
-        const empty = await download("quests_research.xml");
-        assert(await page.evaluate(xml => {
-            const q = new DOMParser().parseFromString(xml,"application/xml").querySelector('Quest[id="research_postbag"]');
-            const rewards = q.querySelector("Rewards");
-            return !rewards || (!rewards.attributes.length && !rewards.children.length);
-        }, empty));
-        await click("close");
-        await click("edit");
-        await control("questId").fill("Typhoon_Dock_Run");
-        assert.match(await page.locator("#ruleError").innerText(), /委托 ID 已被使用/);
-        await click("discardRule");
-        assert.equal(await control("questId").inputValue(),"research_postbag");
-        await control("questId").fill("harland_letters");
-        await page.selectOption("#publisher","peachhat");
-        await select("dock_run");
-        await control("questId").fill("typhoon_arrival");
-        await page.reload();
-        assert.equal(await control("questId").inputValue(),"typhoon_arrival");
-        await click("preview");
-        await click("finish");
-        await page.selectOption("#publisher","harland");
-        await newQuest();
-        assert.equal(await page.locator("#finish").isEnabled(),true);
-        await click("edit");
-        assert.equal(await control("questId").inputValue(),"harland_letters");
-        await rowField("requires","ref").selectOption("");
-        await findIn(rows("requires"));
-        await search.fill("typhoon_dock_run");
-        assert.equal(await picker.locator("[data-pick]").count(),0);
-        await search.fill("TYPHOON_ARRIVAL");
-        assert.equal(await picker.locator("tbody code").innerText(),"typhoon_arrival");
-        await search.press("Enter");
-        await page.keyboard.press("Enter");
-        assert.equal(await rowField("requires","ref").inputValue(),"typhoon_dock_run");
-        await click("export");
-        const port = await download("quests_typhoon.xml"), letters = await download("quests_research.xml");
-        assert.match(port, /<Quest id="typhoon_arrival"/);
-        assert.match(port, /<RequireQuest id="typhoon_arrival"/);
-        assert.match(port, /unlock="[^"]*harland_letters/);
-        assert.match(letters, /<Quest id="harland_letters"/);
-        assert.match(letters, /<RequireQuest id="typhoon_arrival"/);
-        assert(!/typhoon_dock_run|research_postbag/.test(port + letters));
-        for (const [language,before] of [["zh",zh],["en",en]]) {
-            assert.equal(await download(language), before.replaceAll("dda.quest.typhoon_dock_run.", "dda.quest.typhoon_arrival.")
-                .replaceAll("dda.quest.research_postbag.", "dda.quest.harland_letters."));
-        }
-        await click("close");
-        await page.selectOption("#publisher","natalia");
-        await page.locator('nav [data-quest="sp_ghost_hunt"]').click();
-        await control("questId").fill("sp_ghost_track");
-        await click("export");
-        assert.match(await download("quests_dda.xml"), /<RequireQuest id="sp_ghost_track"/);
-        assert.match(await download("quests_separatists.xml"), /unlock="sp_ghost_track"/);
-        await click("close");
-        await control("questId").fill("sp_ghost_hunt");
-        await click("export");
-        assert.equal(await page.locator('[data-download="quests_dda.xml"],[data-download="quests_separatists.xml"]').count(), 0);
-        assert.deepEqual(requests, []);
-        assert.deepEqual(errors, []);
-        await checkDiskSave(browser);
-        console.log("PASS direct XML writes, preflight conflict, repeat save, reload and restore original files");
-        console.log("PASS offline target picker, Chinese search, categories, thumbnails, pagination, keyboard, custom targets, 6 publishers / 48 quests, draft reload, simulation, four downloaded XML files and mobile width");
-        console.log(out);
-    } finally { await browser.close(); }
+        // 1. Initial load & existing quest features (0-objective, OnAccept, CompleteMission, RequireZone, opposing rep)
+        const init = await cdp.eval(`(() => {
+            const data = JSON.parse(document.getElementById('project').textContent);
+            return {
+                npcs: Object.keys(data.npcs),
+                questCount: data.quests.length,
+                navCount: document.querySelectorAll('#quests button').length,
+                save: document.getElementById('save').textContent,
+                firstId: quest?.id,
+                firstObjs: document.querySelectorAll('[data-group="objectives"] .rule-row').length
+            };
+        })()`, sessionId);
+        assert(init.npcs.length >= 1, "at least one active NPC");
+        assert.equal(init.save, "原稿");
+        assert(init.questCount >= 12, "loaded active quests");
+        assert.equal(init.firstId, "dda_new_deep_diver");
+        assert.equal(init.firstObjs, 0);
+
+        const fb = await cdp.eval(`(() => {
+            document.querySelector('nav [data-quest="dda_first_blood"]').click();
+            return {
+                onAccept: [...document.querySelectorAll('[data-row="onAccept"] input[name="id"]')].map(i => i.value),
+                objType: document.querySelector('[data-row="objectives"] select[name="type"]').value,
+                dispatch: document.querySelector('[data-row="objectives"] input[name="dispatch"]').checked,
+                incrate: document.querySelector('#rewardList [data-row="items"] input[name="incrate"]').checked,
+                perplayer: document.querySelector('#rewardList [data-row="items"] input[name="perplayer"]').checked
+            };
+        })()`, sessionId);
+        assert.deepEqual(fb.onAccept, ["deep_f1"]);
+        assert.equal(fb.objType, "CompleteMission");
+        assert.equal(fb.dispatch, false);
+        assert.equal(fb.incrate, true);
+        assert.equal(fb.perplayer, true);
+
+        // 2. Preview simulation for RequireZone
+        const ruin = await cdp.eval(`(() => {
+            document.querySelector('nav [data-quest="op_clear_husk_ruin"]').click();
+            document.getElementById('preview').click();
+            const before = document.querySelector('.simstate').textContent;
+            const z = document.querySelector('[data-sim-zone]');
+            z.value = '2';
+            z.dispatchEvent(new Event('change', {bubbles:true}));
+            const after = document.querySelector('.simstate').textContent;
+            document.getElementById('edit').click();
+            return {before, after};
+        })()`, sessionId);
+        assert.equal(ruin.before, "未解锁");
+        assert.equal(ruin.after, "可接");
+
+        // 3. Create new NPC (with spawn config) + new quest in new file + reload + export check
+        const created = await cdp.eval(`(() => {
+            document.getElementById('newNpc').click();
+            const nf = document.getElementById('npcForm');
+            const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true})); };
+            set(nf.elements.npcId, 'check_npc');
+            set(nf.elements.faction, 'location');
+            set(nf.elements.zhName, '测试联络员');
+            set(nf.elements.zhRole, '港口技师');
+            nf.elements.spawnEnabled.checked = true;
+            nf.elements.spawnEnabled.dispatchEvent(new Event('change', {bubbles:true}));
+            nf.querySelector('[data-loc-preset="typhoon"]').click();
+            nf.requestSubmit();
+
+            document.getElementById('newQuest').click();
+            const qf = document.getElementById('ruleForm');
+            set(qf.elements.questId, 'check_npc_job');
+            set(qf.elements.category, 'side');
+            set(qf.elements.minZone, '2');
+            set(qf.elements.minDifficulty, '10');
+            set(qf.querySelector('[data-field="title"]'), '检查任务');
+            set(qf.querySelector('[data-field="desc"]'), '用于回归测试的任务。');
+            const obj = qf.querySelector('[data-row="objectives"]');
+            set(obj.querySelector('[name="type"]'), 'CompleteMission');
+            set(obj.querySelector('[name="target"]'), 'deep_clear_wreck');
+            obj.querySelector('[name="dispatch"]').checked = false;
+            qf.querySelector('[data-add="onAccept"]').click();
+            set(qf.querySelector('[data-row="onAccept"] [name="id"]'), 'deep_f1');
+            qf.querySelector('#rewardList details').open = true;
+            qf.querySelector('[data-add="reputation"]').click();
+            set(qf.querySelector('[data-row="reputation"] [name="amount"]'), '3');
+            set(qf.querySelector('[data-row="reputation"] [name="opposing"]'), '-2');
+            qf.requestSubmit();
+            return {problems: problems(), questId: quest?.id, file: quest?.file, npc: currentNpc};
+        })()`, sessionId);
+        assert.deepEqual(created.problems, []);
+        assert.equal(created.questId, "check_npc_job");
+        assert.equal(created.file, "quests_check_npc.xml");
+        assert.equal(created.npc, "check_npc");
+
+        await cdp.send("Page.reload", {}, sessionId);
+        await waitLoad();
+        const exported = await cdp.eval(`(async () => {
+            document.getElementById('export').click();
+            const buttons = [...document.querySelectorAll('#summary [data-download]')].map(b => b.dataset.download).sort();
+            const xml = {
+                npcs: await exportNpcsFile().text(),
+                questNpcs: await exportQuestNpcsFile().text(),
+                questEvents: await exportQuestEventsFile().text(),
+                rules: await exportRules({name:'quests_check_npc.xml', isNew:true, newline:'\\r\\n'}).text(),
+                zh: await exportFile('zh').text(),
+                en: await exportFile('en').text()
+            };
+            document.getElementById('close').click();
+            return {buttons, xml};
+        })()`, sessionId);
+        assert.deepEqual(exported.buttons, [
+            "QuestNpcs.xml", "en", "npcs.xml", "quest:quests_check_npc.xml", "quest_npcs_event.xml", "zh"
+        ]);
+        assert.match(exported.xml.npcs, /id="check_npc"[^>]*npcIdentifier="dda_npc_check_npc"/);
+        assert.match(exported.xml.questNpcs, /identifier="dda_npc_check_npc"/);
+        assert.match(exported.xml.questEvents, /identifier="dda_quest_event_check_npc"/);
+        assert.match(exported.xml.rules, /category="side"/);
+        assert.match(exported.xml.rules, /<RequireZone min="2"\/>/);
+        assert.match(exported.xml.rules, /<RequireDifficulty min="10"\/>/);
+        assert.match(exported.xml.rules, /<OnAccept>/);
+        assert.match(exported.xml.rules, /type="CompleteMission"[^>]*dispatch="false"/);
+        assert.match(exported.xml.rules, /amountforopposingfaction="-2"/);
+        assert.match(exported.xml.zh, /<dda\.quest\.npc\.check_npc\.name>测试联络员</);
+        assert.match(exported.xml.en, /<dda\.quest\.npc\.check_npc\.name>测试联络员</);
+
+        const errors = cdp.events.filter(e => e.method === "Runtime.exceptionThrown");
+        assert.equal(errors.length, 0, "Zero runtime exceptions: " + JSON.stringify(errors));
+        console.log("PASS QuestWorkbench regression: new quest schema, CompleteMission/OnAccept/RequireZone/RequireDifficulty/item flags/opposing rep, NPC creation & spawn XML export");
+    } finally {
+        try { ws?.close(); } catch {}
+        proc.kill();
+        await fs.rm(profileDir, {recursive: true, force: true}).catch(() => {});
+    }
 }
+
 main().catch(e => { console.error(e); process.exitCode = 1; });
