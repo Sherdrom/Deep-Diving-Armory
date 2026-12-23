@@ -648,7 +648,7 @@ def make_opt(net, lr=4e-4, cmd_head=None):
 
 
 def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_maps, rng, seed, rounds=12, batch=32,
-                 tactics=None, *, combat_net, domain_randomization=False, lr=3e-4):
+                 tactics=None, *, combat_net, domain_randomization=False, lr=1e-4):
     """Unfreeze and PPO fine-tune G2 4 specialist heads (space/cooperation/state/interaction) on detached G1 latents."""
     g2_net = deepcopy(g2_base).float()
     for p in g2_net.parameters():
@@ -787,7 +787,7 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_
 
 
 def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, val_maps, gate_maps,
-                  rng, seed, rounds=10, batch=32, tactics=None, replays=None, *, domain_randomization=False, lr=3e-4):
+                  rng, seed, rounds=10, batch=32, tactics=None, replays=None, *, domain_randomization=False, lr=1.5e-4):
     """Standalone PPO fine-tuning for 4-action CommandHead with entropy bonus to prevent Hold/Push collapse."""
     cmd_net = deepcopy(cmd_base).float()
     for p in cmd_net.parameters():
@@ -895,7 +895,7 @@ def combat_score(defense, attack, bait, smoke, siege):
 
 
 def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, val_maps, gate_maps,
-                     rng, seed, rounds=16, batch=32, tactics=None, replays=None, *, domain_randomization=False, lr=3e-4):
+                     rng, seed, rounds=16, batch=32, tactics=None, replays=None, *, domain_randomization=False, lr=1.5e-4):
     """Select by validation and gate against the frozen parent, including v1 parents."""
     def _score_c(cn, maps, b_sz, sd):
         sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
@@ -1296,9 +1296,9 @@ def train_generation(args, *, proposal=None, output=None):
 
     # 1. Left-Foot: Train Defender (full-roster shared-weight + G2 + CombatHead + Tactics co-adaptation)
     def _val_def():
-        sc_m = eval_5v5(val_maps, def_net, def_cmd, atk_net, 16, eval_seed + 61000, "neural",
+        sc_m = eval_5v5(val_maps, def_net, def_cmd, atk_net, 24, eval_seed + 61000, "neural",
                         g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
-        hum_w = float(np.mean([eval_5v5(val_maps, def_net, def_cmd, None, 6, eval_seed + 61500 + i * 10, a,
+        hum_w = float(np.mean([eval_5v5(val_maps, def_net, def_cmd, None, 8, eval_seed + 61500 + i * 10, a,
                                         g2_base, None, tac_base, tac_base, combat_def_net=combat_base)["defWinRate"]
                                for i, a in enumerate(HUMAN_ARCHETYPES)]))
         return 0.5 * sc_m["defWinRate"] + 0.5 * hum_w, sc_m, hum_w
@@ -1306,7 +1306,7 @@ def train_generation(args, *, proposal=None, output=None):
     best_d_score, sc0_d, hum0_d = _val_def()
     best_d_state, best_c_state = deepcopy(def_net.state_dict()), deepcopy(def_cmd.state_dict())
     print(f"[Def r=0/{args.rounds}] vsMirror defW={sc0_d['defWinRate']:.3f} to={sc0_d['timeoutRate']:.3f} | vsScripts8 defW={hum0_d:.3f} (base={best_d_score:.3f})", flush=True)
-    eval_every = max(1, args.rounds // 3)
+    eval_every = max(1, args.rounds // 2)
     for r_i in range(1, args.rounds + 1):
         mp = train_maps[int(rng.integers(len(train_maps)))]
         n0, n1 = sample_roster(rng)
@@ -1337,9 +1337,9 @@ def train_generation(args, *, proposal=None, output=None):
 
     # 2. Right-Foot: Train Attacker (full-roster shared-weight + G2 + CombatHead + Tactics co-adaptation)
     def _val_atk():
-        sc_m = eval_5v5(val_maps, def_net, def_cmd, atk_net, 16, eval_seed + 62000, "neural",
+        sc_m = eval_5v5(val_maps, def_net, def_cmd, atk_net, 24, eval_seed + 62000, "neural",
                         g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
-        sc_r = eval_5v5(val_maps, None, None, atk_net, 16, eval_seed + 62500, "neural",
+        sc_r = eval_5v5(val_maps, None, None, atk_net, 24, eval_seed + 62500, "neural",
                         None, g2_base, tac_base, tac_base, combat_def_net=None, combat_atk_net=combat_base)
         return 0.55 * sc_m["atkWinRate"] + 0.45 * sc_r["atkWinRate"], sc_m, sc_r
 
