@@ -65,8 +65,6 @@ internal sealed class QuestState
             case QuestAction.Accept when atPublisher && Status(rules, q) == QuestStatus.Available:
                 Active.Add(q.Id, new());
                 return true;
-            case QuestAction.Abandon:
-                return Active.Remove(q.Id);
             case QuestAction.Submit when (atPublisher || q.Remote) && Status(rules, q) == QuestStatus.Ready:
                 if (!settle(q)) { return false; }
                 Active.Remove(q.Id);
@@ -79,9 +77,24 @@ internal sealed class QuestState
         }
     }
 
+    internal bool ArePriorObjectivesMet(Quest q)
+        => q.Objectives.Where(o => o.Type != ObjectiveType.CompleteMission).All(o => Progress(q, o) >= o.Count);
+
+    internal bool DeliverMarks(Quest q, string objectiveId, bool atPublisher, Func<int, bool> takeMarks)
+    {
+        if ((!atPublisher && !q.Remote) || !Active.TryGetValue(q.Id, out var counts)) { return false; }
+        var o = q.Objectives.FirstOrDefault(o => o.Id == objectiveId && o.Type == ObjectiveType.DeliverMarks);
+        if (o == null) { return false; }
+        int remaining = o.Count - counts.GetValueOrDefault(o.Id);
+        if (remaining <= 0) { return false; }
+        if (!takeMarks(remaining)) { return false; }
+        counts[o.Id] = o.Count;
+        return true;
+    }
+
     internal bool Advance(QuestRules rules, ObjectiveType type, Func<string, bool> matches, int amount = 1)
     {
-        if (type == ObjectiveType.DeliverItem || amount <= 0) { return false; }
+        if (type is ObjectiveType.DeliverItem or ObjectiveType.DeliverMarks || amount <= 0) { return false; }
         bool changed = false;
         foreach (var (id, counts) in Active)
         {

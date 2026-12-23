@@ -79,16 +79,6 @@ public static partial class QuestRuntime
         return headsetIndicatorSprite;
     }
 
-    internal static bool HasAbandonPermission()
-    {
-        if (GameMain.IsSingleplayer) { return true; }
-        var client = GameMain.Client;
-        if (client == null) { return false; }
-        return client.IsServerOwner ||
-            client.HasPermission(ClientPermissions.ManageSettings) ||
-            client.HasPermission(ClientPermissions.All);
-    }
-
     private static string? CurrentCampaignKey()
     {
         if (GameMain.GameSession?.Campaign == null) { return null; }
@@ -179,11 +169,7 @@ public static partial class QuestRuntime
         if (conversation is { } c && (c.Box.Closed || !GUIMessageBox.MessageBoxes.Contains(c.Box))) { conversation = null; }
         if (!DebugConsole.IsOpen && !GUI.PauseMenuOpen && !GUI.SettingsMenuOpen && PlayerInput.SecondaryMouseButtonClicked())
         {
-            if (tabPanel?.TryCloseAbandonModal() == true || dialoguePanel?.TryCloseAbandonModal() == true)
-            {
-                // consumed
-            }
-            else if (tabContractPanel != null && GameSession.IsTabMenuOpen && TabMenu.SelectedTab == QuestTab)
+            if (tabContractPanel != null && GameSession.IsTabMenuOpen && TabMenu.SelectedTab == QuestTab)
             {
                 tabContractPanel.TryCloseModal();
             }
@@ -209,7 +195,6 @@ public static partial class QuestRuntime
 
     private static bool HandleEscape()
     {
-        if (tabPanel?.TryCloseAbandonModal() == true || dialoguePanel?.TryCloseAbandonModal() == true) { return true; }
         if (ContractRuntime.HandleContractEscape(tabContractPanel)) { return true; }
         if (dialog == null || DebugConsole.IsOpen || GUI.PauseMenuOpen || GUI.SettingsMenuOpen) { return false; }
         CloseDialogue();

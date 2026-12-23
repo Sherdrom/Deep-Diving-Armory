@@ -134,6 +134,38 @@ public static partial class QuestRuntime
             State.Advance(Rules, type, matches, amount)) { Changed(true); }
     }
 
+    internal static void FailMissionQuests(string missionId)
+    {
+        if (!Authority || GameMain.GameSession?.Campaign is not { } mode || !EnsureCampaign(mode)) { return; }
+        var failedIds = new List<string>();
+        foreach (var questId in State.Active.Keys.ToList())
+        {
+            if (!Rules.Quests.TryGetValue(questId, out var q)) { continue; }
+            bool shouldFail = q.Objectives.Any(o =>
+                o.Type == ObjectiveType.CompleteMission &&
+                o.FailQuestOnMissionFail &&
+                o.Target.Equals(missionId, StringComparison.OrdinalIgnoreCase) &&
+                (!o.DispatchAfterObjectives || State.ArePriorObjectivesMet(q)) &&
+                State.Progress(q, o) < o.Count);
+            if (shouldFail)
+            {
+                State.Active.Remove(questId);
+                failedIds.Add(questId);
+            }
+        }
+        if (failedIds.Count == 0) { return; }
+        Changed(true);
+        foreach (string questId in failedIds)
+        {
+#if CLIENT
+            string title = QuestPanel.Text.Title(questId);
+            GUI.AddMessage(QuestPanel.Text.Ui("mission.failed_reset").Replace("[title]", title), GUIStyle.Orange);
+#else
+            GameServer.Log($"[DDA] Quest '{questId}' failed and reset because mission '{missionId}' was not completed.", ServerLog.MessageType.ServerMessage);
+#endif
+        }
+    }
+
     private static void Changed(bool persist)
     {
         if (persist) { campaign!.CampaignMetadata.SetValue(MetadataKey, State.Write()); }

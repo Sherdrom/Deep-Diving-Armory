@@ -12,12 +12,12 @@ internal sealed partial class QuestPanel : GUIFrame
     private readonly bool preview;
     private QuestLayout layout = null!;
     private GUIFrame header = null!, actions = null!, publisherRow = null!;
-    private GUIFrame? abandonOverlay;
     private GUIListBox list = null!, body = null!;
     private GUITextBlock summary = null!, readySummary = null!;
     private GUIButton[] filters = [];
     private string? selected, npcFilter, lastRound, lastTracked;
     private int filter, publisherPage, cardWidth, sectionWidth, revision = -1;
+    private long lastMarks = -1;
     private bool listDirty = true, detailDirty = true, canAct;
     private Point size;
     private float scale;
@@ -71,83 +71,6 @@ internal sealed partial class QuestPanel : GUIFrame
     {
         Refresh();
         base.AddToGUIUpdateList(ignoreChildren, order);
-        if (abandonOverlay != null)
-        {
-            abandonOverlay.AddToGUIUpdateList(false, order + 1);
-        }
-    }
-
-    internal bool TryCloseAbandonModal()
-    {
-        if (abandonOverlay == null) { return false; }
-        abandonOverlay.RemoveFromGUIUpdateList();
-        abandonOverlay.ClearChildren();
-        abandonOverlay.RectTransform.Parent = null;
-        abandonOverlay = null;
-        return true;
-    }
-
-    private void OpenAbandonConfirm(Quest q)
-    {
-        TryCloseAbandonModal();
-        bool allowed = QuestRuntime.HasAbandonPermission();
-        int ow = Math.Max(1, GameMain.GraphicsWidth);
-        int oh = Math.Max(1, GameMain.GraphicsHeight);
-        var overlay = new GUIFrame(new RectTransform(new Point(ow, oh), GUI.Canvas, Anchor.Center, isFixedSize: true), style: null)
-        {
-            Color = new Color(6, 10, 8, 195),
-            HoverColor = new Color(6, 10, 8, 195),
-            SelectedColor = new Color(6, 10, 8, 195),
-            PressedColor = new Color(6, 10, 8, 195),
-            CanBeFocused = true
-        };
-        int cw = Math.Min(Math.Max(260, GUI.IntScale(430)), ow - 20);
-        int ch = Math.Min(Math.Max(170, GUI.IntScale(220)), oh - 20);
-        var card = new GUIFrame(new RectTransform(new Point(cw, ch), overlay.RectTransform, Anchor.Center, isFixedSize: true), style: null)
-        {
-            Color = Panel,
-            HoverColor = Panel,
-            SelectedColor = Panel,
-            PressedColor = Panel,
-            OutlineColor = Red,
-            OutlineThickness = 2
-        };
-        int p = Math.Max(8, GUI.IntScale(14));
-        int headH = Math.Max(28, GUI.IntScale(36));
-        int btnH = Math.Max(28, GUI.IntScale(36));
-        Surface(card, new(0, 0, cw, headH), Tile, Edge);
-        Surface(card, new(0, 0, Math.Max(3, GUI.IntScale(4)), headH), Red);
-        Label(card, new(p, 0, cw - p * 2, headH), Text.Ui("abandon_title"), Ink, GUIStyle.SubHeadingFont, Alignment.CenterLeft);
-
-        string msg = Text.Ui("abandon_body").Replace("[title]", Text.Title(q.Id));
-        if (!allowed)
-        {
-            msg += "\n\n" + Text.Ui("abandon_host_admin_only");
-        }
-        Label(card, new(p, headH + p, cw - p * 2, ch - headH - btnH - p * 3), msg,
-            allowed ? Ink : Amber, GUIStyle.Font, Alignment.Center, wrap: true);
-
-        var btnRow = new Box(p, ch - btnH - p, cw - p * 2, btnH);
-        var yes = Button(card, btnRow.Cell(0, 2, p), Text.Ui("abandon_yes"), () =>
-        {
-            if (!QuestRuntime.HasAbandonPermission())
-            {
-                GUI.AddMessage(Text.Ui("abandon_denied"), GUIStyle.Orange);
-                TryCloseAbandonModal();
-                return;
-            }
-            TryCloseAbandonModal();
-            QuestRuntime.Request(QuestAction.Abandon, q.Id, speaker, preview);
-        });
-        yes.Enabled = allowed;
-        Paint(yes, false, Red, allowed);
-        if (!allowed)
-        {
-            yes.ToolTip = Text.Ui("abandon_host_admin_only");
-        }
-        var cancel = Button(card, btnRow.Cell(1, 2, p), Text.Ui("abandon_cancel"), () => TryCloseAbandonModal());
-        Paint(cancel, false, Focus, false);
-        abandonOverlay = overlay;
     }
 
     internal void Refresh()
@@ -193,6 +116,18 @@ internal sealed partial class QuestPanel : GUIFrame
         bool allowed = QuestRuntime.Round.Length > 0 && Character.Controlled is { IsDead: false, IsIncapacitated: false } &&
             (!preview || GameMain.IsSingleplayer);
         if (canAct != allowed) { canAct = allowed; detailDirty = true; }
+        if (selected != null && QuestRuntime.State.Active.ContainsKey(selected) &&
+            QuestRuntime.Rules.Quests.TryGetValue(selected, out var selQ) &&
+            selQ.Objectives.Any(o => o.Type == ObjectiveType.DeliverMarks) &&
+            GameMain.GameSession?.Campaign is { } camp)
+        {
+            long marks = QuestRuntime.GetAvailableMarks(camp, Character.Controlled);
+            if (marks != lastMarks)
+            {
+                lastMarks = marks;
+                detailDirty = true;
+            }
+        }
         if (detailDirty || sectionWidth != body.Content.Rect.Width)
         {
             RefreshDetail();
@@ -214,6 +149,21 @@ internal sealed partial class QuestPanel : GUIFrame
         int keep = Math.Max(0, limited.Length - (ellipsis ? 3 : 0));
         return QuestRichText.Truncate(value, keep, ellipsis);
     }
+
+    private static bool IsTrustGatedLocked(Quest q, QuestStatus status)
+    {
+        if (status != QuestStatus.Locked) { return false; }
+        var state = QuestRuntime.State;
+        if (!q.Trust.Any(t => state.Trust.GetValueOrDefault(t.Npc) < t.Count)) { return false; }
+        bool gated = QuestRuntime.Rules.Quests.Values.Any(p => p.Rewards.Unlock.Contains(q.Id));
+        return (!gated || state.Unlocked.Contains(q.Id)) && q.Requires.All(state.Completed.Contains);
+    }
+
+    private static bool IsVisibleLocked(Quest q, QuestStatus status)
+        => IsTrustGatedLocked(q, status) || IsMapGatedLocked(q, status);
+
+    private static TrustRequirement? FirstMissingTrust(Quest q)
+        => q.Trust.FirstOrDefault(t => QuestRuntime.State.Trust.GetValueOrDefault(t.Npc) < t.Count);
 
     private static bool IsMapGatedLocked(Quest q, QuestStatus status)
     {
@@ -243,7 +193,7 @@ internal sealed partial class QuestPanel : GUIFrame
         string? owner = publisher?.Id ?? npcFilter;
         var scoped = entries.Where(e => owner == null || e.Quest.Npc == owner).ToArray();
         bool InAll(Quest q, QuestStatus status) => status is QuestStatus.Active or QuestStatus.Ready ||
-            (publisher != null && (status == QuestStatus.Available || IsMapGatedLocked(q, status)));
+            (publisher != null && (status == QuestStatus.Available || IsVisibleLocked(q, status)));
         bool MatchesFilter(Quest q, QuestStatus status, int f) => f switch
         {
             0 => InAll(q, status),
@@ -365,11 +315,13 @@ internal sealed partial class QuestPanel : GUIFrame
         Chip(card, new(end - badgeW, p, badgeW, line), category, Sub);
         string stateText = status == QuestStatus.Active && q.Objectives.Length > 0
             ? StatusText(status) + " " + q.Objectives.Sum(o => (long)QuestRuntime.State.Progress(q, o)) + "/" + q.Objectives.Sum(o => (long)o.Count)
-            : IsMapGatedLocked(q, status)
-                ? (q.MinZone > 0 && QuestRuntime.State.MapZone < q.MinZone
-                    ? Text.Ui("minzone_short").Replace("[zone]", ZoneName(q.MinZone)).Replace("[value]", q.MinZone.ToString())
-                    : Text.Ui("mindifficulty").Replace("[value]", q.MinDifficulty.ToString()))
-                : StatusText(status);
+            : IsTrustGatedLocked(q, status) && FirstMissingTrust(q) is { } missTrust
+                ? Text.Ui("trust_short").Replace("[value]", missTrust.Count.ToString())
+                : IsMapGatedLocked(q, status)
+                    ? (q.MinZone > 0 && QuestRuntime.State.MapZone < q.MinZone
+                        ? Text.Ui("minzone_short").Replace("[zone]", ZoneName(q.MinZone)).Replace("[value]", q.MinZone.ToString())
+                        : Text.Ui("mindifficulty").Replace("[value]", q.MinDifficulty.ToString()))
+                    : StatusText(status);
         int stateW = Math.Min((end - x) / 2, Measure(stateText) + p);
         Label(card, new(x, p + line, end - x - stateW - p, line), Text.Npc(npc.Id, "name") + " · " + Text.Npc(npc.Id, "faction"), Sub);
         Label(card, new(end - stateW, p + line, stateW, line), stateText, tone, align: Alignment.CenterRight);
@@ -401,7 +353,6 @@ internal sealed partial class QuestPanel : GUIFrame
 
     internal void Close()
     {
-        TryCloseAbandonModal();
         RemoveFromGUIUpdateList();
         ClearChildren();
         RectTransform.Parent = null;

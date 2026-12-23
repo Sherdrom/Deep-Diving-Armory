@@ -97,7 +97,14 @@ public static partial class QuestRuntime
             int countWidth = Math.Min(inner / 3, Measure(count) + p);
             Label(item, new(0, 0, line, line), done ? "✓" : "□", done ? Green : Dim);
             int textX = line;
-            if (objective.Type == ObjectiveType.DeliverItem &&
+            if (objective.Type == ObjectiveType.DeliverMarks)
+            {
+                int iconSide = Math.Max(12, line - 4);
+                var mk = Surface(item, new(line, (line - iconSide) / 2, iconSide, iconSide), Deep, Color.Lerp(Edge, done ? Green : Amber, .55f));
+                Label(mk, new(0, 0, iconSide, iconSide), "MK", done ? Green : Amber, GUIStyle.SmallFont, Alignment.Center);
+                textX = line + iconSide + Math.Max(2, p / 2);
+            }
+            else if (objective.Type == ObjectiveType.DeliverItem &&
                 ItemPrefab.FindByIdentifier(objective.Target.ToIdentifier()) is ItemPrefab itemPrefab &&
                 (itemPrefab.InventoryIcon ?? itemPrefab.Sprite) is { } objIcon)
             {

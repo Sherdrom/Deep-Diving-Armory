@@ -50,6 +50,54 @@
     <LocationType from="deep_mobile_city_typhoon" to="AnyOutpost" />
     <message header="missionheader0.deep_mine_sulfur_mineral" text="missionmessage0.deep_mine_sulfur_mineral" />
   </MineralMission>
+  <MineralMission identifier="deep_mine_tungsten_mineral" textIdentifier="deep_mine_tungsten_mineral" tags="collectminerals,collectminerals_set3" achievementidentifier="miningmission" type="Mineral" difficulty="3" commonness="0" positionType="abysscave" resourceHandoverAmount="0" reward="0">
+    <Items>
+      <Item identifier="deep_tungsten_ore" />
+      <Item identifier="deep_tungsten_ore" />
+      <Item identifier="deep_tungsten_ore" />
+      <Item identifier="deep_tungsten_ore" />
+      <Item identifier="deep_tungsten_ore" />
+      <Item identifier="deep_tungsten_ore" />
+      <Item identifier="deep_tungsten_ore" />
+      <Item identifier="deep_tungsten_ore" />
+    </Items>
+    <Icon texture="Content/UI/MissionIcons2.png" sourcerect="256,0,256,256" color="243,146,55" />
+    <LocationType from="Outpost" to="City" />
+    <LocationType from="Outpost" to="Outpost" />
+    <LocationType from="Outpost" to="Military" />
+    <LocationType from="Outpost" to="Research" />
+    <LocationType from="Outpost" to="Mine" />
+    <LocationType from="City" to="Mine" />
+    <LocationType from="Military" to="Mine" />
+    <LocationType from="Research" to="Mine" />
+    <LocationType from="Mine" to="AnyOutpost" />
+    <LocationType from="deep_mobile_city_typhoon" to="AnyOutpost" />
+    <message header="missionheader0.deep_mine_tungsten_mineral" text="missionmessage0.deep_mine_tungsten_mineral" />
+  </MineralMission>
+  <MineralMission identifier="deep_mine_gold_mineral" textIdentifier="deep_mine_gold_mineral" tags="collectminerals,collectminerals_set3" achievementidentifier="miningmission" type="Mineral" difficulty="3" commonness="0" positionType="abysscave" resourceHandoverAmount="0" reward="0">
+    <Items>
+      <Item identifier="gold_mineral" />
+      <Item identifier="gold_mineral" />
+      <Item identifier="gold_mineral" />
+      <Item identifier="gold_mineral" />
+      <Item identifier="gold_mineral" />
+      <Item identifier="gold_mineral" />
+      <Item identifier="gold_mineral" />
+      <Item identifier="gold_mineral" />
+    </Items>
+    <Icon texture="Content/UI/MissionIcons2.png" sourcerect="256,0,256,256" color="243,146,55" />
+    <LocationType from="Outpost" to="City" />
+    <LocationType from="Outpost" to="Outpost" />
+    <LocationType from="Outpost" to="Military" />
+    <LocationType from="Outpost" to="Research" />
+    <LocationType from="Outpost" to="Mine" />
+    <LocationType from="City" to="Mine" />
+    <LocationType from="Military" to="Mine" />
+    <LocationType from="Research" to="Mine" />
+    <LocationType from="Mine" to="AnyOutpost" />
+    <LocationType from="deep_mobile_city_typhoon" to="AnyOutpost" />
+    <message header="missionheader0.deep_mine_gold_mineral" text="missionmessage0.deep_mine_gold_mineral" />
+  </MineralMission>
   <OutpostDestroyMission identifier="deep_destory_pirate_base_easy" minleveldifficulty="0" maxleveldifficulty="15" tags="deep_outpost_fight" textidentifier="deep_destory_pirate_base_easy" type="OutpostDestroy" reward="5000" difficulty="3" commonness="100" allowretry="true" unhideentitysubcategories="abandonedhuman" achievementidentifier="deep_destory_pirate_base_easy" AllowRespawning="true" AllowUndocking="true" deep_enable_enemyRadar="true">
     <Icon texture="%ModDir%/Missions/icon/destory.png" sourcerect="8,0,190,220" color="214,50,48" />
     <LocationType identifier="deep_outpost_fight" />

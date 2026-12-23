@@ -295,7 +295,42 @@ public static partial class QuestRuntime
 #endif
     }
 
-    internal static bool Handle(QuestRequest req, Character? actor, bool preview = false, bool canAbandon = true)
+    internal static long GetAvailableMarks(CampaignMode mode, Character? actor)
+    {
+        if (!GameMain.IsMultiplayer)
+        {
+            return mode.Bank.Balance;
+        }
+#if CLIENT
+        if (mode is MultiPlayerCampaign mp)
+        {
+            return (long)mp.PersonalWallet.Balance + mp.Bank.Balance;
+        }
+#endif
+        return (long)(actor?.Wallet?.Balance ?? 0) + mode.Bank.Balance;
+    }
+
+    private static bool TryPayMarks(CampaignMode mode, Character actor, Client? client, int amount)
+    {
+        if (amount <= 0) { return true; }
+        if (!GameMain.IsMultiplayer)
+        {
+            return mode.Bank.TryDeduct(amount);
+        }
+#if SERVER
+        Wallet wallet = client != null ? mode.GetWallet(client) : actor.Wallet;
+        int fromWallet = Math.Min(wallet.Balance, amount);
+        int fromBank = amount - fromWallet;
+        if (fromBank > 0 && mode.Bank.Balance < fromBank) { return false; }
+        if (fromWallet > 0) { wallet.Give(-fromWallet); }
+        if (fromBank > 0) { mode.Bank.Give(-fromBank); }
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    internal static bool Handle(QuestRequest req, Character? actor, bool preview = false, Client? client = null)
     {
         if (!Authority || actor is not { IsDead: false, Removed: false, IsOnPlayerTeam: true } || actor.IsIncapacitated ||
             GameMain.GameSession is not { IsRunning: true, Campaign: { } mode } || !EnsureCampaign(mode) || req.Round != Round || req.Revision != Revision ||
@@ -307,14 +342,41 @@ public static partial class QuestRuntime
         bool changed;
         if (action == QuestAction.Deliver)
         {
-            changed = State.Deliver(q, req.ObjectiveId, atPublisher, (target, remaining) => TakeItems(target, remaining, actor));
+            bool priorMetBefore = State.Active.ContainsKey(q.Id) && State.ArePriorObjectivesMet(q);
+            var obj = q.Objectives.FirstOrDefault(o => o.Id == req.ObjectiveId);
+            if (obj?.Type == ObjectiveType.DeliverMarks)
+            {
+                changed = State.DeliverMarks(q, req.ObjectiveId, atPublisher, amount => TryPayMarks(mode, actor, client, amount));
+            }
+            else
+            {
+                changed = State.Deliver(q, req.ObjectiveId, atPublisher, (target, remaining) => TakeItems(target, remaining, actor));
+            }
+            if (changed && !priorMetBefore && State.ArePriorObjectivesMet(q) &&
+                q.Objectives.Any(o => o.Type == ObjectiveType.CompleteMission && o.Dispatch && o.DispatchAfterObjectives))
+            {
+                bool dispatched = QuestMissionBridge.DispatchQuestMissions(mode, q, State, onlyUnfinished: true);
+                if (dispatched)
+                {
+#if CLIENT
+                    GUI.AddMessage(QuestPanel.Text.Ui("mission.unlocked_dispatched"), GUIStyle.Green);
+#else
+                    GameServer.Log($"[DDA] Quest '{q.Id}' prerequisites met; voyage mission unlocked and dispatched.", ServerLog.MessageType.ServerMessage);
+#endif
+                }
+            }
         }
         else if (action == QuestAction.Dispatch)
         {
+            var targetObj = string.IsNullOrEmpty(req.ObjectiveId)
+                ? q.Objectives.FirstOrDefault(o => o.Type == ObjectiveType.CompleteMission && o.Dispatch)
+                : q.Objectives.FirstOrDefault(o => o.Id == req.ObjectiveId && o.Type == ObjectiveType.CompleteMission && o.Dispatch);
             changed = State.Active.ContainsKey(q.Id) &&
+                targetObj != null &&
+                (!targetObj.DispatchAfterObjectives || State.ArePriorObjectivesMet(q)) &&
                 QuestMissionBridge.DispatchQuestMissions(mode, q, State, onlyUnfinished: true);
         }
-        else if (action == QuestAction.Abandon && !canAbandon)
+        else if (action == QuestAction.Abandon)
         {
             return false;
         }
@@ -328,10 +390,6 @@ public static partial class QuestRuntime
                     GrantOnAcceptItems(q, acceptItems, actor);
                 }
                 QuestMissionBridge.DispatchQuestMissions(mode, q, State, onlyUnfinished: true);
-            }
-            else if (changed && action == QuestAction.Abandon)
-            {
-                QuestMissionBridge.RemoveUnusedOnAbandon(mode, Rules, State, q);
             }
         }
         if (changed && debug && action is QuestAction.Submit or QuestAction.Accept) { ReadyAvailable(); }

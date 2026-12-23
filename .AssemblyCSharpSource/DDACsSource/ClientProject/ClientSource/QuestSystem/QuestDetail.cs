@@ -155,15 +155,16 @@ internal sealed partial class QuestPanel
             var o = q.Objectives[i];
             bool complete = current[i] >= o.Count;
             bool delivery = o.Type == ObjectiveType.DeliverItem;
+            bool marksObj = o.Type == ObjectiveType.DeliverMarks;
             bool missionObj = o.Type == ObjectiveType.CompleteMission;
-            bool handIn = delivery && isActive;
+            bool handIn = (delivery || marksObj) && isActive;
             Color color = complete ? Green : Cyan;
             var row = Surface(block, new(p, y, width, 1), Tile, Edge);
             row.UserData = o.Id;
             int left = check + 3 * p;
             int nameW = Math.Max(1, count.X - left - p);
             int textH = Paragraph(row, left, p, nameW, Text.Objective(q, o), Ink, GUIStyle.Font);
-            int topH = Math.Max(check, textH) + 2 * p + (!delivery && !missionObj && o.Count > 1 ? p : 0);
+            int topH = Math.Max(check, textH) + 2 * p + (!delivery && !marksObj && !missionObj && o.Count > 1 ? p : 0);
             int height = topH;
             if (missionObj)
             {
@@ -171,7 +172,9 @@ internal sealed partial class QuestPanel
                 string mName = mPrefab?.Name.Value ?? o.Target;
                 string mDesc = mPrefab?.Description.Value ?? "";
                 int mState = QuestRuntime.State.Missions.GetValueOrDefault(o.Target, QuestMissionBridge.StateMissing);
-                bool showRedispatch = isActive && !complete && o.Dispatch && mState == QuestMissionBridge.StateMissing;
+                bool waitingPrior = isActive && !complete && o.Dispatch && o.DispatchAfterObjectives &&
+                    !QuestRuntime.State.ArePriorObjectivesMet(q);
+                bool showRedispatch = isActive && !complete && o.Dispatch && !waitingPrior && mState == QuestMissionBridge.StateMissing;
                 string caption = showRedispatch ? Text.Ui("mission.redispatch") : "";
                 int buttonW = showRedispatch ? Math.Min(width / 4, Math.Max(GUI.IntScale(92), Measure(caption, GUIStyle.Font) + 4 * p)) : 0;
                 int itemY = topH;
@@ -181,15 +184,18 @@ internal sealed partial class QuestPanel
                 string statusTag = complete
                     ? Text.Ui("achieved")
                     : !isActive
-                        ? Text.Ui(o.Dispatch ? "mission.onaccept" : "mission.manual_accept")
-                        : mState switch
-                        {
-                            QuestMissionBridge.StateSelectedOrActive => Text.Ui("mission.selected"),
-                            QuestMissionBridge.StateAvailable => Text.Ui("mission.dispatched"),
-                            QuestMissionBridge.StateIncompatible => Text.Ui("mission.incompatible"),
-                            _ => Text.Ui(o.Dispatch ? "mission.missing" : "mission.manual_missing")
-                        };
+                        ? Text.Ui(o.Dispatch ? (o.DispatchAfterObjectives ? "mission.after_objectives" : "mission.onaccept") : "mission.manual_accept")
+                        : waitingPrior
+                            ? Text.Ui("mission.after_objectives")
+                            : mState switch
+                            {
+                                QuestMissionBridge.StateSelectedOrActive => Text.Ui("mission.selected"),
+                                QuestMissionBridge.StateAvailable => Text.Ui("mission.dispatched"),
+                                QuestMissionBridge.StateIncompatible => Text.Ui("mission.incompatible"),
+                                _ => Text.Ui(o.Dispatch ? "mission.missing" : "mission.manual_missing")
+                            };
                 Color statusTone = complete || mState == QuestMissionBridge.StateSelectedOrActive ? Green
+                    : waitingPrior ? Amber
                     : mState == QuestMissionBridge.StateAvailable ? Cyan
                     : mState == QuestMissionBridge.StateIncompatible ? Red : Amber;
                 int tagW = Math.Min(infoW / 2, Measure(statusTag) + 2 * p);
@@ -218,6 +224,59 @@ internal sealed partial class QuestPanel
                     button.Enabled = canAct;
                     Paint(button, false, Amber, canAct);
                     button.ToolTip = Text.Ui("mission.redispatch_tip");
+                }
+                height = itemY + itemH + p;
+            }
+            if (marksObj)
+            {
+                long balance = GameMain.GameSession?.Campaign is { } camp
+                    ? QuestRuntime.GetAvailableMarks(camp, Character.Controlled)
+                    : 0;
+                int remainingMarks = Math.Max(0, o.Count - current[i]);
+                bool canAfford = balance >= remainingMarks;
+                string caption = handIn ? Text.Ui(complete ? "handedin" : "handin") : "";
+                string balText = handIn && !complete ? Text.Ui("marks_balance").Replace("[count]", balance.ToString()) : "";
+                int buttonW = handIn ? Math.Min(width / 4, Math.Max(GUI.IntScale(96),
+                    Math.Max(Measure(caption, GUIStyle.Font), Measure(balText)) + 4 * p)) : 0;
+                int itemY = topH;
+                int infoX = p + slot + p, infoW = Math.Max(1, width - infoX - p - (handIn ? buttonW + p : 0));
+                var info = Surface(row, new(infoX, itemY, infoW, slot), Panel, Edge);
+                int textPad = Math.Max(2, p / 2);
+                Label(info, new(p, textPad, Math.Max(1, infoW - 2 * p), itemLine), Text.Ui("marks") + " ×" + o.Count, Ink, GUIStyle.Font);
+                int descY = textPad + itemLine, descH = 0;
+                GUITextBlock? descText = null;
+                string marksDesc = Text.Ui("marks_desc");
+                if (marksDesc.Length > 0)
+                {
+                    descText = Label(info, new(p, descY, Math.Max(1, infoW - 2 * p), Math.Max(1, slot - descY)), marksDesc, Sub, wrap: true);
+                    descText.CalculateHeightFromText();
+                    descH = descText.Rect.Height;
+                }
+                int itemH = Math.Max(slot, descY + descH + p);
+                Finish(info, itemH);
+                descText?.RectTransform.Resize(new Point(Math.Max(1, infoW - 2 * p), Math.Max(1, descH)));
+                var iconSlot = Surface(row, new(p, itemY + (itemH - slot) / 2, slot, slot), Deep, Color.Lerp(Edge, complete ? Green : Amber, .55f));
+                Label(iconSlot, new(0, 0, slot, slot), "MK", complete ? Green : Amber, GUIStyle.Font, Alignment.Center);
+                if (handIn)
+                {
+                    var button = Button(row, new(width - p - buttonW, itemY, buttonW, itemH), caption,
+                        () => QuestRuntime.Request(QuestAction.Deliver, q.Id, speaker, preview, o.Id));
+                    bool inPlace = q.Remote || publisher?.Id == q.Npc;
+                    button.Enabled = !complete && inPlace && canAfford && canAct;
+                    Paint(button, false, button.Enabled ? Green : Dim, button.Enabled);
+                    if (!complete)
+                    {
+                        button.TextBlock.RectTransform.Pivot = Pivot.TopCenter;
+                        button.TextBlock.RectTransform.Anchor = Anchor.TopCenter;
+                        button.TextBlock.RectTransform.RelativeSize = new Vector2(1f, .54f);
+                        button.TextBlock.RectTransform.AbsoluteOffset = new Point(0, Math.Max(1, p / 2));
+                        Label(button, new(p / 2, itemH / 2, Math.Max(1, buttonW - p), Math.Max(1, itemH - itemH / 2 - p / 2)),
+                            balText, button.Enabled ? Color.Lerp(Green, Ink, .45f) : Dim, align: Alignment.Center);
+                    }
+                    button.ToolTip = complete ? caption : !inPlace ? Visit(q) : preview && GameMain.IsMultiplayer ? Text.Ui("preview") :
+                        !canAfford
+                            ? Text.Ui("marks_insufficient").Replace("[need]", remainingMarks.ToString()).Replace("[count]", balance.ToString())
+                            : Text.Ui("marks_handin_tip").Replace("[need]", remainingMarks.ToString());
                 }
                 height = itemY + itemH + p;
             }
@@ -283,7 +342,7 @@ internal sealed partial class QuestPanel
             Finish(row, height);
             var square = Surface(row, new(p, (topH - check) / 2, check, check), complete ? Tint(Green) : Deep, color);
             if (complete) { Label(square, new(0, 0, check, check), "✓", Green, align: Alignment.Center); }
-            if (!delivery && !missionObj && o.Count > 1) { Meter(row, new(left, topH - p, nameW, Math.Max(2, p / 2)), (float)current[i] / o.Count, color); }
+            if (!delivery && !marksObj && !missionObj && o.Count > 1) { Meter(row, new(left, topH - p, nameW, Math.Max(2, p / 2)), (float)current[i] / o.Count, color); }
             Label(row, new(count.X, 0, Math.Max(1, count.Width - p), topH), numbers[i], color, align: Alignment.CenterRight).UserData = "count";
             y += height + p;
         }
@@ -530,22 +589,24 @@ internal sealed partial class QuestPanel
         var buttons = new List<(string Label, Action Run, Color Accent, bool Primary, bool Enabled)>();
         void Command(string key, QuestAction op, Color color, bool primary, bool enabled = true) =>
             buttons.Add((Text.Ui(key), () => QuestRuntime.Request(op, q.Id, speaker, preview), color, primary, enabled && canAct));
+        bool trustLocked = IsTrustGatedLocked(q, status);
         bool mapLocked = IsMapGatedLocked(q, status);
         if (atNpc && status == QuestStatus.Available) { Command("accept", QuestAction.Accept, Amber, true); }
-        else if (atNpc && mapLocked) { Command("accept", QuestAction.Accept, Dim, false, false); }
+        else if (atNpc && (trustLocked || mapLocked)) { Command("accept", QuestAction.Accept, Dim, false, false); }
         if (active)
         {
             if (atNpc || q.Remote) { Command("submit", QuestAction.Submit, Green, true, status == QuestStatus.Ready); }
             bool tracked = QuestRuntime.Tracked == q.Id;
             buttons.Add((Text.Ui(tracked ? "untrack" : "track"), () => { QuestRuntime.Tracked = tracked ? null : q.Id; listDirty = true; }, Cyan, tracked, true));
-            buttons.Add((Text.Ui("abandon"), () => OpenAbandonConfirm(q), Red, false, canAct));
         }
-        string hint = mapLocked
-            ? (q.MinZone > 0 && QuestRuntime.State.MapZone < q.MinZone
-                ? Text.Ui("minzone_accept_hint").Replace("[zone]", ZoneName(q.MinZone)).Replace("[value]", q.MinZone.ToString())
-                : Text.Ui("mindifficulty_accept_hint").Replace("[value]", q.MinDifficulty.ToString()))
-            : !atNpc && (status == QuestStatus.Available || active && !q.Remote)
-                ? Visit(q) : StatusText(status);
+        string hint = trustLocked && FirstMissingTrust(q) is { } missTrust
+            ? Text.Ui("trust_accept_hint").Replace("[value]", missTrust.Count.ToString())
+            : mapLocked
+                ? (q.MinZone > 0 && QuestRuntime.State.MapZone < q.MinZone
+                    ? Text.Ui("minzone_accept_hint").Replace("[zone]", ZoneName(q.MinZone)).Replace("[value]", q.MinZone.ToString())
+                    : Text.Ui("mindifficulty_accept_hint").Replace("[value]", q.MinDifficulty.ToString()))
+                : !atNpc && (status == QuestStatus.Available || active && !q.Remote)
+                    ? Visit(q) : StatusText(status);
         if (atNpc && preview && GameMain.IsMultiplayer) { hint = Text.Ui("preview"); }
         if (QuestRuntime.Round.Length == 0) { hint = Text.Ui("campaign"); }
         int width = actions.Rect.Width, h = actions.Rect.Height, p = layout.Padding;

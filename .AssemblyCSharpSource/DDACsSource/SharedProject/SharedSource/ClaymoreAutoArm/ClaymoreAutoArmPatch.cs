@@ -23,7 +23,9 @@ internal static class ClaymoreAutoArmPatch
 
     private const float ConditionEpsilon = 0.01f;
 
+    private static readonly object TrackedMinesLock = new();
     private static readonly HashSet<Item> TrackedMines = new();
+    private static readonly List<Item> SnapshotMines = new();
     private static readonly List<Item> StaleMines = new();
     private static readonly List<PlacedMine> ActiveMines = new();
     private static readonly List<ThreatBounds> Threats = new();
@@ -94,20 +96,27 @@ internal static class ClaymoreAutoArmPatch
         ClearRuntime();
         if (!IsAuthoritative || !ClaymoreAutoArmRules.HasAny) { return; }
 
-        foreach (Item item in Item.ItemList)
+        lock (TrackedMinesLock)
         {
-            if (item is null || item.Removed) { continue; }
-            if (ClaymoreAutoArmRules.TryGet(item.Prefab.UintIdentifier, out _))
+            foreach (Item item in Item.ItemList)
             {
-                TrackedMines.Add(item);
+                if (item is null || item.Removed) { continue; }
+                if (ClaymoreAutoArmRules.TryGet(item.Prefab.UintIdentifier, out _))
+                {
+                    TrackedMines.Add(item);
+                }
             }
         }
     }
 
     internal static void Update(float deltaTime)
     {
-        if (!IsAuthoritative || TrackedMines.Count == 0 || !ClaymoreAutoArmRules.HasAny) { return; }
-        if (GameMain.GameSession is null) { return; }
+        if (!IsAuthoritative || !ClaymoreAutoArmRules.HasAny) { return; }
+        if (GameMain.GameSession is not { IsRunning: true }) { return; }
+        lock (TrackedMinesLock)
+        {
+            if (TrackedMines.Count == 0) { return; }
+        }
 
         double now = Timing.TotalTime;
         if (now < _nextScanTime) { return; }
@@ -123,7 +132,11 @@ internal static class ClaymoreAutoArmPatch
 
     private static void ClearRuntime()
     {
-        TrackedMines.Clear();
+        lock (TrackedMinesLock)
+        {
+            TrackedMines.Clear();
+        }
+        SnapshotMines.Clear();
         StaleMines.Clear();
         ActiveMines.Clear();
         Threats.Clear();
@@ -133,7 +146,8 @@ internal static class ClaymoreAutoArmPatch
     private static void OnItemCreated(Item __instance)
     {
         if (!IsAuthoritative || !ClaymoreAutoArmRules.HasAny || __instance is null || __instance.Removed) { return; }
-        if (ClaymoreAutoArmRules.TryGet(__instance.Prefab.UintIdentifier, out _))
+        if (!ClaymoreAutoArmRules.TryGet(__instance.Prefab.UintIdentifier, out _)) { return; }
+        lock (TrackedMinesLock)
         {
             TrackedMines.Add(__instance);
         }
@@ -141,17 +155,31 @@ internal static class ClaymoreAutoArmPatch
 
     private static void OnItemRemoved(Item __instance)
     {
-        if (__instance is null || TrackedMines.Count == 0) { return; }
-        TrackedMines.Remove(__instance);
+        if (__instance is null) { return; }
+        lock (TrackedMinesLock)
+        {
+            if (TrackedMines.Count == 0) { return; }
+            TrackedMines.Remove(__instance);
+        }
     }
 
     private static void Scan()
     {
         try
         {
+            SnapshotMines.Clear();
             ActiveMines.Clear();
             StaleMines.Clear();
             Threats.Clear();
+
+            lock (TrackedMinesLock)
+            {
+                if (TrackedMines.Count == 0) { return; }
+                foreach (Item item in TrackedMines)
+                {
+                    SnapshotMines.Add(item);
+                }
+            }
 
             bool needTeam1 = false;
             bool needNonTeam1 = false;
@@ -160,8 +188,9 @@ internal static class ClaymoreAutoArmPatch
             float broadMinY = float.PositiveInfinity;
             float broadMaxY = float.NegativeInfinity;
 
-            foreach (Item item in TrackedMines)
+            for (int i = 0; i < SnapshotMines.Count; i++)
             {
+                Item item = SnapshotMines[i];
                 if (item.Removed)
                 {
                     StaleMines.Add(item);
@@ -187,9 +216,15 @@ internal static class ClaymoreAutoArmPatch
                 if (pos.Y + padY > broadMaxY) { broadMaxY = pos.Y + padY; }
             }
 
-            for (int i = 0; i < StaleMines.Count; i++)
+            if (StaleMines.Count > 0)
             {
-                TrackedMines.Remove(StaleMines[i]);
+                lock (TrackedMinesLock)
+                {
+                    for (int i = 0; i < StaleMines.Count; i++)
+                    {
+                        TrackedMines.Remove(StaleMines[i]);
+                    }
+                }
             }
 
             if (ActiveMines.Count == 0) { return; }
@@ -282,6 +317,7 @@ internal static class ClaymoreAutoArmPatch
         }
         finally
         {
+            SnapshotMines.Clear();
             ActiveMines.Clear();
             StaleMines.Clear();
             Threats.Clear();

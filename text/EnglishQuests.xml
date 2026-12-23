@@ -62,13 +62,6 @@
   <dda.quest.ui.stock>Stock [count]</dda.quest.ui.stock>
   <dda.quest.ui.nostock>No supplies available on the main submarine or its crew.</dda.quest.ui.nostock>
   <dda.quest.ui.submit>Turn in</dda.quest.ui.submit>
-  <dda.quest.ui.abandon>Abandon</dda.quest.ui.abandon>
-  <dda.quest.ui.abandon_title>Abandon contract?</dda.quest.ui.abandon_title>
-  <dda.quest.ui.abandon_body>Abandon "[title]"? Current progress and its linked voyage mission will be removed.</dda.quest.ui.abandon_body>
-  <dda.quest.ui.abandon_yes>Abandon</dda.quest.ui.abandon_yes>
-  <dda.quest.ui.abandon_cancel>Cancel</dda.quest.ui.abandon_cancel>
-  <dda.quest.ui.abandon_host_admin_only>Only the host and admins can abandon contracts.</dda.quest.ui.abandon_host_admin_only>
-  <dda.quest.ui.abandon_denied>Permission denied: only the host and admins can abandon contracts.</dda.quest.ui.abandon_denied>
   <dda.quest.ui.track>Track</dda.quest.ui.track>
   <dda.quest.ui.untrack>Untrack</dda.quest.ui.untrack>
   <dda.quest.ui.visit>Visit [npc]</dda.quest.ui.visit>
@@ -80,11 +73,19 @@
   <dda.quest.ui.repeat>Repeatable</dda.quest.ui.repeat>
   <dda.quest.ui.bounty>Bounty</dda.quest.ui.bounty>
   <dda.quest.ui.obj.deliveritem>Deliver [target]</dda.quest.ui.obj.deliveritem>
+  <dda.quest.ui.obj.delivermarks>Pay Marks</dda.quest.ui.obj.delivermarks>
+  <dda.quest.ui.marks_desc>Deducted once from submarine bank (multiplayer uses personal wallet first)</dda.quest.ui.marks_desc>
+  <dda.quest.ui.marks_balance>Bal. [count] MK</dda.quest.ui.marks_balance>
+  <dda.quest.ui.marks_insufficient>Insufficient Marks (need [need] MK, have [count] MK)</dda.quest.ui.marks_insufficient>
+  <dda.quest.ui.marks_handin_tip>Click to pay [need] MK in full</dda.quest.ui.marks_handin_tip>
   <dda.quest.ui.obj.killtag>Defeat [target]</dda.quest.ui.obj.killtag>
   <dda.quest.ui.obj.reachlocation>Reach [target]</dda.quest.ui.obj.reachlocation>
   <dda.quest.ui.obj.custom>Complete [target]</dda.quest.ui.obj.custom>
   <dda.quest.ui.obj.completemission>Complete voyage mission: [target]</dda.quest.ui.obj.completemission>
   <dda.quest.ui.mission.onaccept>Dispatches to route on accept</dda.quest.ui.mission.onaccept>
+  <dda.quest.ui.mission.after_objectives>Unlocks &amp; dispatches after prerequisites</dda.quest.ui.mission.after_objectives>
+  <dda.quest.ui.mission.unlocked_dispatched>Prerequisites met — voyage mission unlocked and dispatched!</dda.quest.ui.mission.unlocked_dispatched>
+  <dda.quest.ui.mission.failed_reset>Voyage mission failed — contract "[title]" has been reset. Accept it again and repay the cost to retry.</dda.quest.ui.mission.failed_reset>
   <dda.quest.ui.mission.manual_accept>Accept matching contract</dda.quest.ui.mission.manual_accept>
   <dda.quest.ui.mission.dispatched>Dispatched to current route</dda.quest.ui.mission.dispatched>
   <dda.quest.ui.mission.selected>Selected on route</dda.quest.ui.mission.selected>
@@ -101,6 +102,8 @@
   <dda.quest.ui.minzone>Unlocked in [zone]+</dda.quest.ui.minzone>
   <dda.quest.ui.minzone_short>[zone]+</dda.quest.ui.minzone_short>
   <dda.quest.ui.minzone_accept_hint>Must be accepted in [zone]+</dda.quest.ui.minzone_accept_hint>
+  <dda.quest.ui.trust_short>Requires Trust ≥ [value]</dda.quest.ui.trust_short>
+  <dda.quest.ui.trust_accept_hint>Requires Trust [value] to accept</dda.quest.ui.trust_accept_hint>
   <dda.quest.ui.interact>[use] View contracts</dda.quest.ui.interact>
   <dda.quest.ui.turninpanel>Open the contracts panel to turn in</dda.quest.ui.turninpanel>
   <dda.quest.faction.location>Europa Coalition</dda.quest.faction.location>
@@ -459,6 +462,19 @@
   <dda.quest.op_mine_sulfur.desc>Running a bit low on gunpowder? Our mineral scanner picked up a sulfur deposit on a nearby route—go dig up 10, or maybe 9 chunks and bring them back!</dda.quest.op_mine_sulfur.desc>
   <dda.quest.op_mine_sulfur.quote>"Every ingredient matters—saltpeter + sulfur + carbon makes gunpowder."</dda.quest.op_mine_sulfur.quote>
   <dda.quest.op_mine_sulfur.obj.mission>Complete voyage mission: Mine Sulfur</dda.quest.op_mine_sulfur.obj.mission>
+
+  <dda.quest.op_mine_gold.title>Gold Rush</dda.quest.op_mine_gold.title>
+  <dda.quest.op_mine_gold.desc>The Aphotic Plateau holds plenty of gold ore, though it all sits deep down in the abyss. Lucky for you, I happen to have the exact intel you need!</dda.quest.op_mine_gold.desc>
+  <dda.quest.op_mine_gold.quote>Earth once had a Gold Rush—looks like the same thing is happening on Europa.</dda.quest.op_mine_gold.quote>
+  <dda.quest.op_mine_gold.obj.marks>Pay 3,000 Marks</dda.quest.op_mine_gold.obj.marks>
+  <dda.quest.op_mine_gold.obj.mission>Complete voyage mission: Gold Rush (no handover)</dda.quest.op_mine_gold.obj.mission>
+
+  <dda.quest.op_mine_tungsten.title>Dive into the Abyss for Tungsten</dda.quest.op_mine_tungsten.title>
+  <dda.quest.op_mine_tungsten.desc>That sigh tells me you're short on materials—go on, tell your senpai. Tungsten ore? Hard to come by ever since the Coalition seized most of the deposits; prices keep climbing.&#10;Lucky for you, I heard a rumor that tungsten might be hiding in the abyss along this nearby route. I'll sell you the tip at a friendly price!</dda.quest.op_mine_tungsten.desc>
+  <dda.quest.op_mine_tungsten.quote>Abyssal beasts are a problem, sure, but I trust your sub's guns can handle them.</dda.quest.op_mine_tungsten.quote>
+  <dda.quest.op_mine_tungsten.obj.marks>Pay 5,000 Marks</dda.quest.op_mine_tungsten.obj.marks>
+  <dda.quest.op_mine_tungsten.obj.ssd>Deliver 3 Solid State Drives (SSD)</dda.quest.op_mine_tungsten.obj.ssd>
+  <dda.quest.op_mine_tungsten.obj.mission>Complete voyage mission: Dive into the Abyss for Tungsten (no handover)</dda.quest.op_mine_tungsten.obj.mission>
 
   <dda.quest.op_clear_wreck.title>Clear Wreck</dda.quest.op_clear_wreck.title>
   <dda.quest.op_clear_wreck.desc>We recently lost contact with a transport ship. Something feels off about it—doesn't look like a Hammerhead took it down.</dda.quest.op_clear_wreck.desc>

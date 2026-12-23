@@ -71,6 +71,31 @@
     <Rewards marks="3000" trust="2" />
   </Quest>
 
+  <Quest id="op_mine_gold" npc="liaison" category="repeat" repeatable="true" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireTrust count="20" />
+      <RequireZone min="3" />
+    </Prerequisites>
+    <Objectives>
+      <Objective id="marks" type="DeliverMarks" target="marks" count="3000" />
+      <Objective id="mission" type="CompleteMission" target="deep_mine_gold_mineral" count="1" dispatchAfterObjectives="true" failQuestOnMissionFail="true" />
+    </Objectives>
+    <Rewards marks="0" trust="4" />
+  </Quest>
+
+  <Quest id="op_mine_tungsten" npc="liaison" category="repeat" repeatable="true" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireTrust count="30" />
+      <RequireZone min="4" />
+    </Prerequisites>
+    <Objectives>
+      <Objective id="marks" type="DeliverMarks" target="marks" count="5000" />
+      <Objective id="ssd" type="DeliverItem" target="deep_ssd" count="3" />
+      <Objective id="mission" type="CompleteMission" target="deep_mine_tungsten_mineral" count="1" dispatchAfterObjectives="true" failQuestOnMissionFail="true" />
+    </Objectives>
+    <Rewards marks="0" trust="4" />
+  </Quest>
+
   <Quest id="op_clear_wreck" npc="liaison" category="bounty" repeatable="true" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_clear_wreck" count="1" />

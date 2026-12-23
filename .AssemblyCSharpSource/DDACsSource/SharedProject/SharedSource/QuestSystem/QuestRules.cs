@@ -3,11 +3,11 @@ using System.Xml.Linq;
 
 namespace DeepDivingArmory.Quests;
 
-internal enum ObjectiveType { DeliverItem, KillTag, ReachLocation, Custom, CompleteMission }
+internal enum ObjectiveType { DeliverItem, KillTag, ReachLocation, Custom, CompleteMission, DeliverMarks }
 internal enum QuestStatus { Locked, Available, Active, Ready, Completed }
 internal enum QuestAction : byte { Sync, Accept, Abandon, Submit, Deliver, Dispatch }
 internal sealed record Publisher(string Id, string Identifier, string[] Tags, string Texture, string SourceRect, string Color, string Faction);
-internal sealed record Objective(string Id, ObjectiveType Type, string Target, int Count, bool Dispatch = true);
+internal sealed record Objective(string Id, ObjectiveType Type, string Target, int Count, bool Dispatch = true, bool DispatchAfterObjectives = false, bool FailQuestOnMissionFail = false);
 internal sealed record TrustRequirement(string Npc, int Count);
 internal sealed record ItemAmount(string Id, int Count, float Condition = 1f, bool ToShip = false, bool InCrate = false, bool PerPlayer = false);
 internal sealed record Rewards(int Marks, int Trust, IReadOnlyDictionary<string, int> Reputation, ItemAmount[] Items, string[] Unlock,
@@ -84,7 +84,11 @@ internal sealed class QuestRules
                 string kind = (string?)o.Attribute("type") ?? o.Name.LocalName;
                 if (!Enum.TryParse<ObjectiveType>(kind, true, out var type) || !Enum.IsDefined(type)) { throw new FormatException($"Unknown objective {kind}"); }
                 bool dispatch = (bool?)o.Attribute("dispatch") ?? true;
-                return new Objective(Required(o, "id"), type, Required(o, "target"), Number(o, "count", 1, 1, 65535), dispatch);
+                bool dispatchAfterObjectives = (bool?)o.Attribute("dispatchAfterObjectives") ?? false;
+                bool failQuestOnMissionFail = (bool?)o.Attribute("failQuestOnMissionFail") ?? false;
+                string target = type == ObjectiveType.DeliverMarks ? Attr(o, "target") is { Length: > 0 } t ? t : "marks" : Required(o, "target");
+                int maxCount = type == ObjectiveType.DeliverMarks ? int.MaxValue : 65535;
+                return new Objective(Required(o, "id"), type, target, Number(o, "count", 1, 1, maxCount), dispatch, dispatchAfterObjectives, failQuestOnMissionFail);
             }).ToArray() ?? [];
             if (!rules.Npcs.ContainsKey(npc) || category is not ("chain" or "side" or "main" or "repeat" or "bounty") ||
                 objectives.Select(o => o.Id).Distinct().Count() != objectives.Length)

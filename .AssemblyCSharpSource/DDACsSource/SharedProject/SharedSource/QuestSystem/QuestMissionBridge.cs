@@ -155,6 +155,7 @@ internal static class QuestMissionBridge
         foreach (var o in q.Objectives)
         {
             if (o.Type != ObjectiveType.CompleteMission || !o.Dispatch) { continue; }
+            if (o.DispatchAfterObjectives && !state.ArePriorObjectivesMet(q)) { continue; }
             if (onlyUnfinished && state.Progress(q, o) >= o.Count) { continue; }
             if (TryDispatchMission(campaign, o.Target)) { any = true; }
         }
@@ -171,61 +172,30 @@ internal static class QuestMissionBridge
         }
     }
 
-    internal static void RemoveUnusedOnAbandon(CampaignMode campaign, QuestRules rules, QuestState state, Quest abandoned)
+    internal static void OnMissionEnded(Mission mission, CampaignMode.TransitionType transitionType)
     {
-        if (!IsAuthoritative) { return; }
-        var location = campaign.Map?.CurrentLocation;
-        if (location == null) { return; }
-        var toRemove = new HashSet<Identifier>();
-        foreach (var o in abandoned.Objectives)
-        {
-            if (o.Type != ObjectiveType.CompleteMission || !o.Dispatch) { continue; }
-            bool stillReferenced = state.Active.Keys.Any(otherId =>
-                rules.Quests.TryGetValue(otherId, out var other) &&
-                other.Objectives.Any(oo => oo.Type == ObjectiveType.CompleteMission &&
-                    oo.Dispatch && oo.Target.Equals(o.Target, StringComparison.OrdinalIgnoreCase)));
-            if (stillReferenced) { continue; }
-            toRemove.Add(o.Target.ToIdentifier());
-        }
-        if (toRemove.Count == 0) { return; }
-
-        // 先取消勾选，让 GateBeaconStationPatch.Reconcile 在任务仍位于 AvailableMissions 时还原 LevelData 快照。
-        var running = campaign.Missions.Select(m => m.Prefab.Identifier).ToHashSet();
-        var targets = location.AvailableMissions
-            .Where(m => toRemove.Contains(m.Prefab.Identifier) && !running.Contains(m.Prefab.Identifier))
-            .ToList();
-        if (targets.Count == 0) { return; }
-
-        foreach (var mission in targets)
-        {
-            location.DeselectMission(mission);
-        }
-        var targetSet = targets.ToHashSet();
-        var remaining = location.AvailableMissions.Where(m => !targetSet.Contains(m)).ToList();
-        location.SetAvailableMissions(remaining);
-
-        if (campaign is MultiPlayerCampaign mpCampaign)
-        {
-            mpCampaign.IncrementLastUpdateIdForFlag(MultiPlayerCampaign.NetFlags.MapAndMissions);
-        }
-#if CLIENT
-        campaign.Map?.OnMissionsSelected?.Invoke(campaign.Map.SelectedConnection, location.SelectedMissions);
-        campaign.CampaignUI?.RefreshLocationInfo();
-#endif
-    }
-
-    internal static void OnMissionEnded(Mission mission)
-    {
-        if (!IsAuthoritative || mission == null || !mission.Completed) { return; }
+        if (!IsAuthoritative || mission == null) { return; }
         if (GameMain.GameSession?.Campaign == null) { return; }
         string missionId = mission.Prefab.Identifier.Value;
-        QuestRuntime.Advance(ObjectiveType.CompleteMission,
-            id => id.Equals(missionId, StringComparison.OrdinalIgnoreCase));
+        if (mission.Completed)
+        {
+            QuestRuntime.Advance(ObjectiveType.CompleteMission,
+                id => id.Equals(missionId, StringComparison.OrdinalIgnoreCase));
+            return;
+        }
+        if (transitionType is CampaignMode.TransitionType.ProgressToNextLocation
+            or CampaignMode.TransitionType.ProgressToNextEmptyLocation
+            or CampaignMode.TransitionType.ReturnToPreviousLocation
+            or CampaignMode.TransitionType.ReturnToPreviousEmptyLocation)
+        {
+            QuestRuntime.FailMissionQuests(missionId);
+        }
     }
 }
 
 [HarmonyPatch(typeof(Mission), nameof(Mission.End), [typeof(CampaignMode.TransitionType)])]
 internal static class QuestMissionEndPatch
 {
-    private static void Postfix(Mission __instance) => QuestMissionBridge.OnMissionEnded(__instance);
+    private static void Postfix(Mission __instance, CampaignMode.TransitionType transitionType)
+        => QuestMissionBridge.OnMissionEnded(__instance, transitionType);
 }

@@ -3851,6 +3851,20 @@ Please bring back 8 sulfur samples to verify the mineral deposit.</missiondescri
 <missionmessage0.deep_mine_sulfur_mineral>Sufficient sulfur samples have been mined. Return them to the outpost for payment.</missionmessage0.deep_mine_sulfur_mineral>
 <missionsuccess.deep_mine_sulfur_mineral>Your efforts confirm the presence of sulfur.</missionsuccess.deep_mine_sulfur_mineral>
 <missionsonarlabel.deep_mine_sulfur_mineral>Sulfur</missionsonarlabel.deep_mine_sulfur_mineral>
+<missionname.deep_mine_tungsten_mineral>Dive into the Abyss for Tungsten</missionname.deep_mine_tungsten_mineral>
+<missiondescription.deep_mine_tungsten_mineral>Word has it that tungsten ore lies hidden on an abyssal mineral island between [location1] and [location2].
+Dive into the abyss and harvest 8 chunks of tungsten ore—no handover required, keep everything you bring back to the sub.</missiondescription.deep_mine_tungsten_mineral>
+<missionheader0.deep_mine_tungsten_mineral>Tungsten Mined</missionheader0.deep_mine_tungsten_mineral>
+<missionmessage0.deep_mine_tungsten_mineral>Sufficient tungsten ore has been harvested. You may keep all of it.</missionmessage0.deep_mine_tungsten_mineral>
+<missionsuccess.deep_mine_tungsten_mineral>The abyssal tungsten ore is all yours.</missionsuccess.deep_mine_tungsten_mineral>
+<missionsonarlabel.deep_mine_tungsten_mineral>Tungsten Ore</missionsonarlabel.deep_mine_tungsten_mineral>
+<missionname.deep_mine_gold_mineral>Gold Rush</missionname.deep_mine_gold_mineral>
+<missiondescription.deep_mine_gold_mineral>Word has it that gold ore lies hidden on an abyssal mineral island between [location1] and [location2].
+Dive into the abyss and harvest 8 chunks of gold ore—no handover required, keep everything you bring back to the sub.</missiondescription.deep_mine_gold_mineral>
+<missionheader0.deep_mine_gold_mineral>Gold Mined</missionheader0.deep_mine_gold_mineral>
+<missionmessage0.deep_mine_gold_mineral>Sufficient gold ore has been harvested. You may keep all of it.</missionmessage0.deep_mine_gold_mineral>
+<missionsuccess.deep_mine_gold_mineral>The abyssal gold ore is all yours.</missionsuccess.deep_mine_gold_mineral>
+<missionsonarlabel.deep_mine_gold_mineral>Gold Ore</missionsonarlabel.deep_mine_gold_mineral>
 <missionname.deep_clear_wreck>Wreck Salvage</missionname.deep_clear_wreck>
 <missiondescription.deep_clear_wreck>"We recently lost contact with a transport ship. Go check the situation. We won't let you run errands for nothing."</missiondescription.deep_clear_wreck>
 <missionheader0.deep_clear_wreck>Core Destroyed</missionheader0.deep_clear_wreck>

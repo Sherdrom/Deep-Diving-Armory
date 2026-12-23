@@ -35,7 +35,7 @@
   <dda.quest.zone.1>寒冰洞穴</dda.quest.zone.1>
   <dda.quest.zone.2>欧罗巴海脊</dda.quest.zone.2>
   <dda.quest.zone.3>无光海原</dda.quest.zone.3>
-  <dda.quest.zone.4>大洋</dda.quest.zone.4>
+  <dda.quest.zone.4>渊洋</dda.quest.zone.4>
   <dda.quest.zone.5>热液废土</dda.quest.zone.5>
   <dda.quest.ui.reputation>阵营声望</dda.quest.ui.reputation>
   <dda.quest.ui.marks>马克</dda.quest.ui.marks>
@@ -62,13 +62,6 @@
   <dda.quest.ui.stock>库存 [count]</dda.quest.ui.stock>
   <dda.quest.ui.nostock>主潜艇和船员身上暂无可上交的材料</dda.quest.ui.nostock>
   <dda.quest.ui.submit>提交</dda.quest.ui.submit>
-  <dda.quest.ui.abandon>放弃</dda.quest.ui.abandon>
-  <dda.quest.ui.abandon_title>确认放弃委托？</dda.quest.ui.abandon_title>
-  <dda.quest.ui.abandon_body>确定要放弃委托「[title]」吗？当前进度与关联航道任务将被移除。</dda.quest.ui.abandon_body>
-  <dda.quest.ui.abandon_yes>确认放弃</dda.quest.ui.abandon_yes>
-  <dda.quest.ui.abandon_cancel>取消</dda.quest.ui.abandon_cancel>
-  <dda.quest.ui.abandon_host_admin_only>仅房主与管理员可放弃委托。</dda.quest.ui.abandon_host_admin_only>
-  <dda.quest.ui.abandon_denied>权限不足：仅房主与管理员可放弃委托。</dda.quest.ui.abandon_denied>
   <dda.quest.ui.track>追踪</dda.quest.ui.track>
   <dda.quest.ui.untrack>取消追踪</dda.quest.ui.untrack>
   <dda.quest.ui.visit>请找[npc]办理</dda.quest.ui.visit>
@@ -80,11 +73,19 @@
   <dda.quest.ui.repeat>重复</dda.quest.ui.repeat>
   <dda.quest.ui.bounty>悬赏</dda.quest.ui.bounty>
   <dda.quest.ui.obj.deliveritem>交付[target]</dda.quest.ui.obj.deliveritem>
+  <dda.quest.ui.obj.delivermarks>上交马克</dda.quest.ui.obj.delivermarks>
+  <dda.quest.ui.marks_desc>从潜艇银行账户一次性扣除（多人模式下优先扣除个人钱包）</dda.quest.ui.marks_desc>
+  <dda.quest.ui.marks_balance>余额 [count] MK</dda.quest.ui.marks_balance>
+  <dda.quest.ui.marks_insufficient>可用马克不足（需 [need] MK，当前 [count] MK）</dda.quest.ui.marks_insufficient>
+  <dda.quest.ui.marks_handin_tip>点击一次性扣除 [need] MK</dda.quest.ui.marks_handin_tip>
   <dda.quest.ui.obj.killtag>击败 [target]</dda.quest.ui.obj.killtag>
   <dda.quest.ui.obj.reachlocation>抵达 [target]</dda.quest.ui.obj.reachlocation>
   <dda.quest.ui.obj.custom>完成 [target]</dda.quest.ui.obj.custom>
   <dda.quest.ui.obj.completemission>完成航道任务：[target]</dda.quest.ui.obj.completemission>
   <dda.quest.ui.mission.onaccept>接取后派发至航道</dda.quest.ui.mission.onaccept>
+  <dda.quest.ui.mission.after_objectives>完成前置条件后解锁派发</dda.quest.ui.mission.after_objectives>
+  <dda.quest.ui.mission.unlocked_dispatched>前置条件已满足，航道任务已解锁并派发！</dda.quest.ui.mission.unlocked_dispatched>
+  <dda.quest.ui.mission.failed_reset>航道任务未完成，委托「[title]」已失败并重置，需重新接取并上交费用。</dda.quest.ui.mission.failed_reset>
   <dda.quest.ui.mission.manual_accept>需自行接取对应委托</dda.quest.ui.mission.manual_accept>
   <dda.quest.ui.mission.dispatched>已派发至当前航道</dda.quest.ui.mission.dispatched>
   <dda.quest.ui.mission.selected>当前航道已勾选</dda.quest.ui.mission.selected>
@@ -101,6 +102,8 @@
   <dda.quest.ui.minzone>[zone]及以上区域解锁</dda.quest.ui.minzone>
   <dda.quest.ui.minzone_short>需[zone]</dda.quest.ui.minzone_short>
   <dda.quest.ui.minzone_accept_hint>需在[zone]及以上区域接取</dda.quest.ui.minzone_accept_hint>
+  <dda.quest.ui.trust_short>需信任度 ≥ [value]</dda.quest.ui.trust_short>
+  <dda.quest.ui.trust_accept_hint>需信任度达到 [value] 后方可接取</dda.quest.ui.trust_accept_hint>
   <dda.quest.ui.interact>[use] 查看委托</dda.quest.ui.interact>
   <dda.quest.ui.turninpanel>打开委托面板提交</dda.quest.ui.turninpanel>
   <dda.quest.faction.location>木卫二联盟</dda.quest.faction.location>
@@ -459,6 +462,19 @@
   <dda.quest.op_mine_sulfur.desc>最近有点缺火药？据矿物扫描器得知，附近航道有硫磺矿点，去挖10块甚至9块带回来吧！</dda.quest.op_mine_sulfur.desc>
   <dda.quest.op_mine_sulfur.quote>“火药原料缺一不可，硝石+硫磺+碳即可制作火药”</dda.quest.op_mine_sulfur.quote>
   <dda.quest.op_mine_sulfur.obj.mission>完成航道采矿任务：开采硫磺</dda.quest.op_mine_sulfur.obj.mission>
+
+  <dda.quest.op_mine_gold.title>淘金热</dda.quest.op_mine_gold.title>
+  <dda.quest.op_mine_gold.desc>无光海原拥有大量的金矿，不过他们都位于比较深处的位置，也就是深渊。巧的是，我这里刚好有你想要的情报！</dda.quest.op_mine_gold.desc>
+  <dda.quest.op_mine_gold.quote>地球上有一段时期为淘金热，看来同样的事情也发生在木卫二</dda.quest.op_mine_gold.quote>
+  <dda.quest.op_mine_gold.obj.marks>上交 3000 马克</dda.quest.op_mine_gold.obj.marks>
+  <dda.quest.op_mine_gold.obj.mission>完成航道采矿任务：淘金热（无需上交矿石）</dda.quest.op_mine_gold.obj.mission>
+
+  <dda.quest.op_mine_tungsten.title>为钨矿潜入深渊</dda.quest.op_mine_tungsten.title>
+  <dda.quest.op_mine_tungsten.desc>看你叹气的样子想必是缺材料了吧，说来给前辈我听听。钨矿吗？这东西可不好搞，自从联盟抢占了绝大多数钨矿资源点，钨的价格越来越高了。&#10;不过嘛，我这里有小道消息，这附近航道的深渊中可能藏有钨矿。我就友情价卖给你吧！</dda.quest.op_mine_tungsten.desc>
+  <dda.quest.op_mine_tungsten.quote>深渊巨兽是个问题，不过我相信你的舰炮能解决的</dda.quest.op_mine_tungsten.quote>
+  <dda.quest.op_mine_tungsten.obj.marks>上交 5000 马克</dda.quest.op_mine_tungsten.obj.marks>
+  <dda.quest.op_mine_tungsten.obj.ssd>上交 3 个固态硬盘（SSD）</dda.quest.op_mine_tungsten.obj.ssd>
+  <dda.quest.op_mine_tungsten.obj.mission>完成航道采矿任务：为钨矿潜入深渊（无需上交矿石）</dda.quest.op_mine_tungsten.obj.mission>
 
   <dda.quest.op_clear_wreck.title>沉船清理</dda.quest.op_clear_wreck.title>
   <dda.quest.op_clear_wreck.desc>我们最近和一艘运输船失联了，该运输船情况有点不对劲，不像是被锤头鲨撞沉的</dda.quest.op_clear_wreck.desc>

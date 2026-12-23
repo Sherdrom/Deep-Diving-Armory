@@ -16,19 +16,11 @@ public static partial class QuestRuntime
         { Plugin.Network.SendToClient(client, NetworkHeader.QuestState, Snapshot()); }
     }
 
-    private static bool CanAbandon(Client? sender)
-    {
-        if (sender == null) { return false; }
-        return (GameMain.Server?.OwnerConnection != null && sender.Connection == GameMain.Server.OwnerConnection) ||
-            sender.HasPermission(ClientPermissions.ManageSettings) ||
-            sender.HasPermission(ClientPermissions.All);
-    }
-
     private static void Receive(QuestRequest request, Client client)
     {
         if (!client.InGame) { return; }
         if (request.Action == (byte)QuestAction.Sync) { Sync(client); }
-        else if (!Handle(request, client.Character, canAbandon: CanAbandon(client)) && readable)
+        else if (!Handle(request, client.Character, client: client) && readable)
         { Plugin.Network.SendToClient(client, NetworkHeader.QuestState, Snapshot(declined: true)); }
     }
 
