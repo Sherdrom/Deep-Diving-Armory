@@ -14,7 +14,7 @@ import evolve
 import selfplay_train as train
 from calibrate_arena import calibrate
 from combat_override import PolicyArena
-from selfplay_env import Arena5v5, replay_partitions
+from selfplay_env import Arena5v5, domain_scales, replay_partitions
 from sim_env import library
 
 
@@ -110,6 +110,70 @@ class ReplayTests(unittest.TestCase):
 
 
 class LearningTests(unittest.TestCase):
+    def test_training_domain_is_single_factor_and_symmetric(self):
+        parser = argparse.ArgumentParser()
+        evolve.gate_options(parser)
+        self.assertFalse(parser.parse_args([]).domain_randomization)
+        self.assertTrue(parser.parse_args(["--domain-randomization"]).domain_randomization)
+        seeds = {domain_scales(seed): seed for seed in range(128)}
+        self.assertEqual(set(seeds), {(1., 1.), (.9, 1.), (1.1, 1.), (1., .88), (1., 1.12)})
+        layout = library("train")[0]
+        for (speed, hit), seed in seeds.items():
+            base = PolicyArena(layout, 2, seed)
+            train_env = PolicyArena(layout, 2, seed, domain_randomization=True)
+            np.testing.assert_array_equal(train_env.speed, base.speed * speed)
+            self.assertAlmostEqual(train_env.hit_chance, base.hit_chance * hit)
+            np.testing.assert_array_equal(train_env.at, base.at)
+
+    def test_remnant_timeout_is_negative_in_both_rewards_and_ordered_returns(self):
+        env = PolicyArena(library("train")[0], 1, 7, n0=1, n1=1, seconds=.25)
+        env.last_seen_t[:] = 0.
+        env.fire_at[:] = np.inf
+        credits = [train.CombatCredit(env, side) for side in (0, 1)]
+        live = env.live.copy()
+        result = env._substep()
+        self.assertTrue(env.remnant_timeout[0])
+        for side, credit in enumerate(credits):
+            self.assertLess(result[side][0], -1.5)
+            self.assertLess(credit.step(env, live)[0], -2.)
+        rewards = torch.tensor([[80., -80.], [-80., 80.]])
+        _, stats = train.ordered_returns(rewards, torch.ones_like(rewards, dtype=torch.bool), torch.zeros(2), .8)
+        for key in ("return", "discounted"):
+            self.assertLess(stats[key]["timeout"][1], 0.)
+
+    def test_intent_in_evaluation_both_collectors_and_six_action_ppo(self):
+        def model(cls, name):
+            return cls.restore((train.WEIGHTS / name).read_bytes()).float()
+        d, a = model(train.Policy, "sector_g1_model.json"), model(train.Policy, "g1_model.json")
+        cmd, g = model(train.CommandHead, "sector_cmd.json"), model(train.ModuleHeads, "g2_model.json")
+        c = train.CombatHead.restore((train.ROOT / "models/combat_intent_2s.json").read_bytes()).float()
+        layout = next(m for m in library("train") if m.ship == "deep_close_combat_4")
+        arenas = []
+        def short(*args, **kwargs):
+            env = PolicyArena(*args, **dict(kwargs, openings=[(114, 142)] * args[1], seconds=8.))
+            arenas.append(env)
+            return env
+        with torch.random.fork_rng(devices=[]), patch.object(train, "PolicyArena", short), \
+                patch.object(train, "sample_roster", return_value=(4, 3)), \
+                patch("selfplay_env.domain_scales", wraps=domain_scales) as scales:
+            torch.manual_seed(3841)
+            train.eval_5v5([layout], d, cmd, a, 1, 7, combat_def_net=c, combat_atk_net=c)
+            train.collect_defender(short(layout, 1, 7), d, d, cmd, a, combat_net=c)
+            train.collect_attacker(short(layout, 1, 7), a, a, d, cmd, combat_net=c)
+            scales.assert_not_called()
+            learner, _, trained = train.fit_combat(c, d, cmd, a, g, [layout], np.random.default_rng(11),
+                                                   783, 2, 2, domain_randomization=True)
+            self.assertEqual(scales.call_count, 2)
+        self.assertGreater(min(trained), 0)
+        self.assertFalse(learner.weapons)
+        self.assertEqual(learner.movement_intent, c.movement_intent)
+        self.assertFalse(torch.equal(learner.logits.weight, c.logits.weight))
+        for env in arenas:
+            self.assertIsNot(env.movement_intents[0], env.movement_intents[1])
+            self.assertEqual(env.movement_intents[0].window, 8)
+            if env.atk_archetype == "neural":
+                self.assertEqual(env.movement_intents[1].window, 8)
+
     def test_fresh_preview_uses_existing_weights_without_creating_a_league(self):
         with TemporaryDirectory() as tmp:
             league = Path(tmp) / "league"

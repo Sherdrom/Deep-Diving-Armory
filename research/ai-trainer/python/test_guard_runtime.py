@@ -11,11 +11,11 @@ import torch
 from ballistics import grenade_profile, loaded_launcher
 from calibrate_arena import calibrate
 from eval_sim import decode, logits, next_memory, tensors
-from graph_torch import CombatHead, choose
+from graph_torch import CombatHead, canonical, choose
 from guard_runtime import DAMAGE_MODEL, Ammunition, exploration_bonus, footsteps, native_choice, orders, weapon_scale
 from selfplay_train import combat_decide
 from selfplay_env import Arena5v5, DT as ARENA_DT
-from sim_env import Batch, DT, handwritten_follow, library
+from sim_env import ROOT, Batch, DT, handwritten_follow, library
 from verify_sim import lock_layout
 
 
@@ -337,6 +337,56 @@ class GuardRuntimeTests(unittest.TestCase):
         upgraded(h, f).sum().backward()
         self.assertTrue((upgraded.logits.weight.grad[6:].abs().sum(1) > 0).all())
 
+    def test_bundled_intent_round_trip_and_native_schema(self):
+        raw = (ROOT / "models/combat_intent_2s.json").read_bytes()
+        head = CombatHead.restore(raw)
+        self.assertEqual(head.movement_intent["window"], 8)
+        self.assertEqual(head.export(), canonical(json.loads(raw)))
+        self.assertEqual(CombatHead.restore(head.export()).movement_intent, head.movement_intent)
+        old = CombatHead(weapons=False)
+        old.load_state_dict(head.state_dict())
+        self.assertEqual(old.export(), head.export())
+        legacy = head.state_dict()
+        del legacy["_extra_state"]
+        old.load_state_dict(legacy)
+        for net in (old, old.upgrade(), old.upgrade(fallback=True)):
+            self.assertEqual(CombatHead.restore(net.export()).export(), net.export())
+            self.assertNotIn("movementIntent", json.loads(net.export()))
+        bad = json.loads(old.upgrade().export())
+        bad["movementIntent"] = head.movement_intent
+        with self.assertRaisesRegex(ValueError, "combat-head/1"):
+            CombatHead.restore(canonical(bad))
+        bad = json.loads(raw)
+        bad["movementIntent"]["window"] = 6
+        with self.assertRaisesRegex(ValueError, "intent window"):
+            CombatHead.restore(canonical(bad))
+
+    @torch.no_grad()
+    def test_intent_holds_execution_only_and_expires_on_tick_eight(self):
+        e = self.duel()
+        net = CombatHead(weapons=False).float()
+        net.movement_intent = dict(schema="movement-intent/1", mode="fixed", weights=[], window=8)
+        h = torch.zeros(1, 64)
+        f, legal, _ = e.combat_features(0)
+        def choose_move(action, sample=False):
+            net.logits.bias.fill_(-20.)
+            net.logits.bias[action] = 20.
+            return combat_decide(net, h, f, legal, sample, env=e)
+        self.assertEqual(choose_move(0)[0][0], 0)
+        for tick in range(1, 9):
+            e.t = tick
+            act, (lp, proposal), _, _ = choose_move(1, sample=True)
+            self.assertEqual(act[0], 0 if tick < 8 else 1)
+            self.assertEqual(proposal.item(), 1)
+            self.assertAlmostEqual(lp.item(), 0.)
+        e.t += 1
+        e.throw_stun[0] = 1.
+        self.assertEqual(choose_move(2)[0][0], 2)
+        e.tier = 8
+        e.throw_stun[0] = 0.
+        self.assertEqual(choose_move(0)[0][0], 0)
+        self.assertEqual(choose_move(1)[0][0], 1)
+
     def test_weapon_choice_spends_only_the_requested_magazine(self):
         i = 0, 0, 0
         for act in (6, 7):
@@ -374,6 +424,8 @@ class GuardRuntimeTests(unittest.TestCase):
         e._substep()
         self.assertTrue(e.melee[i])
         self.assertFalse(e.shot[i])
+        # Smoke only breaks contact beyond 140px. The knife no longer backs away.
+        e.local_x[1] = 300.
         e.smoke[0, 0] = 10.
         e._sense_both()
         self.assertEqual(e.combat_act[i], -1)

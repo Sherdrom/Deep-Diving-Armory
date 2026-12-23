@@ -54,13 +54,13 @@ internal static class NeuralTests
         legal[2] = true;
         GuardCombatPolicy.WeaponMask(legal, true, true, false, true, false, false, false, false);
         if (legal[6] || legal[8] || !legal[2]) throw new Exception("Unusable weapons must leave cover available");
-        if (GuardCombatPolicy.InMeleeReach(76, 0, 75, false) ||
-            GuardCombatPolicy.InMeleeReach(50, 70, 75, true) ||
-            !GuardCombatPolicy.InMeleeReach(-75, -100, 75, false) ||
-            GuardCombatPolicy.InMeleeReach(0, 101, 75, false)) throw new Exception("Native melee reach");
+        if (GuardCombatPolicy.InMeleeReach(76, 0, 75) ||
+            GuardCombatPolicy.InMeleeReach(50, 70, 75) ||
+            !GuardCombatPolicy.InMeleeReach(-45, -60, 75) ||
+            GuardCombatPolicy.InMeleeReach(0, 76, 75)) throw new Exception("Melee strike radius");
         if (!GuardCombatPolicy.CanCloseForMelee(150, 0, 75, true) ||
             GuardCombatPolicy.CanCloseForMelee(150, 0, 75, false) ||
-            GuardCombatPolicy.CanCloseForMelee(45, 125, 75, true) ||
+            GuardCombatPolicy.CanCloseForMelee(45, 76, 75, true) ||
             GuardCombatPolicy.CanCloseForMelee(161, 0, 75, true)) throw new Exception("Melee approach");
         Array.Clear(legal);
         GuardCombatPolicy.WeaponMask(legal, false, true, false, true, true, true, true, true);

@@ -107,12 +107,13 @@ internal static class GuardCombatTactics
     internal readonly record struct Loadout(Item? Gun, Item? Other, Item? Melee, Item? Frag, Item? Smoke,
         double Load, double OtherLoad, bool Reserve, bool OtherReserve, bool Secondary);
 
-    internal static Loadout InspectWeapons(Character actor, Item? preferred)
+    // Rank before considering the held weapon or the native close-range bonus.
+    // The melee check needs only the primary, not round counts or reserve scans.
+    private static (Item? Primary, Item? Secondary, Item? Melee, Item? Frag, Item? Smoke)
+        RankWeapons(Inventory inv, bool primaryOnly = false)
     {
         Item? first = null, second = null, melee = null, frag = null, smoke = null;
         float best = 0, next = 0, knife = 0;
-        var inv = actor.Inventory;
-        if (inv == null) return default;
         for (int i = 0; i < inv.Capacity; i++)
         {
             var item = inv.GetItemAt(i);
@@ -120,6 +121,7 @@ internal static class GuardCombatTactics
             var gun = item.GetComponent<RangedWeapon>();
             if (IsGrenadeWeapon(item))
             {
+                if (primaryOnly) continue;
                 if (gun != null ? gun.CombatPriority <= 0 || !HasLoadedRound(item) :
                     item.GetComponent<Throwable>() is not { CombatPriority: > 0 }) continue;
                 if (IsSmokeGrenade(item)) smoke ??= item;
@@ -134,9 +136,16 @@ internal static class GuardCombatTactics
                 else if (priority > next || (priority == next && item.ID < second!.ID))
                     (second, next) = (item, priority);
             }
-            else if (item.GetComponent<MeleeWeapon>() is { } blade && blade.CombatPriority > knife)
+            else if (!primaryOnly && item.GetComponent<MeleeWeapon>() is { } blade && blade.CombatPriority > knife)
                 (melee, knife) = (item, blade.CombatPriority);
         }
+        return (first, second, melee, frag, smoke);
+    }
+
+    internal static Loadout InspectWeapons(Character actor, Item? preferred)
+    {
+        if (actor.Inventory is not { } inv) return default;
+        var (first, second, melee, frag, smoke) = RankWeapons(inv);
         bool heldFirst = first != null && (Hand(actor, 0) == first || Hand(actor, 1) == first);
         bool secondary = second != null && !heldFirst && (preferred == second ||
             Hand(actor, 0) == second || Hand(actor, 1) == second);
@@ -176,12 +185,12 @@ internal static class GuardCombatTactics
     internal static bool CanStrike(Character actor, Character target, Item? item)
     {
         if (item?.GetComponent<MeleeWeapon>() is not { CombatPriority: >= 1, Hitting: false } blade ||
-            actor.CurrentHull != target.CurrentHull || actor.Submarine != target.Submarine ||
+            actor.CurrentHull == null || actor.CurrentHull != target.CurrentHull || actor.Submarine != target.Submarine ||
             !actor.CanAim || !CanEquip(actor, item) || (blade.IsEmpty(actor) && !blade.UsableWhenEmpty)) return false;
         var delta = actor.WorldPosition - target.WorldPosition;
         bool canWalk = actor.CanMove && !actor.InWater && actor.AnimController.OnGround &&
             actor.CurrentHull is { FireCount: 0, LethalPressure: <= 0 };
-        return (GuardCombatPolicy.InMeleeReach(delta.X, delta.Y, blade.Range, actor.InWater) ||
+        return (GuardCombatPolicy.InMeleeReach(delta.X, delta.Y, blade.Range) ||
             GuardCombatPolicy.CanCloseForMelee(delta.X, delta.Y, blade.Range, canWalk)) &&
             !GuardBarrier.Trace(actor, target.WorldPosition, out _);
     }
@@ -242,6 +251,16 @@ internal static class GuardCombatTactics
         return d2 < 750f * 750f && (MathF.Abs(dx) < 32f || MathF.Sign(dx) == MathF.Sign(enemy.AnimController.Dir));
     }
 
+    private static bool AllowMelee(Character guard, Character enemy, MeleeWeapon blade, GuardCombatAction action)
+    {
+        bool sameRoom = guard.CurrentHull != null && guard.CurrentHull == enemy.CurrentHull &&
+            guard.Submarine == enemy.Submarine;
+        bool loaded = sameRoom && action != GuardCombatAction.Melee && guard.Inventory is { } inv &&
+            RankWeapons(inv, primaryOnly: true).Primary is { } primary && HasLoadedRound(primary);
+        return GuardCombatPolicy.CanUseMelee(sameRoom, guard.WorldPosition.Y - enemy.WorldPosition.Y,
+            blade.Range, loaded, action);
+    }
+
     internal static bool ShouldReevaluateWeapon(Character guard, Item? activeWeapon, Character? enemy, GuardController? ctrl = null)
     {
         if (activeWeapon == null || activeWeapon.Removed || enemy == null || enemy.Removed) return false;
@@ -273,6 +292,8 @@ internal static class GuardCombatTactics
         }
         if (neuralAct is GuardCombatAction.ThrowFrag or GuardCombatAction.ThrowSmoke)
             return true;
+        if (activeWeapon.GetComponent<MeleeWeapon>() is { } blade)
+            return !AllowMelee(guard, enemy, blade, neuralAct);
         if (activeWeapon.GetComponent<RangedWeapon>() != null &&
             !HasLoadedRound(activeWeapon) && HasOtherLoadedFirearm(guard, activeWeapon))
             return true;
@@ -310,6 +331,9 @@ internal static class GuardCombatTactics
             return GuardCombatPolicy.AdjustGrenadePriority(basePriority, dist, smoke, allyNear, blocked, diffRoom, clustered,
                 cfg, hasGun, role, underFire, coverOrLow, hasThermal);
         }
+        if (weapon is MeleeWeapon blade &&
+            !AllowMelee(guard, enemy, blade, ctrl?.NeuralCombatAction ?? GuardCombatAction.None))
+            return 0f;
         if (weapon is RangedWeapon)
         {
             bool loaded = HasLoadedRound(item);

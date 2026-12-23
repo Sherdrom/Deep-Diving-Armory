@@ -403,6 +403,13 @@ static void CheckP2()
         GuardCombatPolicy.SpacingOffset(7,300,340,1,true,false,0,900,crowd:1,areaThreat:true) == -140 &&
         GuardCombatPolicy.SpacingOffset(7,300,340,1,true,false,0,900,crowd:2,areaThreat:false) == -140, "Spacing ties, crouch, 2-man focus fire and hull bounds");
     Require(GuardCombatPolicy.GrenadeReady(10,6) && !GuardCombatPolicy.GrenadeReady(9.99,6), "Squad throw cooldown");
+    Require(!GuardCombatPolicy.CanUseMelee(true, 0, 75, true, GuardCombatAction.ShootPush) &&
+        GuardCombatPolicy.CanUseMelee(true, -75, 75, true, GuardCombatAction.Melee) &&
+        GuardCombatPolicy.CanUseMelee(true, 75, 75, false, GuardCombatAction.None) &&
+        !GuardCombatPolicy.CanUseMelee(true, -76, 75, false, GuardCombatAction.None) &&
+        !GuardCombatPolicy.CanUseMelee(false, 0, 75, false, GuardCombatAction.None) &&
+        !GuardCombatPolicy.CanUseMelee(false, 0, 75, true, GuardCombatAction.Melee) &&
+        !GuardCombatPolicy.CanUseMelee(true, 76, 75, true, GuardCombatAction.Melee), "Melee chamber, hull and height");
     Require(!GuardCombatPolicy.Confirmed(CueKind.Footstep,0) && !GuardCombatPolicy.Confirmed(CueKind.Thermal,1) &&
         !GuardCombatPolicy.Confirmed(CueKind.Report,1,false) && GuardCombatPolicy.Confirmed(CueKind.Report,1,true) &&
         !GuardCombatPolicy.Confirmed(CueKind.LastSeen,4), "Stale or unconfirmed entry cue");

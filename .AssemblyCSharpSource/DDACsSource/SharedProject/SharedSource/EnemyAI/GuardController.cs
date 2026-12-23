@@ -894,13 +894,18 @@ internal sealed class GuardController
         guard.SetInput(InputType.Aim,false,true);
     }
 
+    private MeleeWeapon? ApproachingWithBlade() =>
+        combat?.Weapon?.GetComponent<MeleeWeapon>() is { } knife && Visible != null &&
+        guard.CurrentHull != null && guard.CurrentHull == Visible.CurrentHull &&
+        Math.Abs(Visible.WorldPosition.Y - guard.WorldPosition.Y) <= knife.Range ? knife : null;
+
     internal bool PositionCombatant(float dt)
     {
         if (pending == GuardCombatAction.Melee && Visible != null &&
             requestedWeapon?.GetComponent<MeleeWeapon>() is { } blade)
         {
             var delta = Visible.WorldPosition - guard.WorldPosition;
-            if (swinging || GuardCombatPolicy.InMeleeReach(delta.X, delta.Y, blade.Range, guard.InWater))
+            if (swinging || GuardCombatPolicy.InMeleeReach(delta.X, delta.Y, blade.Range))
             {
                 lastApproachProgress = now;
                 approachDistance = float.PositiveInfinity;
@@ -930,6 +935,21 @@ internal sealed class GuardController
             return false;
         float x = guard.WorldPosition.X, y = guard.WorldPosition.Y;
         int dir = Visible.WorldPosition.X >= x ? 1 : -1;
+        // A native knife gets the same forward approach as an explicit melee order.
+        // Do this before spacing and vanilla Move can back away from the target.
+        if (ApproachingWithBlade() is { } knife)
+        {
+            if (knife.Hitting || GuardCombatPolicy.InMeleeReach(Visible.WorldPosition.X - x,
+                    Visible.WorldPosition.Y - y, knife.Range))
+                HoldSight(Visible.WorldPosition);
+            else
+            {
+                StandUp();
+                ai.SteeringManager.Reset();
+                ai.SteeringManager.SteeringManual(dt, new Vector2(dir, 0));
+            }
+            return true;
+        }
         if (now >= spacingRetry)
         {
             int crowd = 0;
@@ -1357,8 +1377,13 @@ internal sealed class GuardController
             if (combat.Weapon is { } active && GuardCombatTactics.ShouldReevaluateWeapon(guard, active, Visible, this))
             {
                 if (!GuardCombatTactics.IsGrenadeWeapon(active)) GuardSystem.Counters(guard).SidearmSwaps++;
-                GuardCombatTactics.TriggerWeaponReeval(combat);
+                GuardCombatTactics.TriggerWeaponReeval(combat, immediate: active.GetComponent<MeleeWeapon>() != null);
             }
+        }
+        if (ApproachingWithBlade() != null)
+        {
+            cover.Clear();
+            return;
         }
         var cfg = GuardSystem.Tactics(guard);
         bool dry = GuardCombatTactics.IsReloadingDry(guard, combat?.Weapon);

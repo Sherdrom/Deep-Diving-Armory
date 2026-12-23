@@ -16,11 +16,13 @@ import torch
 from torch.nn.utils import clip_grad_norm_
 
 from ballistics import knife_profile
+from combat_intent import Intent
 from combat_override import PolicyArena, choose_override, override_logits
 from eval_sim import RUNS, check_model, decode, g2_alignment, logits, next_memory, tensors
 from graph_torch import CombatHead, CommandHead, ModuleHeads, Policy
 from ppo_train import gae, save
-from selfplay_env import DEFAULT_TACTICS, HUMAN_ARCHETYPES, TACTICS_BOUNDS, clamp_tactics, g2_local_features, replay_partitions
+from selfplay_env import (DEFAULT_TACTICS, HUMAN_ARCHETYPES, REMNANT_PENALTY, TACTICS_BOUNDS,
+                          clamp_tactics, g2_local_features, replay_partitions)
 from sim_env import ROOT, library
 from guard_runtime import exploration_bonus, native_choice
 
@@ -282,17 +284,26 @@ def combat_decide(combat_net, gru_h, feats_np, legal_np, sample=False, *, env=No
     if combat_net.fallback:
         actions, taken = choose_override(raw, lg, sample, env, side)
         return actions, taken, ft, lg
-    masked = raw.masked_fill(~lg, -1e9)
-    if not sample:
-        if env is None:
-            return np.where(legal_np.any(1), masked.argmax(-1).numpy(), -1), None, ft, lg
+    taken = None
+    if sample:
+        dist = combat_distribution(raw, lg)
+        pick = dist.sample()
+        # PPO replays the proposal and its own log probability. Only execution
+        # passes through the frozen, stateful intent gate.
+        taken = dist.log_prob(pick), pick
+        picked = np.where(legal_np.any(1), pick.numpy(), -1)
+    elif env is None:
+        picked = np.where(legal_np.any(1), raw.masked_fill(~lg, -1e9).argmax(-1).numpy(), -1)
+    else:
         k = env.n0 if side == 0 else env.n1
         picked = native_choice(raw.numpy(), legal_np, env.actor_id[side, :, :k],
                                env.t * env.dt, env.tier, combat=True)
-        return picked, None, ft, lg
-    dist = combat_distribution(raw, lg)
-    pick = dist.sample()
-    return np.where(legal_np.any(1), pick.numpy(), -1), (dist.log_prob(pick), pick), ft, lg
+    if env is not None and env.tier == 7 and combat_net.movement_intent is not None:
+        intent = env.movement_intents[side]
+        if intent is None:
+            intent = env.movement_intents[side] = Intent(len(picked), combat_net.movement_intent)
+        picked = intent.decide(env, side, picked, feats_np, legal_np)
+    return picked, taken, ft, lg
 
 
 def sample_roster(rng) -> tuple[int, int]:
@@ -636,7 +647,8 @@ def make_opt(net, lr=4e-4, cmd_head=None):
     return torch.optim.Adam(groups, eps=1e-5), actor, critic
 
 
-def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_maps, rng, seed, rounds=12, batch=32, tactics=None, *, combat_net):
+def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_maps, rng, seed, rounds=12, batch=32,
+                 tactics=None, *, combat_net, domain_randomization=False):
     """Unfreeze and PPO fine-tune G2 4 specialist heads (space/cooperation/state/interaction) on detached G1 latents."""
     g2_net = deepcopy(g2_base).float()
     for p in g2_net.parameters():
@@ -666,7 +678,7 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(batch * 5 / max(n0, n1)))
         env = PolicyArena(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics,
-                       n0=n0, n1=n1, sparring=r_i % 4 != 0)
+                          n0=n0, n1=n1, sparring=r_i % 4 != 0, domain_randomization=domain_randomization)
         adj = torch.as_tensor(mp.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * b_ep, 64))
         h1 = torch.zeros((n1 * b_ep, 64))
@@ -775,7 +787,7 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_
 
 
 def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, val_maps, gate_maps,
-                  rng, seed, rounds=10, batch=32, tactics=None, replays=None):
+                  rng, seed, rounds=10, batch=32, tactics=None, replays=None, *, domain_randomization=False):
     """Standalone PPO fine-tuning for 4-action CommandHead with entropy bonus to prevent Hold/Push collapse."""
     cmd_net = deepcopy(cmd_base).float()
     for p in cmd_net.parameters():
@@ -800,7 +812,7 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(batch * 5 / max(n0, n1)))
         env = PolicyArena(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics,
-                       n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0)
+                          n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0, domain_randomization=domain_randomization)
         adj = torch.as_tensor(mp.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * b_ep, 64))
         h1 = torch.zeros((n1 * b_ep, 64))
@@ -883,7 +895,7 @@ def combat_score(defense, attack, bait, smoke, siege):
 
 
 def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, val_maps, gate_maps,
-                     rng, seed, rounds=16, batch=32, tactics=None, replays=None):
+                     rng, seed, rounds=16, batch=32, tactics=None, replays=None, *, domain_randomization=False):
     """Select by validation and gate against the frozen parent, including v1 parents."""
     def _score_c(cn, maps, b_sz, sd):
         sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
@@ -899,7 +911,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
         return combat_score(sc_m, sc_atk, sc_a, sc_s, sc_g)
 
     c_net, dist_info, trained = fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
-                                          rng, seed, rounds, batch, tactics, replays,
+                                          rng, seed, rounds, batch, tactics, replays, domain_randomization=domain_randomization,
                                           score=lambda cn: _score_c(cn, val_maps, 16, seed + 68500))
     old_gate = _score_c(combat_base, gate_maps, 24, seed + 76500)
     new_gate = _score_c(c_net, gate_maps, 24, seed + 76500)
@@ -935,8 +947,9 @@ class CombatCredit:
         ended = was_live & ~env.live
         won = env.winner == (1 if self.side == 0 else -1)
         survived = env.alive[self.side].any(axis=1)
+        timeout = -2. - REMNANT_PENALTY * env.remnant_timeout
         terminal = np.where(ended, np.where(won & survived, 6.5 + 2. * (1. - fraction),
-                                            np.where(env.winner == 0, -2., -5.5)), 0.)
+                                            np.where(env.winner == 0, timeout, -5.5)), 0.)
         self.progress += progress * was_live
         self.delay += delay * was_live
         self.terminal += terminal
@@ -956,12 +969,15 @@ def ordered_returns(rewards, live, outcome, gamma):
     # A large early bonus followed by a penalty can make a terminal-only correction
     # impossible. Shrink just those timeout traces until the two intervals overlap.
     gap = discounted - end * total
-    limit = torch.where(gap > 0, 4.8 * end, 4.8)
+    timeout_min, timeout_max = -4.8, -.5
+    # A terminal correction leaves gap unchanged. Both totals must fit
+    # [min, max], so min - end*max <= gap <= max - end*min.
+    limit = torch.where(gap > 0, timeout_max - end * timeout_min, end * timeout_max - timeout_min)
     scale = torch.where(outcome == 0, (limit / gap.abs().clamp_min(1e-12)).clamp_max(1.), 1.)
     r = r * scale
     total, discounted = total * scale, discounted * scale
-    low = torch.where(outcome > 0, 2., torch.where(outcome == 0, -4.8, -torch.inf))
-    high = torch.where(outcome < 0, -5.5, torch.where(outcome == 0, 0., torch.inf))
+    low = torch.where(outcome > 0, 2., torch.where(outcome == 0, timeout_min, -torch.inf))
+    high = torch.where(outcome < 0, -5.5, torch.where(outcome == 0, timeout_max, torch.inf))
     lower = torch.maximum(low - total, (low - discounted) / end)
     upper = torch.minimum(high - total, (high - discounted) / end)
     correction = torch.zeros_like(total).clamp(lower, upper)
@@ -984,9 +1000,12 @@ def combat_distribution(raw, legal):
 
 def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, seed, rounds, batch,
                tactics=None, replays=None, *, score=None, initial=None, continuation=None, report=None,
-               freeze_original=False, legacy_reward=False, lr=1.2e-3, main_kl=None):
+               freeze_original=False, legacy_reward=False, lr=1.2e-3, main_kl=None, domain_randomization=False):
     """Alternating defender/attacker PPO. Only the learner's combat head receives gradients."""
     c_net = deepcopy(initial if initial is not None else combat_base).float()
+    # GuardNeuralModel only accepts movementIntent on the original six actions.
+    if c_net.movement_intent is not None and main_kl is None:
+        main_kl = .12
     if main_kl is not None:
         if (not np.isfinite(main_kl) or main_kl <= 0 or freeze_original or legacy_reward
                 or combat_base.weapons or c_net.weapons):
@@ -1008,7 +1027,7 @@ def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, 
             if opt.param_groups[0]["lr"] != lr:
                 raise ValueError("learning rate changed during continuation")
     best_sc, best_state = -np.inf, None
-    if score is not None and combat_base.weapons:
+    if score is not None and (combat_base.weapons or c_net.movement_intent is not None):
         best_sc, best_state = score(c_net), deepcopy(c_net.state_dict())
     act_counts = np.zeros(len(c_net.actions), dtype=np.int64)
     trained = [0, 0]
@@ -1025,7 +1044,7 @@ def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, 
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(batch * 5 / max(n0, n1)))
         env = PolicyArena(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics,
-                       n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0)
+                          n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0, domain_randomization=domain_randomization)
         credit = CombatCredit(env, learner)
         adj = torch.as_tensor(mp.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * b_ep, 64))
@@ -1224,6 +1243,7 @@ def train_generation(args, *, proposal=None, output=None):
     torch.set_num_threads(args.threads)
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
+    randomize = getattr(args, "domain_randomization", False)
     manifest = proposal if proposal is not None else ensure_league(preview=True)
     validation_matchups(manifest)
     gen = manifest["generation"] + 1
@@ -1299,7 +1319,8 @@ def train_generation(args, *, proposal=None, output=None):
         else:
             arch, opp_a = HUMAN_ARCHETYPES[int(rng.integers(len(HUMAN_ARCHETYPES)))], None
         env = PolicyArena(mp, b_ep, args.seed + 1000 * gen + r_i, atk_archetype=arch,
-                       tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0)
+                          tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0,
+                          domain_randomization=randomize)
         adj, traj = collect_defender(env, def_net, def_base, def_cmd, opp_a, g2_net=g2_base, combat_net=combat_base)
         ppo_update(def_net, def_base, opt_d, act_d, crt_d, adj, traj, anchor=args.anchor, cmd_head=def_cmd,
                    critic_only=(r_i <= args.warmup))
@@ -1335,7 +1356,8 @@ def train_generation(args, *, proposal=None, output=None):
         else:
             opp_d, opp_c = None, None
         env = PolicyArena(mp, b_ep, args.seed + 2000 * gen + r_i, atk_archetype="neural",
-                       tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, sparring=r_i % 4 != 0)
+                          tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, sparring=r_i % 4 != 0,
+                          domain_randomization=randomize)
         adj, traj = collect_attacker(env, atk_net, atk_base, opp_d, opp_c, g2_net=g2_base, combat_net=combat_base)
         ppo_update(atk_net, atk_base, opt_a, act_a, crt_a, adj, traj, anchor=args.anchor,
                    critic_only=(r_i <= args.warmup))
@@ -1468,6 +1490,7 @@ def train_generation(args, *, proposal=None, output=None):
         cmd_cand, cmd_old_sc, cmd_new_sc, cmd_dist = fine_tune_cmd(
             def_cmd_base, eff_def_net, eff_atk_net, g2_base, combat_base, train_maps, val_maps, gate_maps,
             rng, args.seed + 2500 * gen, rounds=10, batch=32, tactics=tac_base, replays=replays,
+            domain_randomization=randomize,
         )
         cand_cmd_path = output / f"sp_gen{gen}_cmd.json"
         save(cmd_cand, cand_cmd_path, CommandHead)
@@ -1486,6 +1509,7 @@ def train_generation(args, *, proposal=None, output=None):
         g2_cand, g2_old_sc, g2_new_sc, g2_stats = fine_tune_g2(
             g2_base, eff_def_net, eff_def_cmd, eff_atk_net, train_maps, val_maps, gate_maps,
             rng, args.seed + 3000 * gen, rounds=14, batch=32, tactics=tac_base, combat_net=combat_base,
+            domain_randomization=randomize,
         )
         cand_g2_path = output / f"sp_gen{gen}_g2.json"
         save(g2_cand, cand_g2_path, ModuleHeads)
@@ -1523,6 +1547,7 @@ def train_generation(args, *, proposal=None, output=None):
         c_cand, c_old_sc, c_new_sc, c_dist, c_samples = fine_tune_combat(
             combat_base, eff_def_net, eff_def_cmd, eff_atk_net, eff_g2, train_maps, val_maps, gate_maps,
             rng, args.seed + 4000 * gen, rounds=16, batch=32, tactics=eff_tac, replays=replays,
+            domain_randomization=randomize,
         )
         cand_c_path = output / f"sp_gen{gen}_combat.json"
         save(c_cand, cand_c_path, CombatHead)
@@ -1560,6 +1585,7 @@ def train_generation(args, *, proposal=None, output=None):
 
     report = dict(
         stage="simulation-proposal", selectionSplit="validation", selectionSeed=eval_seed, trainingReplays=len(replays),
+        domainRandomization=randomize,
         validationReplays=len(validation_replays), replayEvaluation=replay_eval, liveHumanEvaluation=None,
         gen=gen, wallSeconds=round(perf_counter() - t0, 2),
         promotedDef=promoted_def_id, promotedAtk=promoted_atk_id, promotedCmd=promoted_cmd_name,

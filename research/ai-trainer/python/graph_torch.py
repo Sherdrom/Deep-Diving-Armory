@@ -6,6 +6,8 @@ from typing import NamedTuple
 import torch
 from torch import nn
 
+from combat_intent import Intent
+
 SCHEMA = "patrol-graph/4"
 ORIGIN = "synthetic-navigation/4"
 NODES = ("ownAge ownKnown peerAge peerKnown claimAge claimKnown inverseHops degree "
@@ -365,6 +367,7 @@ class CombatHead(nn.Module):
             raise ValueError("override head requires weapons")
         self.fallback = fallback
         self.weapons = weapons
+        self.movement_intent = None
         self.features = COMBAT_FEATURES if weapons else COMBAT_FEATURES[:18]
         self.actions = COMBAT_ACTIONS if weapons else COMBAT_ACTIONS[:6]
         self.hidden = nn.Linear(82 if fallback else 64 + len(self.features), 32, dtype=torch.float64)
@@ -383,10 +386,29 @@ class CombatHead(nn.Module):
             prior = [.4, 0., -.1, -.3, -.4, 0., -.9, .1, 0.]
             self.logits.bias.copy_(self.logits.bias.new_tensor(prior[:self.logits.out_features]))
 
+    def get_extra_state(self):
+        return self.movement_intent
+
+    def set_extra_state(self, state):
+        if state is not None:
+            if self.weapons:
+                raise ValueError("movementIntent requires combat-head/1")
+            if not isinstance(state, dict) or not {"mode", "weights"} <= state.keys():
+                raise ValueError("movementIntent ABI")
+            Intent(0, state)  # Use the rollout ABI without keeping actor state in the head.
+        self.movement_intent = state
+
+    def _load_from_state_dict(self, state_dict, prefix, *args):
+        # Older checkpoints contain just the layer tensors.
+        state_dict.setdefault(prefix + "_extra_state", None)
+        super()._load_from_state_dict(state_dict, prefix, *args)
+
     @torch.no_grad()
     def upgrade(self, *, fallback=False):
         if self.weapons:
             raise ValueError("already combat v2")
+        if self.movement_intent is not None:
+            raise ValueError("movementIntent requires combat-head/1")
         net = CombatHead(fallback=fallback).to(self.hidden.weight)
         net.hidden.weight.zero_()
         net.hidden.weight[:, :82].copy_(self.hidden.weight)
@@ -411,8 +433,10 @@ class CombatHead(nn.Module):
                 raise ValueError(key)
             layers[key] = m.tolist()
         schema = OVERRIDE_SCHEMA if self.fallback else COMBAT_SCHEMA if self.weapons else "combat-head/1"
-        return canonical(dict(schema=schema,
-                              features=self.features, actions=self.actions, layers=layers))
+        obj = dict(schema=schema, features=self.features, actions=self.actions, layers=layers)
+        if self.movement_intent is not None:
+            obj["movementIntent"] = self.movement_intent
+        return canonical(obj)
 
     @classmethod
     def restore(cls, raw):
@@ -430,6 +454,12 @@ class CombatHead(nn.Module):
                     raise ValueError(key)
                 layer.weight.copy_(m[:, :-1])
                 layer.bias.copy_(m[:, -1])
+        if "movementIntent" in obj:
+            if obj["movementIntent"] is None:
+                raise ValueError("movementIntent ABI")
+            net.set_extra_state(obj["movementIntent"])
+            # The bundled intent model is indented. Still check every field and layer.
+            raw = canonical(obj)
         if net.export() != raw:
             raise ValueError("noncanonical combat head")
         return net

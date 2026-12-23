@@ -78,12 +78,16 @@ internal sealed class GuardTacticsConfig
 // Pure CQB combat micro-tactics rules shared between the game runtime and unit tests.
 internal static class GuardCombatPolicy
 {
-    internal static bool InMeleeReach(float dx, float dy, float reach, bool inWater) =>
-        reach > 0 && (inWater ? dx * dx + dy * dy <= reach * reach :
-            Math.Abs(dx) <= reach && Math.Abs(dy) <= Math.Max(reach, 100));
+    internal static bool CanUseMelee(bool sameRoom, float dy, float reach, bool primaryLoaded,
+        GuardCombatAction action) =>
+        sameRoom && reach > 0 && Math.Abs(dy) <= reach &&
+        (!primaryLoaded || action == GuardCombatAction.Melee);
+
+    internal static bool InMeleeReach(float dx, float dy, float reach) =>
+        reach > 0 && dx * dx + dy * dy <= reach * reach;
 
     internal static bool CanCloseForMelee(float dx, float dy, float reach, bool canWalk) =>
-        canWalk && reach > 0 && Math.Abs(dy) <= Math.Max(reach, 100) && dx * dx + dy * dy <= 160 * 160;
+        canWalk && reach > 0 && Math.Abs(dy) <= reach && dx * dx + dy * dy <= 160 * 160;
 
     internal static void WeaponMask(Span<bool> legal, bool visible, bool cooldownReady,
         bool loaded, bool otherLoaded, bool reserve, bool otherReserve, bool canEquipOther, bool canStrike,

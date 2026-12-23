@@ -392,6 +392,8 @@ def run_generation(args):
 
 
 def gate_options(parser):
+    parser.add_argument("--domain-randomization", action="store_true",
+                        help="perturb speed or accuracy in 25%% of PPO training batches only")
     parser.add_argument("--max-g2-flip", type=float, default=.05)
     parser.add_argument("--max-timeout-rate", type=float, default=.5)
     parser.add_argument("--human-results", type=Path, help="paired live playtest JSON matching the evaluated weights")

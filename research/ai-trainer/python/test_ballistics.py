@@ -267,12 +267,13 @@ class BallisticTests(unittest.TestCase):
         self.assertAlmostEqual(a.recover(2.), .004)
         self.assertAlmostEqual(Protection(vest("deep_plate_metal_9"), None, 250., "grizzlies_suit").explosion(frag, 0.)[0], .68)
 
-    def test_close_melee_does_not_spend_loaded_or_holstered_ammo(self):
+    def test_loaded_primary_beats_close_bonus_but_reachable_knife_beats_pistol(self):
         e = self.dry_duel(30.)
         e.mag.loaded[0] = e.mag.backup_loaded[0] = 1.
         e._substep()
-        self.assertEqual((e.metrics["knifeHits"], e.metrics["roundsFired"]), (1, 0))
-        self.assertEqual(e.mag.loaded[0, 0, 0], 1.)
+        self.assertFalse(e.melee.any())
+        self.assertGreater(e.metrics["roundsFired"], 0)
+        self.assertLess(e.mag.loaded[0, 0, 0], 1.)
         self.assertEqual(e.mag.backup_loaded[0, 0, 0], 1.)
         e = self.dry_duel(180.)
         e.mag.secondary[0] = e.knife_before_backup[0] = True
@@ -280,6 +281,50 @@ class BallisticTests(unittest.TestCase):
         e._substep()
         self.assertTrue(e.melee[0, 0, 0])
         self.assertEqual(e.metrics["roundsFired"], 0)
+        self.assertEqual(e.mag.loaded[0, 0, 0], 1.)
+
+    def test_knife_rechecks_room_and_vertical_reach_before_next_weapon_scan(self):
+        i = 0, 0, 0
+        for wall in (False, True):
+            with self.subTest(wall=wall):
+                e = self.dry_duel(45.)
+                e.local_y[1] = 75.
+                e.mag.secondary[i] = e.knife_before_backup[i] = True
+                e.mag.loaded[i] = 1.
+                e._sense_both()
+                e._substep()
+                self.assertTrue(e.melee[i])
+                if wall:
+                    e.at[1] = e.seg[1] = 1
+                    e.door_open[:] = True
+                else:
+                    e.local_y[1] = 76.
+                e._sense_both()
+                self.assertFalse(e.combat_features(0, weapons=True)[1][0, 8])
+                e._substep()
+                self.assertFalse(e.melee[i])
+                self.assertTrue(e.shot[i])
+
+    def test_melee_approach_never_backs_up_with_loaded_gun(self):
+        e = self.dry_duel(90.)
+        e.map.widths[0] = 800.
+        e.mag.loaded[0] = 1.
+        e.can_back_off[0] = True
+        e._shooting_move(0, 0, e.at[0, :, 0], np.array([True]))
+        self.assertGreater(e.local_x[0, 0, 0], 0.)
+
+    def test_empty_primary_switches_to_loaded_pistol_for_high_target(self):
+        e = self.dry_duel(60.)
+        i = 0, 0, 0
+        e.mag.spares[i], e.mag.backup_loaded[i] = 2, 1.
+        e.local_y[1] = 76.
+        e._sense_both()
+        e._substep()
+        self.assertFalse(e.melee[i])
+        self.assertTrue(e.mag.secondary[i])
+        self.assertEqual(e.mag.backup_spares[i], 2)
+        e._substep()
+        self.assertTrue(e.shot[i])
 
     def test_blood_loss_and_reversible_down(self):
         e, i = self.arena(), (0, 0, 0)

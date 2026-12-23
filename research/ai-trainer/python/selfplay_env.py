@@ -13,6 +13,7 @@ from guard_runtime import ArenaAmmunition, IdlePatrol, Progress, Radio, edge_xy,
 
 DT = .25  # N6/7 physics and CombatHead clock
 HORIZON = int(120 / DT)
+REMNANT_PENALTY = .8
 BASE_ARCHETYPES = ("rush_breach", "stealth_flank", "grenade_siege", "sniper_poke")
 VETERAN_ARCHETYPES = ("airlock_bait", "weld_flank", "smoke_kite", "hull_breach_backdoor")
 HUMAN_ARCHETYPES = BASE_ARCHETYPES + VETERAN_ARCHETYPES
@@ -157,6 +158,13 @@ def load_arena_cal():
     })
 
 
+def domain_scales(seed):
+    """One symmetric perturbation per training batch, independent of opening and combat RNG."""
+    draw = np.random.default_rng([seed, 300]).integers(16)
+    variants = ((.9, 1.), (1.1, 1.), (1., .88), (1., 1.12))
+    return variants[draw] if draw < len(variants) else (1., 1.)
+
+
 class Arena5v5:
     """Vectorized variable-size combined-arms simulator (full-roster shared-weight neural brains)."""
 
@@ -164,7 +172,7 @@ class Arena5v5:
                  tactics0: dict | None = None, tactics1: dict | None = None,
                  n0: int = 5, n1: int = 5, replays: list[dict] | None = None,
                  sparring: bool = True, openings=None, seconds=HORIZON * DT, factions=None, tier=7, opening_units=None,
-                 simple_physics=None):
+                 simple_physics=None, domain_randomization=False):
         self.tier = tier
         self.dt = .05 if tier >= 8 else DT  # resolve both .20s patrols and .25s combat
         self.map = layout
@@ -224,6 +232,7 @@ class Arena5v5:
         self.t = 0
         self.live = np.ones(batch, bool)
         self.winner = np.zeros(batch, int)  # 0=timeout, 1=team0, -1=team1
+        self.remnant_timeout = np.zeros(batch, bool)
         self.steps = np.zeros(batch, int)
         self.elapsed = np.zeros(batch)
 
@@ -300,6 +309,10 @@ class Arena5v5:
             self.max_hp[side, :, :cnt] = 1.
             self.speed[side, :, :cnt] = base_spd * role_spd_tbl[rids][None, :] * r.uniform(0.88, 1.12, (batch, cnt))
             self.alive[side, :, :cnt] = True
+        if domain_randomization:
+            speed_scale, hit_scale = domain_scales(seed)
+            self.speed *= speed_scale
+            self.hit_chance = min(1., self.hit_chance * hit_scale)
         self.hp = self.max_hp.copy()
         # Use only the job factions, never the trajectory or outcome as input.
         if factions is None:
@@ -341,6 +354,9 @@ class Arena5v5:
         self.knife = np.zeros_like(self.alive)
         self.knife_before_backup = np.zeros_like(self.alive)
         self.melee = np.zeros_like(self.alive)
+        self.follow_contact = np.zeros_like(self.alive)
+        self.movement_intents = [None, None]
+        self.melee_reachable = np.zeros_like(self.alive)
         self.close_melee = np.zeros_like(self.alive)
         self.check_weapon = np.zeros_like(self.travel)
         self.knife_power = np.ones_like(self.travel)
@@ -727,11 +743,17 @@ class Arena5v5:
             # Combat takes precedence over room search. In-room cover and
             # weapon choices are still made by CombatHead.
             self.in_contact[idx] = seen_now
-            # AIObjectiveCombat.GetBestWeapon gives melee five times its priority
-            # inside TooCloseToShoot. Don't engage through a window or a hatch.
-            reconsider = seen_now & ((now >= self.check_weapon[idx]) | (self.mag.loaded[idx] <= 0.))
-            close = (visible & (d == 0) & (d2 < 100.**2)).any(2)
-            self.close_melee[idx] = seen_now & np.where(reconsider, close, self.close_melee[idx])
+            # A horizontal approach cannot cross a hull boundary or close a vertical gap.
+            # Recheck the selected contact even between native weapon priority scans.
+            reachable = (seen_now & (self.at[idx] == self.last_room[idx]) &
+                         (np.abs(xy[side][..., 1] - self.last_xy[idx][..., 1]) <= knife_profile()[0]))
+            self.melee_reachable[idx] = reachable
+            cancel = (self.combat_act[idx] == 8) & ~reachable
+            self.combat_act[idx][cancel] = -1
+            self.next_combat[idx][cancel] = now
+            reconsider = seen_now & (new_target | (now >= self.check_weapon[idx]) | (self.mag.loaded[idx] <= 0.))
+            close = d2[self.ep[:, None], np.arange(k), target] < 100.**2
+            self.close_melee[idx] = reachable & np.where(reconsider, close, self.close_melee[idx])
             self.check_weapon[idx][reconsider] = now + 1.
             # Native offensive fallback backs off only when opponents are not
             # on both sides. Use observed positions, not occluded units.
@@ -1054,7 +1076,7 @@ class Arena5v5:
                 dry = gun <= 0
                 legal[b, u, 6] = vis and other > 0 and (dry or now >= self.switch_ready[i])
                 legal[b, u, 7] = vis and dry and (reserve or (other <= 0 and spare))
-                legal[b, u, 8] = vis and self.knife[i] and (dist <= 160 or (not loaded and not reserve and not spare))
+                legal[b, u, 8] = vis and self.knife[i] and self.melee_reachable[i] and dist <= 160
                 if dry:
                     legal[b, u, [0, 1, 5]] = False
                     legal[b, u, 2] = not legal[b, u, 6:].any()
@@ -1149,8 +1171,7 @@ class Arena5v5:
         edge = self.map.widths[room] * .5 + np.sign(dx) * (self.map.centers[room, 0] - xy[:, 0] - self.local_x[i])
         distance = np.minimum(self.speed[i] * self.dt, np.maximum(0., np.abs(dx) - np.where(melee, 0., 140.)) * .5)
         distance = np.minimum(distance, np.maximum(0., edge - 45.))
-        # With a good ranged weapon still loaded, vanilla Move backs away
-        # even when the temporary fivefold close-range bonus selected a knife.
+        # Melee owns the approach, including when a loaded gun is holstered.
         now = self.t * self.dt
         x = xy[:, 0] + self.local_x[i]
         direction = np.where(dx != 0., np.sign(dx), self.facing[i])
@@ -1161,10 +1182,10 @@ class Arena5v5:
         if side == 1 and self.ep_replay is not None:
             free &= ~self.replay_actors[:, u]
         good_gun = (self.mag.loaded[i] > 0) & (~self.mag.secondary[i] | ~self.knife_before_backup[i])
-        retreat = (free & good_gun & self.can_back_off[i] & (behind > 0.) &
-                   (melee | ((action < 0) & ~rush & (now >= self.cover_until[i]))))
+        retreat = (free & ~melee & good_gun & self.can_back_off[i] & (behind > 0.) &
+                   (action < 0) & ~rush & (now >= self.cover_until[i]))
         gap = self.spacing_x[i] - x
-        separate = free & (self.spacing_room[i] == room) & (self.spacing_until[i] > now) & (gap * direction < -18.)
+        separate = free & ~melee & (self.spacing_room[i] == room) & (self.spacing_until[i] > now) & (gap * direction < -18.)
         reverse = retreat | separate
         step = np.minimum(self.speed[i] * self.dt, np.where(separate, np.abs(gap), np.minimum(behind, 300. - np.abs(dx))))
         delta = np.where(reverse, -direction * np.maximum(0., step), push * np.sign(dx) * distance)
@@ -1493,9 +1514,12 @@ class Arena5v5:
                         cover[b] = max(exits, key=lambda j: np.linalg.norm(m.xy[j] - point))
                     else:
                         cover[b] = self.combat_rng.choice(exits)
-            # Follow the last direct observation via the ordinary door/path checks.
-            close_in = melee & self.door_open[self.ep, old, self.last_room[slot]]
-            goal = np.where(steering, -1, np.where(close_in, self.last_room[slot], np.where(contact, cover, goal)))
+            # Keep ordinary open-door pursuit when dry or pushing with a pistol.
+            # Crossing never requires drawing the knife or blocking a shot.
+            follow = (contact & self.follow_contact[slot] & (old != self.last_room[slot]) &
+                      self.door_open[self.ep, old, self.last_room[slot]] & (self.throw_stun[slot] <= 0) &
+                      (self.fire[self.ep, old] <= 0) & (self.breach[self.ep, old] <= 0))
+            goal = np.where(steering, -1, np.where(follow, self.last_room[slot], np.where(contact, cover, goal)))
             goal = np.where(self.escape_until[slot] > now, self.escape_room[slot], goal)
             g = np.maximum(0, goal)
             active = self.live & self.alive[slot] & (goal >= 0) & (old != g) & m.reachable[old, g]
@@ -2060,14 +2084,20 @@ class Arena5v5:
         self.weapon_bleed.fill(0.)
         exhausted = ((self.mag.loaded <= 0) & (self.mag.backup_loaded <= 0) &
                      (self.mag.spares == 0) & (self.mag.backup_spares == 0))
-        # A knife outranks the standard pistols, but not a second SMG. Keep
-        # holstered rounds in readiness and leave recorded player inputs alone.
-        close = self.close_melee & (self.visual >= 0)
+        # The primary can be holstered after a manual swap. Only an explicit
+        # melee command may override a loaded primary, never the 100px bonus.
+        primary_loaded = np.where(self.mag.secondary, self.mag.backup_loaded, self.mag.loaded) > 0
         manual = self.weapon_control & (self.combat_act >= 0)
-        self.melee = self.knife & np.where(manual, self.combat_act == 8,
-                                          close | exhausted | (self.mag.secondary & self.knife_before_backup))
+        # The dry rifle is already demoted during weapon selection, even before
+        # the swap finishes. Compare the knife with the remaining loaded pistol.
+        sidearm = self.mag.secondary | (self.mag.backup_loaded > 0)
+        automatic = ~primary_loaded & (self.close_melee | exhausted | (sidearm & self.knife_before_backup))
+        self.follow_contact = self.knife & automatic & ~manual & (exhausted | (self.combat_act == 1))
+        self.melee = self.knife & self.melee_reachable & (self.visual >= 0) & np.where(
+            manual, self.combat_act == 8, automatic)
         if self.ep_replay is not None:
             self.melee[1, :, :self.n1] &= ~self.replay_actors
+            self.follow_contact[1, :, :self.n1] &= ~self.replay_actors
         ammo_before = self.mag.loaded.copy()
         self._advance_units(0, now)
         self._advance_units(1, now)
@@ -2229,7 +2259,16 @@ class Arena5v5:
         self.shot = self.launched | (self.mag.loaded < ammo_before)
         before_swap = self.mag.secondary.copy()
         before_dry = self.mag.loaded <= 0
-        self.mag.advance(self.dt, self.alive & active[None, :, None] & ~self.shot, manual, self.combat_act == 7)
+        handling = self.alive & active[None, :, None] & ~self.shot
+        # Reevaluate an empty gun against a visible, unreachable target. A
+        # loaded alternative takes precedence over starting a fresh reload.
+        swap = (handling & ~manual & before_dry & (self.mag.backup_loaded > 0) &
+                (self.visual >= 0) & ~self.melee_reachable)
+        if self.ep_replay is not None:
+            swap[1, :, :self.n1] &= ~self.replay_actors
+        self.mag.swap(swap)
+        self.metrics["weaponSwitches"] += int(swap.sum())
+        self.mag.advance(self.dt, handling, manual, self.combat_act == 7)
         self.metrics["reloads"] += int((before_dry & (self.mag.loaded > 0) & (before_swap == self.mag.secondary)).sum())
         for i in zip(*np.nonzero(before_swap != self.mag.secondary)):
             self.high_pen_layers[i] = self._gun(i).layers
@@ -2287,12 +2326,17 @@ class Arena5v5:
         def_won = active & (alive1_cnt == 0)  # ArenaProbe checks team1 first, including a mutual wipe
         atk_won = active & (alive0_cnt == 0) & (alive1_cnt > 0)
         timeout = active & (self.t >= self.horizon) & ~def_won & ~atk_won
+        # Terminal credit only. The single-credit knockdown rule above still applies.
+        if timeout.any():
+            self.remnant_timeout = timeout & (np.minimum(alive0_cnt, alive1_cnt) <= 2) & (
+                self.last_seen_t >= 0).any(axis=(0, 2))
+        timeout_cost = 1.2 * timeout + REMNANT_PENALTY * self.remnant_timeout
 
         scale = self.dt / 1.5
         def_team_r = (
             (4.5 + 1.5 * (1.0 - self.t / self.horizon) + 0.4 * alive0_cnt / self.n0) * def_won
             - 3.5 * atk_won
-            + (-1.2 + 0.35 * (alive0_cnt / self.n0 - alive1_cnt / self.n1)) * timeout
+            - timeout_cost + 0.35 * (alive0_cnt / self.n0 - alive1_cnt / self.n1) * timeout
             + 0.70 * kills0 / max(1.0, self.n1 / 5.0) - 0.55 * kills1 / max(1.0, self.n0 / 5.0)
             + 0.35 * dmg0 / max(1.0, self.n1 / 5.0) - 0.25 * dmg1 / max(1.0, self.n0 / 5.0)
             + scale * (0.14 * ow_cross0 + 0.08 * flank0 - 0.10 * haz_team[0] + coop_r[0])
@@ -2301,7 +2345,7 @@ class Arena5v5:
         atk_team_r = (
             (4.5 + 1.5 * (1.0 - self.t / self.horizon) + 0.4 * alive1_cnt / self.n1) * atk_won
             - 3.5 * def_won
-            + (-1.2 + 0.35 * (alive1_cnt / self.n1 - alive0_cnt / self.n0)) * timeout
+            - timeout_cost + 0.35 * (alive1_cnt / self.n1 - alive0_cnt / self.n0) * timeout
             + 0.70 * kills1 / max(1.0, self.n0 / 5.0) - 0.55 * kills0 / max(1.0, self.n1 / 5.0)
             + 0.35 * dmg1 / max(1.0, self.n0 / 5.0) - 0.25 * dmg0 / max(1.0, self.n1 / 5.0)
             + scale * (0.14 * ow_cross1 + 0.08 * flank1 - 0.10 * haz_team[1] + coop_r[1])
