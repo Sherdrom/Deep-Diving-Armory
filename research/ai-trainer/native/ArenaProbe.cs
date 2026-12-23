@@ -131,7 +131,8 @@ static class ArenaProbe
         var t=Engine.GetType("Barotrauma."+name,true);
         var get=Engine.GetType("Barotrauma.PluginData").GetMethod("GetHooks",Flags).MakeGenericMethod(t);
         return ((IEnumerable)get.Invoke(null,null)).Cast<Delegate>()
-            .Select(d=>new Action<float>(dt=>d.DynamicInvoke(dt))).ToArray();
+            .SelectMany(d=>d.GetInvocationList())
+            .Select(d=>d.Method.CreateDelegate<Action<float>>(d.Target)).ToArray();
     }
     static readonly Type DebugType=Engine.GetType("Barotrauma.DebugConsole",true);
     static readonly Func<bool> SteamActive=Engine.GetType("Barotrauma.Steam.SteamManager",true)
@@ -582,7 +583,20 @@ static class ArenaProbe
             using var doc=JsonDocument.Parse(File.ReadAllBytes("jobs.json"));
             Boot(doc.RootElement);
             File.WriteAllText("ready","ok");
-            foreach(var job in doc.RootElement.GetProperty("jobs").EnumerateArray()) Play(job);
+            var jobs=doc.RootElement.GetProperty("jobs");
+            if(doc.RootElement.TryGetProperty("dispatch",out var dispatch) && dispatch.GetBoolean())
+            {
+                // Only the parent assigns jobs. Each worker sees indices in its own sandbox.
+                while(true)
+                {
+                    while(!File.Exists("next")) Thread.Sleep(10);
+                    int index=int.Parse(File.ReadAllText("next"));
+                    File.Delete("next");
+                    if(index<0) break;
+                    Play(jobs[index]);
+                }
+            }
+            else foreach(var job in jobs.EnumerateArray()) Play(job);
             return 0;
         }
         catch(Exception e) { Console.Error.WriteLine(e); return 1; }

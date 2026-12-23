@@ -31,18 +31,21 @@ def pin(data):
 
 
 class Output(NamedTuple):
-    scores: torch.Tensor
+    scores: torch.Tensor | None
     hidden: torch.Tensor
-    value: torch.Tensor
+    value: torch.Tensor | None
     fused: torch.Tensor
     g: torch.Tensor
 
 
-def pools(x, features):
+def pool_weights(x):
     """One here row, region mean, and zero or one current goal. No graph IDs."""
     region = ((x[:, :, 6] > 0) | (x[:, :, 8] > 0)).to(x.dtype)
-    weights = torch.stack((x[:, :, 8], region / region.sum(1, keepdim=True), x[:, :, 9]), 1)
-    return (weights @ features).flatten(1)
+    return torch.stack((x[:, :, 8], region / region.sum(1, keepdim=True), x[:, :, 9]), 1)
+
+
+def pools(x, features):
+    return (pool_weights(x) @ features).flatten(1)
 
 
 def extra_inputs(x, legal, vitality, oxygen, ammo=None, sniper=None, heavy=None,
@@ -90,32 +93,54 @@ class Policy(nn.Module):
         for key, (inputs, outputs) in SIZES.items():
             setattr(self, key, nn.Linear(inputs, outputs, dtype=torch.float64))
 
-    def forward(self, x, adj, scene, extra, hidden):
+    def forward(self, x, adj, scene, extra, hidden, *, actor=True, critic=True, detach_value=False):
         """x[B,N,18], row-normalized adj[B,N,N] (zero if isolated), scene/extra/h[B,16/10/64].
         One forward per predecision snapshot. The caller commits hidden on return.
         """
-        e = torch.cat((scene, pools(x, x), extra), 1)
-        e = torch.tanh(self.encoder2(torch.tanh(self.encoder1(e))))
+        weights, e = self.encode(x, scene, extra)
+        h = self.recurrent(e, hidden)
+        return self.readout(x, adj, weights, e, h, actor=actor, critic=critic, detach_value=detach_value)
 
+    def encode(self, x, scene, extra):
+        weights = pool_weights(x)
+        e = torch.cat((scene, (weights @ x).flatten(1), extra), 1)
+        e = torch.tanh(self.encoder2(torch.tanh(self.encoder1(e))))
+        return weights, e
+
+    def recurrent(self, e, hidden):
         # Parallel temporal channel. No message from g enters this recurrence.
         both = torch.cat((e, hidden), 1)
         z, r = torch.sigmoid(self.update(both)), torch.sigmoid(self.reset(both))
         candidate = torch.tanh(self.proposal(torch.cat((e, r * hidden), 1)))
-        h = hidden + z * (candidate - hidden)
+        return hidden + z * (candidate - hidden)
 
+    def readout(self, x, adj, weights, e, h, *, actor=True, critic=True, detach_value=False, legal=None):
         # Identical context at all nodes, two independent neighborhood reductions.
         context = torch.tanh(self.graphContext(e))[:, None, :].expand(-1, x.size(1), -1)
         g = torch.cat((x, context), -1)
         for layer in (self.neighbor1, self.neighbor2):
             g = torch.tanh(layer(torch.cat((g, adj @ g), -1)))
 
-        fused = torch.tanh(self.fusion(torch.cat((h, pools(x, g)), 1)))
-        keep = x[:, :, 9]
-        flags = torch.stack((keep, x[:, :, 10] * (1 - keep)), -1)
-        terms = torch.cat((fused[:, None, :].expand(-1, x.size(1), -1), g, x, flags), -1)
-        scores = self.score(torch.tanh(self.actor(terms))).squeeze(-1)
-        estimate = self.value(torch.tanh(self.critic(fused))).squeeze(-1)
+        fused = torch.tanh(self.fusion(torch.cat((h, (weights @ g).flatten(1)), 1)))
+        scores = estimate = None
+        if actor:
+            if legal is None:
+                scores = self.node_scores(fused[:, None, :].expand(-1, x.size(1), -1), g, x)
+            else:
+                # The policy loss never reads excluded rooms. Include the keep slot as in logits().
+                rows, nodes = (legal | x[:, :, 9].bool()).nonzero(as_tuple=True)
+                selected = self.node_scores(fused[rows], g[rows, nodes], x[rows, nodes])
+                scores = x.new_zeros(x.shape[:2]).index_put_((rows, nodes), selected)
+        if critic:
+            value_input = fused.detach() if detach_value else fused
+            estimate = self.value(torch.tanh(self.critic(value_input))).squeeze(-1)
         return Output(scores, h, estimate, fused, g)
+
+    def node_scores(self, fused, g, x):
+        keep = x[..., 9]
+        flags = torch.stack((keep, x[..., 10] * (1 - keep)), -1)
+        terms = torch.cat((fused, g, x, flags), -1)
+        return self.score(torch.tanh(self.actor(terms))).squeeze(-1)
 
     def export(self):
         layers = {}

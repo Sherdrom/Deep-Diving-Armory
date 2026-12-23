@@ -101,7 +101,7 @@ def clamp_tactics(cfg: dict) -> dict:
 K_SPACE = 64
 
 
-def g2_local_features(obs, act_idx: np.ndarray, env=None, side: int = 0):
+def g2_local_features(obs, act_idx: np.ndarray, env=None, side: int = 0, *, actors=None):
     """Build exact 8-dim local feature vectors for all 4 G2 heads using real .sub pixel waypoints."""
     x, s, e, _ = obs
     rows = np.arange(len(act_idx))
@@ -111,6 +111,9 @@ def g2_local_features(obs, act_idx: np.ndarray, env=None, side: int = 0):
         m = env.map
         cur_xy, at_rooms = env.unit_world_xy(side)
         k = env.n0 if side == 0 else env.n1
+        if actors is not None:
+            cur_xy, at_rooms = cur_xy[actors], at_rooms[actors]
+            rows = actors
         ep_idx = rows // k
         slot_idx = rows % k
         u_ihops = m.pt_ihops[at_rooms, env.at_slot[side, ep_idx, slot_idx]][:, None]
@@ -172,7 +175,7 @@ class Arena5v5:
                  tactics0: dict | None = None, tactics1: dict | None = None,
                  n0: int = 5, n1: int = 5, replays: list[dict] | None = None,
                  sparring: bool = True, openings=None, seconds=HORIZON * DT, factions=None, tier=7, opening_units=None,
-                 simple_physics=None, domain_randomization=False):
+                 simple_physics=None, domain_randomization=False, domain_seed=None):
         self.tier = tier
         self.dt = .05 if tier >= 8 else DT  # resolve both .20s patrols and .25s combat
         self.map = layout
@@ -310,7 +313,7 @@ class Arena5v5:
             self.speed[side, :, :cnt] = base_spd * role_spd_tbl[rids][None, :] * r.uniform(0.88, 1.12, (batch, cnt))
             self.alive[side, :, :cnt] = True
         if domain_randomization:
-            speed_scale, hit_scale = domain_scales(seed)
+            speed_scale, hit_scale = domain_scales(seed if domain_seed is None else domain_seed)
             self.speed *= speed_scale
             self.hit_chance = min(1., self.hit_chance * hit_scale)
         self.hp = self.max_hp.copy()
@@ -624,25 +627,34 @@ class Arena5v5:
             self.at_slot[i] = self.g2_slot[i] = sl
             self.local_x[i], self.local_y[i] = point - candidates[sl]
 
+    _decision_xy = None
+
+    def begin_decision(self):
+        # A rollout reads the same positions for G1, G2, both combat heads and commit.
+        self._decision_xy = {}
+
     def unit_world_xy(self, side: int):
         """Interpolated world (x, y) and current room index for all k*B units on `side`."""
         m = self.map
         k = self.n0 if side == 0 else self.n1
-        rows = np.arange(k * self.b)
-        ep_idx = rows // k
-        slot_idx = rows % k
-        at = self.at[side, ep_idx, slot_idx]
-        seg = self.seg[side, ep_idx, slot_idx]
-        tr = self.travel[side, ep_idx, slot_idx]
-        at_sl = self.at_slot[side, ep_idx, slot_idx]
-        base_xy = m.pt_xy[at, at_sl]
-        base_xy[:, 0] += self.local_x[side, ep_idx, slot_idx]
-        base_xy[:, 1] += self.local_y[side, ep_idx, slot_idx]
+        cache = self._decision_xy
+        if cache is not None and side in cache:
+            return cache[side]
+        idx = side, slice(None), slice(0, k)
+        at = self.at[idx].ravel()
+        seg = self.seg[idx].ravel()
+        tr = self.travel[idx].ravel()
+        base_xy = m.pt_xy[at, self.at_slot[idx].ravel()]
+        base_xy[:, 0] += self.local_x[idx].ravel()
+        base_xy[:, 1] += self.local_y[idx].ravel()
         cost = np.maximum(1.0, m.cost[at, seg])
         alpha = np.where(seg != at, np.clip(tr / cost, 0.0, 1.0), 0.0)
         entry_xy = m.pt_xy[seg, self.entry_slot[at, seg]]
         cur_xy = base_xy + alpha[:, None] * (entry_xy - base_xy)
-        return cur_xy.astype(np.float32), at
+        result = cur_xy.astype(np.float32, copy=False), at.copy()
+        if cache is not None:
+            cache[side] = result
+        return result
 
     def _positions(self):
         return [self.unit_world_xy(side)[0].reshape(self.b, k, 2)
@@ -692,10 +704,11 @@ class Arena5v5:
         visible = both & clear & facing & (d2 <= reach**2) & (~smoke | (d2 <= 140.**2) | thermal)
         return both, d, d2, visible
 
-    def _sense_both(self):
+    def _sense_both(self, xy=None):
         self._combat_legal = [None, None]
         now = self.t * self.dt
-        xy = self._positions()
+        if xy is None:
+            xy = self._positions()
         for side, k in ((0, self.n0), (1, self.n1)):
             opp = 1 - side
             enemy_xy = xy[opp]
@@ -846,12 +859,22 @@ class Arena5v5:
         return (self.awake[i] & ~self.in_contact[i] & (now >= self.until[i]) & (now >= self.listen_until[i]) &
                 (changed | (now >= self.next_patrol[i])))
 
-    def _build_obs(self, side: int):
+    def _build_obs(self, side: int, actors=None):
         m, now = self.map, self.t * self.dt
         k = self.n0 if side == 0 else self.n1
-        rows = np.arange(k * self.b)
-        ep_idx = rows // k
-        slot_idx = rows % k
+        if actors is None and self._decision_xy is not None and not self.live.all():
+            # Preserve dense rollout shapes for sampling, GAE and PPO replay.
+            live = np.flatnonzero(self.live.repeat(k))
+            def restore(v):
+                full = np.zeros((k * self.b, *v.shape[1:]), dtype=v.dtype)
+                full[live] = v
+                return full
+            return tuple(map(restore, self._build_obs(side, live)))
+        if actors is None:
+            actors = np.arange(k * self.b)
+        rows = np.arange(len(actors))
+        ep_idx = actors // k
+        slot_idx = actors % k
         role_ids = self.roles[side][slot_idx]
         at = self.at[side, ep_idx, slot_idx]
         goal = self.goal[side, ep_idx, slot_idx]
@@ -864,6 +887,10 @@ class Arena5v5:
             issued, deadline, last_gap, blocked = self.issued1, self.deadline1, self.last_gap1, self.blocked1
             sector_mode = False
 
+        if len(actors) != k * self.b:
+            own, peer, claim = own[actors], peer[actors], claim[actors]
+            issued, deadline = issued[actors], deadline[actors]
+            last_gap, blocked = last_gap[actors], blocked[actors]
         hp = np.where(self.max_hp[side, ep_idx, slot_idx] > 0,
                       self.hp[side, ep_idx, slot_idx] / np.maximum(1e-6, self.max_hp[side, ep_idx, slot_idx]), 0.0)
         ammo = self.ammo[side, ep_idx, slot_idx]
@@ -880,7 +907,7 @@ class Arena5v5:
         clue = np.where(clue_ok, clue, -1)
 
         # Real G1.scene[8] (final): unit reached goal hull and is settling into chosen G2.space interior point
-        searching = self.patrol_due(side).ravel()
+        searching = self.patrol_due(side).ravel()[actors]
         available = (self.retry[side, ep_idx, slot_idx] <= now) & searching[:, None]
         in_deadline = (goal >= 0) & (now < deadline) & available[rows, np.maximum(0, goal)]
         final_mask = in_deadline & (at == goal) & (self.final_t[side, ep_idx, slot_idx] > 0.0)
@@ -909,6 +936,7 @@ class Arena5v5:
 
         # Continuous edge-interpolated world position + chosen G2.space target point for accurate gap & progress
         cur_xy, _ = self.unit_world_xy(side)
+        cur_xy = cur_xy[actors]
         dx = cur_xy[:, None, :] - m.xy[None, :, :]
         gaps = np.hypot(dx[:, :, 0], dx[:, :, 1])
         goal_safe = np.maximum(0, goal)
@@ -1035,33 +1063,39 @@ class Arena5v5:
         room, visual, heat, active = self._combat_cue(idx)
         feats = np.zeros((self.b, k, 24 if weapons else 18), np.float32)
         legal = np.zeros((self.b, k, 9 if weapons else 6), bool)
-        positions = self._positions()
-        xy, enemy_xy = positions[side], positions[opp]
-        for b, u in zip(*np.nonzero(active)):
+        xy = self.unit_world_xy(side)[0].reshape(self.b, k, 2)
+        enemy_xy = self.unit_world_xy(opp)[0].reshape(self.b, ko, 2)
+        bs, us = np.nonzero(active)
+        idx = side, bs, us
+        # Keep scalar dot products for range cutoffs. Batch independent neighborhood queries.
+        points = np.where(heat[bs, us, None], self.thermal_xy[idx], self.last_xy[idx])
+        visible = visual[bs, us]
+        vs = self.visual[idx]
+        near = ((enemy_xy[bs] - points[:, None])**2).sum(2) < 260.**2
+        near[np.arange(len(bs)), vs] = False
+        clustered = visible & (near & self.alive[opp, bs, :ko]).any(1)
+        near = ((xy[bs] - xy[bs, us, None])**2).sum(2) < 700.**2
+        allies = (near & self.alive[side, bs, :k]).sum(1) - 1
+        under_fire = (now - self.last_dmg_t[idx] < 2.5) | (visible & self.shot[opp, bs, vs])
+        enemy_hp = np.full(len(bs), .5, dtype=np.float32)
+        seen = opp, bs[visible], vs[visible]
+        enemy_hp[visible] = np.clip(self.hp[seen] / self.max_hp[seen], 0., 1.)
+        hp = np.clip(self.hp[idx] / self.max_hp[idx], 0., 1.)
+        for j, (b, u) in enumerate(zip(bs, us)):
             i = side, b, u
-            rm, target, vis = self.at[i], room[b, u], visual[b, u]
-            point = self.thermal_xy[i] if heat[b, u] else self.last_xy[i]
-            dist = float(np.linalg.norm(xy[b, u] - point))
-            clustered, enemy_hp = False, .5
-            under_fire = now - self.last_dmg_t[i] < 2.5
-            if vis:
-                v = self.visual[i]
-                enemy_hp = np.clip(self.hp[opp, b, v] / self.max_hp[opp, b, v], 0., 1.)
-                near = ((enemy_xy[b] - point)**2).sum(1) < 260.**2
-                near[v] = False
-                clustered = (near & self.alive[opp, b, :ko]).any()
-                under_fire |= self.shot[opp, b, v]
-            near = ((xy[b] - xy[b, u])**2).sum(1) < 700.**2
-            allies = (near & self.alive[side, b, :k]).sum() - 1
+            rm, target, vis = self.at[i], room[b, u], visible[j]
+            point = points[j]
+            delta = xy[b, u] - point
+            dist = float(np.sqrt(delta @ delta))
             smoke = self.smoke[b, rm] > .1 or self.smoke[b, target] > .1
             loaded = self.mag.loaded[i] > 0 or self.mag.backup_loaded[i] > 0 or self.launcher[i] is not None
             rid = self.roles[side][u]
             feats[b, u, :18] = (
-                np.clip(self.hp[i] / self.max_hp[i], 0., 1.), self.ammo[i], loaded,
+                hp[j], self.ammo[i], loaded,
                 self.frags[i] > 0, self.smokes[i] > 0, self.has_thermal[i],
                 rid in (0, 4), rid == 1, rid == 2, rid == 3,
-                under_fire, min(1., dist / 1000.), rm != target, clustered, enemy_hp,
-                smoke, min(1., allies / 4.), vis,
+                under_fire[j], min(1., dist / 1000.), rm != target, clustered[j], enemy_hp[j],
+                smoke, min(1., allies[j] / 4.), vis,
             )
             legal[b, u, :3] = vis, vis and loaded, True
             if vis:
@@ -1763,6 +1797,7 @@ class Arena5v5:
             self._replay_events(now)
         elif self.t % round(1.5 / self.dt) == 0:
             self._human_attacker_goals(now)
+        self._decision_xy = None
         self.steps += tick_active
         return self._substep()
 
@@ -2118,19 +2153,19 @@ class Arena5v5:
             rooms = self.at[side, :, :k]
             goals = np.where(self.g2_claim[side, :, :k] > .5, self.goal[side, :, :k], -1)
             sent = self.radio[side].due(end, alive, rooms, goals)
-            for u in range(k):
-                ep_al = self.ep[alive[:, u]]
-                own[ep_al * k + u, rooms[ep_al, u]] = end
-                reserved = alive[:, u] & (goals[:, u] >= 0)
-                np.add.at(self.claimed_by[side], (self.ep[reserved], goals[reserved, u]), 1)
-                for v in range(k):
-                    if v == u:
-                        continue
-                    delivered = sent[:, u] & self.patrol_link[side, :, v, u]
-                    report = self.ep[delivered]
-                    claims = self.ep[delivered & reserved]
-                    peer[report * k + v, rooms[report, u]] = end
-                    claim[claims * k + v, goals[claims, u]] = end
+            ep, u = np.nonzero(alive)
+            own[ep * k + u, rooms[ep, u]] = end
+            reserved = alive & (goals >= 0)
+            ep, u = np.nonzero(reserved)
+            np.add.at(self.claimed_by[side], (ep, goals[ep, u]), 1)
+            # Every delivery writes the same timestamp, including duplicate claims.
+            delivered = sent[:, None, :] & self.patrol_link[side, :, :k, :k]
+            diag = np.arange(k)
+            delivered[:, diag, diag] = False
+            ep, v, u = np.nonzero(delivered)
+            peer[ep * k + v, rooms[ep, u]] = end
+            ep, v, u = np.nonzero(delivered & reserved[:, None, :])
+            claim[ep * k + v, goals[ep, u]] = end
             distinct = (self.claimed_by[side] >= 1).sum(1)
             dups = np.maximum(0, self.claimed_by[side] - 1).sum(1)
             coop_r[side] = np.where((distinct >= 2) & (dups == 0), 0.025, 0.0) - 0.020 * np.minimum(2, dups)
@@ -2369,6 +2404,6 @@ class Arena5v5:
             self.metrics["defAlive"] = float(alive0_cnt.mean())
             self.metrics["atkAlive"] = float(alive1_cnt.mean())
 
-        self._sense_both()
+        self._sense_both(xy)
         self.metrics["contactSeconds"] += self.dt * int(((self.last_seen_t == end) & self.alive & active[None, :, None]).sum())
         return np.repeat(def_team_r, self.n0).astype(np.float32), np.repeat(atk_team_r, self.n1).astype(np.float32)

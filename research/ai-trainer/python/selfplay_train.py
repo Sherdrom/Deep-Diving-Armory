@@ -4,11 +4,19 @@ Alternates training Defender (Sector GNN v2 + 4-action CommandHead) and Attacker
 against mixed opponents: current mirror policy + historical League snapshots + 8 scripted archetypes and opt-in player traces.
 """
 import argparse
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
+from functools import lru_cache, partial
+from inspect import signature
 import hashlib
 import json
+import multiprocessing as mp
+import pickle
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 from time import perf_counter
 
 import numpy as np
@@ -192,8 +200,22 @@ def recompute_elo(manifest, iters: int = 80, k_step: float = 20.0):
     return ratings
 
 
-def g2_decide(g2_net, fused, g_node, obs, act_idx_np, sample=False, env=None, side: int = 0):
-    sp, sp_mask, coop, st, inter, breach = g2_local_features(obs, act_idx_np, env=env, side=side)
+def _restore_rows(value, rows, total):
+    if value is None:
+        return None
+    return value.new_zeros((total, *value.shape[1:])).index_copy_(0, rows, value)
+
+
+def g2_decide(g2_net, fused, g_node, obs, act_idx_np, sample=False, env=None, side: int = 0, *, actors=None):
+    index = None
+    if actors is None and env is not None and not env.live.all():
+        actors = np.flatnonzero(env.live.repeat(env.n1 if side else env.n0))
+        index = torch.from_numpy(actors)
+        total = len(fused)
+        fused, g_node = fused.index_select(0, index), g_node.index_select(0, index)
+        obs = tuple(v[actors] for v in obs)
+        act_idx_np = act_idx_np[actors]
+    sp, sp_mask, coop, st, inter, breach = g2_local_features(obs, act_idx_np, env=env, side=side, actors=actors)
     sp_t = torch.as_tensor(sp, dtype=torch.float32)
     sp_m = torch.as_tensor(sp_mask, dtype=torch.bool)
     co_t = torch.as_tensor(coop, dtype=torch.float32)
@@ -201,12 +223,23 @@ def g2_decide(g2_net, fused, g_node, obs, act_idx_np, sample=False, env=None, si
     in_t = torch.as_tensor(inter, dtype=torch.float32)
     br_t = torch.as_tensor(breach, dtype=torch.float32)
     K = sp_t.size(1)
-    sp_l = g2_net.score_head("space", fused[:, None, :].expand(-1, K, -1),
-                             g_node[:, None, :].expand(-1, K, -1), sp_t).masked_fill(~sp_m, -1e9)
+    if K > 16:
+        # Large hulls pad every other room. Preserve the original linear reduction on valid points.
+        row, col = map(torch.from_numpy, np.nonzero(sp_mask))
+        sp_l = sp_t.new_full(sp_m.shape, -1e9)
+        sp_l[row, col] = g2_net.score_head("space", fused.index_select(0, row),
+                                          g_node.index_select(0, row), sp_t[row, col])
+    else:
+        sp_l = g2_net.score_head("space", fused[:, None, :].expand(-1, K, -1),
+                                 g_node[:, None, :].expand(-1, K, -1), sp_t).masked_fill(~sp_m, -1e9)
     co_l = g2_net.score_head("cooperation", fused, g_node, co_t)
     st_l = g2_net.score_head("state", fused, g_node, st_t)
     in_l = g2_net.score_head("interaction", fused, g_node, in_t) + 0.25  # matches C# threshold > -0.25
     br_l = g2_net.score_head("interaction", fused, g_node, br_t) + 0.15  # matches C# ShouldBreachDoor > -0.15
+    if index is not None:
+        # Sample at full size so a finished episode never shifts a live actor's RNG stream.
+        sp_l, co_l, st_l, in_l, br_l = (_restore_rows(v, index, total) for v in (sp_l, co_l, st_l, in_l, br_l))
+        sp_t, sp_m, co_t, st_t, in_t, br_t = (_restore_rows(v, index, total) for v in (sp_t, sp_m, co_t, st_t, in_t, br_t))
     if not sample:
         sl_np = sp_l.argmax(-1).numpy()
         acts = dict(
@@ -230,16 +263,19 @@ def g2_decide(g2_net, fused, g_node, obs, act_idx_np, sample=False, env=None, si
     return acts, (logp, a_sp, a_co, a_st, a_in, a_br), (sp_t, sp_m, co_t, st_t, in_t, br_t)
 
 
-def _patrol_bonus(env, side, scene):
+def _patrol_bonus(env, side, scene, actors=None):
     own, peer = (env.own0, env.peer0) if side == 0 else (env.own1, env.peer1)
+    if actors is not None:
+        own, peer = own[actors], peer[actors]
     return torch.from_numpy(exploration_bonus(own, peer, env.t * env.dt, scene[:, 10].numpy().astype(bool)))
 
 
-def patrol_decide(env, side, scores, x, scene, mask):
+def patrol_decide(env, side, scores, x, scene, mask, actors=None):
     keep = x[:, :, 9].bool().numpy()
     k = env.n0 if side == 0 else env.n1
-    picked = native_choice((scores + _patrol_bonus(env, side, scene)).numpy(), mask.numpy() | keep,
-                           env.actor_id[side, :, :k], env.t * env.dt, env.tier, keep=keep)
+    ids = env.actor_id[side, :, :k].ravel()
+    picked = native_choice((scores + _patrol_bonus(env, side, scene, actors)).numpy(), mask.numpy() | keep,
+                           ids if actors is None else ids[actors], env.t * env.dt, env.tier, keep=keep)
     return torch.from_numpy(np.where(picked >= 0, picked, x[:, :, 8].argmax(1).numpy()))
 
 
@@ -280,7 +316,13 @@ def combat_decide(combat_net, gru_h, feats_np, legal_np, sample=False, *, env=No
         legal_np = executable_weapons(feats_np, legal_np, env, side)
     ft = torch.as_tensor(feats_np, dtype=torch.float32)
     lg = torch.as_tensor(legal_np, dtype=torch.bool)
-    raw = combat_net(gru_h, ft)
+    if env is not None and not env.live.all():
+        # Masked-out actors must still take part in the original full-size RNG draw.
+        rows = torch.from_numpy(np.flatnonzero(legal_np.any(1)))
+        live = combat_net(gru_h.index_select(0, rows), ft.index_select(0, rows))
+        raw = _restore_rows(live, rows, len(ft))
+    else:
+        raw = combat_net(gru_h, ft)
     if combat_net.fallback:
         actions, taken = choose_override(raw, lg, sample, env, side)
         return actions, taken, ft, lg
@@ -316,21 +358,74 @@ def sample_roster(rng) -> tuple[int, int]:
     return int(rng.integers(3, 5)), int(rng.integers(3, 6))
 
 
+def _compact_policy(net, x, adj, scene, extra, h, total, *, actor=True):
+    # Accelerate switches the float32 matrix reduction below 16 rows. Repeat one
+    # live row for that tail only, and discard padding before committing memory.
+    pad = min(16, total) - len(x)
+    if pad <= 0:
+        return net(x, adj, scene, extra, h, actor=actor, critic=False)
+    def padded(v):
+        return torch.cat((v, v[:1].expand(pad, *v.shape[1:])))
+    out = net(padded(x), adj, padded(scene), padded(extra), padded(h), actor=actor, critic=False)
+    return type(out)(*(v[:len(x)] if v is not None else None for v in out))
+
+
+def _inference_side(env, side, net, cmd, g2, adj, memory):
+    """Only due patrols commit memory. Orders can expire before commit, and leaders also issue commands."""
+    k = env.n1 if side else env.n0
+    due = env.patrol_due(side)
+    if not side:
+        due |= (env.until[0, :, :k] > 0) & env.awake[0, :, :k]
+        due[:, 0] |= env.live
+    actors = np.flatnonzero(due)
+    actions = env.at[side, :, :k].flatten()
+    commands = decisions = None
+    if len(actors):
+        obs = env._build_obs(side, actors)
+        x, scene, extra, mask = tensors(obs, "cpu")
+        index = torch.from_numpy(actors)
+        h = memory.index_select(0, index)
+        out = _compact_policy(net, x, adj, scene, extra, h, len(actions))
+        memory.index_copy_(0, index, next_memory(h, out.hidden, scene, mask))
+        choice = patrol_decide(env, side, out.scores, x, scene, mask, actors)
+        actions[actors] = choice.numpy()
+        node = out.g[torch.arange(len(actors)), choice]
+        if cmd is not None:
+            leaders = torch.from_numpy(actors % k == 0)
+            cf = torch.from_numpy(env.defender_cmd_features(actions[::k])[env.live])
+            commands = np.zeros(env.b, dtype=int)
+            commands[env.live] = cmd(out.fused[leaders], node[leaders], cf).argmax(1).numpy()
+        if g2 is not None:
+            local = g2_decide(g2, out.fused, node, obs, choice.numpy(), env=env, side=side, actors=actors)[0]
+            decisions = {}
+            for key, value in local.items():
+                decisions[key] = np.zeros(len(actions), dtype=value.dtype)
+                decisions[key][actors] = value
+    return actions, commands, decisions
+
+
+def _rollout_policy(net, x, adj, scene, extra, memory, env, side, *, reference=False):
+    """Keep sampling tensors in original actor order, even after an episode terminates."""
+    if env.live.all():
+        return net(x, adj, scene, extra, memory, actor=not reference, critic=not reference)
+    rows = torch.from_numpy(np.flatnonzero(env.live.repeat(env.n1 if side else env.n0)))
+    out = _compact_policy(net, x.index_select(0, rows), adj, scene.index_select(0, rows),
+                          extra.index_select(0, rows), memory.index_select(0, rows), len(x), actor=not reference)
+    full = type(out)(*(_restore_rows(v, rows, len(x)) for v in out))
+    if reference:
+        return full
+    # The small scalar critic is sensitive to row alignment. Keep its original shape for GAE.
+    value = net.value(torch.tanh(net.critic(full.fused))).squeeze(-1)
+    return full._replace(value=value)
+
+
 @torch.no_grad()
-def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neural",
+def _eval_maps(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neural",
              g2_def_net=None, g2_atk_net=None, tactics0=None, tactics1=None, n0=5, n1=5, replays=None,
              combat_def_net=None, combat_atk_net=None, sparring=True, openings=None, seconds=120, factions=None,
              tier=7, opening_units=None, start_hash=None, pace=None):
     if openings is not None and len(layouts) != 1:
         raise ValueError("paired openings require one layout")
-    wins_d = wins_a = timeouts = total = 0
-    patrol = combat = 0
-    overrides = np.zeros(3, dtype=int)
-    replay_events = replay_shots = replay_fired = 0
-    elapsed = hp_lost = contact_seconds = 0.
-    rounds_fired = launcher_shots = impacts = knife_hits = switches = reloads = throws = 0
-    injury_times, down_times = [], []
-    alive_d = alive_a = steps_sum = ow0 = ow1 = haz0 = haz1 = 0.0
     for idx, m in enumerate(layouts):
         env = PolicyArena(m, batch, seed + 100 * idx, atk_archetype=atk_archetype,
                        tactics0=tactics0, tactics1=tactics1, n0=n0, n1=n1, replays=replays,
@@ -344,28 +439,13 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
         adj = torch.as_tensor(m.adj, dtype=torch.float32)
         h0 = torch.zeros((n0 * batch, 64))
         h1 = torch.zeros((n1 * batch, 64))
-        r0_idx = torch.arange(n0 * batch)
-        r1_idx = torch.arange(n1 * batch)
-        lead_rows = torch.arange(0, n0 * batch, n0)
         if pace is not None:
             first_sight = np.full(batch, np.inf)
         while env.live.any():
+            env.begin_decision()
             g2_d = g2_a = cmb_d = cmb_a = None
             if def_net is not None:
-                obs0 = env.observe_defender()
-                x0, s0, e0, m0 = tensors(obs0, "cpu")
-                o0 = def_net(x0, adj, s0, e0, h0)
-                h0 = next_memory(h0, o0.hidden, s0, m0)
-                a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
-                a0_np = a0.numpy()
-                if def_cmd is not None:
-                    lead_act = a0[lead_rows]
-                    cf = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
-                    c0 = def_cmd(o0.fused[lead_rows], o0.g[lead_rows, lead_act], cf).argmax(1).numpy()
-                else:
-                    c0 = None
-                if g2_def_net is not None:
-                    g2_d, _, _ = g2_decide(g2_def_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)
+                a0_np, c0, g2_d = _inference_side(env, 0, def_net, def_cmd, g2_def_net, adj, h0)
                 if combat_def_net is not None:
                     cf0, cl0, _ = env.policy_features(0, combat_def_net)
                     cmb_d, _, _, _ = combat_decide(combat_def_net, h0, cf0, cl0, sample=False, env=env, side=0)
@@ -374,14 +454,7 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                 c0 = None
 
             if atk_archetype == "neural" and atk_net is not None:
-                obs1 = env.observe_attacker()
-                x1, s1, e1, m1 = tensors(obs1, "cpu")
-                o1 = atk_net(x1, adj, s1, e1, h1)
-                h1 = next_memory(h1, o1.hidden, s1, m1)
-                a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
-                a1_np = a1.numpy()
-                if g2_atk_net is not None:
-                    g2_a, _, _ = g2_decide(g2_atk_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)
+                a1_np, _, g2_a = _inference_side(env, 1, atk_net, None, g2_atk_net, adj, h1)
                 if combat_atk_net is not None:
                     cf1, cl1, _ = env.policy_features(1, combat_atk_net)
                     cmb_a, _, _, _ = combat_decide(combat_atk_net, h1, cf1, cl1, sample=False, env=env, side=1)
@@ -398,35 +471,50 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
                                  alive0=int(alive[0, i]), alive1=int(alive[1, i]),
                                  sight=float(first_sight[i]) if np.isfinite(first_sight[i]) else None,
                                  down=float(env.first_down[i]) if np.isfinite(env.first_down[i]) else None))
+        yield (batch, env.metrics, getattr(env, "overrides", 0), float(env.steps.sum()), float(env.elapsed.sum()),
+               env.first_injury[np.isfinite(env.first_injury)], env.first_down[np.isfinite(env.first_down)])
+
+
+def _aggregate_maps(parts):
+    # Reduce raw map totals in layout order, never reconstruct counts from rounded averages.
+    wins_d = wins_a = timeouts = total = 0
+    patrol = combat = 0
+    overrides = np.zeros(3, dtype=int)
+    replay_events = replay_shots = replay_fired = 0
+    elapsed = hp_lost = contact_seconds = 0.
+    rounds_fired = launcher_shots = impacts = knife_hits = switches = reloads = throws = 0
+    injury_times, down_times = [], []
+    alive_d = alive_a = steps_sum = ow0 = ow1 = haz0 = haz1 = 0.0
+    for batch, metrics, override, steps, seconds, injuries, downs in parts:
         total += batch
-        overrides += getattr(env, "overrides", 0)
-        replay_events += env.metrics["replayEvents"]
-        replay_shots += env.metrics["replayShotEvents"]
-        replay_fired += env.metrics["replayShotsFired"]
-        patrol += env.metrics["patrolDecisions"]
-        combat += env.metrics["combatDecisions"]
-        wins_d += env.metrics["defWins"]
-        wins_a += env.metrics["atkWins"]
-        timeouts += env.metrics["timeouts"]
-        alive_d += env.metrics["defAlive"] * batch
-        alive_a += env.metrics["atkAlive"] * batch
-        steps_sum += float(env.steps.sum())
-        elapsed += float(env.elapsed.sum())
-        rounds_fired += env.metrics["roundsFired"]
-        launcher_shots += env.metrics["launcherShots"]
-        impacts += env.metrics["impacts"]
-        knife_hits += env.metrics["knifeHits"]
-        switches += env.metrics["weaponSwitches"]
-        reloads += env.metrics["reloads"]
-        throws += env.metrics["throws"]
-        injury_times.extend(env.first_injury[np.isfinite(env.first_injury)])
-        down_times.extend(env.first_down[np.isfinite(env.first_down)])
-        hp_lost += env.metrics["hpLost"]
-        contact_seconds += env.metrics["contactSeconds"]
-        ow0 += env.metrics["owCross0"]
-        ow1 += env.metrics["owCross1"]
-        haz0 += env.metrics["haz0"]
-        haz1 += env.metrics["haz1"]
+        overrides += override
+        replay_events += metrics["replayEvents"]
+        replay_shots += metrics["replayShotEvents"]
+        replay_fired += metrics["replayShotsFired"]
+        patrol += metrics["patrolDecisions"]
+        combat += metrics["combatDecisions"]
+        wins_d += metrics["defWins"]
+        wins_a += metrics["atkWins"]
+        timeouts += metrics["timeouts"]
+        alive_d += metrics["defAlive"] * batch
+        alive_a += metrics["atkAlive"] * batch
+        steps_sum += steps
+        elapsed += seconds
+        rounds_fired += metrics["roundsFired"]
+        launcher_shots += metrics["launcherShots"]
+        impacts += metrics["impacts"]
+        knife_hits += metrics["knifeHits"]
+        switches += metrics["weaponSwitches"]
+        reloads += metrics["reloads"]
+        throws += metrics["throws"]
+        injury_times.extend(injuries)
+        down_times.extend(downs)
+        hp_lost += metrics["hpLost"]
+        contact_seconds += metrics["contactSeconds"]
+        ow0 += metrics["owCross0"]
+        ow1 += metrics["owCross1"]
+        haz0 += metrics["haz0"]
+        haz1 += metrics["haz1"]
     return dict(
         games=total, meanSeconds=elapsed / total, hpLost=hp_lost, contactSeconds=contact_seconds,
         roundsFired=rounds_fired, launcherShots=launcher_shots, impacts=impacts, knifeHits=knife_hits,
@@ -443,57 +531,232 @@ def eval_5v5(layouts, def_net, def_cmd, atk_net, batch, seed, atk_archetype="neu
     )
 
 
+def eval_5v5(*args, **kwargs):
+    return _aggregate_maps(_eval_maps(*args, **kwargs))
+
+
+_eval_signature = eval_5v5.__signature__ = signature(_eval_maps)
+_original_eval = eval_5v5
+_eval_executor = ContextVar("eval_executor", default=None)
+_original_arena = PolicyArena
+DEFAULT_EVAL_WORKERS = 8
+
+
+class _Pool(NamedTuple):
+    executor: ProcessPoolExecutor
+    workers: int
+    folder: Path
+    paths: dict
+
+
+@contextmanager
+def eval_pool(workers):
+    """One spawn pool per generation. Keep learner threads and RNG in the parent."""
+    if workers <= 1 or eval_5v5 is not _original_eval or PolicyArena is not _original_arena:
+        token = _eval_executor.set(None)
+        try:
+            yield
+        finally:
+            _eval_executor.reset(token)
+        return
+    with tempfile.TemporaryDirectory(prefix="dda-layouts-") as folder, ProcessPoolExecutor(
+            workers, mp_context=mp.get_context("spawn"), initializer=torch.set_num_threads, initargs=(1,)) as executor:
+        token = _eval_executor.set(_Pool(executor, workers, Path(folder), {}))
+        try:
+            yield
+        finally:
+            _eval_executor.reset(token)
+
+
+def _layout_path(pool, layout):
+    if layout in pool.paths:
+        return pool.paths[layout]
+    # Include the full layout, not just ship name (variants can share that name).
+    raw = pickle.dumps(layout, protocol=pickle.HIGHEST_PROTOCOL)
+    path = pool.folder / hashlib.sha256(raw).hexdigest()
+    if not path.exists():
+        path.write_bytes(raw)
+    pool.paths[layout] = path
+    return path
+
+
+@lru_cache(maxsize=32)
+def _worker_layout(path):
+    return pickle.loads(path.read_bytes())
+
+
+def _eval_worker(payload):
+    path, params = pickle.loads(payload)
+    part, = _eval_maps([_worker_layout(path)], **params)
+    return part, params.get("pace")
+
+
+def _match(*args, **kwargs):
+    return args, kwargs
+
+
+def _active_pool():
+    if eval_5v5 is _original_eval and PolicyArena is _original_arena:
+        return _eval_executor.get()
+
+
+def eval_group(jobs):
+    pool = _active_pool()
+    if pool is None:
+        return [eval_5v5(*args, **kwargs) for args, kwargs in jobs]
+    tasks, results, parts, paces = [], [None] * len(jobs), {}, {}
+    for i, (args, kwargs) in enumerate(jobs):
+        params = _eval_signature.bind(*args, **kwargs).arguments
+        layouts = params.pop("layouts")
+        paces[i] = params.get("pace")
+        if params.get("start_hash") is not None or params.get("openings") is not None:
+            # Keep order-dependent observers in the parent, including a shared pace list.
+            params["pace"] = [] if paces[i] is not None else None
+            results[i] = eval_5v5(layouts, **params)
+            parts[i] = [(None, params["pace"])]
+            continue
+        parts[i] = [None] * len(layouts)
+        for j, layout in enumerate(layouts):
+            spec = dict(params, seed=params["seed"] + 100 * j, pace=[] if paces[i] is not None else None)
+            tasks.append((params["batch"] * layout.n, i, j, (_layout_path(pool, layout), spec)))
+    tasks.sort(key=lambda task: -task[0])
+    # Serialize immutable snapshots rather than sharing optimizer parameters with workers.
+    for (_, i, j, _), result in zip(tasks, pool.executor.map(_eval_worker, (pickle.dumps(t[3]) for t in tasks))):
+        parts[i][j] = result
+    for i, rows in parts.items():
+        if results[i] is None:
+            results[i] = _aggregate_maps(part for part, _ in rows)
+        if paces[i] is not None:
+            for _, pace in rows:
+                paces[i].extend(pace)
+    return results
+
+
+def _score_groups(groups, score=None):
+    """Batch independent comparisons, then apply the original score to each ordered slice."""
+    rows = iter(eval_group([job for group in groups for job in group]))
+    slices = [[next(rows) for _ in group] for group in groups]
+    return [score(*group) for group in slices] if score else slices
+
+
+_PPO_CHUNK = 4
+
+
+def _policy_chunk(net, x, adj, s, e, mask, h):
+    """Batch graph and actor computations, keeping the GRU and commit mask in time order."""
+    n = x.size(1)
+    if len(x) == 1:
+        # Separate slices preserve full-BPTT's original gradient accumulation order.
+        out = net(x[0], adj, s[0], e[0], h[:n], detach_value=True)
+        return out, next_memory(h[:n], out.hidden, s[0], mask[0])
+    h = h[:n]
+    flat = x.flatten(0, 1)
+    weights, encoded = net.encode(flat, s.flatten(0, 1), e.flatten(0, 1))
+    states = []
+    for frame, scene, legal in zip(encoded.unflatten(0, x.shape[:2]), s, mask):
+        proposed = net.recurrent(frame, h)
+        states.append(proposed)
+        h = next_memory(h, proposed, scene, legal)
+    out = net.readout(flat, adj, weights, encoded, torch.cat(states), detach_value=True, legal=mask.flatten(0, 1))
+    return out, h
+
+
 def ppo_update(net, base, opt, actor_params, critic_params, adj, traj, epochs=3, anchor=0.6, clip=0.2,
-               ent_coef=0.005, cmd_head=None, cmd_ent=0.04, critic_only=False):
+               ent_coef=0.005, cmd_head=None, cmd_ent=0.04, critic_only=False, bptt_window=64):
+    if bptt_window < 0:
+        raise ValueError("bptt_window must be nonnegative")
     lengths, data = traj
     rng = np.random.default_rng(1337)
+    if critic_only:
+        # Actor and recurrent state are fixed throughout warmup. Replay once, with no actor graph.
+        x, s, e, mask = data[:4]
+        with torch.no_grad():
+            h = torch.zeros((len(lengths), 64))
+            fused = torch.zeros_like(data[8])
+            for t in range(len(x)):
+                # Padded observations have no "here" node and cannot be pooled.
+                live = torch.from_numpy(np.flatnonzero(lengths > t))
+                scene = s[t].index_select(0, live)
+                prior = h.index_select(0, live)
+                out = net(x[t].index_select(0, live), adj, scene, e[t].index_select(0, live),
+                          prior, actor=False, critic=False)
+                h.index_copy_(0, live, next_memory(prior, out.hidden, scene, mask[t].index_select(0, live)))
+                fused[t].index_copy_(0, live, out.fused)
     for _ in range(epochs):
         for ids in np.array_split(rng.permutation(len(lengths)), 2):
             ids = ids[np.argsort(-lengths[ids])]
             sizes = np.bincount(lengths[ids])[::-1].cumsum()[::-1][1:]
             index = torch.as_tensor(ids)
-            x, s, e, mask, pick, old, adv, target, rf, rg, act_idx, cfeat, cpick, cold, bonus = [z.index_select(1, index) for z in data]
-            h = torch.zeros((len(ids), 64))
-            pol, ent, act_m, cpol, cent, cmask, err, anc = [], [], [], [], [], [], [], []
-            for t, n in enumerate(sizes):
-                out = net(x[t, :n], adj, s[t, :n], e[t, :n], h[:n])
-                h = next_memory(h[:n], out.hidden, s[t, :n], mask[t, :n])
-                v = net.value(torch.tanh(net.critic(out.fused.detach()))).flatten()
-                err.append((v - target[t, :n]).square())
-                if critic_only:
-                    continue
-                if anchor > 0:
-                    anc.append((out.fused - rf[t, :n]).square().mean() + (out.g - rg[t, :n]).square().mean())
-                lp = (logits(out.scores + bonus[t, :n], x[t, :n], mask[t, :n]) / LEARNER_TEMPERATURE).log_softmax(1)
-                logp = lp.gather(1, pick[t, :n]).flatten()
-                old_lp = old[t, :n]
-                ent_t = -(lp.exp() * lp.masked_fill(torch.isinf(lp), 0.0)).sum(1) * ent_coef
-                acting = ((e[t, :n, 0] > 0) & (mask[t, :n].any(1) | s[t, :n, 0].bool())).float()
-                ratio = (logp - old_lp).exp()
-                a = adv[t, :n]
-                pol.append(torch.minimum(ratio * a, ratio.clamp(1 - clip, 1 + clip) * a) * acting)
-                ent.append(ent_t * acting)
-                act_m.append(acting)
-                if cmd_head is not None:
-                    ridx = torch.arange(n)
-                    has_idle = ((cfeat[t, :n, 0] > 0.5) & (e[t, :n, 0] > 0)).float()
-                    clp = cmd_head(out.fused.detach(), out.g.detach()[ridx, act_idx[t, :n]], cfeat[t, :n]).log_softmax(1)
-                    cratio = (clp.gather(1, cpick[t, :n]).flatten() - cold[t, :n]).exp()
-                    cpol.append(torch.minimum(cratio * a, cratio.clamp(1 - clip, 1 + clip) * a) * has_idle)
-                    cent.append(-(clp.exp() * clp).sum(1) * (cmd_ent * has_idle))
-                    cmask.append(has_idle)
-            if critic_only:
-                loss = 0.5 * torch.cat(err).mean()
-            else:
-                denom = torch.cat(act_m).sum().clamp_min(1.0)
-                loss = -(torch.cat(pol).sum() / denom) - (torch.cat(ent).sum() / denom) + 0.5 * torch.cat(err).mean()
-                if cmd_head is not None and cmask:
-                    cden = torch.cat(cmask).sum().clamp_min(1.0)
-                    loss = loss - (torch.cat(cpol).sum() / cden) - (torch.cat(cent).sum() / cden)
-                if anc:
-                    loss = loss + anchor * torch.stack(anc).mean()
             opt.zero_grad(set_to_none=True)
-            loss.backward()
+            if critic_only:
+                features = fused.index_select(1, index)
+                target = data[7].index_select(1, index)
+                err = []
+                for t, n in enumerate(sizes):
+                    v = net.value(torch.tanh(net.critic(features[t, :n]))).flatten()
+                    err.append((v - target[t, :n]).square())
+                (0.5 * torch.cat(err).mean()).backward()
+            else:
+                horizon = len(sizes)
+                width = bptt_window or horizon
+                chunk = _PPO_CHUNK if width < horizon else 1
+                # Scale each fragment by the SAME denominators as the unsplit trajectory.
+                valid = torch.arange(horizon)[:, None] < torch.as_tensor(lengths[ids])
+                live = valid & (data[2][:horizon, index, 0] > 0)
+                acting = live & (data[3][:horizon, index].any(2) | data[1][:horizon, index, 0].bool())
+                denom = acting.float().sum().clamp_min(1.0)
+                if cmd_head is not None:
+                    idle = live & (data[11][:horizon, index, 0] > .5)
+                    cden = idle.float().sum().clamp_min(1.0)
+                total = int(sizes.sum())
+                h = torch.zeros((len(ids), 64))
+                for start in range(0, horizon, width):
+                    end = min(horizon, start + width)
+                    batch = [z[start:end].index_select(1, index) for z in data]
+                    pol, ent, cpol, cent, err, anc = [], [], [], [], [], []
+                    t = start
+                    while t < end:
+                        n = sizes[t]
+                        stop = min(end, t + chunk)
+                        while sizes[stop - 1] != n:
+                            stop -= 1
+                        sl = slice(t - start, stop - start)
+                        x, s, e, mask = (z[sl, :n] for z in batch[:4])
+                        out, h = _policy_chunk(net, x, adj, s, e, mask, h)
+                        pick, old, adv, target, rf, rg, act_idx, cfeat, cpick, cold, bonus = (
+                            z[sl, :n].flatten(0, 1) for z in batch[4:])
+                        err.append((out.value - target).square())
+                        if anchor > 0:
+                            # One equally weighted anchor penalty per frame, even as the roster shrinks.
+                            if stop == t + 1:
+                                anc.append(((out.fused - rf).square().mean() + (out.g - rg).square().mean()).view(1))
+                            else:
+                                anc.append((out.fused - rf).square().view(stop - t, -1).mean(1) +
+                                           (out.g - rg).square().view(stop - t, -1).mean(1))
+                        lp = (logits(out.scores + bonus, x.flatten(0, 1), mask.flatten(0, 1)) /
+                              LEARNER_TEMPERATURE).log_softmax(1)
+                        logp = lp.gather(1, pick).flatten()
+                        ent_t = -(lp.exp() * lp.masked_fill(torch.isinf(lp), 0.0)).sum(1) * ent_coef
+                        act = acting[t:stop, :n].flatten().float()
+                        ratio = (logp - old).exp()
+                        pol.append(torch.minimum(ratio * adv, ratio.clamp(1 - clip, 1 + clip) * adv) * act)
+                        ent.append(ent_t * act)
+                        if cmd_head is not None:
+                            has_idle = idle[t:stop, :n].flatten().float()
+                            nodes = out.g.detach()[torch.arange(len(act_idx)), act_idx]
+                            clp = cmd_head(out.fused.detach(), nodes, cfeat).log_softmax(1)
+                            cratio = (clp.gather(1, cpick).flatten() - cold).exp()
+                            cpol.append(torch.minimum(cratio * adv, cratio.clamp(1 - clip, 1 + clip) * adv) * has_idle)
+                            cent.append(-(clp.exp() * clp).sum(1) * (cmd_ent * has_idle))
+                        t = stop
+                    value_loss = torch.cat(err).sum() / total if width < horizon else torch.cat(err).mean()
+                    loss = -(torch.cat(pol).sum() / denom) - (torch.cat(ent).sum() / denom) + 0.5 * value_loss
+                    if cmd_head is not None:
+                        loss = loss - (torch.cat(cpol).sum() / cden) - (torch.cat(cent).sum() / cden)
+                    if anc:
+                        loss = loss + anchor * (torch.cat(anc).sum() / horizon if width < horizon else torch.cat(anc).mean())
+                    loss.backward()
+                    h = h.detach()
             if not critic_only:
                 clip_grad_norm_(actor_params, 0.5)
                 if cmd_head is not None:
@@ -508,24 +771,82 @@ def ppo_update(net, base, opt, actor_params, critic_params, adj, traj, epochs=3,
                         p.clamp_(-32, 32)
 
 
+def _sample_worker(job):
+    payload, count, seed = job
+    path, options, collect, models = pickle.loads(payload)
+    torch.manual_seed(seed)
+    env = PolicyArena(_worker_layout(path), count, seed, **options)
+    data, stats = collect(env, *models)
+    return data, stats, env.dt
+
+
+def _stitch(columns):
+    """Zero-pad stopped shards, including their live masks, to the longest rollout."""
+    steps = max(map(len, columns))
+    if all(len(x) == steps for x in columns):
+        return torch.cat(columns, dim=1)
+    width = sum(x.size(1) for x in columns)
+    result = columns[0].new_zeros((steps, width, *columns[0].shape[2:]))
+    offset = 0
+    for x in columns:
+        result[:len(x), offset:offset + x.size(1)] = x
+        offset += x.size(1)
+    return result
+
+
+def _sample_batch(collect, layout, batch, seed, options, *models):
+    """Share one rollout's domain scales and normalize advantages only after stitching."""
+    pool = _active_pool()
+    if pool is None or batch < 8:
+        env = PolicyArena(layout, batch, seed, **options)
+        data, stats = collect(env, *models)
+        return data, [stats], env.dt
+    shards = min(4, pool.workers)
+    size, extra = divmod(batch, shards)
+    options = dict(options, domain_seed=seed)
+    payload = pickle.dumps((_layout_path(pool, layout), options, collect, models), protocol=pickle.HIGHEST_PROTOCOL)
+    # Arena assigns factions by seed parity. Preserve the alternating order of the unsplit batch.
+    jobs = []
+    offset = 0
+    for i, draw in enumerate(np.random.SeedSequence(seed).generate_state(shards)):
+        count = size + (i < extra)
+        shard_seed = (int(draw) & ~1) | ((seed + offset) & 1)
+        jobs.append((payload, count, shard_seed))
+        offset += count
+    data, stats, dt = zip(*pool.executor.map(_sample_worker, jobs))
+    return tuple(map(_stitch, zip(*data))), stats, dt[0]
+
+
+def _g1_trajectory(layout, data, lengths, dt):
+    x, s, e, m, p, o, v, al, rw, rf, rg, ai, cf, cp, co, bonus = data
+    adv, ret = gae(rw, v, al, 0.996 ** (dt / 1.5), 0.97 ** (dt / 1.5))
+    adj = torch.as_tensor(layout.adj, dtype=torch.float32)
+    return adj, (lengths, (x, s, e, m, p, o, adv, ret, rf, rg, ai, cf, cp, co, bonus))
+
+
+def _collect_g1(collect, layout, batch, seed, options, *models):
+    data, lengths, dt = _sample_batch(partial(collect, raw=True), layout, batch, seed, options, *models)
+    return _g1_trajectory(layout, data, np.concatenate(lengths), dt)
+
+
 @torch.no_grad()
-def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, combat_net=None):
+def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, combat_net=None, *, raw=False):
     adj = torch.as_tensor(env.map.adj, dtype=torch.float32)
     B, n0, n1 = env.b, env.n0, env.n1
     h0 = torch.zeros((n0 * B, 64))
     h0_ref = torch.zeros((n0 * B, 64))
     h1 = torch.zeros((n1 * B, 64))
     r0_idx = torch.arange(n0 * B)
-    r1_idx = torch.arange(n1 * B)
     lead_rows = torch.arange(0, n0 * B, n0)
     hist = []
     while env.live.any():
+        env.begin_decision()
         alive = torch.as_tensor(env.live.repeat(n0))
         obs0 = env.observe_defender()
         x0, s0, e0, m0 = tensors(obs0, "cpu")
-        o0 = def_net(x0, adj, s0, e0, h0)
+        o0 = _rollout_policy(def_net, x0, adj, s0, e0, h0, env, 0)
         h0 = next_memory(h0, o0.hidden, s0, m0)
-        r0 = def_base(x0, adj, s0, e0, h0_ref)
+        r0 = _rollout_policy(def_base, x0, adj, s0, e0, h0_ref, env, 0, reference=True)
         h0_ref = next_memory(h0_ref, r0.hidden, s0, m0)
         bonus = _patrol_bonus(env, 0, s0)
         lp = (logits(o0.scores + bonus, x0, m0) / LEARNER_TEMPERATURE).log_softmax(1)
@@ -556,13 +877,7 @@ def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, 
             cmb_d = combat_decide(combat_net, h0, cf0, cl0, sample=False, env=env, side=0)[0]
 
         if env.atk_archetype == "neural" and opp_atk_net is not None:
-            obs1 = env.observe_attacker()
-            x1, s1, e1, m1 = tensors(obs1, "cpu")
-            o1 = opp_atk_net(x1, adj, s1, e1, h1)
-            h1 = next_memory(h1, o1.hidden, s1, m1)
-            a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
-            a1_np = a1.numpy()
-            g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)[0] if g2_net is not None else None
+            a1_np, _, g2_a = _inference_side(env, 1, opp_atk_net, None, g2_net, adj, h1)
             cmb_a = None
             if combat_net is not None:
                 cf1, cl1, _ = env.policy_features(1, combat_net)
@@ -572,35 +887,25 @@ def collect_defender(env, def_net, def_base, def_cmd, opp_atk_net, g2_net=None, 
         def_r, _ = env.step(act_np, cmd_np, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
         hist.append((x0, s0, e0, m0, pick, chosen, o0.value, alive, torch.as_tensor(def_r),
                      r0.fused, r0.g, act_idx, cfeat, cpick, cchosen, bonus))
-    x, s, e, m, p, o, v, al, rw, rf, rg, ai, cf, cp, co, bonus = map(torch.stack, zip(*hist))
-    adv, ret = gae(rw, v, al, 0.996 ** (env.dt / 1.5), 0.97 ** (env.dt / 1.5))
-    return adj, (env.steps.repeat(n0), (x, s, e, m, p, o, adv, ret, rf, rg, ai, cf, cp, co, bonus))
+    data = tuple(map(torch.stack, zip(*hist)))
+    lengths = env.steps.repeat(n0)
+    return (data, lengths) if raw else _g1_trajectory(env.map, data, lengths, env.dt)
 
 
 @torch.no_grad()
-def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=None, combat_net=None):
+def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=None, combat_net=None, *, raw=False):
     adj = torch.as_tensor(env.map.adj, dtype=torch.float32)
     B, n0, n1 = env.b, env.n0, env.n1
     h0 = torch.zeros((n0 * B, 64))
     h1 = torch.zeros((n1 * B, 64))
     h1_ref = torch.zeros((n1 * B, 64))
-    r0_idx = torch.arange(n0 * B)
     r1_idx = torch.arange(n1 * B)
-    lead_rows = torch.arange(0, n0 * B, n0)
     hist = []
     while env.live.any():
+        env.begin_decision()
         alive = torch.as_tensor(env.live.repeat(n1))
         if opp_def_net is not None:
-            obs0 = env.observe_defender()
-            x0, s0, e0, m0 = tensors(obs0, "cpu")
-            o0 = opp_def_net(x0, adj, s0, e0, h0)
-            h0 = next_memory(h0, o0.hidden, s0, m0)
-            a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
-            a0_np = a0.numpy()
-            lead_act = a0[lead_rows]
-            cf0 = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
-            c0_np = opp_def_cmd(o0.fused[lead_rows], o0.g[lead_rows, lead_act], cf0).argmax(1).numpy() if opp_def_cmd else None
-            g2_d = g2_decide(g2_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)[0] if g2_net is not None else None
+            a0_np, c0_np, g2_d = _inference_side(env, 0, opp_def_net, opp_def_cmd, g2_net, adj, h0)
             cmb_d = None
             if combat_net is not None:
                 ccf0, ccl0, _ = env.policy_features(0, combat_net)
@@ -611,9 +916,9 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
 
         obs1 = env.observe_attacker()
         x1, s1, e1, m1 = tensors(obs1, "cpu")
-        o1 = atk_net(x1, adj, s1, e1, h1)
+        o1 = _rollout_policy(atk_net, x1, adj, s1, e1, h1, env, 1)
         h1 = next_memory(h1, o1.hidden, s1, m1)
-        r1 = atk_base(x1, adj, s1, e1, h1_ref)
+        r1 = _rollout_policy(atk_base, x1, adj, s1, e1, h1_ref, env, 1, reference=True)
         h1_ref = next_memory(h1_ref, r1.hidden, s1, m1)
         bonus = _patrol_bonus(env, 1, s1)
         lp = (logits(o1.scores + bonus, x1, m1) / LEARNER_TEMPERATURE).log_softmax(1)
@@ -632,9 +937,9 @@ def collect_attacker(env, atk_net, atk_base, opp_def_net, opp_def_cmd, g2_net=No
         zeros_co = torch.zeros(n1 * B)
         hist.append((x1, s1, e1, m1, pick, chosen, o1.value, alive, torch.as_tensor(atk_r),
                      r1.fused, r1.g, act_idx, zeros_cf, zeros_cp, zeros_co, bonus))
-    x, s, e, m, p, o, v, al, rw, rf, rg, ai, cf, cp, co, bonus = map(torch.stack, zip(*hist))
-    adv, ret = gae(rw, v, al, 0.996 ** (env.dt / 1.5), 0.97 ** (env.dt / 1.5))
-    return adj, (env.steps.repeat(n1), (x, s, e, m, p, o, adv, ret, rf, rg, ai, cf, cp, co, bonus))
+    data = tuple(map(torch.stack, zip(*hist)))
+    lengths = env.steps.repeat(n1)
+    return (data, lengths) if raw else _g1_trajectory(env.map, data, lengths, env.dt)
 
 
 def make_opt(net, lr=4e-4, cmd_head=None):
@@ -647,6 +952,70 @@ def make_opt(net, lr=4e-4, cmd_head=None):
     return torch.optim.Adam(groups, eps=1e-5), actor, critic
 
 
+@torch.no_grad()
+def _collect_g2(env, learner, g2_base, g2_net, def_net, def_cmd, atk_net, combat_net):
+    mp, b_ep, n0, n1, arch = env.map, env.b, env.n0, env.n1, env.atk_archetype
+    clr_sum = dd_sum = 0.0
+    sp_tot = coop_sum = coop_tot = 0
+    adj = torch.as_tensor(mp.adj, dtype=torch.float32)
+    h0 = torch.zeros((n0 * b_ep, 64))
+    h1 = torch.zeros((n1 * b_ep, 64))
+    r0_idx = torch.arange(n0 * b_ep)
+    r1_idx = torch.arange(n1 * b_ep)
+    lead_rows = torch.arange(0, n0 * b_ep, n0)
+    hist = []
+    while env.live.any():
+        env.begin_decision()
+        alive = torch.as_tensor(env.live.repeat(n1 if learner else n0))
+        obs0 = env.observe_defender()
+        x0, s0, e0, m0 = tensors(obs0, "cpu")
+        o0 = _rollout_policy(def_net, x0, adj, s0, e0, h0, env, 0)
+        h0 = next_memory(h0, o0.hidden, s0, m0)
+        a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
+        a0_np = a0.numpy()
+        g0_node = o0.g[r0_idx, a0]
+        lead_act = a0[lead_rows]
+        cf = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
+        c0 = def_cmd(o0.fused[lead_rows], o0.g[lead_rows, lead_act], cf).argmax(1).numpy()
+        g2_d, sample, feats = g2_decide(
+            g2_base if learner else g2_net, o0.fused, g0_node, obs0, a0_np,
+            sample=not learner, env=env, side=0)
+        if arch == "neural":
+            obs1 = env.observe_attacker()
+            x1, s1, e1, m1 = tensors(obs1, "cpu")
+            o1 = _rollout_policy(atk_net, x1, adj, s1, e1, h1, env, 1)
+            h1 = next_memory(h1, o1.hidden, s1, m1)
+            a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
+            a1_np = a1.numpy()
+            g2_a, atk_sample, atk_feats = g2_decide(
+                g2_net if learner else g2_base, o1.fused, o1.g[r1_idx, a1], obs1, a1_np,
+                sample=bool(learner), env=env, side=1)
+        else:
+            a1_np, g2_a = None, None
+        cf0, cl0, _ = env.policy_features(0, combat_net)
+        cmb_d = combat_decide(combat_net, h0, cf0, cl0, env=env, side=0)[0]
+        cmb_a = None
+        if arch == "neural":
+            cf1, cl1, _ = env.policy_features(1, combat_net)
+            cmb_a = combat_decide(combat_net, h1, cf1, cl1, env=env, side=1)[0]
+        if learner:
+            out, node, action, g2, scene, mask = o1, o1.g[r1_idx, a1], a1_np, g2_a, s1, m1
+            sample, feats = atk_sample, atk_feats
+        else:
+            out, node, action, g2, scene, mask = o0, g0_node, a0_np, g2_d, s0, m0
+        acting = mask.any(1) | scene[:, 0].bool()
+        rows = acting.numpy()
+        picked_sl, picked_rm = g2["slot"][rows], action[rows]
+        clr_sum += float(mp.pt_clear[picked_rm, picked_sl].sum())
+        dd_sum += float(mp.pt_door_dist[picked_rm, picked_sl].sum())
+        sp_tot += int(rows.sum())
+        coop_sum += int((g2["claim"][rows] > .5).sum())
+        coop_tot += int(rows.sum())
+        rewards = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
+        hist.append((out.fused, node, *feats, *sample, out.value, alive, torch.as_tensor(rewards[learner]), acting))
+    return tuple(map(torch.stack, zip(*hist))), (clr_sum, dd_sum, sp_tot, coop_sum, coop_tot)
+
+
 def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_maps, rng, seed, rounds=12, batch=32,
                  tactics=None, *, combat_net, domain_randomization=False, lr=1e-4):
     """Unfreeze and PPO fine-tune G2 4 specialist heads (space/cooperation/state/interaction) on detached G1 latents."""
@@ -655,16 +1024,23 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_
         p.requires_grad_(True)
     opt = torch.optim.Adam(g2_net.parameters(), lr=lr, eps=1e-5)
 
-    def _score_g2(gn, maps, b_sz, sd):
-        sc_a = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_base, gn, tactics, tactics,
-                        combat_def_net=combat_net, combat_atk_net=combat_net)
-        sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", gn, g2_base, tactics, tactics,
-                        combat_def_net=combat_net, combat_atk_net=combat_net)
-        sc_h = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 50, "rush_breach", gn, None, tactics, tactics,
-                        combat_def_net=combat_net)
-        sc_g = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 60, "grenade_siege", gn, None, tactics, tactics,
-                        combat_def_net=combat_net)
+    def comparisons(gn, maps, b_sz, sd):
+        return [
+            _match(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_base, gn, tactics, tactics,
+                        combat_def_net=combat_net, combat_atk_net=combat_net),
+            _match(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", gn, g2_base, tactics, tactics,
+                        combat_def_net=combat_net, combat_atk_net=combat_net),
+            _match(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 50, "rush_breach", gn, None, tactics, tactics,
+                        combat_def_net=combat_net),
+            _match(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 60, "grenade_siege", gn, None, tactics, tactics,
+                        combat_def_net=combat_net),
+        ]
+
+    def score(sc_a, sc_m, sc_h, sc_g):
         return 0.35 * (sc_m["defWinRate"] + sc_a["atkWinRate"]) + 0.15 * (sc_h["defWinRate"] + sc_g["defWinRate"])
+
+    def _score_g2(model, maps, b_sz, sd):
+        return score(*eval_group(comparisons(model, maps, b_sz, sd)))
 
     best_sc = _score_g2(g2_net, val_maps, 16, seed + 68000)
     best_state = deepcopy(g2_net.state_dict())
@@ -677,66 +1053,18 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_
         arch = "neural" if learner or r_i % 3 != 0 else HUMAN_ARCHETYPES[int(rng.integers(len(HUMAN_ARCHETYPES)))]
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(batch * 5 / max(n0, n1)))
-        env = PolicyArena(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics,
-                          n0=n0, n1=n1, sparring=r_i % 4 != 0, domain_randomization=domain_randomization)
-        adj = torch.as_tensor(mp.adj, dtype=torch.float32)
-        h0 = torch.zeros((n0 * b_ep, 64))
-        h1 = torch.zeros((n1 * b_ep, 64))
-        r0_idx = torch.arange(n0 * b_ep)
-        r1_idx = torch.arange(n1 * b_ep)
-        lead_rows = torch.arange(0, n0 * b_ep, n0)
-        hist = []
-        with torch.no_grad():
-            while env.live.any():
-                alive = torch.as_tensor(env.live.repeat(n1 if learner else n0))
-                obs0 = env.observe_defender()
-                x0, s0, e0, m0 = tensors(obs0, "cpu")
-                o0 = def_net(x0, adj, s0, e0, h0)
-                h0 = next_memory(h0, o0.hidden, s0, m0)
-                a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
-                a0_np = a0.numpy()
-                g0_node = o0.g[r0_idx, a0]
-                lead_act = a0[lead_rows]
-                cf = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
-                c0 = def_cmd(o0.fused[lead_rows], o0.g[lead_rows, lead_act], cf).argmax(1).numpy()
-                g2_d, sample, feats = g2_decide(
-                    g2_base if learner else g2_net, o0.fused, g0_node, obs0, a0_np,
-                    sample=not learner, env=env, side=0)
-                if arch == "neural":
-                    obs1 = env.observe_attacker()
-                    x1, s1, e1, m1 = tensors(obs1, "cpu")
-                    o1 = atk_net(x1, adj, s1, e1, h1)
-                    h1 = next_memory(h1, o1.hidden, s1, m1)
-                    a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
-                    a1_np = a1.numpy()
-                    g2_a, atk_sample, atk_feats = g2_decide(
-                        g2_net if learner else g2_base, o1.fused, o1.g[r1_idx, a1], obs1, a1_np,
-                        sample=bool(learner), env=env, side=1)
-                else:
-                    a1_np, g2_a = None, None
-                cf0, cl0, _ = env.policy_features(0, combat_net)
-                cmb_d = combat_decide(combat_net, h0, cf0, cl0, env=env, side=0)[0]
-                cmb_a = None
-                if arch == "neural":
-                    cf1, cl1, _ = env.policy_features(1, combat_net)
-                    cmb_a = combat_decide(combat_net, h1, cf1, cl1, env=env, side=1)[0]
-                if learner:
-                    out, node, action, g2, scene, mask = o1, o1.g[r1_idx, a1], a1_np, g2_a, s1, m1
-                    sample, feats = atk_sample, atk_feats
-                else:
-                    out, node, action, g2, scene, mask = o0, g0_node, a0_np, g2_d, s0, m0
-                acting = mask.any(1) | scene[:, 0].bool()
-                rows = acting.numpy()
-                picked_sl, picked_rm = g2["slot"][rows], action[rows]
-                clr_sum += float(mp.pt_clear[picked_rm, picked_sl].sum())
-                dd_sum += float(mp.pt_door_dist[picked_rm, picked_sl].sum())
-                sp_tot += int(rows.sum())
-                coop_sum += int((g2["claim"][rows] > .5).sum())
-                coop_tot += int(rows.sum())
-                rewards = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
-                hist.append((out.fused, node, *feats, *sample, out.value, alive, torch.as_tensor(rewards[learner]), acting))
-        fu, gn_t, fsp, fspm, fco, fst, fin, fbr, olp, asp, aco, ast, ain, abr, val, al, rw, acting = map(torch.stack, zip(*hist))
-        adv, _ = gae(rw, val, al, 0.996 ** (env.dt / 1.5), 0.97 ** (env.dt / 1.5))
+        options = dict(atk_archetype=arch, tactics0=tactics, tactics1=tactics, n0=n0, n1=n1,
+                       sparring=r_i % 4 != 0, domain_randomization=domain_randomization)
+        data, stats, dt = _sample_batch(_collect_g2, mp, b_ep, seed + r_i, options,
+                                        learner, g2_base, g2_net, def_net, def_cmd, atk_net, combat_net)
+        for clear, distance, points, claims, count in stats:
+            clr_sum += clear
+            dd_sum += distance
+            sp_tot += points
+            coop_sum += claims
+            coop_tot += count
+        fu, gn_t, fsp, fspm, fco, fst, fin, fbr, olp, asp, aco, ast, ain, abr, val, al, rw, acting = data
+        adv, _ = gae(rw, val, al, 0.996 ** (dt / 1.5), 0.97 ** (dt / 1.5))
         mask = (al & acting).reshape(-1)
         if not mask.any():
             continue
@@ -775,8 +1103,8 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_
             if sc > best_sc:
                 best_sc, best_state = sc, deepcopy(g2_net.state_dict())
     g2_net.load_state_dict(best_state)
-    old_gate = _score_g2(g2_base, gate_maps, 24, seed + 76000)
-    new_gate = _score_g2(g2_net, gate_maps, 24, seed + 76000)
+    old_gate, new_gate = _score_groups([comparisons(net, gate_maps, 24, seed + 76000)
+                                         for net in (g2_base, g2_net)], score)
     g2_stats = dict(
         samplesBySide=trained,
         meanClear=round(clr_sum / max(1, sp_tot), 3),
@@ -784,6 +1112,57 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_
         coopRate=round(float(coop_sum) / max(1, coop_tot), 3),
     )
     return g2_net, old_gate, new_gate, g2_stats
+
+
+@torch.no_grad()
+def _collect_cmd(env, cmd_net, def_net, atk_net, g2_net, combat_net):
+    mp, b_ep, n0, n1, arch = env.map, env.b, env.n0, env.n1, env.atk_archetype
+    act_counts = np.zeros(4, dtype=np.int64)
+    adj = torch.as_tensor(mp.adj, dtype=torch.float32)
+    h0 = torch.zeros((n0 * b_ep, 64))
+    h1 = torch.zeros((n1 * b_ep, 64))
+    r0_idx = torch.arange(n0 * b_ep)
+    r1_idx = torch.arange(n1 * b_ep)
+    lead_rows = torch.arange(0, n0 * b_ep, n0)
+    hist = []
+    while env.live.any():
+        env.begin_decision()
+        alive_l = torch.as_tensor(env.live.copy())
+        obs0 = env.observe_defender()
+        x0, s0, e0, m0 = tensors(obs0, "cpu")
+        o0 = _rollout_policy(def_net, x0, adj, s0, e0, h0, env, 0)
+        h0 = next_memory(h0, o0.hidden, s0, m0)
+        a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
+        a0_np = a0.numpy()
+        lead_act = a0[lead_rows]
+        lf, lg = o0.fused[lead_rows], o0.g[lead_rows, lead_act]
+        cf = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
+        clp = cmd_net(lf, lg, cf).log_softmax(1)
+        cpick = torch.multinomial(clp.exp(), 1)
+        c_old = clp.gather(1, cpick).flatten()
+        c0 = cpick.flatten().numpy()
+        for c_id, ok in zip(c0, (cf[:, 0] > 0.5).numpy() & env.live):
+            if ok:
+                act_counts[int(c_id)] += 1
+        g2_d = g2_decide(g2_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)[0]
+        cf0, cl0, _ = env.policy_features(0, combat_net)
+        cmb_d = combat_decide(combat_net, h0, cf0, cl0, sample=False, env=env, side=0)[0]
+        if arch == "neural":
+            obs1 = env.observe_attacker()
+            x1, s1, e1, m1 = tensors(obs1, "cpu")
+            o1 = _rollout_policy(atk_net, x1, adj, s1, e1, h1, env, 1)
+            h1 = next_memory(h1, o1.hidden, s1, m1)
+            a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
+            a1_np = a1.numpy()
+            g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)[0]
+            cf1, cl1, _ = env.policy_features(1, combat_net)
+            cmb_a = combat_decide(combat_net, h1, cf1, cl1, sample=False, env=env, side=1)[0]
+        else:
+            a1_np, g2_a, cmb_a = None, None, None
+        dr, _ = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
+        dr_l = torch.as_tensor(dr.reshape(b_ep, n0).mean(axis=1), dtype=torch.float32)
+        hist.append((lf, lg, cf, cpick, c_old, o0.value[lead_rows], alive_l, dr_l))
+    return tuple(map(torch.stack, zip(*hist))), act_counts
 
 
 def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, val_maps, gate_maps,
@@ -794,14 +1173,21 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
         p.requires_grad_(True)
     opt = torch.optim.Adam(cmd_net.parameters(), lr=lr, eps=1e-5)
 
-    def _score_cmd(cn, maps, b_sz, sd):
-        sc_m = eval_5v5(maps, def_net, cn, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
-                        combat_def_net=combat_net, combat_atk_net=combat_net)
-        sc_r = eval_5v5(maps, def_net, cn, None, max(10, b_sz // 2), sd + 40, "rush_breach", g2_net, None,
-                        tactics, tactics, combat_def_net=combat_net)
-        sc_g = eval_5v5(maps, def_net, cn, None, max(10, b_sz // 2), sd + 50, "grenade_siege", g2_net, None,
-                        tactics, tactics, combat_def_net=combat_net)
+    def comparisons(cn, maps, b_sz, sd):
+        return [
+            _match(maps, def_net, cn, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
+                        combat_def_net=combat_net, combat_atk_net=combat_net),
+            _match(maps, def_net, cn, None, max(10, b_sz // 2), sd + 40, "rush_breach", g2_net, None,
+                        tactics, tactics, combat_def_net=combat_net),
+            _match(maps, def_net, cn, None, max(10, b_sz // 2), sd + 50, "grenade_siege", g2_net, None,
+                        tactics, tactics, combat_def_net=combat_net),
+        ]
+
+    def score(sc_m, sc_r, sc_g):
         return 0.40 * sc_m["defWinRate"] + 0.30 * sc_r["defWinRate"] + 0.30 * sc_g["defWinRate"]
+
+    def _score_cmd(model, maps, b_sz, sd):
+        return score(*eval_group(comparisons(model, maps, b_sz, sd)))
 
     best_sc = _score_cmd(cmd_net, val_maps, 16, seed + 68200)
     best_state = deepcopy(cmd_net.state_dict())
@@ -811,54 +1197,13 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
         arch = "neural" if r_i % 2 == 0 else HUMAN_ARCHETYPES[int(rng.integers(len(HUMAN_ARCHETYPES)))]
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(batch * 5 / max(n0, n1)))
-        env = PolicyArena(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics,
-                          n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0, domain_randomization=domain_randomization)
-        adj = torch.as_tensor(mp.adj, dtype=torch.float32)
-        h0 = torch.zeros((n0 * b_ep, 64))
-        h1 = torch.zeros((n1 * b_ep, 64))
-        r0_idx = torch.arange(n0 * b_ep)
-        r1_idx = torch.arange(n1 * b_ep)
-        lead_rows = torch.arange(0, n0 * b_ep, n0)
-        hist = []
-        with torch.no_grad():
-            while env.live.any():
-                alive_l = torch.as_tensor(env.live)
-                obs0 = env.observe_defender()
-                x0, s0, e0, m0 = tensors(obs0, "cpu")
-                o0 = def_net(x0, adj, s0, e0, h0)
-                h0 = next_memory(h0, o0.hidden, s0, m0)
-                a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
-                a0_np = a0.numpy()
-                lead_act = a0[lead_rows]
-                lf, lg = o0.fused[lead_rows], o0.g[lead_rows, lead_act]
-                cf = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
-                clp = cmd_net(lf, lg, cf).log_softmax(1)
-                cpick = torch.multinomial(clp.exp(), 1)
-                c_old = clp.gather(1, cpick).flatten()
-                c0 = cpick.flatten().numpy()
-                for c_id, ok in zip(c0, (cf[:, 0] > 0.5).numpy() & env.live):
-                    if ok:
-                        act_counts[int(c_id)] += 1
-                g2_d = g2_decide(g2_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)[0]
-                cf0, cl0, _ = env.policy_features(0, combat_net)
-                cmb_d = combat_decide(combat_net, h0, cf0, cl0, sample=False, env=env, side=0)[0]
-                if arch == "neural":
-                    obs1 = env.observe_attacker()
-                    x1, s1, e1, m1 = tensors(obs1, "cpu")
-                    o1 = atk_net(x1, adj, s1, e1, h1)
-                    h1 = next_memory(h1, o1.hidden, s1, m1)
-                    a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
-                    a1_np = a1.numpy()
-                    g2_a = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)[0]
-                    cf1, cl1, _ = env.policy_features(1, combat_net)
-                    cmb_a = combat_decide(combat_net, h1, cf1, cl1, sample=False, env=env, side=1)[0]
-                else:
-                    a1_np, g2_a, cmb_a = None, None, None
-                dr, _ = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
-                dr_l = torch.as_tensor(dr.reshape(b_ep, n0).mean(axis=1), dtype=torch.float32)
-                hist.append((lf, lg, cf, cpick, c_old, o0.value[lead_rows], alive_l, dr_l))
-        lf_s, lg_s, cf_s, cp_s, co_s, val_s, al_s, rw_s = map(torch.stack, zip(*hist))
-        adv, _ = gae(rw_s, val_s, al_s, 0.996 ** (env.dt / 1.5), 0.97 ** (env.dt / 1.5))
+        options = dict(atk_archetype=arch, tactics0=tactics, tactics1=tactics, n0=n0, n1=n1, replays=replays,
+                       sparring=r_i % 4 != 0, domain_randomization=domain_randomization)
+        data, stats, dt = _sample_batch(_collect_cmd, mp, b_ep, seed + r_i, options,
+                                        cmd_net, def_net, atk_net, g2_net, combat_net)
+        act_counts += np.sum(stats, axis=0)
+        lf_s, lg_s, cf_s, cp_s, co_s, val_s, al_s, rw_s = data
+        adv, _ = gae(rw_s, val_s, al_s, 0.996 ** (dt / 1.5), 0.97 ** (dt / 1.5))
         mask = (al_s & (cf_s[:, :, 0] > 0.5)).reshape(-1)
         if int(mask.sum()) >= 16:
             lf_m, lg_m, cf_m = lf_s.reshape(-1, 64)[mask], lg_s.reshape(-1, 32)[mask], cf_s.reshape(-1, 12)[mask]
@@ -882,8 +1227,8 @@ def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, va
             if sc > best_sc:
                 best_sc, best_state = sc, deepcopy(cmd_net.state_dict())
     cmd_net.load_state_dict(best_state)
-    old_gate = _score_cmd(cmd_base, gate_maps, 24, seed + 76200)
-    new_gate = _score_cmd(cmd_net, gate_maps, 24, seed + 76200)
+    old_gate, new_gate = _score_groups([comparisons(net, gate_maps, 24, seed + 76200)
+                                         for net in (cmd_base, cmd_net)], score)
     tot_c = max(1, int(act_counts.sum()))
     dist = [round(float(act_counts[i]) / tot_c, 3) for i in range(4)]
     return cmd_net, old_gate, new_gate, dist
@@ -897,24 +1242,31 @@ def combat_score(defense, attack, bait, smoke, siege):
 def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, val_maps, gate_maps,
                      rng, seed, rounds=16, batch=32, tactics=None, replays=None, *, domain_randomization=False, lr=1.5e-4):
     """Select by validation and gate against the frozen parent, including v1 parents."""
-    def _score_c(cn, maps, b_sz, sd):
-        sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
-                        combat_def_net=cn, combat_atk_net=combat_base)
-        sc_atk = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
-                          combat_def_net=combat_base, combat_atk_net=cn)
-        sc_a = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 40, "airlock_bait", g2_net, None,
-                        tactics, tactics, combat_def_net=cn)
-        sc_s = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 50, "smoke_kite", g2_net, None,
-                        tactics, tactics, combat_def_net=cn)
-        sc_g = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 60, "grenade_siege", g2_net, None,
-                        tactics, tactics, combat_def_net=cn)
+    def comparisons(cn, maps, b_sz, sd):
+        return [
+            _match(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
+                        combat_def_net=cn, combat_atk_net=combat_base),
+            _match(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
+                          combat_def_net=combat_base, combat_atk_net=cn),
+            _match(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 40, "airlock_bait", g2_net, None,
+                        tactics, tactics, combat_def_net=cn),
+            _match(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 50, "smoke_kite", g2_net, None,
+                        tactics, tactics, combat_def_net=cn),
+            _match(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 60, "grenade_siege", g2_net, None,
+                        tactics, tactics, combat_def_net=cn),
+        ]
+
+    def score(sc_m, sc_atk, sc_a, sc_s, sc_g):
         return combat_score(sc_m, sc_atk, sc_a, sc_s, sc_g)
+
+    def _score_c(model, maps, b_sz, sd):
+        return score(*eval_group(comparisons(model, maps, b_sz, sd)))
 
     c_net, dist_info, trained = fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
                                           rng, seed, rounds, batch, tactics, replays, lr=lr, domain_randomization=domain_randomization,
                                           score=lambda cn: _score_c(cn, val_maps, 16, seed + 68500))
-    old_gate = _score_c(combat_base, gate_maps, 24, seed + 76500)
-    new_gate = _score_c(c_net, gate_maps, 24, seed + 76500)
+    old_gate, new_gate = _score_groups([comparisons(net, gate_maps, 24, seed + 76500)
+                                         for net in (combat_base, c_net)], score)
     return c_net, old_gate, new_gate, dist_info, trained
 
 
@@ -998,6 +1350,66 @@ def combat_distribution(raw, legal):
     return torch.distributions.Categorical(logits=raw.masked_fill(~legal, -1e9) / LEARNER_TEMPERATURE)
 
 
+@torch.no_grad()
+def _collect_combat(env, learner, c_net, def_net, def_cmd, atk_net, g2_net, combat_base, legacy_reward):
+    mp, b_ep, n0, n1, arch = env.map, env.b, env.n0, env.n1, env.atk_archetype
+    act_counts = np.zeros(len(c_net.actions), dtype=np.int64)
+    credit = CombatCredit(env, learner)
+    adj = torch.as_tensor(mp.adj, dtype=torch.float32)
+    h0 = torch.zeros((n0 * b_ep, 64))
+    h1 = torch.zeros((n1 * b_ep, 64))
+    r0_idx = torch.arange(n0 * b_ep)
+    r1_idx = torch.arange(n1 * b_ep)
+    lead_rows = torch.arange(0, n0 * b_ep, n0)
+    hist = []
+    while env.live.any():
+        env.begin_decision()
+        was_live = env.live.copy()
+        alive = torch.as_tensor(was_live.repeat(n1 if learner else n0))
+        obs0 = env.observe_defender()
+        x0, s0, e0, m0 = tensors(obs0, "cpu")
+        o0 = _rollout_policy(def_net, x0, adj, s0, e0, h0, env, 0)
+        h0 = next_memory(h0, o0.hidden, s0, m0)
+        a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
+        a0_np = a0.numpy()
+        lead_act = a0[lead_rows]
+        cf = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
+        c0 = def_cmd(o0.fused[lead_rows], o0.g[lead_rows, lead_act], cf).argmax(1).numpy()
+        g2_d, _, _ = g2_decide(g2_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)
+        cf0, cl0, ca0 = env.policy_features(0, (combat_base if learner else c_net))
+        cmb_d, sample, ft, lg = combat_decide(
+            combat_base if learner else c_net, h0, cf0, cl0, sample=not learner, env=env, side=0)
+        if arch == "neural":
+            obs1 = env.observe_attacker()
+            x1, s1, e1, m1 = tensors(obs1, "cpu")
+            o1 = _rollout_policy(atk_net, x1, adj, s1, e1, h1, env, 1)
+            h1 = next_memory(h1, o1.hidden, s1, m1)
+            a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
+            a1_np = a1.numpy()
+            g2_a, _, _ = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)
+            cf1, cl1, ca1 = env.policy_features(1, (c_net if learner else combat_base))
+            cmb_a, atk_sample, atk_ft, atk_lg = combat_decide(
+                c_net if learner else combat_base, h1, cf1, cl1, sample=bool(learner), env=env, side=1)
+        else:
+            a1_np, g2_a, cmb_a = None, None, None
+        if learner:
+            memory, value, actions, active = h1, o1.value, cmb_a, ca1
+            sample, ft, lg = atk_sample, atk_ft, atk_lg
+        else:
+            memory, value, actions, active = h0, o0.value, cmb_d, ca0
+        active = active & (actions >= 0) & alive.numpy()
+        # A forced continuation is execution, not a fresh PPO choice.
+        active &= ~((actions == 8) & (env.combat_act[learner, :, :n1 if learner else n0].reshape(-1) == 8) &
+                    (lg.sum(1).numpy() == 1))
+        act_counts += np.bincount(actions[active], minlength=len(act_counts))
+        rewards = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
+        shaped = credit.step(env, was_live)
+        hist.append((memory, ft, lg, *sample, torch.as_tensor(active, dtype=torch.bool),
+                     value, alive, torch.as_tensor(rewards[learner] if legacy_reward else shaped)))
+    outcome = np.where(env.alive[learner].any(1), env.winner * (1 - 2 * learner), -1)
+    return tuple(map(torch.stack, zip(*hist))), (act_counts, outcome, env.elapsed, credit.progress, credit.delay, credit.terminal)
+
+
 def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, seed, rounds, batch,
                tactics=None, replays=None, *, score=None, initial=None, continuation=None, report=None,
                freeze_original=False, legacy_reward=False, lr=1.2e-3, main_kl=None, domain_randomization=False):
@@ -1043,67 +1455,19 @@ def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, 
             arch = HUMAN_ARCHETYPES[int(rng.integers(len(HUMAN_ARCHETYPES)))]
         n0, n1 = sample_roster(rng)
         b_ep = max(12, int(batch * 5 / max(n0, n1)))
-        env = PolicyArena(mp, b_ep, seed + r_i, atk_archetype=arch, tactics0=tactics, tactics1=tactics,
-                          n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0, domain_randomization=domain_randomization)
-        credit = CombatCredit(env, learner)
-        adj = torch.as_tensor(mp.adj, dtype=torch.float32)
-        h0 = torch.zeros((n0 * b_ep, 64))
-        h1 = torch.zeros((n1 * b_ep, 64))
-        r0_idx = torch.arange(n0 * b_ep)
-        r1_idx = torch.arange(n1 * b_ep)
-        lead_rows = torch.arange(0, n0 * b_ep, n0)
-        hist = []
-        with torch.no_grad():
-            while env.live.any():
-                was_live = env.live.copy()
-                alive = torch.as_tensor(was_live.repeat(n1 if learner else n0))
-                obs0 = env.observe_defender()
-                x0, s0, e0, m0 = tensors(obs0, "cpu")
-                o0 = def_net(x0, adj, s0, e0, h0)
-                h0 = next_memory(h0, o0.hidden, s0, m0)
-                a0 = patrol_decide(env, 0, o0.scores, x0, s0, m0)
-                a0_np = a0.numpy()
-                lead_act = a0[lead_rows]
-                cf = torch.as_tensor(env.defender_cmd_features(lead_act.numpy()), dtype=torch.float32)
-                c0 = def_cmd(o0.fused[lead_rows], o0.g[lead_rows, lead_act], cf).argmax(1).numpy()
-                g2_d, _, _ = g2_decide(g2_net, o0.fused, o0.g[r0_idx, a0], obs0, a0_np, sample=False, env=env, side=0)
-                cf0, cl0, ca0 = env.policy_features(0, (combat_base if learner else c_net))
-                cmb_d, sample, ft, lg = combat_decide(
-                    combat_base if learner else c_net, h0, cf0, cl0, sample=not learner, env=env, side=0)
-                if arch == "neural":
-                    obs1 = env.observe_attacker()
-                    x1, s1, e1, m1 = tensors(obs1, "cpu")
-                    o1 = atk_net(x1, adj, s1, e1, h1)
-                    h1 = next_memory(h1, o1.hidden, s1, m1)
-                    a1 = patrol_decide(env, 1, o1.scores, x1, s1, m1)
-                    a1_np = a1.numpy()
-                    g2_a, _, _ = g2_decide(g2_net, o1.fused, o1.g[r1_idx, a1], obs1, a1_np, sample=False, env=env, side=1)
-                    cf1, cl1, ca1 = env.policy_features(1, (c_net if learner else combat_base))
-                    cmb_a, atk_sample, atk_ft, atk_lg = combat_decide(
-                        c_net if learner else combat_base, h1, cf1, cl1, sample=bool(learner), env=env, side=1)
-                else:
-                    a1_np, g2_a, cmb_a = None, None, None
-                if learner:
-                    memory, value, actions, active = h1, o1.value, cmb_a, ca1
-                    sample, ft, lg = atk_sample, atk_ft, atk_lg
-                else:
-                    memory, value, actions, active = h0, o0.value, cmb_d, ca0
-                active = active & (actions >= 0) & alive.numpy()
-                # A forced continuation is execution, not a fresh PPO choice.
-                active &= ~((actions == 8) & (env.combat_act[learner, :, :n1 if learner else n0].reshape(-1) == 8) &
-                            (lg.sum(1).numpy() == 1))
-                act_counts += np.bincount(actions[active], minlength=len(act_counts))
-                rewards = env.step(a0_np, c0, a1_np, g2_def=g2_d, g2_atk=g2_a, combat_def=cmb_d, combat_atk=cmb_a)
-                shaped = credit.step(env, was_live)
-                hist.append((memory, ft, lg, *sample, torch.as_tensor(active, dtype=torch.bool),
-                             value, alive, torch.as_tensor(rewards[learner] if legacy_reward else shaped)))
-        hh, ft, lg, olp, pk, act_m, val, al, rw = map(torch.stack, zip(*hist))
-        gamma = 0.996 ** (env.dt / 1.5)
+        options = dict(atk_archetype=arch, tactics0=tactics, tactics1=tactics, n0=n0, n1=n1, replays=replays,
+                       sparring=r_i % 4 != 0, domain_randomization=domain_randomization)
+        data, stats, dt = _sample_batch(_collect_combat, mp, b_ep, seed + r_i, options,
+                                        learner, c_net, def_net, def_cmd, atk_net, g2_net, combat_base, legacy_reward)
+        counts, outcomes, elapsed, progress, delay, terminal = zip(*stats)
+        act_counts += np.sum(counts, axis=0)
+        outcome = torch.as_tensor(np.concatenate(outcomes))
+        hh, ft, lg, olp, pk, act_m, val, al, rw = data
+        gamma = 0.996 ** (dt / 1.5)
         size = n1 if learner else n0
-        outcome = torch.as_tensor(np.where(env.alive[learner].any(1), env.winner * (1 - 2 * learner), -1))
         team, bounds = ordered_returns(rw[:, ::size], al[:, ::size], outcome, gamma)
         rw = team.repeat_interleave(size, dim=1)
-        adv, _ = gae(rw, val, al, gamma, 0.97 ** (env.dt / 1.5))
+        adv, _ = gae(rw, val, al, gamma, 0.97 ** (dt / 1.5))
         mask = (al & act_m).reshape(-1)
         diagnostics = {}
         if int(mask.sum()) >= 16:
@@ -1150,9 +1514,9 @@ def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, 
         if report is not None:
             report(dict(round=r_i, games=b_ep, side=learner, ship=mp.ship, opponent=arch,
                         wins=int((outcome == 1).sum()), timeouts=int((outcome == 0).sum()),
-                        meanSeconds=float(env.elapsed.mean()), **bounds, **diagnostics,
-                        progress=float(credit.progress.mean()), timeCost=float(credit.delay.mean()),
-                        terminal=float(credit.terminal.mean())))
+                        meanSeconds=float(np.concatenate(elapsed).mean()), **bounds, **diagnostics,
+                        progress=float(np.concatenate(progress).mean()), timeCost=float(np.concatenate(delay).mean()),
+                        terminal=float(np.concatenate(terminal).mean())))
         if score is not None and (r_i % 8 == 0 or r_i == rounds):
             sc = score(c_net)
             if sc > best_sc:
@@ -1170,29 +1534,35 @@ def fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, rng, 
 def evolve_tactics(base_tac: dict, def_net, def_cmd, atk_net, g2_net, val_maps, gate_maps, rng, *, combat_net, seed=0):
     """Evolutionary Gaussian hill-climbing over the 10 fairness-clamped tactics.json CQB parameters."""
     def _eval_tac(t_cand, maps, b_sz, sd):
-        sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, t_cand, base_tac,
-                        combat_def_net=combat_net, combat_atk_net=combat_net)
-        sc_atk = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, base_tac, t_cand,
-                          combat_def_net=combat_net, combat_atk_net=combat_net)
-        sc_h = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 30, "rush_breach", g2_net, None, t_cand, base_tac,
-                        combat_def_net=combat_net)
-        sc_g = eval_5v5(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 40, "grenade_siege", g2_net, None, t_cand, base_tac,
-                        combat_def_net=combat_net)
+        return [
+            _match(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, t_cand, base_tac,
+                        combat_def_net=combat_net, combat_atk_net=combat_net),
+            _match(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, base_tac, t_cand,
+                          combat_def_net=combat_net, combat_atk_net=combat_net),
+            _match(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 30, "rush_breach", g2_net, None, t_cand, base_tac,
+                        combat_def_net=combat_net),
+            _match(maps, def_net, def_cmd, None, max(12, b_sz // 2), sd + 40, "grenade_siege", g2_net, None, t_cand, base_tac,
+                        combat_def_net=combat_net),
+        ]
+
+    def score(rows):
+        sc_m, sc_atk, sc_h, sc_g = rows
         return 0.35 * (sc_m["defWinRate"] + sc_atk["atkWinRate"]) + 0.15 * (sc_h["defWinRate"] + sc_g["defWinRate"])
 
-    best_val = _eval_tac(base_tac, val_maps, 16, seed + 69000)
-    best_cand = dict(base_tac)
+    candidates = [dict(base_tac)]
     for _ in range(4):
         mut = dict(base_tac)
         for k, (lo, hi) in TACTICS_BOUNDS.items():
             if rng.random() < 0.45:
                 mut[k] = float(base_tac[k]) + float(rng.normal(0.0, 0.12 * (hi - lo)))
-        mut = clamp_tactics(mut)
-        sc = _eval_tac(mut, val_maps, 16, seed + 69000)
-        if sc > best_val:
-            best_val, best_cand = sc, mut
-    old_gate = _eval_tac(base_tac, gate_maps, 24, seed + 77000)
-    new_gate = _eval_tac(best_cand, gate_maps, 24, seed + 77000)
+        candidates.append(clamp_tactics(mut))
+    rows = eval_group([job for candidate in candidates
+                       for job in _eval_tac(candidate, val_maps, 16, seed + 69000)])
+    best = max(range(len(candidates)), key=lambda i: score(rows[4*i:4*i+4]))
+    best_cand = candidates[best]
+    rows = eval_group(_eval_tac(base_tac, gate_maps, 24, seed + 77000) +
+                      _eval_tac(best_cand, gate_maps, 24, seed + 77000))
+    old_gate, new_gate = score(rows[:4]), score(rows[4:])
     return best_cand, old_gate, new_gate
 
 
@@ -1229,6 +1599,11 @@ def validation_matchups(manifest):
 
 def train_generation(args, *, proposal=None, output=None):
     """Build a proposal in a private directory. Only evolve publishes it after native acceptance."""
+    with eval_pool(getattr(args, "eval_workers", DEFAULT_EVAL_WORKERS)):
+        return _train_generation(args, proposal, output)
+
+
+def _train_generation(args, proposal, output):
     if args.promote and (proposal is None or output is None):
         raise ValueError("promotion requires a staged league and native gate")
     RUNS.mkdir(exist_ok=True)
@@ -1296,11 +1671,13 @@ def train_generation(args, *, proposal=None, output=None):
 
     # 1. Left-Foot: Train Defender (full-roster shared-weight + G2 + CombatHead + Tactics co-adaptation)
     def _val_def():
-        sc_m = eval_5v5(val_maps, def_net, def_cmd, atk_net, 24, eval_seed + 61000, "neural",
+        mirror = _match(val_maps, def_net, def_cmd, atk_net, 24, eval_seed + 61000, "neural",
                         g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
-        hum_w = float(np.mean([eval_5v5(val_maps, def_net, def_cmd, None, 8, eval_seed + 61500 + i * 10, a,
-                                        g2_base, None, tac_base, tac_base, combat_def_net=combat_base)["defWinRate"]
-                               for i, a in enumerate(HUMAN_ARCHETYPES)]))
+        scripts = [_match(val_maps, def_net, def_cmd, None, 8, eval_seed + 61500 + i * 10, a,
+                          g2_base, None, tac_base, tac_base, combat_def_net=combat_base)
+                   for i, a in enumerate(HUMAN_ARCHETYPES)]
+        sc_m, *rows = eval_group([mirror, *scripts])
+        hum_w = float(np.mean([row["defWinRate"] for row in rows]))
         return 0.5 * sc_m["defWinRate"] + 0.5 * hum_w, sc_m, hum_w
 
     best_d_score, sc0_d, hum0_d = _val_def()
@@ -1321,12 +1698,13 @@ def train_generation(args, *, proposal=None, output=None):
             arch, opp_a = "player_replay", None
         else:
             arch, opp_a = HUMAN_ARCHETYPES[int(rng.integers(len(HUMAN_ARCHETYPES)))], None
-        env = PolicyArena(mp, b_ep, args.seed + 1000 * gen + r_i, atk_archetype=arch,
-                          tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, replays=replays, sparring=r_i % 4 != 0,
-                          domain_randomization=randomize)
-        adj, traj = collect_defender(env, def_net, def_base, def_cmd, opp_a, g2_net=g2_base, combat_net=combat_base)
+        options = dict(atk_archetype=arch, tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, replays=replays,
+                       sparring=r_i % 4 != 0, domain_randomization=randomize)
+        adj, traj = _collect_g1(collect_defender, mp, b_ep, args.seed + 1000 * gen + r_i, options,
+                                def_net, def_base, def_cmd, opp_a, g2_base, combat_base)
         ppo_update(def_net, def_base, opt_d, act_d, crt_d, adj, traj, anchor=args.anchor, cmd_head=def_cmd,
-                   critic_only=(r_i <= args.warmup))
+                   critic_only=(r_i <= args.warmup), bptt_window=getattr(args, "bptt_window", 64))
+        del traj
         if r_i > args.warmup and (r_i % eval_every == 0 or r_i == args.rounds):
             val_sc, sc_m, hum_w = _val_def()
             if val_sc > best_d_score:
@@ -1337,10 +1715,12 @@ def train_generation(args, *, proposal=None, output=None):
 
     # 2. Right-Foot: Train Attacker (full-roster shared-weight + G2 + CombatHead + Tactics co-adaptation)
     def _val_atk():
-        sc_m = eval_5v5(val_maps, def_net, def_cmd, atk_net, 24, eval_seed + 62000, "neural",
-                        g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
-        sc_r = eval_5v5(val_maps, None, None, atk_net, 24, eval_seed + 62500, "neural",
-                        None, g2_base, tac_base, tac_base, combat_def_net=None, combat_atk_net=combat_base)
+        sc_m, sc_r = eval_group([
+            _match(val_maps, def_net, def_cmd, atk_net, 24, eval_seed + 62000, "neural",
+                        g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base),
+            _match(val_maps, None, None, atk_net, 24, eval_seed + 62500, "neural",
+                        None, g2_base, tac_base, tac_base, combat_def_net=None, combat_atk_net=combat_base),
+        ])
         return 0.55 * sc_m["atkWinRate"] + 0.45 * sc_r["atkWinRate"], sc_m, sc_r
 
     best_a_score, sc0_a, scr0_a = _val_atk()
@@ -1358,12 +1738,13 @@ def train_generation(args, *, proposal=None, output=None):
             opp_d, opp_c = hist_defs[idx][1], hist_defs[idx][2]
         else:
             opp_d, opp_c = None, None
-        env = PolicyArena(mp, b_ep, args.seed + 2000 * gen + r_i, atk_archetype="neural",
-                          tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1, sparring=r_i % 4 != 0,
-                          domain_randomization=randomize)
-        adj, traj = collect_attacker(env, atk_net, atk_base, opp_d, opp_c, g2_net=g2_base, combat_net=combat_base)
+        options = dict(atk_archetype="neural", tactics0=tac_base, tactics1=tac_base, n0=n0, n1=n1,
+                       sparring=r_i % 4 != 0, domain_randomization=randomize)
+        adj, traj = _collect_g1(collect_attacker, mp, b_ep, args.seed + 2000 * gen + r_i, options,
+                                atk_net, atk_base, opp_d, opp_c, g2_base, combat_base)
         ppo_update(atk_net, atk_base, opt_a, act_a, crt_a, adj, traj, anchor=args.anchor,
-                   critic_only=(r_i <= args.warmup))
+                   critic_only=(r_i <= args.warmup), bptt_window=getattr(args, "bptt_window", 64))
+        del traj
         if r_i > args.warmup and (r_i % eval_every == 0 or r_i == args.rounds):
             val_sc, sc_m, sc_r = _val_atk()
             if val_sc > best_a_score:
@@ -1389,20 +1770,22 @@ def train_generation(args, *, proposal=None, output=None):
                           "hunt", g2_path, max_flip)
 
     # 4. Full-League Anti-Forgetting Validation Exam (full-stack G2+CombatHead+Tactics, reduced exam overhead)
-    def score_defender(dn, dc):
-        per_atk = {}
-        raw_atk = {}
-        for i, (aid, anet) in enumerate(hist_atks):
-            sc = eval_5v5(gate_maps, dn, dc, anet, 24, eval_seed + 74000 + 50 * i, "neural",
-                          g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
-            per_atk[aid] = sc["defWinRate"]
-            raw_atk[aid] = sc
-        league_mean = float(np.mean(list(per_atk.values())))
-        vs_atkn = eval_5v5(gate_maps, dn, dc, atk_net, 24, eval_seed + 74500, "neural",
-                           g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
-        scripts = [eval_5v5(gate_maps, dn, dc, None, 8, eval_seed + 74600 + i * 10, arch,
+    def defender_jobs(dn, dc):
+        jobs = [_match(gate_maps, dn, dc, anet, 24, eval_seed + 74000 + 50 * i, "neural",
+                       g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
+                for i, (_, anet) in enumerate(hist_atks)]
+        jobs.append(_match(gate_maps, dn, dc, atk_net, 24, eval_seed + 74500, "neural",
+                           g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base))
+        jobs.extend(_match(gate_maps, dn, dc, None, 8, eval_seed + 74600 + i * 10, arch,
                            g2_base, None, tac_base, tac_base, combat_def_net=combat_base)
-                  for i, arch in enumerate(HUMAN_ARCHETYPES)]
+                    for i, arch in enumerate(HUMAN_ARCHETYPES))
+        return jobs
+
+    def score_defender(rows):
+        raw_atk = {aid: row for (aid, _), row in zip(hist_atks, rows)}
+        per_atk = {aid: row["defWinRate"] for aid, row in raw_atk.items()}
+        league_mean = float(np.mean(list(per_atk.values())))
+        vs_atkn, *scripts = rows[len(hist_atks):]
         script_wr = float(np.mean([h["defWinRate"] for h in scripts]))
         champ_sc = raw_atk.get(champ_atk["id"], next(iter(raw_atk.values())))
         return dict(
@@ -1411,19 +1794,21 @@ def train_generation(args, *, proposal=None, output=None):
             composite=0.40 * league_mean + 0.25 * vs_atkn["defWinRate"] + 0.35 * script_wr,
         ), raw_atk, vs_atkn
 
-    def score_attacker(an):
-        per_def = {}
-        raw_def = {}
-        for i, (did, dnet, dcmd) in enumerate(hist_defs):
-            sc = eval_5v5(gate_maps, dnet, dcmd, an, 24, eval_seed + 75000 + 50 * i, "neural",
-                          g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
-            per_def[did] = sc["atkWinRate"]
-            raw_def[did] = sc
+    def attacker_jobs(an):
+        jobs = [_match(gate_maps, dnet, dcmd, an, 24, eval_seed + 75000 + 50 * i, "neural",
+                       g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
+                for i, (_, dnet, dcmd) in enumerate(hist_defs)]
+        jobs.append(_match(gate_maps, def_net, def_cmd, an, 24, eval_seed + 75500, "neural",
+                           g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base))
+        jobs.append(_match(gate_maps, None, None, an, 24, eval_seed + 75600, "neural",
+                           None, g2_base, tac_base, tac_base, combat_def_net=None, combat_atk_net=combat_base))
+        return jobs
+
+    def score_attacker(rows):
+        *history, vs_defn, vs_rule = rows
+        raw_def = {did: row for (did, _, _), row in zip(hist_defs, history)}
+        per_def = {did: row["atkWinRate"] for did, row in raw_def.items()}
         league_mean = float(np.mean(list(per_def.values())))
-        vs_defn = eval_5v5(gate_maps, def_net, def_cmd, an, 24, eval_seed + 75500, "neural",
-                           g2_base, g2_base, tac_base, tac_base, combat_def_net=combat_base, combat_atk_net=combat_base)
-        vs_rule = eval_5v5(gate_maps, None, None, an, 24, eval_seed + 75600, "neural",
-                           None, g2_base, tac_base, tac_base, combat_def_net=None, combat_atk_net=combat_base)
         champ_sc = raw_def.get(champ_def["id"], next(iter(raw_def.values())))
         return dict(
             leagueMean=league_mean, perDef=per_def, vsNewDef=vs_defn["atkWinRate"], vsRuleDef=vs_rule["atkWinRate"],
@@ -1431,10 +1816,13 @@ def train_generation(args, *, proposal=None, output=None):
             composite=0.45 * league_mean + 0.25 * vs_defn["atkWinRate"] + 0.30 * vs_rule["atkWinRate"],
         ), raw_def, vs_defn
 
-    old_d_sc, old_d_raw, _ = score_defender(def_base, def_cmd_base)
-    new_d_sc, new_d_raw, new_d_vs_new_a = score_defender(def_net, def_cmd)
-    old_a_sc, old_a_raw, _ = score_attacker(atk_base)
-    new_a_sc, new_a_raw, _ = score_attacker(atk_net)
+    groups = [defender_jobs(def_base, def_cmd_base), defender_jobs(def_net, def_cmd),
+              attacker_jobs(atk_base), attacker_jobs(atk_net)]
+    old_d, new_d, old_a, new_a = _score_groups(groups)
+    old_d_sc, old_d_raw, _ = score_defender(old_d)
+    new_d_sc, new_d_raw, new_d_vs_new_a = score_defender(new_d)
+    old_a_sc, old_a_raw, _ = score_attacker(old_a)
+    new_a_sc, new_a_raw, _ = score_attacker(new_a)
 
     worst_reg_d = min(new_d_sc["perAtk"][k] - old_d_sc["perAtk"][k] for k in old_d_sc["perAtk"])
     worst_reg_a = min(new_a_sc["perDef"][k] - old_a_sc["perDef"][k] for k in old_a_sc["perDef"])
@@ -1564,23 +1952,25 @@ def train_generation(args, *, proposal=None, output=None):
                            dist=c_dist, samplesBySide=c_samples, path=str(cand_c_path))
 
     eff_combat = CombatHead.restore(source(manifest["championCombat"]).read_bytes()).float()
-    lo_sc = eval_5v5(gate_maps, eff_def_net, eff_def_cmd, eff_atk_net, 16, eval_seed + 78000, "neural", eff_g2, eff_g2,
-                     eff_tac, eff_tac, n0=8, n1=4, combat_def_net=eff_combat, combat_atk_net=eff_combat)
+    jobs = [_match(gate_maps, eff_def_net, eff_def_cmd, eff_atk_net, 16, eval_seed + 78000, "neural", eff_g2, eff_g2,
+                     eff_tac, eff_tac, n0=8, n1=4, combat_def_net=eff_combat, combat_atk_net=eff_combat)]
+    for d, cmd, g, tac, combat in ((def_base, def_cmd_base, g2_base, tac_base, combat_base),
+                                   (eff_def_net, eff_def_cmd, eff_g2, eff_tac, eff_combat)):
+        jobs.extend(_match(gate_maps, d, cmd, None, 1, eval_seed + 80000 + i, "player_replay",
+                           g, None, tac, tac, replays=[rec], combat_def_net=combat)
+                    for i, rec in enumerate(validation_replays))
+    lo_sc, *replay_rows = eval_group(jobs)
     large_outpost = dict(defWinRate=round(lo_sc["defWinRate"], 4), atkWinRate=round(lo_sc["atkWinRate"], 4),
                          defAlive=round(lo_sc["defAlive"], 2), atkAlive=round(lo_sc["atkAlive"], 2))
     if args.promote:
         manifest["generation"] = gen
     replay_eval = None
     if validation_replays:
-        def replay_score(d, cmd, g, tac, combat):
-            # Evaluate every trace individually with the same scenario and seed on each stack.
-            rows = [eval_5v5(gate_maps, d, cmd, None, 1, eval_seed + 80000 + i, "player_replay",
-                             g, None, tac, tac, replays=[rec], combat_def_net=combat)
-                    for i, rec in enumerate(validation_replays)]
+        def replay_score(rows):
             return dict(defWinRate=float(np.mean([r["defWinRate"] for r in rows])),
                         games=sum(r["games"] for r in rows), shots=sum(r["replayShotsFired"] for r in rows))
-        old = replay_score(def_base, def_cmd_base, g2_base, tac_base, combat_base)
-        new = replay_score(eff_def_net, eff_def_cmd, eff_g2, eff_tac, eff_combat)
+        old = replay_score(replay_rows[:len(validation_replays)])
+        new = replay_score(replay_rows[len(validation_replays):])
         replay_eval = dict(old=old, candidate=new, passed=new["defWinRate"] >= old["defWinRate"] - args.max_regression)
 
     def _fmt(d):

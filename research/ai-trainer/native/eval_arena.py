@@ -1,6 +1,7 @@
 """5v5 Combined-Arms Neural Arena benchmark + hot-reload weights + trajectory collector."""
 import argparse
-from collections import Counter, defaultdict
+from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 from pathlib import Path
 import random
@@ -15,6 +16,8 @@ from evaluate import OPENINGS, SEEDS, stop
 
 ARENA_MAPS = ('deep_close_combat_4', 'deep_frozen_armory', 'deep_meet_on_the_battleground')
 LARGE_MAP_FRAMES = {'deep_meet_on_the_battleground': 10800}
+WEIGHT_FIELDS = ('team0G1', 'team0Cmd', 'team0G2', 'team0Combat', 'team0Tactics', 'team1G1',
+                 'team1SectorG1', 'team1Cmd', 'team1G2', 'team1Combat', 'team1Tactics')
 TACTICS = ('ordDelivered', 'grenadeFlees', 'sidearmSwaps', 'coverDucks', 'doubleStack', 'doorCloses', 'hitTurns',
            'buddyDown', 'sensoryEvades', 'sniperOverwatch', 'suppressShots', 'antiStacks', 'grenadeStaggers',
            'flashBreaches', 'syncBreaches', 'selfHeals', 'scavenges', 'hazardSeals', 'bloodRushes', 'lastStands', 'callouts',
@@ -27,7 +30,7 @@ def compile_arena_probe(tmp):
     return compile_probe(tmp, HERE / 'ArenaProbe.cs')
 
 
-def prepare_arena(work, dll, jobs, weight_files):
+def prepare_arena(work, dll, jobs, weight_files, *, dispatch=False):
     game = work / 'game'
     home = work / 'home'
     home.mkdir(parents=True)
@@ -71,11 +74,11 @@ def prepare_arena(work, dll, jobs, weight_files):
     rewritten = []
     for j in jobs:
         j2 = dict(j)
-        for k in ('team0G1', 'team0Cmd', 'team0G2', 'team0Combat', 'team0Tactics', 'team1G1', 'team1SectorG1', 'team1Cmd', 'team1G2', 'team1Combat', 'team1Tactics'):
+        for k in WEIGHT_FIELDS:
             if j2.get(k) in staged:
                 j2[k] = staged[j2[k]]
         rewritten.append(j2)
-    (game / 'jobs.json').write_text(json.dumps(dict(jobs=rewritten, dll=sha(dll))))
+    (game / 'jobs.json').write_text(json.dumps(dict(jobs=rewritten, dll=sha(dll), dispatch=dispatch)))
     policy = f'''(version 1)
 (allow default)
 (deny network*)
@@ -93,18 +96,42 @@ def prepare_arena(work, dll, jobs, weight_files):
     return dict(args=['/usr/bin/sandbox-exec', '-f', work / 'policy.sb', game / 'Probe'], env=env, cwd=game)
 
 
-def run_batch(tmp, plans, weight_files, timeout):
+def run_batch(tmp, plans, weight_files, timeout, *, workers=1):
+    """Share pending jobs only between workers with the same DLL. No shared sandbox paths."""
+    by_dll = defaultdict(list)
+    for dll, jobs in plans:
+        by_dll[dll].extend(jobs)
+    queues = {dll: deque(sorted(range(len(jobs)), key=lambda i: -jobs[i].get('maxFrames', 7200)))
+              for dll, jobs in by_dll.items()}
+
+    def dispatch(w):
+        queue = w['queue']
+        index = queue.popleft() if queue else -1
+        w['assigned'] = index
+        game = w['work'] / 'game'
+        pending = game / 'next.tmp'
+        pending.write_text(str(index))
+        pending.replace(game / 'next')
+        w['deadline'] = time.monotonic() + timeout
+
     instances = []
     try:
-        for i, (dll, jobs) in enumerate(plans):
-            work = tmp / f'w{i}'
-            options = prepare_arena(work, dll, jobs, weight_files)
-            with (work / 'server.log').open('wb') as log:
-                p = subprocess.Popen(**options, stdin=subprocess.DEVNULL, stdout=log,
-                                     stderr=subprocess.STDOUT, start_new_session=True)
-            now = time.monotonic()
-            instances.append(dict(p=p, start=now, work=work, jobs=jobs, deadline=now + 180, n=-1))
-            print('worker', i, 'pid', p.pid, len(jobs), 'games', flush=True)
+        with ThreadPoolExecutor(max_workers=len(plans) * workers) as pool:
+            pending = {}
+            for i, (dll, _) in enumerate(plans * workers):
+                work = tmp / f'w{i}'
+                future = pool.submit(prepare_arena, work, dll, by_dll[dll], weight_files, dispatch=True)
+                pending[future] = work, dll
+            for future in as_completed(pending):
+                work, dll = pending[future]
+                options = future.result()
+                with (work / 'server.log').open('wb') as log:
+                    p = subprocess.Popen(**options, stdin=subprocess.DEVNULL, stdout=log,
+                                         stderr=subprocess.STDOUT, start_new_session=True)
+                now = time.monotonic()
+                instances.append(dict(p=p, start=now, work=work, queue=queues[dll], rows=[],
+                                      jobs=by_dll[dll], deadline=now + 180, n=-1, assigned=None))
+                print('worker', len(instances) - 1, 'pid', p.pid, flush=True)
         remaining = len(instances)
         while remaining:
             for i, w in enumerate(instances):
@@ -112,8 +139,9 @@ def run_batch(tmp, plans, weight_files, timeout):
                     continue
                 game = w['work'] / 'game'
                 p = w['p']
-                if (game / 'ready').exists() and w['n'] < 0:
-                    w.update(n=0, deadline=time.monotonic() + timeout)
+                if w['n'] < 0 and (game / 'ready').exists():
+                    w['n'] = 0
+                    dispatch(w)
                 path = game / 'results.jsonl'
                 if path.exists():
                     with path.open('rb') as f:
@@ -122,8 +150,12 @@ def run_batch(tmp, plans, weight_files, timeout):
                             if not line.endswith(b'\n'):
                                 break
                             row = json.loads(line)
-                            w.setdefault('rows', []).append(row)
-                            w.update(n=w['n'] + 1, offset=w.get('offset', 0) + len(line), deadline=time.monotonic() + timeout)
+                            index = w['assigned']
+                            check(index is not None and index >= 0 and
+                                  job_spec(row['job']) == w['jobs'][index], 'unexpected worker result')
+                            w['rows'].append(row)
+                            dispatch(w)
+                            w.update(n=w['n'] + 1, offset=w.get('offset', 0) + len(line))
                             n0, n1 = row['neural0'], row['neural1']
                             print(i, w['n'], row['job']['arm'], row['job']['map'], row['job']['seed'],
                                   f"{row['job']['team0Faction']}v{row['job']['team1Faction']}",
@@ -133,14 +165,14 @@ def run_batch(tmp, plans, weight_files, timeout):
                                   f"cmd0=({n0.get('cmdHold','0')},{n0.get('cmdPush','0')},{n0.get('cmdConverge','0')},{n0.get('cmdOverwatch','0')})",
                                   flush=True)
                 if p.poll() is not None:
-                    if p.returncode != 0 or w['n'] != len(w['jobs']):
+                    if p.returncode != 0 or w['assigned'] != -1:
                         raise RuntimeError(f"worker {i} exited {p.returncode} after {w['n']} games\n" +
                                            (w['work'] / 'server.log').read_text(errors='replace')[-3200:])
                     w['elapsed'] = time.monotonic() - w['start']
                     remaining -= 1
                 elif time.monotonic() > w['deadline']:
                     raise TimeoutError(f"worker {i} timed out")
-            time.sleep(.1)
+            time.sleep(.03)
         trajs = []
         for w in instances:
             tp = w['work'] / 'game' / 'trajectories.jsonl'
@@ -150,6 +182,110 @@ def run_batch(tmp, plans, weight_files, timeout):
         for w in instances:
             stop(w['p'])
     return [r for w in instances for r in w['rows']], trajs
+
+
+def job_spec(job):
+    """Convert staged paths back to logical weight names."""
+    return {k: Path(v).stem if k in WEIGHT_FIELDS and v else v for k, v in job.items()}
+
+
+def job_key(job, dll, digests):
+    """Compare actual inputs, including rule-side tactics. arm and recording are output labels."""
+    spec = job_spec(job)
+    spec.pop('arm')
+    spec.pop('recordTraj', None)
+    spec.setdefault('openingStats', False)
+    for field in WEIGHT_FIELDS:
+        name = spec.get(field)
+        spec[field] = digests[name] if name else None
+    return dll, tuple(sorted(spec.items()))
+
+
+def staged_job(job, original):
+    """Report the requested arm's own paths, even for an equivalent cached stack."""
+    staged = job.copy()
+    for field in WEIGHT_FIELDS:
+        if job.get(field):
+            staged[field] = str(Path(original[field]).with_name(job[field] + '.json'))
+    return staged
+
+
+def matching_trajectory(row, line):
+    episode = json.loads(line)
+    check(all(episode[k] == row[k] for k in ('job', 'winner', 'seconds', 'alive0', 'alive1'))
+          and isinstance(episode['frames'], list), 'misaligned native trajectory')
+    return episode
+
+
+def load_results(paths, wanted, record):
+    cache = {}
+    for path in paths:
+        data = json.loads(path.read_bytes())
+        if not any(key[0] == data['dll'] for key in wanted):
+            continue
+        rows = data['rows']
+        check(len(rows) == data['games'], 'incomplete cached results')
+        keys = [job_key(row['job'], data['dll'], data['weights']) for row in rows]
+        if not any(key in wanted for key in keys):
+            continue
+        lines = [None] * len(rows)
+        if record:
+            if not all(row['job'].get('recordTraj') for row in rows):
+                continue
+            # Legacy paired and standalone reports use different companion filenames.
+            candidates = [path.with_suffix('.jsonl'), path.with_name(path.stem + '_trajectories.jsonl')]
+            if data.get('trajectories'):
+                candidates.insert(0, path.parent / data['trajectories'])
+            traj = next((p for p in candidates if p.is_file()), None)
+            if traj is None:
+                continue
+            lines = traj.read_text().splitlines()
+            check(len(lines) == len(rows), 'incomplete cached trajectories')
+        # Prefer incumbent measurements on legacy duplicates. Never hide a matching safety fault.
+        for i in sorted(range(len(rows)), key=lambda i: not rows[i]['job']['arm'].startswith('parent')):
+            key, row = keys[i], rows[i]
+            if key not in wanted:
+                continue
+            if key in cache and not any(int(row[side]['sameFrameSafetyYield']) for side in ('neural0', 'neural1')):
+                continue
+            cache[key] = row, lines[i], str(path), data['engine']
+    return cache
+
+
+def evaluate_jobs(jobs, dll, dll_hash, files, digests, workers, reuse):
+    record = jobs[0]['recordTraj']
+    keys = [job_key(job, dll_hash, digests) for job in jobs]
+    unique = {}
+    for key, job in zip(keys, jobs):
+        unique.setdefault(key, job)
+    results = load_results(reuse, unique, record)
+    pending = [job for key, job in unique.items() if key not in results]
+    stats = dict(executed=len(pending), reused=len(results), deduplicated=len(jobs) - len(unique))
+    print('native jobs', stats, flush=True)
+    if pending:
+        with tempfile.TemporaryDirectory(dir='/tmp', prefix='dda-arena-') as folder:
+            tmp = Path(folder).resolve()
+            version = compile_arena_probe(tmp)
+            rows, lines = run_batch(tmp, [(dll, pending)], files, 240, workers=min(len(pending), workers))
+        check(len(rows) == len(pending) and (not record or len(lines) == len(rows)), 'incomplete native batch')
+        for i, row in enumerate(rows):
+            key = job_key(row['job'], dll_hash, digests)
+            check(key in unique and key not in results, 'unexpected or duplicate native result')
+            results[key] = row, lines[i] if record else None, None, version
+    else:
+        version = next(iter(results.values()))[3]
+
+    rows, lines, sources = [], [], []
+    for key, job in zip(keys, jobs):
+        row, line, path, engine = results[key]
+        check(engine == version, 'mixed native engine versions')
+        staged = staged_job(job, row['job'])
+        rows.append(dict(row, job=staged))
+        sources.append(dict(report=path, arm=row['job']['arm']))
+        if record:
+            episode = matching_trajectory(row, line)
+            lines.append(line if staged == row['job'] else json.dumps(dict(episode, job=staged), separators=(',', ':')))
+    return version, rows, lines, dict(stats, sources=sources)
 
 
 def summarize(rows):
@@ -204,6 +340,8 @@ def main():
     p.add_argument('--no-traj', action='store_true')
     p.add_argument('--opening-stats', action='store_true',
                    help='Save only pre-release state and first sight/down frames alongside results')
+    p.add_argument('--reuse-results', type=Path, nargs='+', action='extend', default=[],
+                   help='Prior result JSONs. Recording requires the corresponding trajectory JSONL.')
     p.add_argument('--baseline-weights', type=Path, help='JSON of incumbent paths for paired native evaluation')
     p.add_argument('--team0-g1', type=Path, default=None)
     p.add_argument('--team0-cmd', type=Path, default=None)
@@ -217,6 +355,8 @@ def main():
     p.add_argument('--out', type=Path, default=HERE.parent / 'runs/arena_5v5.json')
     p.add_argument('--traj-out', type=Path, default=HERE.parent / 'runs/arena_5v5_trajectories.jsonl')
     args = p.parse_args()
+    if args.workers < 1:
+        p.error('--workers must be positive')
     if args.opening_stats:
         args.no_traj = True
 
@@ -262,12 +402,8 @@ def main():
         arms = list(dict.fromkeys(j["arm"] for j in jobs))
     digests = {k: sha(v) for k, v in weight_files.items() if v}
     start = time.monotonic()
-    with tempfile.TemporaryDirectory(dir='/tmp', prefix='dda-arena-') as folder:
-        tmp = Path(folder).resolve()
-        version = compile_arena_probe(tmp)
-        n = min(len(jobs), args.workers)
-        plans = [(dll, jobs[i::n]) for i in range(n)]
-        rows, trajs = run_batch(tmp, plans, weight_files, 240)
+    version, rows, trajs, execution = evaluate_jobs(
+        jobs, dll, dll_hash, weight_files, digests, args.workers, args.reuse_results)
     elapsed = time.monotonic() - start
 
     check(sha(dll) == dll_hash, "server DLL changed during evaluation")
@@ -278,8 +414,14 @@ def main():
         grouped[r['job']['arm']].append(r)
     summary = {arm: summarize(grouped[arm]) for arm in arms}
     args.out.parent.mkdir(exist_ok=True)
-    args.out.write_text(json.dumps(dict(engine=version, dll=dll_hash, maps=args.maps, seeds=args.seeds,
-                                        games=len(rows), wall=elapsed, weights=digests, summary=summary, rows=rows), indent=2) + '\n')
+    trajectory_file = None
+    if not args.no_traj:
+        trajectory_file = (args.traj_out.name if args.traj_out.resolve().parent == args.out.resolve().parent
+                           else str(args.traj_out.resolve()))
+    report = dict(engine=version, dll=dll_hash, maps=args.maps, seeds=args.seeds, games=len(rows),
+                  wall=elapsed, weights=digests, summary=summary, rows=rows,
+                  execution=execution, trajectories=trajectory_file)
+    args.out.write_text(json.dumps(report, indent=2) + '\n')
     if not args.no_traj:
         args.traj_out.write_text('\n'.join(trajs) + ('\n' if trajs else ''))
 

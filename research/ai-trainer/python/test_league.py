@@ -1,10 +1,13 @@
 """League isolation, shared-policy learning, replay timing and native acceptance."""
 import argparse
+import hashlib
 import json
+import sys
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+import weakref
 from unittest.mock import patch
 
 import numpy as np
@@ -16,6 +19,9 @@ from calibrate_arena import calibrate
 from combat_override import PolicyArena
 from selfplay_env import Arena5v5, domain_scales, replay_partitions
 from sim_env import library
+
+with patch.object(sys, "path", [str(train.ROOT / "native"), *sys.path]):
+    import eval_arena
 
 
 def event(t, kind, actor=0, hull=114, progress=0.):
@@ -110,9 +116,165 @@ class ReplayTests(unittest.TestCase):
 
 
 class LearningTests(unittest.TestCase):
+    def test_eval_pool_order_rng_and_mock(self):
+        layouts = library("validation")[:2]
+        net = train.Policy.restore((train.WEIGHTS / "sector_g1_model.json").read_bytes()).float()
+        pace = []
+        jobs = [train._match(layouts, net, None, None, 2, seed, "rush_breach", seconds=8., pace=pace)
+                for seed in (33, 17)]
+        rng = torch.get_rng_state()
+        serial = train.eval_group(jobs)
+        expected_pace = pace.copy()
+        pace.clear()
+        fingerprint = hashlib.sha256()
+        with train.eval_pool(2):
+            self.assertEqual(train.eval_group(jobs), serial)
+            self.assertEqual(pace, expected_pace)
+            args, kwargs = jobs[0]
+            hashed = train._match(*args, **kwargs, start_hash=fingerprint)
+            self.assertEqual(train.eval_group([hashed]), serial[:1])
+            self.assertNotEqual(fingerprint.digest(), hashlib.sha256().digest())
+            with patch.object(train, "eval_5v5", side_effect=[1, 2]) as mock:
+                self.assertEqual(train.eval_group(jobs), [1, 2])
+                self.assertEqual(mock.call_count, 2)
+        self.assertTrue(torch.equal(rng, torch.get_rng_state()))
+
+    def test_parallel_rollout_stitching_and_mock_fallback(self):
+        layout = library("validation")[0]
+        net = train.Policy.restore((train.WEIGHTS / "g1_model.json").read_bytes()).float()
+        options = dict(n0=4, n1=3, seconds=2., domain_randomization=True)
+        def sample():
+            return train._collect_g1(train.collect_attacker, layout, 9, 701, options, net, net, None, None)
+        with train.eval_pool(2), torch.random.fork_rng(devices=[]):
+            state = torch.get_rng_state()
+            adj, (lengths, data) = sample()
+            self.assertTrue(torch.equal(state, torch.get_rng_state()))
+            self.assertEqual(len(lengths), 27)
+            self.assertTrue((lengths > 0).all())
+            self.assertTrue(all(x.shape[:2] == (max(lengths), 27) for x in data))
+            active = torch.arange(len(data[0]))[:, None] < torch.as_tensor(lengths)
+            self.assertAlmostEqual(float(data[6][active].mean()), 0., places=5)
+            _, (again, repeated) = sample()
+            np.testing.assert_array_equal(lengths, again)
+            self.assertTrue(all(torch.equal(x, y) for x, y in zip(data, repeated)))
+            before = deepcopy(net.state_dict())
+            opt, actor, critic = train.make_opt(net)
+            train.ppo_update(net, net, opt, actor, critic, adj, (lengths, data), epochs=1, bptt_window=4)
+            self.assertTrue(any(not torch.equal(before[k], v) for k, v in net.state_dict().items()))
+            with patch.object(train, "PolicyArena", wraps=PolicyArena) as arena:
+                sample()
+                arena.assert_called_once_with(layout, 9, 701, **options)
+            with patch.object(train, "eval_5v5"), patch.object(train, "_layout_path") as path:
+                sample()
+                path.assert_not_called()
+            with train.eval_pool(1), patch.object(train, "_layout_path") as path:
+                sample()
+                path.assert_not_called()
+        live = train._stitch([torch.ones(3, 1, dtype=torch.bool), torch.ones(2, 2, dtype=torch.bool)])
+        self.assertEqual(live.sum(0).tolist(), [3, 2, 2])
+        self.assertFalse(live[2, 1:].any())
+
+    def test_bptt_full_and_truncated_backward(self):
+        base = train.Policy.restore((train.WEIGHTS / "sector_g1_model.json").read_bytes()).float()
+        cmd = train.CommandHead.restore((train.WEIGHTS / "sector_cmd.json").read_bytes()).float()
+        env = PolicyArena(library("validation")[0], 3, 91, n0=2, n1=2, seconds=17., atk_archetype="rush_breach")
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(123)
+            adj, traj = train.collect_defender(env, base, base, cmd, None)
+        self.assertGreater(min(traj[0]), 64)
+
+        # Two successive chunks must commit the same GRU state and legal logits as eight dense ticks.
+        x, s, e, mask = traj[1][:4]
+        dense = batched = torch.zeros(len(traj[0]), 64)
+        with torch.no_grad():
+            for start in (0, 4):
+                span = slice(start, start + 4)
+                block, batched = train._policy_chunk(base, x[span], adj, s[span], e[span], mask[span], batched)
+                expected = []
+                for i in range(start, start + 4):
+                    out = base(x[i], adj, s[i], e[i], dense)
+                    dense = train.next_memory(dense, out.hidden, s[i], mask[i])
+                    expected.append(train.logits(out.scores, x[i], mask[i]))
+                actual = train.logits(block.scores, x[span].flatten(0, 1), mask[span].flatten(0, 1))
+                torch.testing.assert_close(actual, torch.cat(expected), rtol=1e-5, atol=1e-6)
+                torch.testing.assert_close(batched, dense, rtol=1e-5, atol=1e-6)
+
+        def update(window):
+            net, head = deepcopy(base), deepcopy(cmd)
+            opt, actor, critic = train.make_opt(net, cmd_head=head)
+            saved, previous, grads = [], [], []
+            backward = torch.Tensor.backward
+            def pack(tensor):
+                tensor = tensor.detach()
+                saved.append(weakref.ref(tensor))
+                return tensor
+            def check(loss):
+                self.assertTrue(saved)
+                # The last GRU commit is detached just after backward, before the next window.
+                self.assertFalse(any(ref() is not None for ref in previous))
+                backward(loss)
+                previous[:] = saved
+                saved.clear()
+                grad = torch.cat([p.grad.flatten() for p in actor if p.grad is not None])
+                self.assertTrue(torch.isfinite(grad).all())
+                self.assertGreater(float(grad.norm()), 0.)
+                grads.append(grad)
+            with torch.autograd.graph.saved_tensors_hooks(pack, lambda x: x), \
+                    patch.object(torch.Tensor, "backward", check), patch.object(opt, "step", wraps=opt.step) as step:
+                train.ppo_update(net, base, opt, actor, critic, adj, traj, epochs=1, cmd_head=head, bptt_window=window)
+                self.assertEqual(step.call_count, 2)
+            self.assertFalse(any(ref() is not None for ref in previous))
+            return grads, list(net.parameters()) + list(head.parameters())
+
+        full, params = update(0)
+        single, same = update(len(traj[1][0]))
+        self.assertEqual(len(full), 2)
+        self.assertTrue(all(torch.equal(a, b) for a, b in zip(full + params, single + same)))
+        truncated, learned = update(64)
+        self.assertEqual(len(truncated), 4)
+        self.assertTrue(all(torch.isfinite(p).all() for p in learned))
+
+    def test_finished_episodes_preserve_live_g2_draws_and_observations(self):
+        env = PolicyArena(library("train")[0], 3, 77, n0=3, n1=4)
+        g2 = train.ModuleHeads.restore((train.WEIGHTS / "g2_model.json").read_bytes()).float()
+        fused, node = torch.zeros(9, 64), torch.zeros(9, 32)
+        action = env.at[0, :, :3].flatten()
+        obs = env.observe_defender()
+        live = np.array([0, 1, 2, 6, 7, 8])
+        with torch.no_grad(), torch.random.fork_rng(devices=[]):
+            torch.manual_seed(123)
+            full = train.g2_decide(g2, fused, node, obs, action, sample=True, env=env)
+            rng = torch.get_rng_state()
+            env.live[1] = False
+            env.begin_decision()
+            partial = env.observe_defender()
+            for before, after in zip(obs, partial):
+                np.testing.assert_array_equal(before[live], after[live])
+            torch.manual_seed(123)
+            compact = train.g2_decide(g2, fused, node, partial, action, sample=True, env=env)
+            self.assertTrue(torch.equal(rng, torch.get_rng_state()))
+            for before, after in zip(full[1], compact[1]):
+                self.assertTrue(torch.equal(before[live], after[live]))
+
+    def test_policy_tail_matches_dense_forward(self):
+        env = PolicyArena(library("validation")[0], 8, 9, n0=3, n1=5)
+        net = train.Policy.restore((train.WEIGHTS / "sector_g1_model.json").read_bytes()).float()
+        adj = torch.as_tensor(env.map.adj, dtype=torch.float32)
+        memory = torch.zeros(24, 64)
+        x, scene, extra, _ = train.tensors(env.observe_defender(), "cpu")
+        with torch.no_grad():
+            dense = net(x, adj, scene, extra, memory)
+            env.live[[0, 2, 3, 5, 7]] = False
+            live = np.flatnonzero(env.live.repeat(3))
+            compact = train._rollout_policy(net, x, adj, scene, extra, memory, env, 0)
+            for before, after in zip(dense, compact):
+                torch.testing.assert_close(before[live], after[live], rtol=1e-6, atol=1e-6)
+
     def test_training_domain_is_single_factor_and_symmetric(self):
         parser = argparse.ArgumentParser()
         evolve.gate_options(parser)
+        self.assertEqual(parser.parse_args([]).bptt_window, 64)
+        self.assertEqual(parser.parse_args(["--bptt-window", "0"]).bptt_window, 0)
         self.assertFalse(parser.parse_args([]).domain_randomization)
         self.assertTrue(parser.parse_args(["--domain-randomization"]).domain_randomization)
         seeds = {domain_scales(seed): seed for seed in range(128)}
@@ -124,6 +286,10 @@ class LearningTests(unittest.TestCase):
             np.testing.assert_array_equal(train_env.speed, base.speed * speed)
             self.assertAlmostEqual(train_env.hit_chance, base.hit_chance * hit)
             np.testing.assert_array_equal(train_env.at, base.at)
+            shard = PolicyArena(layout, 2, 77, domain_randomization=True, domain_seed=seed)
+            control = PolicyArena(layout, 2, 77)
+            np.testing.assert_array_equal(shard.speed, control.speed * speed)
+            self.assertAlmostEqual(shard.hit_chance, control.hit_chance * hit)
 
     def test_remnant_timeout_is_negative_in_both_rewards_and_ordered_returns(self):
         env = PolicyArena(library("train")[0], 1, 7, n0=1, n1=1, seconds=.25)
@@ -241,6 +407,36 @@ class LearningTests(unittest.TestCase):
         self.assertGreater(min(g2["samplesBySide"] + cmb), 0)
         self.assertEqual(len(steps), 12)
 
+    def test_fine_tune_cmd_captures_live_mask_and_updates_weights(self):
+        def model(cls, name):
+            return cls.restore((train.WEIGHTS / name).read_bytes()).float()
+        d = model(train.Policy, "sector_g1_model.json")
+        a = model(train.Policy, "g1_model.json")
+        cmd = model(train.CommandHead, "sector_cmd.json")
+        g = model(train.ModuleHeads, "g2_model.json")
+        c = model(train.CombatHead, "combat_model.json")
+        maps = [next(m for m in library("train") if m.ship == "deep_close_combat_4")]
+        def short(*args, **kwargs):
+            return PolicyArena(*args, **kwargs, openings=[(114, 142)] * args[1], seconds=8.)
+        steps = []
+        real_step = torch.optim.Adam.step
+        def count_step(opt):
+            grads = [p.grad for group in opt.param_groups for p in group["params"] if p.grad is not None]
+            self.assertTrue(grads and all(torch.isfinite(x).all() for x in grads))
+            self.assertGreater(sum(float(x.abs().sum()) for x in grads), 0.)
+            steps.append(len(grads))
+            return real_step(opt)
+        scores = iter([.4, .6, .4, .6])
+        with torch.random.fork_rng(devices=[]), patch.object(torch.optim.Adam, "step", count_step), \
+                patch.object(train, "eval_5v5", side_effect=lambda *a, **kw: dict(defWinRate=next(scores, .6))), \
+                patch.object(train, "sample_roster", return_value=(4, 3)), patch.object(train, "PolicyArena", short):
+            torch.manual_seed(3841)
+            tuned, _, _, dist = train.fine_tune_cmd(cmd, d, a, g, c, maps, maps, maps, np.random.default_rng(17),
+                                                    741, rounds=1, batch=4)
+        self.assertEqual(steps, [4, 4, 4])
+        self.assertAlmostEqual(sum(dist), 1.0, places=2)
+        self.assertFalse(torch.equal(tuned.logits.weight, cmd.logits.weight))
+
 
 def native_fixture():
     seeds = [710, 711]
@@ -261,6 +457,99 @@ def native_fixture():
 
 
 class GateTests(unittest.TestCase):
+    def test_native_dedup_reuse_and_trajectory_assignments(self):
+        data = native_fixture()
+        jobs, lines, weights = [], [], {}
+        for row in data["rows"]:
+            row.update(alive0=3, alive1=2)
+            job = row["job"]
+            job["recordTraj"] = True
+            jobs.append(eval_arena.job_spec(job))
+            for field in eval_arena.WEIGHT_FIELDS:
+                if job.get(field):
+                    name = Path(job[field]).stem
+                    weights[name] = name.removeprefix("old_")
+            lines.append(json.dumps(dict(row, frames=[])))
+        weights["t1_g1"] = "new attacker"
+        data.update(engine="fixture", dll="build", weights=weights)
+        with TemporaryDirectory() as tmp, patch.object(eval_arena, "run_batch") as run:
+            report = Path(tmp) / "paired.json"
+            report.write_text(json.dumps(data))
+            report.with_suffix(".jsonl").write_text("\n".join(lines))
+            _, rows, trajs, stats = eval_arena.evaluate_jobs(jobs, None, "build", {}, weights, 4, [report])
+            run.assert_not_called()
+            self.assertEqual((stats["executed"], stats["reused"], stats["deduplicated"]), (0, 6, 6))
+            self.assertTrue(evolve.native_verdict(dict(data, rows=rows))["passed"])
+            for job, row, line in zip(jobs, rows, trajs, strict=True):
+                self.assertEqual(eval_arena.job_spec(row["job"]), job)
+                self.assertEqual(json.loads(line)["job"], row["job"])
+            keys = {eval_arena.job_key(j, "build", weights) for j in jobs}
+            other = dict(weights, t1_g1="another challenger")
+            wanted = {eval_arena.job_key(j, "build", other) for j in jobs}
+            self.assertEqual(len(eval_arena.load_results([report], wanted, True)), 4)
+            # A legacy run might have independent measurements for equivalent arms.
+            data["rows"][-1]["neural0"]["sameFrameSafetyYield"] = "1"
+            report.write_text(json.dumps(data))
+            _, unsafe, _, _ = eval_arena.evaluate_jobs(jobs, None, "build", {}, weights, 4, [report])
+            self.assertIn("safetyYield", evolve.native_verdict(dict(data, rows=unsafe))["reasons"])
+            report.with_suffix(".jsonl").unlink()
+            self.assertFalse(eval_arena.load_results([report], keys, True))
+            self.assertEqual(len(eval_arena.load_results([report], keys, False)), 6)
+
+    def test_native_dispatch_longest_first_with_private_mailbox(self):
+        # A minimal stand-in for the already booted probe. No game files or processes.
+        jobs = [dict(arm="mirror", map="fixture", seed=i, team0Faction="co", team1Faction="sep",
+                     maxFrames=frames) for i, frames in enumerate((7200, 10800, 7200))]
+
+        class Probe:
+            pid = 0
+            returncode = None
+
+            def __init__(self, cwd, **kwargs):
+                self.game = cwd
+                (cwd / "ready").touch()
+
+            def poll(self):
+                path = self.game / "next"
+                if path.exists():
+                    index = int(path.read_text())
+                    path.unlink()
+                    if index < 0:
+                        self.returncode = 0
+                    else:
+                        row = dict(job=jobs[index], neural0={}, neural1={}, winner="team0", seconds=1,
+                                   alive0=3, alive1=0)
+                        with (self.game / "results.jsonl").open("a") as f:
+                            f.write(json.dumps(row) + "\n")
+                return self.returncode
+
+            def wait(self):
+                return self.returncode
+
+        def prepare(work, dll, batch, files, *, dispatch):
+            self.assertTrue(dispatch)
+            game = work / "game"
+            game.mkdir(parents=True)
+            return dict(cwd=game)
+
+        with TemporaryDirectory() as tmp, patch.object(eval_arena, "prepare_arena", prepare), \
+                patch.object(eval_arena.subprocess, "Popen", Probe):
+            rows, lines = eval_arena.run_batch(Path(tmp), [("dll", jobs)], {}, 1)
+        self.assertEqual([row["job"]["seed"] for row in rows], [1, 0, 2])
+        self.assertEqual(lines, [])
+
+    def test_native_cache_key_covers_settings_and_all_weight_slots(self):
+        job = native_fixture()["rows"][0]["job"]
+        digests = {Path(job[k]).stem: k for k in eval_arena.WEIGHT_FIELDS if job.get(k)}
+        key = eval_arena.job_key(job, "dll", digests)
+        self.assertNotEqual(key, eval_arena.job_key(job, "changed", digests))
+        for name in digests:
+            self.assertNotEqual(key, eval_arena.job_key(job, "dll", dict(digests, **{name: "changed"})))
+        for name in ("map", "seed", "home", "target", "side", "tier", "maxFrames", "team0Faction",
+                     "team1Faction", "team0Neural", "team1Neural", "openingStats"):
+            self.assertNotEqual(key, eval_arena.job_key(dict(job, **{name: "changed"}), "dll", digests))
+        self.assertEqual(key, eval_arena.job_key(dict(job, arm="other", recordTraj=False), "dll", digests))
+
     def test_native_execution_telemetry_excludes_parent_and_rule_teams(self):
         data = native_fixture()
         self.assertIsNone(evolve.native_verdict(data)["candidateActions"])

@@ -20,7 +20,7 @@ from time import perf_counter
 
 from graph_torch import Policy
 from ppo_train import save
-from selfplay_train import LEAGUE, WEIGHTS, ensure_league, sha256_file, train_generation
+from selfplay_train import DEFAULT_EVAL_WORKERS, LEAGUE, WEIGHTS, ensure_league, sha256_file, train_generation
 from calibrate_arena import calibrate
 from sim_env import DATA, ROOT, library
 
@@ -178,7 +178,7 @@ def human_verdict(path, weights, max_regression, max_timeout_rate):
 
 
 def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll=None, record_traj=True,
-              opening_stats=False):
+              opening_stats=False, reuse_results=()):
     if not set(GATE_MAPS) <= {m.ship for m in library("train")}:
         raise ValueError("native gate cannot use holdout ships")
     report, traj = output / f"{label}.json", output / f"{label}.jsonl"
@@ -202,6 +202,9 @@ def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll
         old = output / "baseline.json"
         old.write_text(json.dumps({k: str(v) for k, v in baseline.items()}))
         cmd.extend(["--baseline-weights", str(old)])
+        previous = ([report] if report.is_file() else []) + list(reuse_results)
+        if previous:
+            cmd.extend(["--reuse-results", *map(str, previous)])
         expected.update({"old_" + k: v for k, v in baseline.items()})
     digests = {k: sha256_file(v) for k, v in expected.items()}
     subprocess.run(cmd, check=True)
@@ -218,7 +221,8 @@ def run_live_server_gate(gen, before, proposal, args, output):
     seeds = getattr(args, "server_seeds", None) or [30000 + gen * 4, 30001 + gen * 4]
     current = stack_files(proposal, output / "league")
     data, traj = run_arena(output, "paired", current, seeds, args.workers, stack_files(before),
-                           server_dll=getattr(args, "server_dll", None))
+                           server_dll=getattr(args, "server_dll", None),
+                           reuse_results=getattr(args, "reuse_results", ()))
     result = native_verdict(data, args.max_regression, args.max_timeout_rate)
     result.update(report=str(output / "paired.json"), traj=str(traj), seeds=seeds, dll=data["dll"],
                   weights=data["weights"], wallSeconds=round(data["wall"], 2))
@@ -398,8 +402,12 @@ def gate_options(parser):
     parser.add_argument("--max-timeout-rate", type=float, default=.5)
     parser.add_argument("--human-results", type=Path, help="paired live playtest JSON matching the evaluated weights")
     parser.add_argument("--require-replays", action="store_true", help="require independent validation raids")
+    parser.add_argument("--bptt-window", type=int, default=64, help="recurrent gradient window in ticks (0 = full)")
+    parser.add_argument("--eval-workers", type=int, default=DEFAULT_EVAL_WORKERS, help="single-threaded simulation processes (1 = serial)")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--server-dll", type=Path, help="staged server build for both paired and calibration games")
+    parser.add_argument("--reuse-results", nargs="+", type=Path, action="extend", default=[],
+                        help="reuse matching paired native reports and trajectories across retries")
     parser.add_argument("--server-seeds", nargs="+", type=int, help="override rotating paired gate seeds")
     parser.add_argument("--always-eval-server", action="store_true", help="also check unchanged champions")
     parser.set_defaults(skip_server=False, deploy=False)
