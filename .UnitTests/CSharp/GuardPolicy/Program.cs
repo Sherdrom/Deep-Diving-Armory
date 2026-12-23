@@ -409,7 +409,14 @@ static void CheckP2()
         !GuardCombatPolicy.CanUseMelee(true, -76, 75, false, GuardCombatAction.None) &&
         !GuardCombatPolicy.CanUseMelee(false, 0, 75, false, GuardCombatAction.None) &&
         !GuardCombatPolicy.CanUseMelee(false, 0, 75, true, GuardCombatAction.Melee) &&
-        !GuardCombatPolicy.CanUseMelee(true, 76, 75, true, GuardCombatAction.Melee), "Melee chamber, hull and height");
+        !GuardCombatPolicy.CanUseMelee(true, 76, 75, true, GuardCombatAction.Melee) &&
+        GuardCombatPolicy.CanUseMelee(false, 200, 75, false, GuardCombatAction.None, exhausted: true) &&
+        !GuardCombatPolicy.CanUseMelee(false, 0, 0, false, GuardCombatAction.None, exhausted: true), "Melee chamber, hull, height and exhausted fallback");
+    Require(GuardCombatPolicy.IsAllyBlockingLineOfFire(0, 100, 300, 100, 120, 105, false) &&
+        !GuardCombatPolicy.IsAllyBlockingLineOfFire(0, 100, 300, 100, 120, 105, true) &&
+        !GuardCombatPolicy.IsAllyBlockingLineOfFire(0, 100, 300, 100, -40, 100, false) &&
+        !GuardCombatPolicy.IsAllyBlockingLineOfFire(0, 100, 300, 100, 290, 100, false) &&
+        !GuardCombatPolicy.IsAllyBlockingLineOfFire(0, 100, 300, 100, 120, 160, false), "Standing ally line-of-fire block");
     Require(!GuardCombatPolicy.Confirmed(CueKind.Footstep,0) && !GuardCombatPolicy.Confirmed(CueKind.Thermal,1) &&
         !GuardCombatPolicy.Confirmed(CueKind.Report,1,false) && GuardCombatPolicy.Confirmed(CueKind.Report,1,true) &&
         !GuardCombatPolicy.Confirmed(CueKind.LastSeen,4), "Stale or unconfirmed entry cue");

@@ -1374,10 +1374,18 @@ internal sealed class GuardController
         if (!ControlsWeapon && combat != null && now >= nextWeaponCheck)
         {
             nextWeaponCheck = now + 0.20;
-            if (combat.Weapon is { } active && GuardCombatTactics.ShouldReevaluateWeapon(guard, active, Visible, this))
+            if (combat.Weapon is { } active)
             {
-                if (!GuardCombatTactics.IsGrenadeWeapon(active)) GuardSystem.Counters(guard).SidearmSwaps++;
-                GuardCombatTactics.TriggerWeaponReeval(combat, immediate: active.GetComponent<MeleeWeapon>() != null);
+                if (GuardCombatTactics.ShouldReevaluateWeapon(guard, active, Visible, this))
+                {
+                    if (!GuardCombatTactics.IsGrenadeWeapon(active)) GuardSystem.Counters(guard).SidearmSwaps++;
+                    GuardCombatTactics.TriggerWeaponReeval(combat, immediate: active.GetComponent<MeleeWeapon>() != null ||
+                        (active.GetComponent<RangedWeapon>() != null && !GuardCombatTactics.HasLoadedRound(active)));
+                }
+            }
+            else if (GuardCombatTactics.HasAllowedMelee(guard, Visible, neuralCombatAction))
+            {
+                GuardCombatTactics.TriggerWeaponReeval(combat, immediate: true);
             }
         }
         if (ApproachingWithBlade() != null)
@@ -1620,6 +1628,11 @@ internal sealed class GuardController
             {
                 return false;
             }
+        }
+        else if (weapon?.GetComponent<RangedWeapon>() != null &&
+                 GuardCombatTactics.HasBlockingAllyInLineOfFire(guard, Visible))
+        {
+            return false;
         }
         return Breach == null || Visible.Submarine != guard.Submarine ||
             !GuardBarrier.Trace(guard, Visible.AnimController.MainLimb.WorldPosition, out _);

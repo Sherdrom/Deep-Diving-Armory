@@ -79,9 +79,9 @@ internal sealed class GuardTacticsConfig
 internal static class GuardCombatPolicy
 {
     internal static bool CanUseMelee(bool sameRoom, float dy, float reach, bool primaryLoaded,
-        GuardCombatAction action) =>
-        sameRoom && reach > 0 && Math.Abs(dy) <= reach &&
-        (!primaryLoaded || action == GuardCombatAction.Melee);
+        GuardCombatAction action, bool exhausted = false) =>
+        reach > 0 && (exhausted || (sameRoom && Math.Abs(dy) <= reach &&
+            (!primaryLoaded || action == GuardCombatAction.Melee)));
 
     internal static bool InMeleeReach(float dx, float dy, float reach) =>
         reach > 0 && dx * dx + dy * dy <= reach * reach;
@@ -289,6 +289,19 @@ internal static class GuardCombatPolicy
         if (engageDir == 0f || MathF.Abs(allyY - guardY) >= 60f) return false;
         float behind = (guardX - allyX) * engageDir;
         return behind >= 40f && behind <= (cfg ?? GuardTacticsConfig.Default).DoubleStackMaxDist;
+    }
+
+    internal static bool IsAllyBlockingLineOfFire(float guardX, float guardY, float enemyX, float enemyY,
+        float allyX, float allyY, bool allyCrouched)
+    {
+        if (allyCrouched) return false;
+        float dx = enemyX - guardX;
+        float dist = MathF.Abs(dx);
+        if (dist < 40f || MathF.Abs(enemyY - guardY) > 90f) return false;
+        float along = (allyX - guardX) * MathF.Sign(dx);
+        if (along <= 8f || along >= dist - 20f) return false;
+        float lineY = guardY + (enemyY - guardY) * (along / dist);
+        return MathF.Abs(allyY - lineY) < 38f;
     }
 
     internal static (bool Evade, bool CrouchFallback) ShouldEvadeSensoryHazard(bool blinded, bool inSmoke, float thermalRange)

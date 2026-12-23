@@ -255,10 +255,22 @@ internal static class GuardCombatTactics
     {
         bool sameRoom = guard.CurrentHull != null && guard.CurrentHull == enemy.CurrentHull &&
             guard.Submarine == enemy.Submarine;
-        bool loaded = sameRoom && action != GuardCombatAction.Melee && guard.Inventory is { } inv &&
+        float dy = guard.WorldPosition.Y - enemy.WorldPosition.Y;
+        var inv = guard.Inventory;
+        bool loaded = sameRoom && action != GuardCombatAction.Melee && inv != null &&
             RankWeapons(inv, primaryOnly: true).Primary is { } primary && HasLoadedRound(primary);
-        return GuardCombatPolicy.CanUseMelee(sameRoom, guard.WorldPosition.Y - enemy.WorldPosition.Y,
-            blade.Range, loaded, action);
+        if (GuardCombatPolicy.CanUseMelee(sameRoom, dy, blade.Range, loaded, action)) return true;
+        if (loaded || inv == null) return false;
+        Item? dummy = null;
+        return !Armed(guard, inv, ref dummy) &&
+            GuardCombatPolicy.CanUseMelee(sameRoom, dy, blade.Range, false, action, exhausted: true);
+    }
+
+    internal static bool HasAllowedMelee(Character guard, Character enemy, GuardCombatAction action)
+    {
+        if (guard.Inventory is not { } inv) return false;
+        var melee = RankWeapons(inv).Melee;
+        return melee?.GetComponent<MeleeWeapon>() is { } blade && AllowMelee(guard, enemy, blade, action);
     }
 
     internal static bool ShouldReevaluateWeapon(Character guard, Item? activeWeapon, Character? enemy, GuardController? ctrl = null)
@@ -294,9 +306,12 @@ internal static class GuardCombatTactics
             return true;
         if (activeWeapon.GetComponent<MeleeWeapon>() is { } blade)
             return !AllowMelee(guard, enemy, blade, neuralAct);
-        if (activeWeapon.GetComponent<RangedWeapon>() != null &&
-            !HasLoadedRound(activeWeapon) && HasOtherLoadedFirearm(guard, activeWeapon))
-            return true;
+        if (activeWeapon.GetComponent<RangedWeapon>() != null && !HasLoadedRound(activeWeapon))
+        {
+            if (HasOtherLoadedFirearm(guard, activeWeapon)) return true;
+            if (guard.Inventory is { } inv && !HasSpare(inv, activeWeapon, 0) && HasAllowedMelee(guard, enemy, neuralAct))
+                return true;
+        }
         return false;
     }
 
@@ -396,6 +411,25 @@ internal static class GuardCombatTactics
             Vector2 aPos = ally.WorldPosition;
             var cfg = GuardSystem.Tactics(guard);
             if (GuardCombatPolicy.ShouldCrouchForDoubleStack(gPos.X, gPos.Y, enemyX, aPos.X, aPos.Y, cfg))
+                return true;
+        }
+        return false;
+    }
+
+    internal static bool HasBlockingAllyInLineOfFire(Character guard, Character enemy)
+    {
+        if (guard.Submarine != enemy.Submarine) return false;
+        Vector2 gPos = guard.WorldPosition, ePos = enemy.WorldPosition;
+        var list = Character.CharacterList;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var ally = list[i];
+            if (ally == guard || ally == enemy || ally.Removed || ally.IsDead || ally.IsIncapacitated ||
+                !ally.IsHuman || ally.Submarine != guard.Submarine || !GuardSystem.SameSquad(guard, ally)) continue;
+            bool crouched = ally.AnimController is HumanoidAnimController { Crouching: true } ||
+                ally.IsKeyDown(InputType.Crouch);
+            Vector2 aPos = ally.WorldPosition;
+            if (GuardCombatPolicy.IsAllyBlockingLineOfFire(gPos.X, gPos.Y, ePos.X, ePos.Y, aPos.X, aPos.Y, crouched))
                 return true;
         }
         return false;
@@ -598,12 +632,36 @@ internal static class GuardCombatTactics
         return GuardCombatPolicy.Role(actor.HumanPrefab.Identifier.Value, false);
     }
 
+    private static int CountSpareAmmo(Inventory inv, int depth)
+    {
+        int spare = 0;
+        for (int i = 0; i < inv.Capacity; i++)
+        {
+            if (inv.GetItemsAt(i) is not IReadOnlyList<Item> stack) continue;
+            for (int j = 0; j < stack.Count; j++)
+            {
+                var item = stack[j];
+                if (item.Removed || item.Condition <= 0 || item.GetComponent<RangedWeapon>() != null) continue;
+                if (item.GetComponent<VirtualizedMagazine>() is { LoadedCount: > 0 } ||
+                    item.GetComponent<Projectile>() != null)
+                {
+                    if (++spare >= 3) return 3;
+                }
+                else if (depth < 2 && item.OwnInventory is { } bag && bag.Container is not VirtualizedMagazine)
+                {
+                    spare += CountSpareAmmo(bag, depth + 1);
+                    if (spare >= 3) return 3;
+                }
+            }
+        }
+        return spare;
+    }
+
     internal static double AmmoRatio(Character actor)
     {
         var inv = actor.Inventory;
         if (inv == null) return 0;
         double best = 0;
-        int spare = 0;
         int cap = inv.Capacity;
         for (int i = 0; i < cap; i++)
         {
@@ -614,12 +672,8 @@ internal static class GuardCombatTactics
                 int rounds = Ammunition(item, out int max);
                 if (max > 0) best = Math.Max(best, (double)rounds / max);
             }
-            else if (item.GetComponent<VirtualizedMagazine>() is { LoadedCount: > 0 } ||
-                     item.GetComponent<Projectile>() != null)
-            {
-                spare++;
-            }
         }
+        int spare = CountSpareAmmo(inv, 0);
         return Math.Clamp(best * 0.65 + Math.Min(1, spare / 3d) * 0.35, 0, 1);
     }
 
