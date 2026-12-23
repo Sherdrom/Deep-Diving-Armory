@@ -13,6 +13,11 @@ internal static class MovementTests
         var root = JsonNode.Parse(original)!.AsObject();
         GuardNeuralModel.CombatModel? Load() =>
             GuardNeuralModel.TryLoadCombat(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(root)));
+        if (root.ContainsKey("movementIntent"))
+        {
+            Check(Load() is { Movement: not null }, "deployed intent checkpoint");
+            root.Remove("movementIntent");
+        }
         Check(Load() is { Movement: null }, "legacy checkpoint");
         GuardMovementIntent? Gate(string mode, params double[] weights)
         {

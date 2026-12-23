@@ -1,41 +1,42 @@
 {
-  "episodes": 12,
-  "decisiveRate": 0.5833,
-  "team0WinRate": 0.5,
-  "team1WinRate": 0.0833,
-  "meanSeconds": 106.57,
+  "damageModel": "arena-ballistics/3",
+  "episodes": 6,
+  "decisiveRate": 0.6667,
+  "team0WinRate": 0.3333,
+  "team1WinRate": 0.3333,
+  "meanSeconds": 105.46,
   "roles": {
     "Assault": {
-      "units": 48,
-      "survivalRate": 0.5417,
-      "hopsPerSec": 0.1306,
-      "engageFrac": 0.6504,
+      "units": 24,
+      "survivalRate": 0.6667,
+      "hopsPerSec": 0.0992,
+      "engageFrac": 0.8563,
       "hpDrainPerEngSec": 0.04,
       "ammoBurnPerEngSec": 0.01
     },
     "Sniper": {
-      "units": 24,
+      "units": 12,
       "survivalRate": 0.25,
-      "hopsPerSec": 0.0701,
-      "engageFrac": 0.3045,
+      "hopsPerSec": 0.0769,
+      "engageFrac": 0.6043,
       "hpDrainPerEngSec": 0.04,
-      "ammoBurnPerEngSec": 0.0107
+      "ammoBurnPerEngSec": 0.0164
     },
     "Heavy": {
-      "units": 24,
-      "survivalRate": 0.2917,
-      "hopsPerSec": 0.1208,
-      "engageFrac": 0.6282,
+      "units": 12,
+      "survivalRate": 0.4167,
+      "hopsPerSec": 0.0884,
+      "engageFrac": 0.8022,
       "hpDrainPerEngSec": 0.04,
       "ammoBurnPerEngSec": 0.01
     },
     "Grenadier": {
-      "units": 24,
+      "units": 12,
       "survivalRate": 0.3333,
-      "hopsPerSec": 0.1599,
-      "engageFrac": 0.6306,
+      "hopsPerSec": 0.1356,
+      "engageFrac": 0.7916,
       "hpDrainPerEngSec": 0.04,
-      "ammoBurnPerEngSec": 0.0275
+      "ammoBurnPerEngSec": 0.0333
     },
     "Medic": {
       "units": 0,
@@ -47,21 +48,26 @@
     }
   },
   "topology": {
-    "outsideLayoutSamples": 504,
-    "horizMoves": 544,
-    "vertMoves": 689,
+    "outsideLayoutSamples": 0,
+    "aliveSamples": 8734,
+    "noHullSamples": 0,
+    "externalHullSamples": 0,
+    "nonPathSamples": 0,
+    "unknownHullSamples": 0,
+    "horizMoves": 117,
+    "vertMoves": 201,
     "verticalSpeedRatio": 1.0499,
-    "wideHpDrainPerEngSec": 0.021,
-    "narrowHpDrainPerEngSec": 0.0151,
-    "narrowDmgMult": 0.8132,
-    "chokeHpDrainPerEngSec": 0.0178,
-    "hubHpDrainPerEngSec": 0.0212,
-    "hubDmgMult": 1.2032
+    "wideHpDrainPerEngSec": 0.0182,
+    "narrowHpDrainPerEngSec": 0.0146,
+    "narrowDmgMult": 0.8609,
+    "chokeHpDrainPerEngSec": 0.0139,
+    "hubHpDrainPerEngSec": 0.0192,
+    "hubDmgMult": 1.3016
   },
-  "damagePerContactSecond": 0.02401,
-  "hitsPerContactSecond": 0.29251,
-  "movesPerContactSecond": 0.104907,
-  "recoveryPerRestSecond": 0.006793,
-  "weaponScale": 0.560593,
-  "totalCalibratedEpisodes": 840
+  "damagePerContactSecond": 0.020456,
+  "hitsPerContactSecond": 0.275487,
+  "roundsPerContactSecond": 2.134851,
+  "movesPerContactSecond": 0.076731,
+  "recoveryPerRestSecond": 0.008935,
+  "totalCalibratedEpisodes": 846
 }

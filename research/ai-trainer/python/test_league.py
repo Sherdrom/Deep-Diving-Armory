@@ -231,8 +231,13 @@ class LearningTests(unittest.TestCase):
             torch.manual_seed(3841)
             g2 = train.fine_tune_g2(g, d, cmd, a, maps, maps, maps, rng, 733, rounds=2, batch=2, combat_net=c)[3]
             learner, _, _, _, cmb = train.fine_tune_combat(c, d, cmd, a, g, maps, maps, maps, rng, 783, rounds=2, batch=2)
-        self.assertTrue(learner.fallback)
-        self.assertEqual(steps[-6:], [2] * 6)  # Only override weights and bias.
+        if c.movement_intent is not None:
+            self.assertFalse(learner.fallback)
+            self.assertEqual(learner.movement_intent, c.movement_intent)
+            self.assertEqual(steps[-6:], [4] * 6)  # Six-action hidden + logits weights and biases.
+        else:
+            self.assertTrue(learner.fallback)
+            self.assertEqual(steps[-6:], [2] * 6)  # Only override weights and bias.
         self.assertGreater(min(g2["samplesBySide"] + cmb), 0)
         self.assertEqual(len(steps), 12)
 
