@@ -2,7 +2,7 @@ using Barotrauma.Items.Components;
 
 namespace DeepDivingArmory.Quests;
 
-internal enum ContractAction : byte { Sync, Confirm, Claim }
+internal enum ContractAction : byte { Sync, Confirm, Claim, SummonExtra, AbandonExtra }
 
 [NetworkSerialize]
 internal readonly record struct ContractRequest(
@@ -66,6 +66,7 @@ public static partial class ContractRuntime
     private static bool cleanedLegacyCards;
     private static bool blitzkriegOvertimeAnnounced;
     private static bool blitzkriegRestartRequested;
+    private static float extraPollTimer;
 #if SERVER
     private static readonly MethodInfo? LoadInitialLevelMethod =
         AccessTools.DeclaredMethod(typeof(MultiPlayerCampaign), "LoadInitialLevel");
@@ -95,7 +96,71 @@ public static partial class ContractRuntime
     }
 
     internal static bool IsContractActive(string contractId) =>
-        inRound && State.Locked && State.Confirmed.Contains(contractId);
+        inRound && State.Locked && !State.EffectsCleared && State.Confirmed.Contains(contractId);
+
+    internal static string GetExtraReinforceEventId() =>
+        inRound ? State.ExtraEventId : "";
+
+    internal static int CountExtraSpawnActions(string eventId)
+    {
+        if (string.IsNullOrEmpty(eventId)) { return 0; }
+        var prefab = EventPrefab.FindEventPrefab(eventId.ToIdentifier(), Identifier.Empty);
+        if (prefab?.ConfigElement is not { } config) { return 0; }
+        int total = 0;
+        foreach (var el in config.Elements())
+        {
+            if (!el.Name.LocalName.Equals("SpawnAction", StringComparison.OrdinalIgnoreCase)) { continue; }
+            string? npcId = ReadAttrIgnoreCase(el, "npcidentifier");
+            if (string.IsNullOrEmpty(npcId)) { continue; }
+            int amount = 1;
+            string? rawAmount = ReadAttrIgnoreCase(el, "amount");
+            if (!string.IsNullOrEmpty(rawAmount) && int.TryParse(rawAmount, out int parsed) && parsed > 0)
+            {
+                amount = parsed;
+            }
+            total += amount;
+        }
+        return total;
+    }
+
+    internal static string? ReadAttrIgnoreCase(System.Xml.Linq.XElement element, string name)
+    {
+        foreach (var attr in element.Attributes())
+        {
+            if (attr.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return attr.Value;
+            }
+        }
+        return null;
+    }
+
+    internal static bool IsDrawACircleDoorId(Identifier id) =>
+        id == "door" || id == "windoweddoor" || id == "doorwbuttons" ||
+        id == "windoweddoorwbuttons" || id == "hatch" || id == "hatchwbuttons";
+
+    internal static void RestoreDrawACircleDoorFromPrefab(Item item)
+    {
+        item.InvulnerableToDamage = item.Prefab.ConfigElement?.GetAttributeBool("invulnerabletodamage", false) ?? false;
+        if (item.GetComponent<Door>() is not { } door) { return; }
+        Rectangle defaultWindow = Rectangle.Empty;
+        if (item.Prefab.ConfigElement is { } itemElem)
+        {
+            foreach (var child in itemElem.Elements())
+            {
+                if (child.Name.LocalName.Equals("Door", StringComparison.OrdinalIgnoreCase))
+                {
+                    defaultWindow = child.GetAttributeRect("window", Rectangle.Empty);
+                    break;
+                }
+            }
+        }
+        door.Window = defaultWindow;
+        if (door.LinkedGap != null)
+        {
+            door.LinkedGap.PassAmbientLight = defaultWindow != Rectangle.Empty;
+        }
+    }
 
     internal static void StartRound(GameSession session)
     {
@@ -113,10 +178,12 @@ public static partial class ContractRuntime
             ContractCrewEffects.RebuildActive();
             ContractEnemyEffects.RebuildActive();
             CollectActiveMissions(session, State.Missions);
+            InitExtraReinforceState();
             cleanedLegacyCards = false;
             TryRemoveLegacyContractCards();
             RefreshKeycardState();
             keycardTimer = 0.75f;
+            extraPollTimer = 0.25f;
         }
         StartSide();
     }
@@ -127,10 +194,22 @@ public static partial class ContractRuntime
         if (!Authority || !inRound || GameMain.GameSession is not { IsRunning: true } session) { return; }
         if (!cleanedLegacyCards) { TryRemoveLegacyContractCards(); }
         UpdateBlitzkrieg(session);
+        extraPollTimer -= deltaTime;
+        if (extraPollTimer <= 0f)
+        {
+            extraPollTimer = 0.25f;
+            if (UpdateExtraReinforcements(session))
+            {
+                Revision++;
+                Publish();
+            }
+        }
         keycardTimer -= deltaTime;
         if (keycardTimer > 0f) { return; }
         keycardTimer = 0.75f;
-        if (RefreshKeycardState())
+        bool changed = RefreshKeycardState();
+        if (TryUnlockExtraReinforcements(session)) { changed = true; }
+        if (changed)
         {
             Revision++;
             Publish();
@@ -264,7 +343,9 @@ public static partial class ContractRuntime
         cleanedLegacyCards = false;
         blitzkriegOvertimeAnnounced = false;
         blitzkriegRestartRequested = false;
+        extraPollTimer = 0f;
         ClearSide();
+        ClearAuthorityState();
         Round = "";
         Revision = 0;
         keycardTimer = 0f;
@@ -277,7 +358,18 @@ public static partial class ContractRuntime
     internal static void Dispose()
     {
         DisposeSide();
+        ClearAuthorityState();
         Rules = new();
+    }
+
+    private static void InitExtraReinforceState()
+    {
+        if (Rules.TryFindExtraReinforcement(State.Missions, out var reinforce) && reinforce != null)
+        {
+            State.ExtraState = ExtraReinforceState.Locked;
+            State.ExtraEventId = reinforce.Event;
+            State.ExtraTotal = CountExtraSpawnActions(reinforce.Event);
+        }
     }
 
     static partial void RegisterSide(ISimpleHookService hooks);
@@ -286,4 +378,5 @@ public static partial class ContractRuntime
     static partial void ClearSide();
     static partial void DisposeSide();
     static partial void Publish();
+    static partial void ClearAuthorityState();
 }

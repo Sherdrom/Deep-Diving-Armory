@@ -144,6 +144,12 @@ internal static class TalentsTeam1Patch
         }
     }
 
+    internal static void ClearLastStandIfPending()
+    {
+        lastStandTriggered = false;
+        lastStandRestartTimer = 0f;
+    }
+
     internal static void ClearRound()
     {
         activeGeneration++;

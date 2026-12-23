@@ -149,7 +149,7 @@ internal static class EnemyNpcAbilityPatch
 
         foreach (Character c in Character.CharacterList)
         {
-            if (c is null || c.Removed) { continue; }
+            if (c is null || c.Removed || c.DisabledByEvent) { continue; }
             if (!EnemyNpcAbilityRules.TryGetProfile(c, out EnemyNpcProfile profile)) { continue; }
             if (trackAuras && !c.IsDead && profile.AllyAuras.Length > 0)
             {
@@ -181,6 +181,8 @@ internal static class EnemyNpcAbilityPatch
                     StaleAuraOwners.Add(owner!);
                     continue;
                 }
+                // 休眠预生成角色暂停光环散发，但不移出集合，等待激活后恢复。
+                if (owner.DisabledByEvent) { continue; }
 
                 for (int i = 0; i < profile.AllyAuras.Length; i++)
                 {

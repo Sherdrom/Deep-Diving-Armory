@@ -2,6 +2,12 @@ using Barotrauma.Sounds;
 
 namespace DeepDivingArmory.Quests;
 
+internal readonly record struct ExtraEnemyEntry(
+    string NpcId,
+    string DisplayName,
+    int Count,
+    bool IsElite);
+
 public static partial class ContractRuntime
 {
     private static readonly ContractPresets presets = new(onWarning: msg => DebugConsole.AddWarning(msg));
@@ -48,6 +54,73 @@ public static partial class ContractRuntime
             client.HasPermission(ClientPermissions.All);
     }
 
+    internal static bool LocalCanManageExtraEnemies()
+    {
+        if (GameMain.IsSingleplayer) { return true; }
+        var client = GameMain.Client;
+        if (client == null) { return false; }
+        return client.IsServerOwner ||
+            client.HasPermission(ClientPermissions.ManageSettings) ||
+            client.HasPermission(ClientPermissions.All);
+    }
+
+    internal static List<ExtraEnemyEntry> GetExtraEnemyEntries(string eventId, out int totalCount)
+    {
+        totalCount = 0;
+        if (string.IsNullOrEmpty(eventId)) { return []; }
+        var prefab = EventPrefab.FindEventPrefab(eventId.ToIdentifier(), Identifier.Empty);
+        if (prefab?.ConfigElement is not { } config) { return []; }
+
+        var counts = new Dictionary<string, (int Count, bool IsElite)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var el in config.Elements())
+        {
+            if (!el.Name.LocalName.Equals("SpawnAction", StringComparison.OrdinalIgnoreCase)) { continue; }
+            string? npcId = ReadAttrIgnoreCase(el, "npcidentifier");
+            if (string.IsNullOrEmpty(npcId)) { continue; }
+            string npcSet = ReadAttrIgnoreCase(el, "npcsetidentifier") ?? "";
+            bool isElite = npcId.Contains("elite", StringComparison.OrdinalIgnoreCase) ||
+                           npcSet.Contains("elite", StringComparison.OrdinalIgnoreCase);
+            int amount = 1;
+            string? rawAmount = ReadAttrIgnoreCase(el, "amount");
+            if (!string.IsNullOrEmpty(rawAmount) && int.TryParse(rawAmount, out int parsed) && parsed > 0)
+            {
+                amount = parsed;
+            }
+            totalCount += amount;
+            if (counts.TryGetValue(npcId, out var existing))
+            {
+                counts[npcId] = (existing.Count + amount, existing.IsElite || isElite);
+            }
+            else
+            {
+                counts[npcId] = (amount, isElite);
+            }
+        }
+
+        var list = new List<ExtraEnemyEntry>(counts.Count);
+        foreach (var (npcId, info) in counts)
+        {
+            string displayName = TextManager.Get("charactername." + npcId).Fallback(npcId).Value;
+            list.Add(new ExtraEnemyEntry(npcId, displayName, info.Count, info.IsElite));
+        }
+        return list
+            .OrderByDescending(e => e.IsElite)
+            .ThenByDescending(e => e.Count)
+            .ThenBy(e => e.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static void RestoreClientDrawACircleDoors()
+    {
+        foreach (var item in Item.ItemList)
+        {
+            if (item == null || item.Removed || item.IdFreed || item.Submarine == null) { continue; }
+            if (item.Submarine.Info?.Type != SubmarineType.Outpost) { continue; }
+            if (!IsDrawACircleDoorId(item.Prefab.Identifier)) { continue; }
+            RestoreDrawACircleDoorFromPrefab(item);
+        }
+    }
+
     private static void Receive(ContractSnapshot snapshot)
     {
         if (string.IsNullOrEmpty(snapshot.Round)) { return; }
@@ -55,6 +128,7 @@ public static partial class ContractRuntime
 
         bool wasLocked = Round == snapshot.Round && State.Locked;
         bool wasClaimed = Round == snapshot.Round && State.Claimed;
+        bool wasCleared = Round == snapshot.Round && State.EffectsCleared;
 
         if (snapshot.Declined)
         {
@@ -69,6 +143,10 @@ public static partial class ContractRuntime
         ContractRestrictions.RebuildActive();
         ContractCrewEffects.RebuildActive();
         ContractEnemyEffects.RebuildActive();
+        if (!snapshot.Declined && !wasCleared && State.EffectsCleared && State.Confirmed.Contains("draw_a_circle"))
+        {
+            RestoreClientDrawACircleDoors();
+        }
         hostAdminOnlySetting = State.HostAdminOnly;
         State.Missions.Clear();
         if (!string.IsNullOrEmpty(snapshot.MissionIds))
@@ -127,6 +205,28 @@ public static partial class ContractRuntime
             else
             {
                 PlayContractSound(isConfirm: false);
+            }
+        }
+        else if (GameMain.Client != null)
+        {
+            Plugin.Network.Send(NetworkHeader.ContractRequest, req);
+        }
+    }
+
+    internal static void RequestExtraAction(ContractAction action)
+    {
+        if (action is not (ContractAction.SummonExtra or ContractAction.AbandonExtra)) { return; }
+        var req = new ContractRequest((byte)action, Round, Revision, 0, "");
+        if (GameMain.IsSingleplayer)
+        {
+            bool ok = Handle(req, Character.Controlled, out string reasonKey);
+            if (!ok)
+            {
+                GUI.AddMessage(ContractUi(string.IsNullOrEmpty(reasonKey) ? "denied" : reasonKey), GUIStyle.Orange);
+            }
+            else
+            {
+                PlayContractSound(isConfirm: action == ContractAction.SummonExtra);
             }
         }
         else if (GameMain.Client != null)

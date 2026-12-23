@@ -12,6 +12,18 @@
     <Tier id="N3" color="#C96F67" rewardItem="deep_rare_supply_crate" rewardCount="1" score="3" order="3" iconTexture="%ModDir%/electricity/contract.png" iconRect="16,64,104,102" />
   </Tiers>
 
+  <!-- 额外敌人增援（替代原 deep_reinforce_transmitter） -->
+  <ExtraReinforcements>
+    <Reinforcement mission="deep_destory_pirate_base_easy" endEvent="deep_pirate_reinforce_easy_end" event="deep_pirate_reinforce_easy_20min" />
+    <Reinforcement mission="deep_destory_pirate_base_normal" endEvent="deep_pirate_reinforce_normal_end" event="deep_pirate_reinforce_normal_20min" />
+    <Reinforcement mission="deep_destory_pirate_base_hard" endEvent="deep_pirate_reinforce_hard_end" event="deep_pirate_reinforce_hard_20min" />
+    <Reinforcement mission="deep_destory_separatist_base_normal" endEvent="deep_separatists_reinforce_normal_end" event="deep_separatists_reinforce_normal_20min" />
+    <Reinforcement mission="deep_destory_separatist_base_hard" endEvent="deep_separatists_reinforce_hard_end" event="deep_separatists_reinforce_hard_20min" />
+    <Reinforcement mission="deep_destory_coalition_base_hard" endEvent="deep_coalition_reinforce_hard_end" event="deep_coalition_reinforce_hard_20min" />
+    <Reinforcement mission="deep_destory_ghost_base_hard" endEvent="deep_ghost_reinforce_end" event="deep_ghost_reinforce_20min" />
+    <Reinforcement mission="deep_destory_grizzlies_base_hard" endEvent="deep_grizzlies_reinforce_end" event="deep_grizzlies_reinforce_20min" />
+  </ExtraReinforcements>
+
   <!-- #00 旧约 (15) -->
   <!-- N3 -->
   <Contract id="no_dealth" group="old_contract" tier="N3" iconItem="deep_balance_contract_no_dealth" />

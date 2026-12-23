@@ -538,6 +538,43 @@
   <dda.contract.ui.preset_limit>最多保存 20 套预设</dda.contract.ui.preset_limit>
   <dda.contract.ui.preset_invalid>请输入有效的预设名称</dda.contract.ui.preset_invalid>
   <dda.contract.ui.preset_exists>已存在同名预设</dda.contract.ui.preset_exists>
+  <dda.contract.ui.extra_tab>额外增援</dda.contract.ui.extra_tab>
+  <dda.contract.ui.extra_title>额外敌人增援</dda.contract.ui.extra_title>
+  <dda.contract.ui.extra_status_locked>未解锁</dda.contract.ui.extra_status_locked>
+  <dda.contract.ui.extra_status_available>等待决策</dda.contract.ui.extra_status_available>
+  <dda.contract.ui.extra_status_summoned>激战中</dda.contract.ui.extra_status_summoned>
+  <dda.contract.ui.extra_status_abandoned>已放弃</dda.contract.ui.extra_status_abandoned>
+  <dda.contract.ui.extra_status_cleared>已全部歼灭</dda.contract.ui.extra_status_cleared>
+  <dda.contract.ui.extra_total>预计额外敌人：共 [count] 名</dda.contract.ui.extra_total>
+  <dda.contract.ui.extra_alive>剩余存活：[alive] / [spawned]（总计 [total] 名）</dda.contract.ui.extra_alive>
+  <dda.contract.ui.extra_waiting_spawn>增援部队正在赶来……（已进场 [spawned] / [total] 名）</dda.contract.ui.extra_waiting_spawn>
+  <dda.contract.ui.extra_elite>精英</dda.contract.ui.extra_elite>
+  <dda.contract.ui.extra_normal>常规</dda.contract.ui.extra_normal>
+  <dda.contract.ui.extra_empty>当前任务没有可召唤的额外敌人增援</dda.contract.ui.extra_empty>
+  <dda.contract.ui.extra_rules_title>合约效果说明</dda.contract.ui.extra_rules_title>
+  <dda.contract.ui.extra_rules_body>确定召唤额外敌人后，所有已激活的合约效果将继续生效，只有当额外敌人全部死亡后才会自动清除。
+直接放弃额外敌人将立即清空所有已激活的合约效果（不影响已锁定合约的奖励结算，仍可交付白卡领取奖励）。</dda.contract.ui.extra_rules_body>
+  <dda.contract.ui.extra_active_contracts>当前生效中的合约（[count]）</dda.contract.ui.extra_active_contracts>
+  <dda.contract.ui.extra_no_active>当前没有生效中的合约效果</dda.contract.ui.extra_no_active>
+  <dda.contract.ui.extra_effects_cleared>✓ 本回合所有激活的合约效果已清除</dda.contract.ui.extra_effects_cleared>
+  <dda.contract.ui.extra_effects_active_note>合约效果持续生效中（全部额外敌人死亡后清除）</dda.contract.ui.extra_effects_active_note>
+  <dda.contract.ui.extra_hint_locked>请先击败初始敌人触发第一波增援并取得白色加密卡</dda.contract.ui.extra_hint_locked>
+  <dda.contract.ui.extra_hint_available>房主或管理员可选择召唤额外敌人或直接放弃</dda.contract.ui.extra_hint_available>
+  <dda.contract.ui.extra_hint_permission>仅房主与管理员可确认召唤或放弃额外敌人</dda.contract.ui.extra_hint_permission>
+  <dda.contract.ui.extra_summon>确定召唤额外敌人</dda.contract.ui.extra_summon>
+  <dda.contract.ui.extra_abandon>放弃额外敌人</dda.contract.ui.extra_abandon>
+  <dda.contract.ui.extra_summon_title>确认召唤额外敌人？</dda.contract.ui.extra_summon_title>
+  <dda.contract.ui.extra_summon_body>将立即召唤 [count] 名额外敌人。召唤后所有激活的合约效果会继续生效，只有当额外敌人全部死亡后才会清除。确认召唤？</dda.contract.ui.extra_summon_body>
+  <dda.contract.ui.extra_summon_yes>确定召唤</dda.contract.ui.extra_summon_yes>
+  <dda.contract.ui.extra_abandon_title>确认放弃额外敌人？</dda.contract.ui.extra_abandon_title>
+  <dda.contract.ui.extra_abandon_body>放弃后将不再召唤额外敌人，并立即清空所有已激活的合约效果（不影响交付白卡领取已锁定合约的奖励）。确认放弃？</dda.contract.ui.extra_abandon_body>
+  <dda.contract.ui.extra_abandon_yes>确认放弃</dda.contract.ui.extra_abandon_yes>
+  <dda.contract.ui.extra_notice_summoned>已确认召唤额外敌人！合约效果将继续生效，直到额外敌人全部死亡。</dda.contract.ui.extra_notice_summoned>
+  <dda.contract.ui.extra_notice_abandoned>已放弃额外敌人，所有激活的合约效果已立即清除！</dda.contract.ui.extra_notice_abandoned>
+  <dda.contract.ui.extra_notice_cleared>额外敌人已全部死亡，所有激活的合约效果已清除！</dda.contract.ui.extra_notice_cleared>
+  <dda.contract.ui.denied_extra_permission>仅房主与管理员可操作额外敌人增援</dda.contract.ui.denied_extra_permission>
+  <dda.contract.ui.denied_extra_state>当前状态无法操作额外敌人增援</dda.contract.ui.denied_extra_state>
+  <dda.contract.ui.denied_extra_event>未能启动额外敌人增援事件，请检查事件配置</dda.contract.ui.denied_extra_event>
 
   <dda.contract.group.old_contract>#00 旧约</dda.contract.group.old_contract>
   <dda.contract.group.operation_tidal_hunt>#01 猎潮行动</dda.contract.group.operation_tidal_hunt>

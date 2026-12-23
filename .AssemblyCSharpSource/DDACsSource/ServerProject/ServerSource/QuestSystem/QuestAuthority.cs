@@ -8,7 +8,7 @@ public static partial class QuestRuntime
     {
         if (item.Removed || item.IdFreed || item.IsInRemoveQueue || item.Condition <= 0 || item.OwnInventories.Any(i => i.AllItems.Any())) { return false; }
         var owner = item.GetRootInventoryOwner();
-        return owner is Character c ? c.IsOnPlayerTeam && !c.IsDead :
+        return owner is Character c ? c.IsOnPlayerTeam && !c.IsDead && !c.DisabledByEvent :
             owner.Submarine != null && owner.Submarine == Submarine.MainSub;
     }
 

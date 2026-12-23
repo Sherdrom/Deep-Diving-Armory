@@ -209,7 +209,7 @@ internal static class ContractRestrictions
     internal static void RebuildActive()
     {
         var state = ContractRuntime.State;
-        if (state.Confirmed.Count == 0)
+        if (state.EffectsCleared || state.Confirmed.Count == 0)
         {
             _activeRules = [];
             _anyBannedMask = 0UL;

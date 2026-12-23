@@ -4,6 +4,7 @@ namespace DeepDivingArmory.Quests;
 
 internal enum ContractContainerScope : byte { None, Weapon, Armor }
 
+internal sealed record ContractExtraReinforcement(string Mission, string EndEvent, string Event);
 internal sealed record ContractGroup(string Id, string Terminal, int Order);
 internal sealed record ContractTier(
     string Id,
@@ -44,6 +45,7 @@ internal sealed class ContractRules
     internal ContractGroup[] OrderedGroups = [];
     internal ContractTier[] OrderedTiers = [];
     internal ContractDef[] OrderedContracts = [];
+    internal ContractExtraReinforcement[] ExtraReinforcements = [];
 
     internal static ContractRules Load(string directory)
     {
@@ -156,10 +158,37 @@ internal sealed class ContractRules
             ordered.Add(def);
         }
 
+        var extraList = new List<ContractExtraReinforcement>();
+        foreach (var r in root.Element("ExtraReinforcements")?.Elements("Reinforcement") ?? [])
+        {
+            extraList.Add(new ContractExtraReinforcement(
+                Required(r, "mission"),
+                Attr(r, "endEvent"),
+                Required(r, "event")));
+        }
+
         rules.OrderedGroups = rules.Groups.Values.OrderBy(g => g.Order).ThenBy(g => g.Id, StringComparer.OrdinalIgnoreCase).ToArray();
         rules.OrderedTiers = rules.Tiers.Values.OrderByDescending(t => t.Order).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToArray();
         rules.OrderedContracts = ordered.ToArray();
+        rules.ExtraReinforcements = extraList.ToArray();
         return rules;
+    }
+
+    internal bool TryFindExtraReinforcement(IReadOnlySet<string> activeMissions, out ContractExtraReinforcement? reinforcement)
+    {
+        if (activeMissions.Count > 0)
+        {
+            foreach (var r in ExtraReinforcements)
+            {
+                if (activeMissions.Contains(r.Mission))
+                {
+                    reinforcement = r;
+                    return true;
+                }
+            }
+        }
+        reinforcement = null;
+        return false;
     }
 
     internal bool TryGetGroupByTerminal(string terminalId, out ContractGroup? group)

@@ -6,6 +6,7 @@ internal sealed class ContractPanel : GUIFrame
 {
     private readonly ushort terminalId;
     private string activeGroup;
+    private bool showExtraView;
     private string? selectedPreset;
     private int revision = -1;
     private string? lastRound;
@@ -19,7 +20,8 @@ internal sealed class ContractPanel : GUIFrame
 
     private const int DangerScoreThreshold = 40;
     private GUIFrame groupBar = null!, leftColumn = null!, centerColumn = null!, selectedColumn = null!, footer = null!;
-    private GUIListBox presetList = null!, cardList = null!, selectedList = null!;
+    private GUIFrame extraPanel = null!;
+    private GUIListBox presetList = null!, cardList = null!, selectedList = null!, extraEnemyList = null!, extraContractList = null!;
     private GUIFrame rewardSummary = null!;
     private GUIFrame? modalOverlay;
     private GUITextBox? modalInput;
@@ -90,12 +92,15 @@ internal sealed class ContractPanel : GUIFrame
         leftColumn = Surface(this, new(p, bodyY, leftW, bodyH), Panel, Edge, inner: true);
         centerColumn = Surface(this, new(centerX, bodyY, centerW, bodyH), Panel, Edge, inner: true);
         selectedColumn = Surface(this, new(selX, bodyY, selW, bodyH), Panel, Edge, inner: true);
+        extraPanel = Surface(this, new(p, bodyY, w - p * 2, bodyH), Panel, Edge, inner: true);
         footer = Surface(this, new(p, bodyY + bodyH + p, w - p * 2, footH), Tile, Edge);
 
         presetList = CreateScroll(leftColumn, new(p, p, Math.Max(1, leftW - p * 2), Math.Max(1, bodyH / 2)));
         rewardSummary = Surface(leftColumn, new(p, p, Math.Max(1, leftW - p * 2), Math.Max(1, bodyH / 3)), Tile, Edge);
         cardList = CreateScroll(centerColumn, new(p, p, Math.Max(1, centerW - p * 2), Math.Max(1, bodyH - p * 2)));
         selectedList = CreateScroll(selectedColumn, new(p, p, Math.Max(1, selW - p * 2), Math.Max(1, bodyH / 2)));
+        extraEnemyList = CreateScroll(extraPanel, new(p, p, Math.Max(1, (w - p * 2) / 2), Math.Max(1, bodyH / 2)));
+        extraContractList = CreateScroll(extraPanel, new(p, p, Math.Max(1, (w - p * 2) / 3), Math.Max(1, bodyH / 2)));
     }
 
     private static GUIListBox CreateScroll(GUIComponent parent, Box box)
@@ -116,10 +121,25 @@ internal sealed class ContractPanel : GUIFrame
 
     private void RenderAll()
     {
+        if (ContractRuntime.State.ExtraState == ExtraReinforceState.None && showExtraView)
+        {
+            showExtraView = false;
+        }
         RenderGroupBar();
-        RenderLeftColumn();
-        RenderCards();
-        RenderSelectedColumn();
+        leftColumn.Visible = !showExtraView;
+        centerColumn.Visible = !showExtraView;
+        selectedColumn.Visible = !showExtraView;
+        extraPanel.Visible = showExtraView;
+        if (showExtraView)
+        {
+            RenderExtraPanel();
+        }
+        else
+        {
+            RenderLeftColumn();
+            RenderCards();
+            RenderSelectedColumn();
+        }
         RenderFooter();
     }
 
@@ -146,6 +166,9 @@ internal sealed class ContractPanel : GUIFrame
 
         int btnH = Math.Max(16, h - p * 2);
         var selected = EffectiveSelection;
+        var extraState = ContractRuntime.State.ExtraState;
+        bool hasExtraTab = extraState != ExtraReinforceState.None;
+        int totalTabs = tabs.Count + (hasExtraTab ? 1 : 0);
         var rowBox = new Box(p, p, Math.Max(1, w - p * 2), btnH);
         for (int i = 0; i < tabs.Count; i++)
         {
@@ -154,13 +177,45 @@ internal sealed class ContractPanel : GUIFrame
             int count = ContractRuntime.Rules.OrderedContracts.Count(c =>
                 (id.Length == 0 || c.Group.Equals(id, StringComparison.OrdinalIgnoreCase)) && selected.Contains(c.Id));
             string caption = count > 0 ? $"{label} ({count}/{total})" : $"{label} ({total})";
-            bool active = activeGroup.Equals(id, StringComparison.OrdinalIgnoreCase);
-            var btn = Button(groupBar, rowBox.Cell(i, tabs.Count, p), caption, () =>
+            bool active = !showExtraView && activeGroup.Equals(id, StringComparison.OrdinalIgnoreCase);
+            var btn = Button(groupBar, rowBox.Cell(i, totalTabs, p), caption, () =>
             {
+                showExtraView = false;
                 activeGroup = id;
                 dirty = true;
             });
             Paint(btn, active, active ? Cyan : Focus, active);
+        }
+
+        if (hasExtraTab)
+        {
+            string extraLabel = ContractRuntime.ContractUi("extra_tab");
+            string suffix = extraState switch
+            {
+                ExtraReinforceState.Available => " · !",
+                ExtraReinforceState.Summoned => $" ({ContractRuntime.State.ExtraAlive}/{Math.Max(ContractRuntime.State.ExtraSpawned, ContractRuntime.State.ExtraTotal)})",
+                ExtraReinforceState.Abandoned => " · " + ContractRuntime.ContractUi("extra_status_abandoned"),
+                ExtraReinforceState.Cleared => " · " + ContractRuntime.ContractUi("extra_status_cleared"),
+                _ => ""
+            };
+            Color extraAccent = extraState switch
+            {
+                ExtraReinforceState.Available => Amber,
+                ExtraReinforceState.Summoned => Red,
+                ExtraReinforceState.Cleared => Green,
+                ExtraReinforceState.Abandoned => Green,
+                _ => Focus
+            };
+            var extraBtn = Button(groupBar, rowBox.Cell(tabs.Count, totalTabs, p), extraLabel + suffix, () =>
+            {
+                showExtraView = true;
+                dirty = true;
+            });
+            Paint(extraBtn, showExtraView, extraAccent, showExtraView || extraState is ExtraReinforceState.Available or ExtraReinforceState.Summoned);
+            if (!showExtraView && extraState is ExtraReinforceState.Available or ExtraReinforceState.Summoned)
+            {
+                extraBtn.TextColor = extraAccent;
+            }
         }
     }
 
@@ -580,6 +635,209 @@ internal sealed class ContractPanel : GUIFrame
             ContractRuntime.ContractUi("selected_hint"), Dim, GUIStyle.SmallFont, Alignment.Center);
     }
 
+    private void RenderExtraPanel()
+    {
+        int p = Math.Max(6, GUI.IntScale(10));
+        int w = extraPanel.Rect.Width, h = extraPanel.Rect.Height;
+        int headH = Math.Max(34, GUI.IntScale(44));
+        var state = ContractRuntime.State;
+        var extraState = state.ExtraState;
+
+        extraEnemyList.RectTransform.Parent = null;
+        extraContractList.RectTransform.Parent = null;
+        extraPanel.ClearChildren();
+        Surface(extraPanel, new(0, 0, w, h), Panel, Edge);
+
+        var (statusKey, statusColor) = extraState switch
+        {
+            ExtraReinforceState.Locked => ("extra_status_locked", Dim),
+            ExtraReinforceState.Available => ("extra_status_available", Amber),
+            ExtraReinforceState.Summoned => ("extra_status_summoned", Red),
+            ExtraReinforceState.Abandoned => ("extra_status_abandoned", Green),
+            ExtraReinforceState.Cleared => ("extra_status_cleared", Green),
+            _ => ("extra_status_locked", Dim)
+        };
+
+        // Top header bar
+        var head = Surface(extraPanel, new(p, p, Math.Max(1, w - p * 2), headH), Tile, Color.Lerp(Edge, statusColor, .45f));
+        Surface(head, new(0, 0, Math.Max(3, GUI.IntScale(4)), headH), statusColor);
+        string titleText = ContractRuntime.ContractUi("extra_title");
+        int badgeW = Math.Clamp(GUI.IntScale(140), 96, head.Rect.Width / 3);
+        Label(head, new(p + 4, 0, Math.Max(1, head.Rect.Width - badgeW - p * 2), headH), titleText, Ink, GUIStyle.SubHeadingFont);
+        var badge = Surface(head, new(head.Rect.Width - badgeW - p / 2, p / 2, badgeW, Math.Max(18, headH - p)),
+            Tint(statusColor), statusColor);
+        Label(badge, new(4, 0, Math.Max(1, badge.Rect.Width - 8), badge.Rect.Height),
+            ContractRuntime.ContractUi(statusKey), statusColor, GUIStyle.Font, Alignment.Center);
+
+        int contentY = p + headH + p;
+        int contentH = Math.Max(40, h - contentY - p);
+        int leftW = Math.Max(1, (w - p * 3) * 60 / 100);
+        int rightW = Math.Max(1, w - p * 3 - leftW);
+        var leftCard = Surface(extraPanel, new(p, contentY, leftW, contentH), Deep, Edge);
+        var rightCard = Surface(extraPanel, new(p * 2 + leftW, contentY, rightW, contentH), Deep, Edge);
+
+        // Left: Enemy composition & live count
+        var entries = ContractRuntime.GetExtraEnemyEntries(state.ExtraEventId, out int parsedTotal);
+        int displayTotal = state.ExtraTotal > 0 ? state.ExtraTotal : parsedTotal;
+        int sumH = Math.Max(42, GUI.IntScale(52));
+        var sumBox = Surface(leftCard, new(p, p, Math.Max(1, leftW - p * 2), sumH), Tile, Color.Lerp(Edge, statusColor, .4f));
+
+        string sumText = extraState switch
+        {
+            ExtraReinforceState.Summoned when state.ExtraSpawned < displayTotal =>
+                ContractRuntime.ContractUi("extra_waiting_spawn")
+                    .Replace("[spawned]", state.ExtraSpawned.ToString())
+                    .Replace("[total]", displayTotal.ToString()),
+            ExtraReinforceState.Summoned =>
+                ContractRuntime.ContractUi("extra_alive")
+                    .Replace("[alive]", state.ExtraAlive.ToString())
+                    .Replace("[spawned]", state.ExtraSpawned.ToString())
+                    .Replace("[total]", displayTotal.ToString()),
+            _ =>
+                ContractRuntime.ContractUi("extra_total")
+                    .Replace("[count]", displayTotal.ToString())
+        };
+        Label(sumBox, new(p, 0, Math.Max(1, sumBox.Rect.Width - p * 2), extraState == ExtraReinforceState.Summoned ? sumH - GUI.IntScale(12) : sumH),
+            sumText, extraState == ExtraReinforceState.Summoned ? Red : Ink, GUIStyle.SubHeadingFont);
+
+        if (extraState == ExtraReinforceState.Summoned && displayTotal > 0)
+        {
+            int barW = Math.Max(1, sumBox.Rect.Width - p * 2);
+            int barH = Math.Max(5, GUI.IntScale(7));
+            var barBg = Surface(sumBox, new(p, sumH - barH - Math.Max(4, p / 2), barW, barH), Deep, Edge);
+            float ratio = Math.Clamp((float)state.ExtraAlive / Math.Max(1, displayTotal), 0f, 1f);
+            int fillW = (int)MathF.Round(barW * ratio);
+            if (fillW > 0)
+            {
+                Surface(barBg, new(0, 0, fillW, barH), Red);
+            }
+        }
+
+        int listY = p + sumH + p;
+        int listH = Math.Max(30, contentH - listY - p);
+        extraEnemyList.RectTransform.Parent = leftCard.RectTransform;
+        extraEnemyList.RectTransform.Resize(new Point(Math.Max(1, leftW - p * 2), listH));
+        extraEnemyList.RectTransform.AbsoluteOffset = new Point(p, listY);
+        extraEnemyList.ScrollBarVisible = false;
+        extraEnemyList.UpdateDimensions();
+        extraEnemyList.Content.ClearChildren();
+
+        if (entries.Count == 0)
+        {
+            Label(extraEnemyList.Content, new(0, 0, Math.Max(1, extraEnemyList.Content.Rect.Width), GUI.IntScale(40)),
+                ContractRuntime.ContractUi("extra_empty"), Dim, align: Alignment.Center, wrap: true);
+        }
+        else
+        {
+            int ew = Math.Max(1, extraEnemyList.Content.Rect.Width);
+            int cols = ew >= GUI.IntScale(520) ? 2 : 1;
+            int cardH = Math.Max(54, GUI.IntScale(64));
+            int stripe = Math.Max(3, GUI.IntScale(4));
+            int countW = Math.Max(48, GUI.IntScale(62));
+
+            for (int i = 0; i < entries.Count; i += cols)
+            {
+                var row = new GUIFrame(At(extraEnemyList.Content, new(0, 0, ew, cardH)), style: null)
+                {
+                    Color = Color.Transparent, CanBeFocused = false
+                };
+                var rowBox = new Box(0, 0, ew, cardH);
+                for (int col = 0; col < cols && i + col < entries.Count; col++)
+                {
+                    var entry = entries[i + col];
+                    Color tone = entry.IsElite ? Amber : Cyan;
+                    var cell = rowBox.Cell(col, cols, p / 2 + 2);
+                    var card = Surface(row, cell, Tile, Color.Lerp(Edge, tone, .45f));
+                    Surface(card, new(0, 0, stripe, cardH), tone);
+                    int tx = stripe + p;
+                    int tw = Math.Max(1, cell.Width - tx - countW - p);
+                    Label(card, new(tx, p / 2, tw, cardH / 2), entry.DisplayName, Ink, GUIStyle.Font);
+                    string roleText = ContractRuntime.ContractUi(entry.IsElite ? "extra_elite" : "extra_normal");
+                    Label(card, new(tx, cardH / 2 - 2, tw, cardH / 2), roleText, tone, GUIStyle.SmallFont);
+                    Label(card, new(cell.Width - countW - p / 2, 0, countW, cardH), $"×{entry.Count}", tone, GUIStyle.SubHeadingFont, Alignment.CenterRight);
+                }
+            }
+        }
+        extraEnemyList.UpdateScrollBarSize();
+        extraEnemyList.ScrollBarVisible = extraEnemyList.BarSize < 1f;
+        extraEnemyList.UpdateDimensions();
+
+        // Right: Effect rules & active contracts list
+        int rInnerW = Math.Max(1, rightW - p * 2);
+        int sectionTitleH = Math.Max(20, GUI.IntScale(26));
+        Surface(rightCard, new(p, p, Math.Max(2, GUI.IntScale(3)), sectionTitleH - 4), Amber);
+        Label(rightCard, new(p * 2, p, rInnerW - p, sectionTitleH), ContractRuntime.ContractUi("extra_rules_title"), Ink, GUIStyle.SubHeadingFont);
+
+        string rulesBody = ContractRuntime.ContractUi("extra_rules_body");
+        int rulesH = Math.Max(GUI.IntScale(56), MeasureWrappedHeight(rulesBody, rInnerW - p * 2, GUIStyle.SmallFont) + p * 2);
+        var rulesBox = Surface(rightCard, new(p, p * 2 + sectionTitleH, rInnerW, rulesH), Tile, Edge);
+        var rulesLabel = Label(rulesBox, new(p, p / 2, Math.Max(1, rInnerW - p * 2), rulesH - p), rulesBody, Sub, GUIStyle.SmallFont, Alignment.TopLeft, wrap: true);
+        rulesLabel.CalculateHeightFromText();
+
+        int activeTop = p * 3 + sectionTitleH + rulesH;
+        if (state.EffectsCleared)
+        {
+            int doneH = Math.Max(42, GUI.IntScale(52));
+            var doneBox = Surface(rightCard, new(p, activeTop, rInnerW, doneH), Tint(Green), Green);
+            Label(doneBox, new(p, 0, Math.Max(1, rInnerW - p * 2), doneH),
+                ContractRuntime.ContractUi("extra_effects_cleared"), Green, GUIStyle.Font, Alignment.Center, wrap: true);
+            activeTop += doneH + p;
+        }
+        else if (extraState == ExtraReinforceState.Summoned && state.Locked && state.Confirmed.Count > 0)
+        {
+            int noteH = Math.Max(28, GUI.IntScale(34));
+            var noteBox = Surface(rightCard, new(p, activeTop, rInnerW, noteH), Tint(Red), Color.Lerp(Edge, Red, .5f));
+            Label(noteBox, new(p, 0, Math.Max(1, rInnerW - p * 2), noteH),
+                ContractRuntime.ContractUi("extra_effects_active_note"), Red, GUIStyle.SmallFont, Alignment.Center, wrap: true);
+            activeTop += noteH + p;
+        }
+
+        int activeCount = state.Locked && !state.EffectsCleared ? state.Confirmed.Count : 0;
+        Surface(rightCard, new(p, activeTop, Math.Max(2, GUI.IntScale(3)), sectionTitleH - 4), activeCount > 0 ? Red : Dim);
+        Label(rightCard, new(p * 2, activeTop, rInnerW - p, sectionTitleH),
+            ContractRuntime.ContractUi("extra_active_contracts").Replace("[count]", activeCount.ToString()),
+            Ink, GUIStyle.SubHeadingFont);
+
+        int clY = activeTop + sectionTitleH + Math.Max(4, p / 2);
+        int clH = Math.Max(30, contentH - clY - p);
+        extraContractList.RectTransform.Parent = rightCard.RectTransform;
+        extraContractList.RectTransform.Resize(new Point(rInnerW, clH));
+        extraContractList.RectTransform.AbsoluteOffset = new Point(p, clY);
+        extraContractList.ScrollBarVisible = false;
+        extraContractList.UpdateDimensions();
+        extraContractList.Content.ClearChildren();
+
+        if (activeCount == 0)
+        {
+            Label(extraContractList.Content, new(0, 0, Math.Max(1, extraContractList.Content.Rect.Width), GUI.IntScale(32)),
+                ContractRuntime.ContractUi(state.EffectsCleared ? "extra_effects_cleared" : "extra_no_active"),
+                state.EffectsCleared ? Green : Dim, align: Alignment.Center, wrap: true);
+        }
+        else
+        {
+            int cw = Math.Max(1, extraContractList.Content.Rect.Width);
+            int rowH = Math.Max(24, GUI.IntScale(28));
+            int stripe = Math.Max(3, GUI.IntScale(4));
+            var activeDefs = ContractRuntime.Rules.OrderedContracts
+                .Where(c => state.Confirmed.Contains(c.Id))
+                .OrderByDescending(c => ContractRuntime.Rules.Tiers.TryGetValue(c.Tier, out var t) ? t.Order : 0)
+                .ToArray();
+            foreach (var def in activeDefs)
+            {
+                var tier = ContractRuntime.Rules.Tiers[def.Tier];
+                Color tone = XMLExtensions.ParseColor(tier.Color);
+                var row = Surface(extraContractList.Content, new(0, 0, cw, rowH), Tile, Color.Lerp(Edge, tone, .4f));
+                Surface(row, new(0, 0, stripe, rowH), tone);
+                string cName = ContractRuntime.ContractText(def.Id + ".name", def.Id);
+                Label(row, new(stripe + p, 0, Math.Max(1, cw - stripe - p * 2), rowH), cName, Ink, GUIStyle.SmallFont);
+                row.ToolTip = ContractRuntime.ContractText(def.Id + ".desc");
+            }
+        }
+        extraContractList.UpdateScrollBarSize();
+        extraContractList.ScrollBarVisible = extraContractList.BarSize < 1f;
+        extraContractList.UpdateDimensions();
+    }
+
     private void RenderFooter()
     {
         footer.ClearChildren();
@@ -594,8 +852,42 @@ internal sealed class ContractPanel : GUIFrame
         string statusText;
         Color statusColor;
         var buttons = new List<(string Label, Color Accent, bool Enabled, Action Run)>();
+        int btnW = showExtraView ? GUI.IntScale(190) : GUI.IntScale(150);
 
-        if (!inRound)
+        if (showExtraView)
+        {
+            bool canManageExtra = ContractRuntime.LocalCanManageExtraEnemies();
+            int totalEnemies = state.ExtraTotal > 0 ? state.ExtraTotal : 0;
+            switch (state.ExtraState)
+            {
+                case ExtraReinforceState.Locked:
+                    statusText = ContractRuntime.ContractUi("extra_hint_locked");
+                    statusColor = Amber;
+                    break;
+                case ExtraReinforceState.Available:
+                    statusText = canManageExtra
+                        ? ContractRuntime.ContractUi("extra_hint_available")
+                        : ContractRuntime.ContractUi("extra_hint_permission");
+                    statusColor = canManageExtra ? Amber : Dim;
+                    buttons.Add((ContractRuntime.ContractUi("extra_abandon"), Amber, canManageExtra, PromptAbandonExtra));
+                    buttons.Add((ContractRuntime.ContractUi("extra_summon"), Red, canManageExtra, () => PromptSummonExtra(totalEnemies)));
+                    break;
+                case ExtraReinforceState.Summoned:
+                    statusText = ContractRuntime.ContractUi("extra_effects_active_note");
+                    statusColor = Red;
+                    break;
+                case ExtraReinforceState.Abandoned:
+                case ExtraReinforceState.Cleared:
+                    statusText = ContractRuntime.ContractUi("extra_effects_cleared");
+                    statusColor = Green;
+                    break;
+                default:
+                    statusText = ContractRuntime.ContractUi("extra_empty");
+                    statusColor = Dim;
+                    break;
+            }
+        }
+        else if (!inRound)
         {
             statusText = ContractRuntime.ContractUi("no_round");
             statusColor = Dim;
@@ -630,6 +922,10 @@ internal sealed class ContractPanel : GUIFrame
                     : state.HasKeycard
                         ? ContractRuntime.ContractUi("keycard_ready")
                         : ContractRuntime.ContractUi("keycard_missing");
+            if (state.EffectsCleared)
+            {
+                statusText = ContractRuntime.ContractUi("extra_effects_cleared") + "  |  " + statusText;
+            }
             statusColor = !hasRewards ? Dim : state.HasKeycard && atTerminal ? Green : Amber;
 
             if (atTerminal && hasRewards)
@@ -642,11 +938,12 @@ internal sealed class ContractPanel : GUIFrame
         }
         else
         {
-            statusText = ContractRuntime.ContractUi("claimed");
+            statusText = state.EffectsCleared
+                ? ContractRuntime.ContractUi("extra_effects_cleared") + "  |  " + ContractRuntime.ContractUi("claimed")
+                : ContractRuntime.ContractUi("claimed");
             statusColor = Green;
         }
 
-        int btnW = GUI.IntScale(150);
         int totalBtnW = buttons.Count == 0 ? 0 : Math.Min(w * 2 / 3, buttons.Count * btnW + (buttons.Count - 1) * p);
         Label(footer, new(p, 0, Math.Max(1, w - totalBtnW - p * 3), h), statusText, statusColor, GUIStyle.Font);
 
@@ -701,6 +998,54 @@ internal sealed class ContractPanel : GUIFrame
         modalOverlay.RectTransform.Parent = null;
         modalOverlay = null;
         return true;
+    }
+
+    private void PromptSummonExtra(int count)
+    {
+        if (!ContractRuntime.LocalCanManageExtraEnemies()) { return; }
+        string body = ContractRuntime.ContractUi("extra_summon_body").Replace("[count]", count.ToString());
+        var overlay = CreateOverlay(out var card, ContractRuntime.ContractUi("extra_summon_title"), Red, 460, 230);
+        int p = Math.Max(8, GUI.IntScale(14));
+        int cw = card.Rect.Width, ch = card.Rect.Height;
+        int headH = Math.Max(28, GUI.IntScale(36));
+        int btnH = Math.Max(28, GUI.IntScale(36));
+        Label(card, new(p, headH + p, cw - p * 2, ch - headH - btnH - p * 3), body, Ink, GUIStyle.Font, Alignment.Center, wrap: true);
+        var btnRow = new Box(p, ch - btnH - p, cw - p * 2, btnH);
+        var yes = Button(card, btnRow.Cell(0, 2, p), ContractRuntime.ContractUi("extra_summon_yes"), () =>
+        {
+            TryCloseModal();
+            ContractRuntime.RequestExtraAction(ContractAction.SummonExtra);
+        });
+        Paint(yes, false, Red, true);
+        yes.TextColor = Red;
+        var no = Button(card, btnRow.Cell(1, 2, p), ContractRuntime.ContractUi("confirm_no"), () => TryCloseModal());
+        Paint(no, false, Focus, false);
+        no.TextColor = Ink;
+        modalOverlay = overlay;
+    }
+
+    private void PromptAbandonExtra()
+    {
+        if (!ContractRuntime.LocalCanManageExtraEnemies()) { return; }
+        string body = ContractRuntime.ContractUi("extra_abandon_body");
+        var overlay = CreateOverlay(out var card, ContractRuntime.ContractUi("extra_abandon_title"), Amber, 460, 230);
+        int p = Math.Max(8, GUI.IntScale(14));
+        int cw = card.Rect.Width, ch = card.Rect.Height;
+        int headH = Math.Max(28, GUI.IntScale(36));
+        int btnH = Math.Max(28, GUI.IntScale(36));
+        Label(card, new(p, headH + p, cw - p * 2, ch - headH - btnH - p * 3), body, Ink, GUIStyle.Font, Alignment.Center, wrap: true);
+        var btnRow = new Box(p, ch - btnH - p, cw - p * 2, btnH);
+        var yes = Button(card, btnRow.Cell(0, 2, p), ContractRuntime.ContractUi("extra_abandon_yes"), () =>
+        {
+            TryCloseModal();
+            ContractRuntime.RequestExtraAction(ContractAction.AbandonExtra);
+        });
+        Paint(yes, false, Amber, true);
+        yes.TextColor = Amber;
+        var no = Button(card, btnRow.Cell(1, 2, p), ContractRuntime.ContractUi("confirm_no"), () => TryCloseModal());
+        Paint(no, false, Focus, false);
+        no.TextColor = Ink;
+        modalOverlay = overlay;
     }
 
     private void PromptConfirm()

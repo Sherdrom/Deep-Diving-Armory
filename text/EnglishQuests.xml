@@ -538,6 +538,43 @@
   <dda.contract.ui.preset_limit>Maximum of 20 presets reached</dda.contract.ui.preset_limit>
   <dda.contract.ui.preset_invalid>Please enter a valid preset name</dda.contract.ui.preset_invalid>
   <dda.contract.ui.preset_exists>A preset with that name already exists</dda.contract.ui.preset_exists>
+  <dda.contract.ui.extra_tab>Reinforcements</dda.contract.ui.extra_tab>
+  <dda.contract.ui.extra_title>Extra Enemy Reinforcements</dda.contract.ui.extra_title>
+  <dda.contract.ui.extra_status_locked>Locked</dda.contract.ui.extra_status_locked>
+  <dda.contract.ui.extra_status_available>Ready</dda.contract.ui.extra_status_available>
+  <dda.contract.ui.extra_status_summoned>In Combat</dda.contract.ui.extra_status_summoned>
+  <dda.contract.ui.extra_status_abandoned>Abandoned</dda.contract.ui.extra_status_abandoned>
+  <dda.contract.ui.extra_status_cleared>Cleared</dda.contract.ui.extra_status_cleared>
+  <dda.contract.ui.extra_total>Incoming extra enemies: [count] total</dda.contract.ui.extra_total>
+  <dda.contract.ui.extra_alive>Alive: [alive] / [spawned] ([total] total)</dda.contract.ui.extra_alive>
+  <dda.contract.ui.extra_waiting_spawn>Reinforcements inbound... ([spawned] / [total] spawned)</dda.contract.ui.extra_waiting_spawn>
+  <dda.contract.ui.extra_elite>Elite</dda.contract.ui.extra_elite>
+  <dda.contract.ui.extra_normal>Regular</dda.contract.ui.extra_normal>
+  <dda.contract.ui.extra_empty>No extra enemy reinforcements are available for this mission</dda.contract.ui.extra_empty>
+  <dda.contract.ui.extra_rules_title>Contract Effect Rules</dda.contract.ui.extra_rules_title>
+  <dda.contract.ui.extra_rules_body>Summoning extra enemies keeps all active contract effects running until every extra enemy is killed.
+Abandoning extra enemies immediately clears all active contract effects (your locked contract rewards can still be claimed with the White Keycard).</dda.contract.ui.extra_rules_body>
+  <dda.contract.ui.extra_active_contracts>Active contracts ([count])</dda.contract.ui.extra_active_contracts>
+  <dda.contract.ui.extra_no_active>No active contract effects right now</dda.contract.ui.extra_no_active>
+  <dda.contract.ui.extra_effects_cleared>✓ All active contract effects have been cleared</dda.contract.ui.extra_effects_cleared>
+  <dda.contract.ui.extra_effects_active_note>Contract effects remain active until all extra enemies are dead</dda.contract.ui.extra_effects_active_note>
+  <dda.contract.ui.extra_hint_locked>Defeat the initial enemies to trigger the 1st wave and obtain the White Keycard</dda.contract.ui.extra_hint_locked>
+  <dda.contract.ui.extra_hint_available>The host or an admin may summon or abandon the extra enemies</dda.contract.ui.extra_hint_available>
+  <dda.contract.ui.extra_hint_permission>Only the host and admins can summon or abandon extra enemies</dda.contract.ui.extra_hint_permission>
+  <dda.contract.ui.extra_summon>Summon Extra Enemies</dda.contract.ui.extra_summon>
+  <dda.contract.ui.extra_abandon>Abandon Extra Enemies</dda.contract.ui.extra_abandon>
+  <dda.contract.ui.extra_summon_title>Summon extra enemies?</dda.contract.ui.extra_summon_title>
+  <dda.contract.ui.extra_summon_body>Summon [count] extra enemies now? All active contract effects will continue until every extra enemy is killed.</dda.contract.ui.extra_summon_body>
+  <dda.contract.ui.extra_summon_yes>Summon Now</dda.contract.ui.extra_summon_yes>
+  <dda.contract.ui.extra_abandon_title>Abandon extra enemies?</dda.contract.ui.extra_abandon_title>
+  <dda.contract.ui.extra_abandon_body>Skip the extra enemies and immediately clear all active contract effects? (You can still claim rewards for locked contracts with the White Keycard.)</dda.contract.ui.extra_abandon_body>
+  <dda.contract.ui.extra_abandon_yes>Abandon Now</dda.contract.ui.extra_abandon_yes>
+  <dda.contract.ui.extra_notice_summoned>Extra enemies summoned! Contract effects remain active until all extra enemies are eliminated.</dda.contract.ui.extra_notice_summoned>
+  <dda.contract.ui.extra_notice_abandoned>Extra enemies abandoned. All active contract effects have been cleared!</dda.contract.ui.extra_notice_abandoned>
+  <dda.contract.ui.extra_notice_cleared>All extra enemies eliminated. All active contract effects have been cleared!</dda.contract.ui.extra_notice_cleared>
+  <dda.contract.ui.denied_extra_permission>Only the host and admins can manage extra reinforcements</dda.contract.ui.denied_extra_permission>
+  <dda.contract.ui.denied_extra_state>Extra reinforcements cannot be modified right now</dda.contract.ui.denied_extra_state>
+  <dda.contract.ui.denied_extra_event>Failed to trigger the extra reinforcement event</dda.contract.ui.denied_extra_event>
 
   <dda.contract.group.old_contract>#00 Old Contract</dda.contract.group.old_contract>
   <dda.contract.group.operation_tidal_hunt>#01 Tidal Hunt</dda.contract.group.operation_tidal_hunt>

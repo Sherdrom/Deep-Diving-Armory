@@ -69,14 +69,14 @@
           <Item identifier="deep_plate_metal_8" amount="1" />
           <Item identifier="deep_plate_metal_arm_8" amount="1" />
           <!--<Item identifier="chip_ergonomics" amount="1" />-->
-          <Item identifier="deep_50sw_virtual_5_m500" amount="4" deep_loadoutammo="50swround_lead" />
+          <Item identifier="deep_50sw_virtual_5_m500" amount="4" deep_loadoutammo="50swround_phy" />
           <Item identifier="deep_9x19_virtual_33_glock" amount="2" deep_loadoutammo="9x19round_phy" />
           <Item identifier="deep_medical_kit_small" amount="1" />
         </Item>
         <Item identifier="deep_bb102" equip="true">
         </Item>
         <Item identifier="deep_m500Magnum" equip="false">
-          <Item identifier="deep_50sw_virtual_5_m500" amount="1" deep_loadoutammo="50swround_lead" />
+          <Item identifier="deep_50sw_virtual_5_m500" amount="1" deep_loadoutammo="50swround_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <Item identifier="chip_bodyshot" amount="1" />
@@ -112,7 +112,7 @@
           <!--<Item identifier="chip_machinegunner" amount="1" />-->
         </Item>
         <Item identifier="grizzlies_suit" equip="true">
-          <Item identifier="deep_762x54r_virtual_100_pkm" amount="3" deep_loadoutammo="762x54rround_lead" />
+          <Item identifier="deep_762x54r_virtual_100_pkm" amount="3" deep_loadoutammo="762x54rround_phy" />
           <Item identifier="deep_9x19_virtual_33_glock" amount="2" deep_loadoutammo="9x19round_phy" />
           <Item identifier="deep_medical_kit_small" amount="1" />
         </Item>
@@ -123,7 +123,7 @@
           <!--<Item identifier="chip_ergonomics" amount="1" />-->
         </Item>
         <Item identifier="deep_pkp" equip="true">
-          <Item identifier="deep_762x54r_virtual_100_pkm" amount="1" deep_loadoutammo="762x54rround_lead" />
+          <Item identifier="deep_762x54r_virtual_100_pkm" amount="1" deep_loadoutammo="762x54rround_phy" />
           <!--<Item identifier="focusingflashlight" amount="1" />-->
           <Item identifier="red_sight" amount="1" />
           <Item identifier="chip_bodyshot" amount="1" />

@@ -9,6 +9,29 @@ public static partial class ContractRuntime
     private static readonly Identifier WeaponHolderId = "deep_balance_contract_weaponholder".ToIdentifier();
 
     private static readonly Identifier RelayComponentId = "deep_relaycomponent".ToIdentifier();
+    private static readonly Identifier LightTag = "light".ToIdentifier();
+    private const string DrawACircleContractId = "draw_a_circle";
+    private const string MapNightContractId = "map_night";
+    private const string EternalHuntPrefix = "deep_contract_eternal_hunt_";
+
+    private static ScriptedEvent? trackedExtraEvent;
+    private static int trackedExtraLastSpawnIndex = -1;
+    private static readonly HashSet<Identifier> trackedExtraTargetTags = new();
+    private static readonly List<Character> trackedExtraEnemies = new();
+    private static readonly HashSet<Character> trackedExtraEnemySet = new();
+    private static readonly List<(Item Item, bool Invulnerable, Rectangle Window)> savedDrawACircleDoors = new();
+    private static readonly List<(LightComponent Light, bool IsOn)> savedMapNightLights = new();
+
+    static partial void ClearAuthorityState()
+    {
+        trackedExtraEvent = null;
+        trackedExtraLastSpawnIndex = -1;
+        trackedExtraTargetTags.Clear();
+        trackedExtraEnemies.Clear();
+        trackedExtraEnemySet.Clear();
+        savedDrawACircleDoors.Clear();
+        savedMapNightLights.Clear();
+    }
 
     private static void TryRemoveLegacyContractCards()
     {
@@ -34,7 +57,7 @@ public static partial class ContractRuntime
         if (item.Prefab.Identifier != KeycardId) { return false; }
         var owner = item.GetRootInventoryOwner();
         return owner is Character c
-            ? c.IsOnPlayerTeam && !c.IsDead && !c.Removed
+            ? c.IsOnPlayerTeam && !c.IsDead && !c.Removed && !c.DisabledByEvent
             : owner != null && owner.Submarine != null && owner.Submarine == Submarine.MainSub;
     }
 
@@ -64,6 +87,232 @@ public static partial class ContractRuntime
             fallback ??= item;
         }
         return fallback;
+    }
+
+    private static bool CanManageExtraEnemies(Client? sender)
+    {
+#if SERVER
+        if (sender == null) { return false; }
+        return (GameMain.Server?.OwnerConnection != null && sender.Connection == GameMain.Server.OwnerConnection) ||
+            sender.HasPermission(ClientPermissions.ManageSettings) ||
+            sender.HasPermission(ClientPermissions.All);
+#else
+        return GameMain.IsSingleplayer;
+#endif
+    }
+
+    private static void SnapshotDrawACircleDoors()
+    {
+        savedDrawACircleDoors.Clear();
+        foreach (var item in Item.ItemList)
+        {
+            if (item == null || item.Removed || item.IdFreed || item.Submarine == null) { continue; }
+            if (item.Submarine.Info?.Type != SubmarineType.Outpost) { continue; }
+            if (!IsDrawACircleDoorId(item.Prefab.Identifier)) { continue; }
+            Rectangle window = item.GetComponent<Door>()?.Window ?? Rectangle.Empty;
+            savedDrawACircleDoors.Add((item, item.InvulnerableToDamage, window));
+        }
+    }
+
+    private static void SnapshotMapNightLights()
+    {
+        savedMapNightLights.Clear();
+        foreach (var item in Item.ItemList)
+        {
+            if (item == null || item.Removed || item.IdFreed || item.Submarine == null) { continue; }
+            if (item.Submarine.Info?.Type != SubmarineType.Outpost) { continue; }
+            if (!item.HasTag(LightTag)) { continue; }
+            if (item.GetComponent<LightComponent>() is { } light)
+            {
+                savedMapNightLights.Add((light, light.IsOn));
+            }
+        }
+    }
+
+    private static void RestoreContractEnvironment()
+    {
+        for (int i = 0; i < savedDrawACircleDoors.Count; i++)
+        {
+            var (item, invulnerable, window) = savedDrawACircleDoors[i];
+            if (item == null || item.Removed || item.IdFreed) { continue; }
+            item.InvulnerableToDamage = invulnerable;
+            if (item.GetComponent<Door>() is { } door)
+            {
+                door.Window = window;
+                if (door.LinkedGap != null)
+                {
+                    door.LinkedGap.PassAmbientLight = window != Rectangle.Empty;
+                }
+            }
+        }
+        savedDrawACircleDoors.Clear();
+
+        for (int i = 0; i < savedMapNightLights.Count; i++)
+        {
+            var (light, isOn) = savedMapNightLights[i];
+            if (light?.Item == null || light.Item.Removed || light.Item.IdFreed) { continue; }
+            light.IsOn = isOn;
+#if SERVER
+            light.Item.CreateServerEvent(light);
+#endif
+        }
+        savedMapNightLights.Clear();
+    }
+
+    private static void StopActiveContractEvents()
+    {
+        if (GameMain.GameSession?.EventManager is not { } manager) { return; }
+        var toStop = new HashSet<Identifier>();
+        foreach (string eventId in State.ActiveEvents.Values)
+        {
+            if (!string.IsNullOrEmpty(eventId))
+            {
+                toStop.Add(eventId.ToIdentifier());
+            }
+        }
+        var active = manager.ActiveEvents.ToArray();
+        foreach (Event ev in active)
+        {
+            if (ev == null || ev.IsFinished || ev.Prefab == null) { continue; }
+            Identifier id = ev.Prefab.Identifier;
+            if (toStop.Contains(id) || id.Value.StartsWith(EternalHuntPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                ev.Finish();
+            }
+        }
+    }
+
+    private static void ClearActiveContractEffects()
+    {
+        if (State.EffectsCleared) { return; }
+        State.EffectsCleared = true;
+        State.BlitzkriegDeadline = -1f;
+        blitzkriegOvertimeAnnounced = false;
+        blitzkriegRestartRequested = false;
+        TalentsTeam1.TalentsTeam1Patch.ClearLastStandIfPending();
+        StopActiveContractEvents();
+        RestoreContractEnvironment();
+        ContractRestrictions.RebuildActive();
+        ContractCrewEffects.RebuildActive();
+        ContractEnemyEffects.RebuildActive();
+    }
+
+    private static bool TryUnlockExtraReinforcements(GameSession session)
+    {
+        if (State.ExtraState != ExtraReinforceState.Locked) { return false; }
+        bool unlocked = State.HasKeycard || State.Claimed;
+        if (!unlocked && session.EventManager is { } manager &&
+            Rules.TryFindExtraReinforcement(State.Missions, out var reinforce) &&
+            reinforce != null && !string.IsNullOrEmpty(reinforce.EndEvent))
+        {
+            Identifier endId = reinforce.EndEvent.ToIdentifier();
+            if (manager.FinishedEvents.Any(e => e?.Prefab?.Identifier == endId))
+            {
+                unlocked = true;
+            }
+        }
+        if (!unlocked) { return false; }
+        State.ExtraState = ExtraReinforceState.Available;
+        return true;
+    }
+
+    private static bool UpdateExtraReinforcements(GameSession session)
+    {
+        if (State.ExtraState != ExtraReinforceState.Summoned) { return false; }
+
+        if (trackedExtraEvent == null) { return false; }
+
+        foreach (Identifier tag in trackedExtraTargetTags)
+        {
+            if (!trackedExtraEvent.Targets.TryGetValue(tag, out var list)) { continue; }
+            foreach (var entity in list)
+            {
+                if (entity is Character c && !c.IsOnPlayerTeam && trackedExtraEnemySet.Add(c))
+                {
+                    trackedExtraEnemies.Add(c);
+                }
+            }
+        }
+
+        int spawned = trackedExtraEnemies.Count;
+        int alive = 0;
+        for (int i = 0; i < trackedExtraEnemies.Count; i++)
+        {
+            Character c = trackedExtraEnemies[i];
+            if (c != null && !c.Removed && !c.IsDead)
+            {
+                alive++;
+            }
+        }
+
+        // Wait until every SpawnAction has actually run (or the event finished after spawning at least one enemy).
+        // Never treat a queued/missing event or 0-spawn event as "all extra enemies killed".
+        bool spawnActionsDone = trackedExtraLastSpawnIndex >= 0 &&
+            (trackedExtraEvent.CurrentActionIndex > trackedExtraLastSpawnIndex ||
+             (trackedExtraEvent.IsFinished && spawned > 0));
+
+        bool changed = spawned != State.ExtraSpawned || alive != State.ExtraAlive;
+        State.ExtraSpawned = spawned;
+        State.ExtraAlive = alive;
+        if (spawned > State.ExtraTotal)
+        {
+            State.ExtraTotal = spawned;
+            changed = true;
+        }
+
+        if (spawnActionsDone && alive == 0 && spawned > 0)
+        {
+            State.ExtraState = ExtraReinforceState.Cleared;
+            ClearActiveContractEffects();
+            trackedExtraEvent = null;
+            trackedExtraLastSpawnIndex = -1;
+            trackedExtraTargetTags.Clear();
+            BroadcastRoundAlert("dda.contract.ui.extra_notice_cleared", showScreenAlert: false);
+            return true;
+        }
+
+        return changed;
+    }
+
+    private static bool TriggerExtraReinforcementEvent(string eventId)
+    {
+        if (string.IsNullOrEmpty(eventId) || GameMain.GameSession?.EventManager is not { } manager) { return false; }
+        EventPrefab? prefab = EventPrefab.FindEventPrefab(eventId.ToIdentifier(), Identifier.Empty, Plugin.Package);
+        if (prefab == null) { return false; }
+
+        Event? created = prefab.CreateInstance(manager.RandomSeed);
+        if (created is not ScriptedEvent started) { return false; }
+
+        int lastSpawnIndex = -1;
+        var spawnTags = new HashSet<Identifier>();
+        for (int i = 0; i < started.Actions.Count; i++)
+        {
+            if (started.Actions[i] is SpawnAction spawnAction)
+            {
+                lastSpawnIndex = i;
+                if (!spawnAction.TargetTag.IsEmpty)
+                {
+                    spawnTags.Add(spawnAction.TargetTag);
+                }
+            }
+        }
+        if (lastSpawnIndex < 0)
+        {
+            DebugConsole.AddWarning($"[DDA] Extra reinforcement event '{eventId}' contains no SpawnAction.");
+            return false;
+        }
+
+        // Vanilla EventManager.TryTriggerEvent enqueues onto QueuedEvents (not ActiveEvents).
+        // Enqueue the exact instance we created so tracking never misses it before the next update tick.
+        manager.QueuedEvents.Enqueue(started);
+
+        trackedExtraEvent = started;
+        trackedExtraLastSpawnIndex = lastSpawnIndex;
+        trackedExtraTargetTags.Clear();
+        foreach (Identifier tag in spawnTags) { trackedExtraTargetTags.Add(tag); }
+        trackedExtraEnemies.Clear();
+        trackedExtraEnemySet.Clear();
+        return true;
     }
 
     private static bool CanSelectContracts(Client? sender)
@@ -158,6 +407,48 @@ public static partial class ContractRuntime
         if (actor is not { IsDead: false, Removed: false, IsOnPlayerTeam: true, IsIncapacitated: false }) { return false; }
         if (string.IsNullOrEmpty(Round) || req.Round != Round || req.Revision != Revision) { return false; }
 
+        var action = (ContractAction)req.Action;
+        if (action is ContractAction.SummonExtra or ContractAction.AbandonExtra)
+        {
+            if (!CanManageExtraEnemies(sender))
+            {
+                reasonKey = "denied_extra_permission";
+                return false;
+            }
+            if (State.ExtraState != ExtraReinforceState.Available)
+            {
+                reasonKey = "denied_extra_state";
+                return false;
+            }
+            if (action == ContractAction.SummonExtra)
+            {
+                if (string.IsNullOrEmpty(State.ExtraEventId) || !TriggerExtraReinforcementEvent(State.ExtraEventId))
+                {
+                    reasonKey = "denied_extra_event";
+                    return false;
+                }
+                State.ExtraState = ExtraReinforceState.Summoned;
+                State.ExtraAlive = 0;
+                State.ExtraSpawned = 0;
+                State.ExtraTotal = Math.Max(State.ExtraTotal, CountExtraSpawnActions(State.ExtraEventId));
+                Revision++;
+                Publish();
+                BroadcastRoundAlert("dda.contract.ui.extra_notice_summoned", showScreenAlert: false);
+                reasonKey = "";
+                return true;
+            }
+            else
+            {
+                State.ExtraState = ExtraReinforceState.Abandoned;
+                ClearActiveContractEffects();
+                Revision++;
+                Publish();
+                BroadcastRoundAlert("dda.contract.ui.extra_notice_abandoned", showScreenAlert: false);
+                reasonKey = "";
+                return true;
+            }
+        }
+
         var terminal = Entity.FindEntityByID(req.TerminalId) as Item;
         if (!InTerminalReach(actor, terminal))
         {
@@ -165,7 +456,6 @@ public static partial class ContractRuntime
             return false;
         }
 
-        var action = (ContractAction)req.Action;
         if (action == ContractAction.Confirm)
         {
             if (State.Locked)
@@ -194,6 +484,7 @@ public static partial class ContractRuntime
             }
 
             State.Locked = true;
+            State.EffectsCleared = false;
             State.Confirmed.Clear();
             State.ActiveEvents.Clear();
             foreach (var (def, eventId) in accepted)
@@ -201,6 +492,14 @@ public static partial class ContractRuntime
                 State.Confirmed.Add(def.Id);
                 if (eventId.Length > 0)
                 {
+                    if (def.Id.Equals(DrawACircleContractId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        SnapshotDrawACircleDoors();
+                    }
+                    else if (def.Id.Equals(MapNightContractId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        SnapshotMapNightLights();
+                    }
                     State.ActiveEvents[def.Id] = eventId;
                     TriggerContractEvent(eventId);
                 }

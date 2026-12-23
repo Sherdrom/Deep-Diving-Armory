@@ -93,6 +93,7 @@ public sealed class Plugin : IBarotraumaPlugin
         ModuleMonitor.Install("ContractRestrictions", "[ContractRestrictions] ", () => Quests.ContractRestrictions.Install(harmony));
         ModuleMonitor.Install("ContractCrewEffects", "[ContractCrewEffects] ", () => Quests.ContractCrewEffects.Install(harmony));
         ModuleMonitor.Install("ContractEnemyEffects", "[ContractEnemyEffects] ", () => Quests.ContractEnemyEffects.Install(harmony));
+        ModuleMonitor.Install("ReinforcementPool", "[ReinforcementPool] ", () => global::DeepDivingArmory.ReinforcementPool.ReinforcementPool.Install(harmony));
 #if CLIENT
         global::WeaponModifyMod.WeaponModify.RegisterDiagnostics();
 #endif
@@ -105,8 +106,10 @@ public sealed class Plugin : IBarotraumaPlugin
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(TalentsTeam1.TalentsTeam1Patch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(TalentsEnemy.EnemyNpcAbilityPatch.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(Quests.ContractEnemyEffects.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::DeepDivingArmory.ReinforcementPool.ReinforcementPool.Update);
 #if CLIENT
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::MissionEnemyRadar.EnemyRadar.Update);
+        hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::DeepDivingArmory.ReinforcementPool.ReinforcementPreloader.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(global::KillNotification.KillNotificationHud.Update);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(DeepSlotExpanded.DeepSlotExpandedPlugin.UpdateClient);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(RecyclerMerchant.RecyclerUI.Update);
@@ -258,6 +261,7 @@ public sealed class Plugin : IBarotraumaPlugin
         Quests.ContractRestrictions.Warm();
 #if CLIENT
         global::MissionEnemyRadar.EnemyRadar.Warm();
+        global::DeepDivingArmory.ReinforcementPool.ReinforcementPreloader.OnRoundStarted();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierRules.Warm();
         global::SightZoom.SightZoomRules.Warm();
         global::SpinningBarrels.DeepSpinningBarrels.Warm();
@@ -267,6 +271,7 @@ public sealed class Plugin : IBarotraumaPlugin
 #endif
         EnemyBattleBehavior.EnemyBattleBehaviorPatch.OnRoundStarted();
         TalentsEnemy.EnemyNpcAbilityPatch.OnRoundStarted();
+        global::DeepDivingArmory.ReinforcementPool.ReinforcementPool.OnRoundStarted();
         HeadShotMultiplier.HeadShotMultiplierRule.Warm();
         // 新巡回开始：结算上一巡回遗留的虚拟库存（敌人装备折算马克、玩家装备装箱送回船）。
         RecyclerMerchant.RecyclerServer.OnRoundStarted();
@@ -302,6 +307,7 @@ public sealed class Plugin : IBarotraumaPlugin
         TalentsTeam1.TalentsTeam1Patch.ClearRound();
         TalentsEnemy.EnemyTalentsPatch.ClearRound();
         TalentsEnemy.EnemyNpcAbilityPatch.ClearRound();
+        global::DeepDivingArmory.ReinforcementPool.ReinforcementPool.ClearRound();
         global::DeepHitmarker.HitmarkerSync.ClearRound();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.ClearRound();
@@ -312,6 +318,7 @@ public sealed class Plugin : IBarotraumaPlugin
         DDA.AmmoLoading.DeepManualMagazineLoading.ResetClient();
         ThermalVisablePatch.ThermalVisablePatch.ClearRound();
         global::MissionEnemyRadar.EnemyRadar.Clear();
+        global::DeepDivingArmory.ReinforcementPool.ReinforcementPreloader.ClearRound();
         global::HeadsetFootstepAmplifier.HeadsetFootstepAmplifierPatch.ClearRound();
         global::SightZoom.SightZoomPatch.ClearRound();
         global::DynamicalParticleEmitter.DynamicalParticleEmitterPatch.ClearRound();
@@ -346,6 +353,7 @@ public sealed class Plugin : IBarotraumaPlugin
         TalentsEnemy.EnemyNpcAbilityRules.Clear();
         Quests.ContractRestrictions.Clear();
         Quests.ContractEnemyEffects.Dispose();
+        global::DeepDivingArmory.ReinforcementPool.ReinforcementPool.Dispose();
         DDA.AmmoLoading.Plugin.Dispose();
         // DLCMobileBase 已停用（暂时用不到）。
         // DLCMobileBase.DLCMobileBasePlugin.Dispose();
