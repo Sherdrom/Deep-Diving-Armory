@@ -382,6 +382,7 @@ def main():
     page = (page.replace("/* WORKBENCH_CSS */", (HERE / "style.css").read_text(encoding="utf-8"))
             .replace("/* RULE_FORM */", (HERE / "rules.js").read_text(encoding="utf-8"))
             .replace("/* NPC_FORM */", (HERE / "npc.js").read_text(encoding="utf-8"))
+            .replace("/* IMPORT_XML */", (HERE / "import.js").read_text(encoding="utf-8"))
             .replace("/* TARGET_PICKER */", (HERE / "picker.js").read_text(encoding="utf-8"))
             .replace("/* DISK_SAVE */", (HERE / "disk-save.js").read_text(encoding="utf-8"))
             .replace("/* WORKBENCH_JS */", (HERE / "workbench.js").read_text(encoding="utf-8"))

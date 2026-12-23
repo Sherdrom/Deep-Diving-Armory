@@ -1578,18 +1578,18 @@ dialog::backdrop {
     color: var(--warn);
 }
 
-#summary ul {
+#summary ul, #importSummary ul {
     padding-left: 20px;
     margin: 6px 0 12px;
     font-size: var(--text-sm);
 }
 
-#summary li {
+#summary li, #importSummary li {
     overflow-wrap: anywhere;
     margin: 4px 0;
 }
 
-#summary p {
+#summary p, #importSummary p {
     margin: 10px 0;
     font-size: var(--text-body);
 }

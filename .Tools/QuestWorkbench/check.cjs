@@ -224,9 +224,65 @@ async function main() {
         assert.match(exported.xml.zh, /<dda\.quest\.npc\.check_npc\.name>测试联络员</);
         assert.match(exported.xml.en, /<dda\.quest\.npc\.check_npc\.name>测试联络员</);
 
+        // 4. Clear localStorage completely, reload fresh, then import all 6 exported XMLs back!
+        await cdp.eval(`localStorage.clear()`, sessionId);
+        await cdp.send("Page.reload", {}, sessionId);
+        await waitLoad();
+        const freshCheck = await cdp.eval(`({npcCount: Object.keys(npcs).length, hasCheck: Boolean(npcs.check_npc)})`, sessionId);
+        assert.equal(freshCheck.hasCheck, false, "fresh state has no check_npc");
+
+        const reimported = await cdp.eval(`(async (xml) => {
+            const mk = (name, content) => new File([content], name, {type: 'application/xml'});
+            await importXmlFiles([
+                mk('ChineseQuests (1).xml', xml.zh),
+                mk('EnglishQuests (1).xml', xml.en),
+                mk('quests_check_npc (2).xml', xml.rules),
+                mk('quest_npcs_event.xml', xml.questEvents),
+                mk('QuestNpcs.xml', xml.questNpcs),
+                mk('npcs.xml', xml.npcs)
+            ]);
+            const summary = document.getElementById('importSummary').innerText;
+            document.getElementById('importClose').click();
+            return {
+                summary,
+                currentNpc,
+                hasNpc: Boolean(npcs.check_npc),
+                npcNameZh: npcName('check_npc', 'zh'),
+                npcRoleZh: npcLabel('check_npc', 'role', 'zh'),
+                spawnJob: npcSpawns.check_npc?.job,
+                spawnLoc: npcSpawns.check_npc?.locationtype,
+                questId: quest?.id,
+                questFile: quest?.file,
+                questTitle: title('check_npc_job', 'zh'),
+                minZone: quest?.minZone,
+                minDifficulty: quest?.minDifficulty,
+                dispatch: quest?.objectives?.[0]?.dispatch,
+                onAcceptId: quest?.onAccept?.[0]?.id,
+                opposing: quest?.reputation?.[0]?.opposing,
+                problems: problems()
+            };
+        })(${JSON.stringify(exported.xml)})`, sessionId);
+        assert.equal(reimported.hasNpc, true);
+        assert.equal(reimported.currentNpc, "check_npc");
+        assert.equal(reimported.npcNameZh, "测试联络员");
+        assert.equal(reimported.npcRoleZh, "港口技师");
+        assert.equal(reimported.spawnJob, "securityofficer");
+        assert.equal(reimported.spawnLoc, "deep_mobile_city_typhoon");
+        assert.equal(reimported.questId, "check_npc_job");
+        assert.equal(reimported.questFile, "quests_check_npc.xml");
+        assert.equal(reimported.questTitle, "检查任务");
+        assert.equal(reimported.minZone, 2);
+        assert.equal(reimported.minDifficulty, 10);
+        assert.equal(reimported.dispatch, false);
+        assert.equal(reimported.onAcceptId, "deep_f1");
+        assert.equal(reimported.opposing, -2);
+        assert.deepEqual(reimported.problems, []);
+        assert.match(reimported.summary, /新增发布者 1 位/);
+        assert.match(reimported.summary, /新增委托 1 篇/);
+
         const errors = cdp.events.filter(e => e.method === "Runtime.exceptionThrown");
         assert.equal(errors.length, 0, "Zero runtime exceptions: " + JSON.stringify(errors));
-        console.log("PASS QuestWorkbench regression: new quest schema, CompleteMission/OnAccept/RequireZone/RequireDifficulty/item flags/opposing rep, NPC creation & spawn XML export");
+        console.log("PASS QuestWorkbench regression: new quest schema, CompleteMission/OnAccept/RequireZone/RequireDifficulty/item flags/opposing rep, NPC creation, spawn XML export & multi-file XML re-import");
     } finally {
         try { ws?.close(); } catch {}
         proc.kill();

@@ -16,6 +16,7 @@
   - **接取发放道具（`OnAccept`）**：可配置接取委托时一次性发放的道具，支持数量、耐久（`condition`）、送至货舱（`toship`）、装入回收箱（`incrate`）与按玩家人数发放（`perplayer`）。
   - **委托奖励**：支持马克、发布者信任度、物品（支持 `condition` / `toship` / `incrate` / `perplayer`）、阵营声望（支持 **对立阵营声望 `amountforopposingfaction`**）与解锁后续委托。
 - **试走**　进入「玩家预览」，用「模拟完成」模拟一次结算。支持设定 NPC 信任度（上限 100，自动显示信任度马克加成）、当前海域区域与地图难度，校验任务链和区域/难度门槛。
+- **导入 XML 继续编辑**　文案只拿到单个 HTML 文件、之后想接着上次导出的成果继续写稿（或换电脑 / 换新版工作台）时，点顶部「导入 XML」，可**一次多选**之前导出的 `npcs.xml`、`quests_*.xml`、`ChineseQuests.xml`、`EnglishQuests.xml`、`QuestNpcs.xml`、`quest_npcs_event.xml`。工作台会自动识别文件类型与依赖顺序（兼容浏览器重复下载生成的 `(1)` 后缀），把差异合并回当前草稿，导入完成后即可直接继续编辑、预览或再次导出。
 - **保存到模组 / 交稿**　用桌面 Chrome 或 Edge 打开工作台，点「保存 XML」可直接写回模组根目录下的 `Quests/npcs.xml`、`Quests/quests_*.xml`（支持创建新文件）、`text/ChineseQuests.xml`、`text/EnglishQuests.xml`，以及勾选刷出配置时的 `NPC/QuestNpcs.xml` 和 `Missions/quest_npcs_event.xml`。不方便直写时，点「导出 XML」按清单下载并合入对应目录即可。导出自动保证中英文 Key 对称，新 NPC 与新委托未翻译的英文必填项会暂用中文并在清单中标明。
 
 重新生成工作台时，使用装有 Pillow 的 Python 3，在仓库根目录运行：
