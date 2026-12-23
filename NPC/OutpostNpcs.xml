@@ -315,7 +315,7 @@
           <!--装备栏物品-->
           <Item identifier="deep_tactical_visor" equip="true" tags="id_outpostsecurity"/>
           <Item identifier="headset" equip="true"/>
-          <Item identifier="deep_fast_helmet_npc" equip="true"/>
+          <Item identifier="deep_fast_helmet" equip="true"/>
           <Item identifier="brown_combat_suit" equip="true" />
           <Item identifier="deep_tactec" equip="true">
             <Item identifier="deep_556x45_virtual_30_stanag" amount="3" deep_loadoutammo="556x45round" />
@@ -343,7 +343,7 @@
           <!--装备栏物品-->
           <Item identifier="deep_tactical_visor" equip="true" tags="id_outpostsecurity"/>
           <Item identifier="headset" equip="true"/>
-          <Item identifier="deep_fast_helmet_npc" equip="true"/>
+          <Item identifier="deep_fast_helmet" equip="true"/>
           <Item identifier="brown_combat_suit" equip="true" />
           <Item identifier="deep_tactec" equip="true">
             <Item identifier="deep_556x45_virtual_30_stanag" amount="3" deep_loadoutammo="556x45round" />
@@ -375,7 +375,7 @@
             <Item identifier="deep_9x19_virtual_15_usp" amount="3" deep_loadoutammo="9x19round_lead" />
             <Item identifier="antibleeding1" amount="2" />
           </Item>
-          <Item identifier="deep_fast_helmet_black_npc" equip="true"/>
+          <Item identifier="deep_fast_helmet_black" equip="true"/>
           <Item identifier="brown_combat_suit" equip="true" />
           <Item identifier="thor" equip="true"/>
           <!--物品栏物品-->
@@ -402,7 +402,7 @@
             <Item identifier="deep_9x19_virtual_15_usp" amount="3" deep_loadoutammo="9x19round_lead" />
             <Item identifier="antibleeding1" amount="2" />
           </Item>
-          <Item identifier="deep_fast_helmet_black_npc" equip="true"/>
+          <Item identifier="deep_fast_helmet_black" equip="true"/>
           <Item identifier="brown_combat_suit" equip="true" />
           <Item identifier="thor" equip="true"/>
           <!--物品栏物品-->
@@ -449,7 +449,7 @@
           <!--装备栏物品-->
           <Item identifier="deep_tac_mask" equip="true" tags="id_outpostsecurity"/>
           <Item identifier="headset" equip="true"/>
-          <Item identifier="6b47_npc" equip="true"/>
+          <Item identifier="6b47" equip="true"/>
           <Item identifier="green_combat_suit" equip="true" />
           <Item identifier="deep_m1" equip="true">
             <Item identifier="deep_545x39_virtual_30_6l23" amount="3" deep_loadoutammo="545x39round" />
@@ -477,7 +477,7 @@
           <!--装备栏物品-->
           <Item identifier="deep_tac_mask" equip="true" tags="id_outpostsecurity"/>
           <Item identifier="headset" equip="true"/>
-          <Item identifier="6b47_npc" equip="true"/>
+          <Item identifier="6b47" equip="true"/>
           <Item identifier="green_combat_suit" equip="true" />
           <Item identifier="deep_m1" equip="true">
             <Item identifier="deep_762x39_virtual_30_ak103" amount="3" deep_loadoutammo="762x39round_lead" />
@@ -505,7 +505,7 @@
           <!--装备栏物品-->
           <Item identifier="deep_tac_mask" equip="true" tags="id_outpostsecurity"/>
           <Item identifier="headset" equip="true"/>
-          <Item identifier="6b47_npc" equip="true"/>
+          <Item identifier="6b47" equip="true"/>
           <Item identifier="green_combat_suit" equip="true" />
           <Item identifier="deep_m1" equip="true">
             <Item identifier="deep_762x39_virtual_30_ak103" amount="3" deep_loadoutammo="762x39round_lead" />
@@ -537,7 +537,7 @@
             <Item identifier="deep_9x18_virtual_8_9093" amount="3" deep_loadoutammo="9x18round_lead" />
             <Item identifier="antibleeding1" amount="2" />
           </Item>
-          <Item identifier="6b47_npc" equip="true"/>
+          <Item identifier="6b47" equip="true"/>
           <Item identifier="green_combat_suit" equip="true" />
           <Item identifier="deep_6b13" equip="true"/>
           <!--物品栏物品-->

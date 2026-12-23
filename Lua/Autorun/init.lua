@@ -21,7 +21,7 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/HelpFunctions.lua")--Help 
 --尸体自动清除(已转为C#插件CorpseRemover,含权威端门控/30s延迟/管理员客户端开关同步)
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/CorpseRemover.lua")
 
---dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/deployables.lua")--Deployables
+dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/deployables.lua")--Deployables
 
 dofile(Deep_Lua.Path .. "/Lua/Scripts/AliceTechnology/Airburst.lua")--Airburst stuff, work both side
 

@@ -8,24 +8,11 @@ namespace DeepVisionPatch
     {
         // Texture creators - initialized during OnLoadCompleted
         public static CreateViewTexture ViewTexture { get; } = new CreateViewTexture();
-        private static CreateNightVisionTexture GreenNightVisionTexture { get; } = new CreateNightVisionTexture();
-        private static CreateNightVisionTexture BlueNightVisionTexture { get; } = new CreateNightVisionTexture();
-
-        public static CreateNightVisionTexture CurrentNVTexture 
-        { 
-            get
-            {
-                if (DeepDivingArmory.PluginSettings.GetString("NVGColorMode", "Green") == "Blue") { return BlueNightVisionTexture; }
-                return GreenNightVisionTexture;
-            }
-        }
 
         private static readonly ConditionalWeakTable<StatusEffect, object> actionOwners = new();
 
         internal static void RegisterActions(IStatusEffectService service)
         {
-            Register("NightVision_On", item => NightVisionPatch.HandleNightVision(item, true));
-            Register("NightVision_Off", item => NightVisionPatch.HandleNightVision(item, false));
             Register("ALTYN_Open", item => HelmetMaskPatch.HandleHelmetMask(item, true));
             Register("ALTYN_Origin", item => HelmetMaskPatch.HandleHelmetMask(item, false));
             Register("MASKA_Open", item => HelmetMaskPatch.HandleHelmetMask(item, true));
@@ -60,32 +47,16 @@ namespace DeepVisionPatch
         internal static void LoadTextures()
         {
             ViewTexture.Initialize(GameMain.GraphicsDeviceManager.GraphicsDevice, 256);
-            GreenNightVisionTexture.Initialize(GameMain.GraphicsDeviceManager.GraphicsDevice, new Color(55, 210, 90, 100));
-            BlueNightVisionTexture.Initialize(GameMain.GraphicsDeviceManager.GraphicsDevice, new Color(65, 145, 225, 100));
         }
 
         internal static void ClearRound()
         {
-            NightVisionPatch.RemoveNightVisionLight();
-            NightVisionPatch.NightVisionStatus.Clear();
             HelmetMaskPatch.MaskStatus.Clear();
         }
 
         internal static void DisposeTextures()
         {
             ViewTexture.Dispose();
-            GreenNightVisionTexture.Dispose();
-            BlueNightVisionTexture.Dispose();
-        }
-    }
-
-    [HarmonyPatch(typeof(LightManager), nameof(LightManager.ClearLights))]
-    public static class Patch_LightManager_ClearLights
-    {
-        public static void Prefix()
-        {
-            NightVisionPatch.RemoveNightVisionLight();
-            NightVisionPatch.NightVisionStatus.Clear();
         }
     }
 

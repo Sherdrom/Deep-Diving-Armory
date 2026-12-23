@@ -40,13 +40,5 @@
       <QualityStat stattype="StrikingPowerMultiplier" value="0.1" />
     </Quality>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
-    <DeepEquipEffects>
-      <DeepEffect source="held" blockedbydeepenemy="true">
-        <DeepConditional team1="true" />
-        <DeepConditional hasaffliction="m18_smoke" />
-        <DeepStat stattype="MeleeAttackMultiplier" value="20" />
-        <DeepStat stattype="MeleeAttackSpeed" value="-0.5" />
-      </DeepEffect>
-    </DeepEquipEffects>
   </Item>
 </Items>

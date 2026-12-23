@@ -108,7 +108,9 @@
 			<ItemSet>
 				<!--装备1-->
 				<Item identifier="idcard" equip="true" />
-				<Item identifier="deep_fast_helmet_ghost_origin_npc_night4" equip="true"></Item>
+				<Item identifier="deep_fast_helmet_ghost_origin" equip="true">
+					<Item identifier="gpnvg_18" />
+				</Item>
 				<Item identifier="ghost_suit" equip="true">
 					<!--弹药-->
 					<Item identifier="deep_57x28_virtual_20_fn57" amount="2" deep_loadoutammo="57x28round_phy" />
@@ -240,20 +242,26 @@
 				<!--随机装备: 服饰/护甲(SpawnBlindBox)-->
 				<DeepBlindBox rolls="1">
 					<DeepPrize weight="50">
-						<Item identifier="deep_fast_helmet_ghost_origin_npc_thermalgoggles" equip="true" />
+						<Item identifier="deep_fast_helmet_ghost_origin" equip="true" >
+							<Item identifier="thermalgoggles_t7" />
+						</Item>
 						<Item identifier="deep_Guardian" equip="true">
 							<Item identifier="deep_plate_ceramic_7" amount="1" />
 						</Item>
 					</DeepPrize>
 					<DeepPrize weight="25">
-						<Item identifier="deep_fast_helmet_black_npc_thermalgoggles" equip="true" />
+						<Item identifier="deep_fast_helmet_black" equip="true" >
+							<Item identifier="thermalgoggles_t7" />
+						</Item>
 						<Item identifier="deep_Ghost" equip="true" />
 						<Item identifier="deep_Guardian" equip="true">
 							<Item identifier="deep_plate_ceramic_7" amount="1" />
 						</Item>
 					</DeepPrize>
 					<DeepPrize weight="25">
-						<Item identifier="deep_fast_helmet_black_npc_thermalgoggles" equip="true" />
+						<Item identifier="deep_fast_helmet_black" equip="true" >
+							<Item identifier="thermalgoggles_t7" />
+						</Item>
 						<Item identifier="deep_m43" equip="true" />
 						<Item identifier="thor" equip="true">
 							<Item identifier="deep_plate_ceramic_7" amount="1" />

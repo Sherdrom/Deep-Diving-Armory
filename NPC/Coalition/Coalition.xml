@@ -18,7 +18,7 @@
 				<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_tit" />
 				<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_t20" equip="true" />
 				<Item identifier="deep_C8-SFW">
 					<Item identifier="deep_556x45_virtual_30_stanag" deep_loadoutammo="556x45round_tit" />
@@ -41,7 +41,7 @@
 				<Item identifier="deep_762x51_virtual_20_kac" amount="2" deep_loadoutammo="762x51round_tit" />
 				<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_t20" equip="true" />
 				<Item identifier="deep_sr25">
 					<Item identifier="deep_762x51_virtual_20_kac" deep_loadoutammo="762x51round_tit" />
@@ -64,7 +64,7 @@
 				<Item identifier="deep_762x51_virtual_20_kac" amount="4" deep_loadoutammo="762x51round_tit" />
 				<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_t20" equip="true" />
 				<Item identifier="deep_arx200">
 					<Item identifier="deep_762x51_virtual_20_kac" deep_loadoutammo="762x51round_tit" />
@@ -93,7 +93,7 @@
 				<Item identifier="deep_12shell_tit" amount="12" />
 				<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_t20" equip="true" />
 				<Item identifier="deep_m590">
 					<Item identifier="deep_12shell_tit" amount="9" />
@@ -117,7 +117,7 @@
 				<Item identifier="deep_12shell_tit" amount="12" />
 				<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="antibleeding1" amount="2" />
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_t20" equip="true" />
 				<Item identifier="deep_410">
 					<Item identifier="deep_12shell_tit" amount="6" />
@@ -221,7 +221,7 @@
 				<Item identifier="deep_hpc" equip="true">
 					<Item identifier="deep_plate_composite_6" />
 				</Item>
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_AWM">
 					<Item identifier="deep_338lm_virtual_10_awm" amount="1" deep_loadoutammo="338lmround_tit" />
 					<Item identifier="2x_sight" />
@@ -245,7 +245,7 @@
 				<Item identifier="deep_hpc" equip="true">
 					<Item identifier="deep_plate_composite_6" />
 				</Item>
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_sr25">
 					<Item identifier="deep_762x51_virtual_20_kac" amount="1" deep_loadoutammo="762x51round_tit" />
 					<Item identifier="2x_sight" />
@@ -269,7 +269,7 @@
 				<Item identifier="deep_hpc" equip="true">
 					<Item identifier="deep_plate_composite_6" />
 				</Item>
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_m82a1">
 					<Item identifier="deep_127x99_virtual_10_m82a1" amount="1" deep_loadoutammo="127x99round_tit" />
 					<Item identifier="2x_sight" />
@@ -305,7 +305,7 @@
 				<Item identifier="deep_mac10">
 					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				</Item>
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_m67_weapon" equip="true">
 				</Item>
 				<Item identifier="deep_knife" equip="false" />
@@ -331,7 +331,8 @@
 					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="deep_medical_kit_small" />
 				</Item>
-				<Item identifier="deep_fast_helmet_npc_night4" equip="true">
+				<Item identifier="deep_fast_helmet" equip="true">
+					<Item identifier="gpnvg_18" />
 				</Item>
 				<Item identifier="deep_attack2" equip="true" />
 				<Item identifier="deep_SCAR-H">
@@ -360,7 +361,8 @@
 					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="deep_medical_kit_small" />
 				</Item>
-				<Item identifier="deep_fast_helmet_npc_night4" equip="true">
+				<Item identifier="deep_fast_helmet" equip="true">
+					<Item identifier="gpnvg_18" />
 				</Item>
 				<Item identifier="deep_attack2" equip="true" />
 				<Item identifier="deep_R4C">
@@ -389,7 +391,8 @@
 					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="deep_medical_kit_small" />
 				</Item>
-				<Item identifier="deep_fast_helmet_npc_night4" equip="true">
+				<Item identifier="deep_fast_helmet" equip="true">
+					<Item identifier="gpnvg_18" />
 				</Item>
 				<Item identifier="deep_attack2" equip="true" />
 				<Item identifier="deep_rpk16">
@@ -417,7 +420,8 @@
 					<Item identifier="deep_57x28_virtual_20_fn57" deep_loadoutammo="57x28round_tit" />
 					<Item identifier="deep_medical_kit_small" />
 				</Item>
-				<Item identifier="deep_fast_helmet_npc_night4" equip="true">
+				<Item identifier="deep_fast_helmet" equip="true">
+					<Item identifier="gpnvg_18" />
 				</Item>
 				<Item identifier="deep_m82a1" equip="true">
 					<Item identifier="deep_127x99_virtual_10_m82a1" deep_loadoutammo="127x99round_tit" />
@@ -455,7 +459,7 @@
 				<Item identifier="deep_mac10">
 					<Item identifier="deep_45acp_virtual_30_mac" deep_loadoutammo="45acpround_tit" />
 				</Item>
-				<Item identifier="deep_fast_helmet_npc" equip="true" />
+				<Item identifier="deep_fast_helmet" equip="true" />
 				<Item identifier="deep_f1_weapon" equip="true">
 				</Item>
 				<Item identifier="deep_knife" equip="false" />

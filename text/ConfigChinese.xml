@@ -13,12 +13,6 @@
     <Deep-Diving-Armory.DynamicalParticleEmitter.DisplayCategory>深潜武装</Deep-Diving-Armory.DynamicalParticleEmitter.DisplayCategory>
     <Deep-Diving-Armory.DynamicalParticleEmitter.DisplayName>动态粒子优化</Deep-Diving-Armory.DynamicalParticleEmitter.DisplayName>
     <Deep-Diving-Armory.DynamicalParticleEmitter.Tooltip>根据帧率与粒子数量动态限制深潜枪械抛壳、枪口火光与火花特效，密集交火时自动停止生成以提升性能</Deep-Diving-Armory.DynamicalParticleEmitter.Tooltip>
-    <!--NVGColorMode-->
-    <Deep-Diving-Armory.NVGColorMode.DisplayCategory>深潜武装</Deep-Diving-Armory.NVGColorMode.DisplayCategory>
-    <Deep-Diving-Armory.NVGColorMode.DisplayName>夜视颜色</Deep-Diving-Armory.NVGColorMode.DisplayName>
-    <Deep-Diving-Armory.NVGColorMode.ToolTip>设置夜视仪颜色</Deep-Diving-Armory.NVGColorMode.ToolTip>
-    <Deep-Diving-Armory.NVGColorMode.Blue.DisplayName>蓝色</Deep-Diving-Armory.NVGColorMode.Blue.DisplayName>
-    <Deep-Diving-Armory.NVGColorMode.Green.DisplayName>绿色</Deep-Diving-Armory.NVGColorMode.Green.DisplayName>
     <Deep-Diving-Armory.StopManualLoading.DisplayName>停止手动压弹</Deep-Diving-Armory.StopManualLoading.DisplayName>
     <Deep-Diving-Armory.StopManualLoading.DisplayCategory>深潜武装</Deep-Diving-Armory.StopManualLoading.DisplayCategory>
     <Deep-Diving-Armory.StopManualLoading.Tooltip>中断正在进行的手动压弹或退弹</Deep-Diving-Armory.StopManualLoading.Tooltip>

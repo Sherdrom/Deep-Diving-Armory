@@ -18,6 +18,10 @@
 
   <ItemGroup>
     <None Remove="*.csproj;*.props" />
+    <!-- 旧版贴图夜视仪已迁移至 VCE NightVision，源码保留备查但不编译进 DLL。 -->
+    <Compile Remove="ClientSource\DeepVisionPatch\CreateNightVisionTexture.cs" />
+    <Compile Remove="ClientSource\DeepVisionPatch\DrawNightVision.cs" />
+    <Compile Remove="ClientSource\DeepVisionPatch\NightVisionPatch.cs" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -16,6 +16,14 @@
     <Sprite texture="%ModDir%/jobgear/tac/tac.png" sourcerect="567,15,70,76" depth="0.65" origin="0.5,0.5" />
     <Body width="70" height="70" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <!--ENVG: 90,180,180,150/255,69,0,120-->
+    <!--WHOT: 50, 50, 50, 255/200,200,200,255-->
+    <!--BHOT: 200,200,200,200/0,0,0,255-->
+    <NightVision gain="4,4" ColorFilterRatio="1" color="70,70,70,255" ambientboost="0.4" noise="0.2" grainsize="3" scanline="0" scanlinewidth="0" vignette="1" lens="0.2">
+      <IsActiveConditional NonInteractable="true" />
+      <Thermal mode="Full" range="3000" linecolor="200,200,200,255" linethickness="2"
+               strength="5" blend="1" refreshrate="40" maxtargets="16" showdead="false" />
+    </NightVision>
   </Item>
   <Item name="" identifier="gpnvg_18" subcategory="deep_tac" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_tac_thermal,deep_helmet_tac,deep_tac,deep_tac_change_sprite,NightVisionGoggle,NVG_Green" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.3" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -34,6 +42,12 @@
     <BrokenSprite texture="%ModDir%/jobgear/tac/tac_new.png" sourcerect="1800,43,87,106" depth="0.549" origin="0.5,0.5" maxcondition="99" />
     <Body width="70" height="70" density="20" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"></Holdable>
+    <!--ENVG: 90,180,180,150/255,69,0,120-->
+    <!--WHOT: 50, 50, 50, 255/200,200,200,255-->
+    <!--BHOT: 200,200,200,200/0,0,0,255-->
+    <NightVision gain="4,10" ColorFilterRatio="1" color="72,255,108,82" ambientboost="0.2" noise="0.1" grainsize="1" scanline="0.5" scanlinewidth="2" vignette="0" lens="0.1" isactive="false">
+      <IsActiveConditional NonInteractable="true" />
+    </NightVision>
   </Item>
   <Item name="" identifier="deep_healthscan_helmet" subcategory="deep_tac" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_tac_health,deep_helmet_tac,deep_tac,deep_tac_change_sprite" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.3" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">

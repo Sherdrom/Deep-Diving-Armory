@@ -22,7 +22,7 @@
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.3" setvalue="true" />
       <StatValue stattype="MovementSpeed" value="-0.5" />
     </Holdable>
-    <RangedWeapon reload="1" MaxChargeTime="0.9" weapondamagemodifier="1.0" holdtrigger="false" barrelpos="323,-16" LaunchImpulse="0" spread="0" combatPriority="150" drawhudwhenequipped="true" crosshairscale="0.5">
+    <RangedWeapon reload="1" MaxChargeTime="0.6" weapondamagemodifier="1.0" holdtrigger="false" barrelpos="323,-16" LaunchImpulse="0" spread="0" combatPriority="150" drawhudwhenequipped="true" crosshairscale="0.5">
       <Crosshair texture="%ModDir%/weapon/sight/Launchers_Crosshairs.png" sourcerect="0,256,256,256" />
       <CrosshairPointer texture="%ModDir%/weapon/sight/Launchers_Crosshairs.png" sourcerect="256,256,256,256" />
       <!-- 筒口特效 -->

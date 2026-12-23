@@ -17,7 +17,7 @@
         <Item identifier="deep_6b13" equip="true">
           <Item identifier="deep_plate_metal_4" />
         </Item>
-        <Item identifier="6b47_npc" equip="true" />
+        <Item identifier="6b47" equip="true" />
         <Item identifier="tanzan_m22" equip="true" />
         <Item identifier="idcard" equip="true" tags="id_outpostsecurity"/>
         <Item identifier="stungun">
@@ -52,7 +52,8 @@
         <Item identifier="deep_6b13" equip="true">
           <Item identifier="deep_plate_metal_6" />
         </Item>
-        <Item identifier="6b47_npc_healthscan" equip="true">
+        <Item identifier="6b47" equip="true">
+            <Item identifier="deep_healthscan_helmet" />
         </Item>
         <Item identifier="deep_alpha" equip="true">
           <Item identifier="deep_545x39_virtual_30_6l23" amount="4" deep_loadoutammo="545x39round_tit" />
@@ -93,7 +94,7 @@
         <Item identifier="deep_6b13" equip="true">
           <Item identifier="deep_plate_metal_4" />
         </Item>
-        <Item identifier="6b47_npc" equip="true" />
+        <Item identifier="6b47" equip="true" />
         <Item identifier="tanzan_m22" equip="true">
           <Item identifier="deep_9x18_virtual_8_9093" amount="8" deep_loadoutammo="9x18round_lead" />
           <Item identifier="deep_545x39_virtual_30_6l23" amount="8" deep_loadoutammo="545x39round" />

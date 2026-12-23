@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Items>
 	<Item name="" identifier="6b47_npc" InvulnerabletoDamage="true" subcategory="deep_helmet_npc" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325">
 		<Upgrade gameversion="0.9.6.0" scale="0.325" />
@@ -164,14 +164,6 @@
 				<StatusEffect type="OnUse" target="This" IsOn="true" HudTint="0,255,0,200" setvalue="true" Interval="60">
 				</StatusEffect>
 				<StatusEffect type="OnSecondaryUse" target="This" IsOn="false" HudTint="0,0,0,0" setvalue="true" Interval="60" />
-				<!-- 检测到夜视仪关闭时，更换关闭的贴图 -->
-				<StatusEffect type="OnSecondaryUse" interval="60" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_Off />
-				</StatusEffect>
-				<!-- 检测到夜视仪开启时，更换开启的贴图 -->
-				<StatusEffect type="OnUse" interval="60" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_On />
-				</StatusEffect>
 			</TickBox>
 		</CustomInterface>
 		<ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
@@ -738,14 +730,6 @@
 				<StatusEffect type="OnUse" target="This" IsOn="true" HudTint="0,255,0,200" setvalue="true" Interval="60">
 				</StatusEffect>
 				<StatusEffect type="OnSecondaryUse" target="This" IsOn="false" HudTint="0,0,0,0" setvalue="true" Interval="60" />
-				<!-- 检测到夜视仪关闭时，更换关闭的贴图 -->
-				<StatusEffect type="OnSecondaryUse" interval="60" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_Off />
-				</StatusEffect>
-				<!-- 检测到夜视仪开启时，更换开启的贴图 -->
-				<StatusEffect type="OnUse" interval="60" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_On />
-				</StatusEffect>
 
 
 
@@ -1317,14 +1301,6 @@
 				<StatusEffect type="OnUse" target="This" IsOn="true" HudTint="0,255,0,200" setvalue="true" Interval="60">
 				</StatusEffect>
 				<StatusEffect type="OnSecondaryUse" target="This" IsOn="false" HudTint="0,0,0,0" setvalue="true" Interval="60" />
-				<!-- 检测到夜视仪关闭时，更换关闭的贴图 -->
-				<StatusEffect type="OnSecondaryUse" interval="60" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_Off />
-				</StatusEffect>
-				<!-- 检测到夜视仪开启时，更换开启的贴图 -->
-				<StatusEffect type="OnUse" interval="60" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_On />
-				</StatusEffect>
 
 
 
@@ -1902,14 +1878,6 @@
 				<StatusEffect type="OnUse" target="This" IsOn="true" HudTint="0,255,0,200" setvalue="true" Interval="60">
 				</StatusEffect>
 				<StatusEffect type="OnSecondaryUse" target="This" IsOn="false" HudTint="0,0,0,0" setvalue="true" Interval="60" />
-				<!-- 检测到夜视仪关闭时，更换关闭的贴图 -->
-				<StatusEffect type="OnSecondaryUse" interval="60" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_Off />
-				</StatusEffect>
-				<!-- 检测到夜视仪开启时，更换开启的贴图 -->
-				<StatusEffect type="OnUse" interval="60" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_On />
-				</StatusEffect>
 
 
 			</TickBox>

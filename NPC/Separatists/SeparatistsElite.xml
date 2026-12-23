@@ -15,7 +15,7 @@
                 <Item identifier="deep_m1" equip="true">
                     <Item identifier="deep_plate_metal_6" />
                 </Item>
-                <Item identifier="6b47_npc" equip="true" />
+                <Item identifier="6b47" equip="true" />
                 <Item identifier="deep_bb102" equip="true" />
                 <Item identifier="deep_AK74M">
                     <Item identifier="deep_545x39_virtual_30_6l23" deep_loadoutammo="545x39round_phy" />
@@ -38,7 +38,7 @@
                 <Item identifier="deep_m1" equip="true">
                     <Item identifier="deep_plate_metal_6" />
                 </Item>
-                <Item identifier="6b47_npc" equip="true" />
+                <Item identifier="6b47" equip="true" />
                 <Item identifier="deep_bb102" equip="true" />
                 <Item identifier="deep_AWM">
                     <Item identifier="deep_338lm_virtual_10_awm" deep_loadoutammo="338lmround_tit" />
@@ -66,7 +66,7 @@
                 <Item identifier="thor" equip="true">
                     <Item identifier="deep_plate_metal_5" />
                 </Item>
-                <Item identifier="6b47_npc" equip="true" />
+                <Item identifier="6b47" equip="true" />
                 <Item identifier="tanzan_m22" equip="true">
                 </Item>
                 <Item identifier="deep_m590">
@@ -89,7 +89,7 @@
                 <Item identifier="thor" equip="true">
                     <Item identifier="deep_plate_metal_5" />
                 </Item>
-                <Item identifier="6b47_npc" equip="true" />
+                <Item identifier="6b47" equip="true" />
                 <Item identifier="tanzan_m22" equip="true">
                 </Item>
                 <Item identifier="deep_410">
@@ -170,7 +170,7 @@
                 <Item identifier="deep_hpc" equip="true">
                     <Item identifier="deep_plate_ceramic_6" />
                 </Item>
-                <Item identifier="6b47_npc" equip="true" />
+                <Item identifier="6b47" equip="true" />
                 <Item identifier="deep_alpha" equip="true">
                 </Item>
                 <Item identifier="deep_AWM">
@@ -194,7 +194,7 @@
                 <Item identifier="deep_hpc" equip="true">
                     <Item identifier="deep_plate_ceramic_6" />
                 </Item>
-                <Item identifier="6b47_npc" equip="true" />
+                <Item identifier="6b47" equip="true" />
                 <Item identifier="deep_alpha" equip="true">
                 </Item>
                 <Item identifier="deep_sr25">
@@ -219,7 +219,7 @@
                 <Item identifier="deep_hpc" equip="true">
                     <Item identifier="deep_plate_ceramic_6" />
                 </Item>
-                <Item identifier="6b47_npc" equip="true" />
+                <Item identifier="6b47" equip="true" />
                 <Item identifier="deep_alpha" equip="true">
                 </Item>
                 <Item identifier="deep_m82a1">
@@ -250,7 +250,7 @@
                 <Item identifier="thor" equip="true">
                     <Item identifier="deep_plate_ceramic_6" />
                 </Item>
-                <Item identifier="6b47_npc" equip="true" />
+                <Item identifier="6b47" equip="true" />
                 <Item identifier="deep_alpha" equip="true">
                 </Item>
                 <Item identifier="deep_f1_weapon" equip="true">
@@ -279,7 +279,7 @@
                 <Item identifier="deep_tac_mask" equip="true" />
                 <Item identifier="gssh01_headset" equip="true" />
                 <Item identifier="green_combat_suit" equip="true" />
-                <Item identifier="6b47_npc" equip="true" />
+                <Item identifier="6b47" equip="true" />
                 <Item identifier="deep_m1" equip="true">
                     <Item identifier="deep_plate_ceramic_6" />
                 </Item>
@@ -311,7 +311,8 @@
                     <Item identifier="deep_plate_metal_7" />
                     <Item identifier="deep_plate_metal_arm_6" />
                 </Item>
-                <Item identifier="6b47_npc_thermalgoggles" equip="true">
+                <Item identifier="6b47" equip="true">
+                    <Item identifier="thermalgoggles_t7" />
                 </Item>
                 <Item identifier="deep_bb102" equip="true" />
                 <Item identifier="deep_AK12">
@@ -338,7 +339,8 @@
                     <Item identifier="deep_plate_metal_7" />
                     <Item identifier="deep_plate_metal_arm_6" />
                 </Item>
-                <Item identifier="6b47_npc_thermalgoggles" equip="true">
+                <Item identifier="6b47" equip="true">
+                    <Item identifier="thermalgoggles_t7" />
                 </Item>
                 <Item identifier="deep_bb102" equip="true" />
                 <Item identifier="deep_rpk16">
@@ -365,7 +367,8 @@
                     <Item identifier="deep_plate_metal_7" />
                     <Item identifier="deep_plate_metal_arm_6" />
                 </Item>
-                <Item identifier="6b47_npc_thermalgoggles" equip="true">
+                <Item identifier="6b47" equip="true">
+                    <Item identifier="thermalgoggles_t7" />
                 </Item>
                 <Item identifier="deep_bb102" equip="true" />
                 <Item identifier="deep_m4_super90">
@@ -392,7 +395,8 @@
                     <Item identifier="deep_plate_metal_7" />
                     <Item identifier="deep_plate_metal_arm_6" />
                 </Item>
-                <Item identifier="6b47_npc_thermalgoggles" equip="true">
+                <Item identifier="6b47" equip="true">
+                    <Item identifier="thermalgoggles_t7" />
                 </Item>
                 <Item identifier="deep_bb102" equip="true" />
                 <Item identifier="deep_bosg">
@@ -418,7 +422,8 @@
                     <Item identifier="deep_plate_metal_7" />
                     <Item identifier="deep_plate_metal_arm_6" />
                 </Item>
-                <Item identifier="6b47_npc_thermalgoggles" equip="true">
+                <Item identifier="6b47" equip="true">
+                    <Item identifier="thermalgoggles_t7" />
                 </Item>
                 <Item identifier="deep_bb102" equip="true" />
                 <Item identifier="deep_sr25">
@@ -445,7 +450,8 @@
                     <Item identifier="deep_plate_metal_7" />
                     <Item identifier="deep_plate_metal_arm_6" />
                 </Item>
-                <Item identifier="6b47_npc_thermalgoggles" equip="true">
+                <Item identifier="6b47" equip="true">
+                    <Item identifier="thermalgoggles_t7" />
                 </Item>
                 <Item identifier="deep_bb102" equip="true" />
                 <Item identifier="deep_AWM">
@@ -472,7 +478,8 @@
                     <Item identifier="deep_plate_metal_7" />
                     <Item identifier="deep_plate_metal_arm_6" />
                 </Item>
-                <Item identifier="6b47_npc_thermalgoggles" equip="true">
+                <Item identifier="6b47" equip="true">
+                    <Item identifier="thermalgoggles_t7" />
                 </Item>
                 <Item identifier="deep_ptrd" equip="true">
                     <Item identifier="ptrd_145mm_tit" amount="1" />
@@ -500,7 +507,9 @@
                 <Item identifier="deep_tac_mask" equip="true" />
                 <Item identifier="gssh01_headset" equip="true" />
                 <Item identifier="green_combat_suit" equip="true" />
-                <Item identifier="6b47_npc_thermalgoggles" equip="true" />
+                <Item identifier="6b47" equip="true" >
+                    <Item identifier="thermalgoggles_t7" />
+                </Item>
                 <Item identifier="deep_bagariy" equip="true">
                     <Item identifier="deep_plate_ceramic_6" />
                     <Item identifier="deep_plate_ceramic_arm_6" />
@@ -548,7 +557,9 @@
                 <Item identifier="deep_tac_mask" equip="true" />
                 <Item identifier="gssh01_headset" equip="true" />
                 <Item identifier="green_combat_suit" equip="true" />
-                <Item identifier="6b47_npc_thermalgoggles" equip="true" />
+                <Item identifier="6b47" equip="true" >
+                    <Item identifier="thermalgoggles_t7" />
+                </Item>
                 <Item identifier="deep_hpc" equip="true">
                     <Item identifier="deep_plate_ceramic_6" />
                 </Item>

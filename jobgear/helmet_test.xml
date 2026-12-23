@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Items>
 	<Item name="" identifier="6b47_test_18" InvulnerabletoDamage="true" subcategory="deep_helmet" category="Equipment" tags="smallitem,deep_helmet,deep_cloth_invisible,deep_variable_sprite" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_metal_heavy" scale="0.325" hideinmenus="true">
 		<Sprite texture="%ModDir%/jobgear/helmet/6B47.png" sourcerect="9,9,98,93" depth="0.55" origin="0.5,0.5" />
@@ -13,25 +13,13 @@
 			<damagemodifier afflictionidentifiers="concussion" armorsector="0.0,360.0" damagemultiplier="0.0" damagesound="ricochet" deflectprojectiles="true" />
 			<sprite name="6b47" texture="%ModDir%/jobgear/helmet/6B47.png" depth="0.55" limb="Head" depthlimb="Jaw" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.62" sourcerect="9,9,98,93" origin="0.55,0.62">
 			</sprite>
-			<StatusEffect type="OnWearing" target="This" setvalue="true" interval="60">
-				<DDA_NightVision_Off />
-				<RequiredItems items="114" matchonempty="true" type="Contained" targetslot="0" />
-			</StatusEffect>
 
 		</Wearable>
 		<CustomInterface canbeselected="false" drawhudwhenequipped="false" allowuioverlap="true">
 			<GuiFrame relativesize="0.09,0.07" anchor="CenterRight" pivot="CenterRight" relativeoffset="-0.02,0.09" style="ItemUI" />
 			<TickBox text="战术设备开关" continuoussignal="false">
-				<!-- 开启热成像 -->
-				<StatusEffect type="OnUse" target="This" IsOn="true" TargetItemComponent="StatusHUD" overlaycolor="176,0,0,120" thermalgoggles="true" drawhudwhenequipped="true" setvalue="true">
-					<RequiredItems items="thermalgoggles_t7" type="Contained" targetslot="0" />
-				</StatusEffect>
 				<!-- 战术装备开启时，锁定，以免出现bug -->
 				<StatusEffect type="OnUse" target="Contained" targetslot="0" NonInteractable="true" setvalue="true">
-				</StatusEffect>
-				<!-- 关闭热成像 -->
-				<StatusEffect type="OnSecondaryUse" target="This" IsOn="false" TargetItemComponent="StatusHUD" thermalgoggles="false" drawhudwhenequipped="false" setvalue="true" currentmode="Passive">
-					<RequiredItems items="thermalgoggles_t7" type="Contained" targetslot="0" />
 				</StatusEffect>
 				<!-- 确保热成像默认关闭 -->
 				<StatusEffect type="OnSecondaryUse" target="This" IsOn="false" TargetItemComponent="StatusHUD" drawhudwhenequipped="false" setvalue="true" currentmode="Passive">
@@ -53,12 +41,10 @@
 				<StatusEffect type="OnSecondaryUse" target="This" IsOn="false" HudTint="0,0,0,0" setvalue="true" />
 				<!-- 检测到夜视仪关闭时，更换关闭的贴图 -->
 				<StatusEffect type="OnSecondaryUse" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_Off />
 					<RequiredItems items="gpnvg_18" type="Contained" targetslot="0" />
 				</StatusEffect>
 				<!-- 检测到夜视仪开启时，更换开启的贴图 -->
 				<StatusEffect type="OnUse" target="This" disabledeltatime="true" setValue="true">
-					<DDA_NightVision_On />
 					<RequiredItems items="gpnvg_18" type="Contained" targetslot="0" />
 				</StatusEffect>
 

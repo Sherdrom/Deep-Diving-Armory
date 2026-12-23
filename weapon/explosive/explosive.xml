@@ -581,20 +581,10 @@
       <StatusEffect type="OnContained" interval="0.9" targettype="This" setvalue="true" throwforce="3">
         <Conditional IsActive="false" />
       </StatusEffect>
-      <StatusEffect type="OnNotContained" target="NearbyCharacters,This" disabledeltatime="true" AllowWhenBroken="true" comparison="and" Range="600" setvalue="true">
-        <Conditional Condition="lt 10" />
-        <Affliction identifier="m18_smoke" strength="100" />
-      </StatusEffect>
-      <StatusEffect type="OnNotContained" target="This" stackable="false" comparison="and" AllowWhenBroken="true" Range="600" setvalue="true">
-        <Conditional Condition="lt 10" />
-        <ParticleEmitter particle="deep_smoke_grenade" anglemin="0" anglemax="360" particlespersecond="3" velocitymin="25" velocitymax="100" />
-      </StatusEffect>
-      <StatusEffect type="OnNotContained" target="This" delay="15" AllowWhenBroken="true" stackable="false">
-        <Conditional Condition="lt 10" />
-        <Remove />
-      </StatusEffect>
       <StatusEffect type="OnBroken" target="This">
         <Sound file="%ModDir%/weapon/explosive/sound/smoke.ogg" range="3000" volume="1" forcePlaySounds="true" />
+        <SpawnItem identifier="deep_m18_smokecloud" />
+        <Remove />
       </StatusEffect>
       <StatusEffect type="OnUse" targettype="This" Condition="0" setvalue="true" comparison="OR">
         <Conditional HasTag="detonator" targetcontainer="true" />
@@ -622,6 +612,19 @@
     <Quality>
       <QualityStat stattype="ExplosionRadius" value="0.1" />
     </Quality>
+  </Item>
+  <Item name="" identifier="deep_m18_smokecloud" category="Misc" hideinmenus="true" noninteractable="true" indestructible="true" tags="deep_smokecloud">
+    <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="217,305,1,1" color="0,0,0,0" depth="0.55" />
+    <SmokeScreen Radius="220" ParticleScale="2.0" Duration="15" ExpansionTime="1" DissipationTime="2" SegmentCount="12"
+                 BlockVision="true" BlockLight="false" BlockAIVisibility="true" BlockAITurretVisibility="true"
+                 BlockAIItemDetection="true" InternalVisibilityRange="0" PreserveLastKnownPosition="true" RemoveOnEnd="true">
+      <ParticleEmitter particle="mist" particlespersecond="10" particleamount="10" emitinterval="3"
+                       anglemin="0" anglemax="360" distancemax="55" velocitymin="5" velocitymax="24"
+                       scalemin="5.2" scalemax="6.1" colormultiplier="0.47,0.52,0.56,1" />
+      <ParticleEmitter particle="smoke" particlespersecond="6" anglemin="0" anglemax="360"
+                       distancemin="30" distancemax="100" velocitymin="5" velocitymax="28"
+                       scalemin="2.8" scalemax="3.9" colormultiplier="0.8,0.87,0.93,0.9" />
+    </SmokeScreen>
   </Item>
   <Item name="" identifier="deep_claymore" subcategory="deep_grenade" category="Weapon" health="100" damagedbyprojectiles="true" damagedbymeleeweapons="true" damagedbyrepairtools="true" maxstacksize="32" maxstacksizecharacterinventory="2" cargocontaineridentifier="deep_explosive_container" tags="smallitem,weapon,explosive,demolitionsexpert,handgrenade" scale="0.4" impactsoundtag="impact_grenade" CanFlipX="false" condition="99" deep_autoarmmode="nonteam1" deep_contracttags="explosive">
     <Upgrade gameversion="0.9.3.0" scale="0.5" />
@@ -1617,20 +1620,10 @@
         <Sound file="%ModDir%/weapon/explosive/sound/jiechu.ogg" range="3000" volume="2" forcePlaySounds="true" />
       </StatusEffect>
       <StatusEffect type="OnImpact" target="This" Condition="-1000.0" delay="0" disabledeltatime="true"></StatusEffect>
-      <StatusEffect type="OnNotContained" target="NearbyCharacters,This" disabledeltatime="true" AllowWhenBroken="true" comparison="and" Range="600" setvalue="true">
-        <Conditional Condition="lt 10" />
-        <Affliction identifier="m18_smoke" strength="100" />
-      </StatusEffect>
-      <StatusEffect type="OnNotContained" target="This" stackable="false" comparison="and" AllowWhenBroken="true" Range="600" setvalue="true">
-        <Conditional Condition="lt 10" />
-        <ParticleEmitter particle="deep_smoke_grenade" anglemin="0" anglemax="360" particlespersecond="3" velocitymin="25" velocitymax="100" />
-      </StatusEffect>
-      <StatusEffect type="OnNotContained" target="This" delay="15" AllowWhenBroken="true" stackable="false">
-        <Conditional Condition="lt 10" />
-        <Remove />
-      </StatusEffect>
       <StatusEffect type="OnBroken" target="This">
         <Sound file="%ModDir%/weapon/explosive/sound/smoke.ogg" range="3000" volume="1" forcePlaySounds="true" />
+        <SpawnItem identifier="deep_m18_smokecloud" />
+        <Remove />
       </StatusEffect>
       <StatusEffect type="OnNotContained" target="This" interval="1" disabledeltatime="true">
         <sound file="Content/Items/Button/Switch1.ogg" range="1000" frequencymultiplier="2" volume="0.75" />

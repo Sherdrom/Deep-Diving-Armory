@@ -41,9 +41,7 @@
 <afflictioncauseofdeathself.Shrapnel_residue>你死于破片</afflictioncauseofdeathself.Shrapnel_residue>
 <afflictionname.deep_headshot_deadly>致命爆头</afflictionname.deep_headshot_deadly>
 <afflictionname.deep_headshot_deadly_irresistible>致死爆头</afflictionname.deep_headshot_deadly_irresistible>
-<afflictionname.m18_smoke>烟雾掩护</afflictionname.m18_smoke>
 <afflictiondescription.hollow_point>子弹残留在你的体内，得使用医疗包把弹头取出来</afflictiondescription.hollow_point>
-<afflictiondescription.m18_smoke>烟雾会掩护你撤退（获得50%爆头抗性，+25%散布）</afflictiondescription.m18_smoke>
 <afflictioncauseofdeath.hollow_point>肉体撕裂死亡</afflictioncauseofdeath.hollow_point>
 <afflictioncauseofdeathself.hollow_point>你死于空尖弹</afflictioncauseofdeathself.hollow_point>
 <afflictioncauseofdeathself.deep_headshot_deadly>你死于爆头</afflictioncauseofdeathself.deep_headshot_deadly>
@@ -1927,14 +1925,13 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 ‖color:gui.red‖（可安装神经调整，辅助升级）‖end‖</entitydescription.deep_fast_helmet_ghost>
 <entityname.thermalgoggles_t7>T7热成像仪（战术设备）</entityname.thermalgoggles_t7>
 <entitydescription.thermalgoggles_t7>T7热成像仪，加装在头盔上，给予射手最好的热成像视野，洞悉敌人的分布
-‖color:gui.red‖（安装在头盔上）‖end‖
-‖color:gui.red‖（热成像距离30米）‖end‖
+‖color:gui.red‖（安装在头盔上，开启战术设备按钮后按 K 切换热成像 / 夜视 / 关闭）‖end‖
 ‖color:gui.red‖（关闭战术设备按钮以更换）‖end‖</entitydescription.thermalgoggles_t7>
 <entityname.deep_sonarbeacon>任务信标</entityname.deep_sonarbeacon>
 <entitydescription.deep_sonarbeacon>标记任务位置的信标</entitydescription.deep_sonarbeacon>
 <entityname.gpnvg_18>GPNVG-18四目夜视仪（战术设备）</entityname.gpnvg_18>
 <entitydescription.gpnvg_18>GPNVG-18四目夜视仪，加装在头盔上，可以看清最暗的深渊，让那些隐藏在暗处的敌人无处可躲
-‖color:gui.red‖（安装在头盔上）‖end‖
+‖color:gui.red‖（安装在头盔上，开启战术设备按钮后按 K 切换夜视 / 关闭，在VCE设置中切换夜视采样点）‖end‖
 ‖color:gui.red‖（关闭战术设备按钮以更换）‖end‖</entitydescription.gpnvg_18>
 <entityname.deep_healthscan_helmet>SCAN—4型单筒医疗显示器（战术设备）</entityname.deep_healthscan_helmet>
 <entitydescription.deep_healthscan_helmet>SCAN—4型单筒医疗显示器，可以快速检查出病人身体状态，让医生对症下药
@@ -2296,10 +2293,9 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 （按下E进行温雷）
 （引信5s，投掷距离中，爆炸范围很大）</entitydescription.deep_m67>
 <entityname.deep_m18>M18烟雾手雷</entityname.deep_m18>
-<entitydescription.deep_m18>M18烟雾弹，投掷后将快速释放烟雾，掩护友军撤退
+<entitydescription.deep_m18>M18烟雾弹，投掷后将释放遮蔽视线的浓烟，阻断玩家、AI与炮塔索敌
 （按下E进行温雷）
 （引信2s，投掷距离中，爆炸范围近）
-‖color:gui.red‖（站在烟雾中：获得50%枪伤,爆头抗性,+25%散布）‖end‖
 ‖color:gui.red‖（烟雾持续时间15s）‖end‖</entitydescription.deep_m18>
 <entityname.deep_RGD5>RGD-5进攻型手雷</entityname.deep_RGD5>
 <entitydescription.deep_RGD5>RGD-5进攻型手雷，分离主义标配手雷，爆炸范围较小，引信较短，属于进攻型手雷
@@ -2709,8 +2705,7 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 <talentname.deep_armor_talent>护甲升级</talentname.deep_armor_talent>
 <talentdescription.deep_armor_talent>护甲升级已接入，插入不同芯片以激活不同效果</talentdescription.deep_armor_talent>
 <entityname.deep_knife>战术匕首</entityname.deep_knife>
-<entitydescription.deep_knife>由钛铝合金制作而成的战术匕首，可以在近距离与敌人白刃战，也可以执行暗杀行动
-‖color:gui.red‖（在烟雾中攻击敌人将进行处决：20倍近战伤害加成，-50%攻击速度）‖end‖</entitydescription.deep_knife>
+<entitydescription.deep_knife>由钛铝合金制作而成的战术匕首，可以在近距离与敌人白刃战，也可以执行暗杀行动</entitydescription.deep_knife>
 <talentname.deep_headshot_3x_balance_talent>深潜武装枪械平衡</talentname.deep_headshot_3x_balance_talent>
 <talentdescription.deep_headshot_3x_balance_talent>深潜武装特有的数值平衡，原版枪械及其他模组的枪械，不在水中时，爆头将造成4倍伤害，+30%枪伤
 你可以使用其他模组枪械战斗
@@ -3287,7 +3282,7 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 <entityname.deep_rpg30>RPG-30</entityname.deep_rpg30><!--反结构-->
 
 <entitydescription.deep_m72a6>M72A6是一款单兵便携式、一次性轻型反装甲武器，发射66mm多用途破甲高爆弹，价格低廉，唯一要注意的是别让尾焰把队友烤熟了
-‖color:gui.blue‖可放置于物品栏，按住鼠标左键0.9s发射‖end‖
+‖color:gui.blue‖可放置于物品栏，按住鼠标左键0.6s发射‖end‖
 ‖color:gui.red‖致命尾焰，发射前身后请勿站人‖end‖
 ‖color:gui.red‖请注意，没有老道的武器操作经验请勿使用这把大家伙，后果自负‖end‖
 ‖color:gui.orange‖拔出安全销以发射，用后即弃‖end‖
@@ -3298,7 +3293,7 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 </entitydescription.deep_m72a6>
 
 <entitydescription.deep_rpg22>RPG-22是一款单兵反坦克武器，采用套筒式结构，外筒为凯夫拉材质，内筒为玻璃钢制件，发射PG-22型72.5毫米空心装药破甲弹，破甲厚度达400毫米，发射时会产生高温尾焰，请勿在后方站人
-‖color:gui.blue‖可放置于物品栏，按住鼠标左键0.9s发射‖end‖
+‖color:gui.blue‖可放置于物品栏，按住鼠标左键0.6s发射‖end‖
 ‖color:gui.red‖致命尾焰，发射前身后请勿站人‖end‖
 ‖color:gui.red‖请注意，没有老道的武器操作经验请勿使用这把大家伙，后果自负‖end‖
 ‖color:gui.orange‖拔出安全销以发射，用后即弃‖end‖
@@ -3636,7 +3631,7 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 ‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_the_bravest>
 
 <entityname.deep_balance_contract_demolition_expert>爆破专家</entityname.deep_balance_contract_demolition_expert>
-<entitydescription.deep_balance_contract_demolition_expert>"A really big fucking hole coming right up!"
+<entitydescription.deep_balance_contract_demolition_expert>"A Really Big Fucking Hole Coming Right Up!"
 ‖color:gui.red‖所有深潜敌人+50%爆炸伤害，+50%爆破物投掷距离，+20%爆炸范围‖end‖
 ‖color:gui.green‖（奖励1个深潜武装精良补给箱）‖end‖
 ‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖

@@ -1,42 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <infotexts language="English" nowhitespace="false" translatedname="English">
 
-<deep.gunsmith.ui.title>Gunsmith: {0}</deep.gunsmith.ui.title>
-<deep.gunsmith.ui.quick_title>Quick Gunsmith: {0}</deep.gunsmith.ui.quick_title>
-<deep.gunsmith.ui.quick_root>Quick Gunsmith</deep.gunsmith.ui.quick_root>
+<deep.gunsmith.ui.title>Modification: {0}</deep.gunsmith.ui.title>
+<deep.gunsmith.ui.quick_title>Quick Modification: {0}</deep.gunsmith.ui.quick_title>
+<deep.gunsmith.ui.quick_root>Quick Modification</deep.gunsmith.ui.quick_root>
 <deep.gunsmith.ui.close>Close</deep.gunsmith.ui.close>
 <deep.gunsmith.ui.current_slots>Slots at This Level</deep.gunsmith.ui.current_slots>
 <deep.gunsmith.ui.back>[Back]</deep.gunsmith.ui.back>
-<deep.gunsmith.ui.preview_placeholder>Weapon Preview</deep.gunsmith.ui.preview_placeholder>
+<deep.gunsmith.ui.preview_placeholder>Weapon Preview Area</deep.gunsmith.ui.preview_placeholder>
 <deep.gunsmith.ui.path_line>Path: {0}</deep.gunsmith.ui.path_line>
-<deep.gunsmith.ui.enter_mounts>Open Attachment Mounts</deep.gunsmith.ui.enter_mounts>
+<deep.gunsmith.ui.enter_mounts>Go to This Attachment Mount</deep.gunsmith.ui.enter_mounts>
 <deep.gunsmith.ui.part_list_title>{0} Attachments</deep.gunsmith.ui.part_list_title>
 <deep.gunsmith.ui.part_detail_title>Selected Attachment Stats</deep.gunsmith.ui.part_detail_title>
 <deep.gunsmith.ui.empty_part>[Empty]</deep.gunsmith.ui.empty_part>
 <deep.gunsmith.ui.weapon_root>Weapon</deep.gunsmith.ui.weapon_root>
 <deep.gunsmith.status.installed>[Installed] {0}</deep.gunsmith.status.installed>
-<deep.gunsmith.status.missing>[Missing] {0}</deep.gunsmith.status.missing>
+<deep.gunsmith.status.missing>[Missing Part] {0}</deep.gunsmith.status.missing>
 <deep.gunsmith.status.incompatible>[Incompatible] {0}</deep.gunsmith.status.incompatible>
-<deep.gunsmith.status.disabled>[Cannot leave empty] {0}</deep.gunsmith.status.disabled>
+<deep.gunsmith.status.disabled>[Cannot Leave Empty] {0}</deep.gunsmith.status.disabled>
 <deep.gunsmith.status.available>[Available] {0}</deep.gunsmith.status.available>
 <deep.gunsmith.action.installed>Installed</deep.gunsmith.action.installed>
-<deep.gunsmith.action.missing>Missing attachment</deep.gunsmith.action.missing>
+<deep.gunsmith.action.missing>Missing Part</deep.gunsmith.action.missing>
 <deep.gunsmith.action.incompatible>Incompatible</deep.gunsmith.action.incompatible>
-<deep.gunsmith.action.disabled>Cannot leave slot empty</deep.gunsmith.action.disabled>
-<deep.gunsmith.action.remove>Remove attachment</deep.gunsmith.action.remove>
-<deep.gunsmith.action.install>Install attachment</deep.gunsmith.action.install>
+<deep.gunsmith.action.disabled>Cannot Leave Empty</deep.gunsmith.action.disabled>
+<deep.gunsmith.action.remove>Remove This Attachment</deep.gunsmith.action.remove>
+<deep.gunsmith.action.install>Install This Attachment</deep.gunsmith.action.install>
 <deep.gunsmith.stat.ergonomics>Ergonomics</deep.gunsmith.stat.ergonomics>
-<deep.gunsmith.stat.none>No stat changes</deep.gunsmith.stat.none>
-<deep.gunsmith.stattypes.ElectricalSkillBonus>Electrical Skill Bonus</deep.gunsmith.stattypes.ElectricalSkillBonus>
-<deep.gunsmith.stattypes.HelmSkillBonus>Helm Skill Bonus</deep.gunsmith.stattypes.HelmSkillBonus>
-<deep.gunsmith.stattypes.MechanicalSkillBonus>Mechanical Skill Bonus</deep.gunsmith.stattypes.MechanicalSkillBonus>
-<deep.gunsmith.stattypes.MedicalSkillBonus>Medical Skill Bonus</deep.gunsmith.stattypes.MedicalSkillBonus>
-<deep.gunsmith.stattypes.WeaponsSkillBonus>Weapons Skill Bonus</deep.gunsmith.stattypes.WeaponsSkillBonus>
-<deep.gunsmith.stattypes.HelmSkillOverride>Minimum Helm Skill</deep.gunsmith.stattypes.HelmSkillOverride>
-<deep.gunsmith.stattypes.MedicalSkillOverride>Minimum Medical Skill</deep.gunsmith.stattypes.MedicalSkillOverride>
-<deep.gunsmith.stattypes.WeaponsSkillOverride>Minimum Weapons Skill</deep.gunsmith.stattypes.WeaponsSkillOverride>
-<deep.gunsmith.stattypes.ElectricalSkillOverride>Minimum Electrical Skill</deep.gunsmith.stattypes.ElectricalSkillOverride>
-<deep.gunsmith.stattypes.MechanicalSkillOverride>Minimum Mechanical Skill</deep.gunsmith.stattypes.MechanicalSkillOverride>
+<deep.gunsmith.stat.none>No Stat Modifiers</deep.gunsmith.stat.none>
+<deep.gunsmith.stattypes.ElectricalSkillBonus>Electrical Engineering</deep.gunsmith.stattypes.ElectricalSkillBonus>
+<deep.gunsmith.stattypes.HelmSkillBonus>Helm skill</deep.gunsmith.stattypes.HelmSkillBonus>
+<deep.gunsmith.stattypes.MechanicalSkillBonus>Mechanical Engineering</deep.gunsmith.stattypes.MechanicalSkillBonus>
+<deep.gunsmith.stattypes.MedicalSkillBonus>Medical skill</deep.gunsmith.stattypes.MedicalSkillBonus>
+<deep.gunsmith.stattypes.WeaponsSkillBonus>Weapon Handling</deep.gunsmith.stattypes.WeaponsSkillBonus>
+<deep.gunsmith.stattypes.HelmSkillOverride>Minimum Helm skill</deep.gunsmith.stattypes.HelmSkillOverride>
+<deep.gunsmith.stattypes.MedicalSkillOverride>Minimum Medical skill</deep.gunsmith.stattypes.MedicalSkillOverride>
+<deep.gunsmith.stattypes.WeaponsSkillOverride>Minimum Weapon Handling</deep.gunsmith.stattypes.WeaponsSkillOverride>
+<deep.gunsmith.stattypes.ElectricalSkillOverride>Minimum Electrical Engineering Skill</deep.gunsmith.stattypes.ElectricalSkillOverride>
+<deep.gunsmith.stattypes.MechanicalSkillOverride>Minimum Mechanical Engineering Skill</deep.gunsmith.stattypes.MechanicalSkillOverride>
 <deep.gunsmith.stattypes.MaximumHealthMultiplier>Maximum Health</deep.gunsmith.stattypes.MaximumHealthMultiplier>
 <deep.gunsmith.stattypes.MovementSpeed>Movement Speed</deep.gunsmith.stattypes.MovementSpeed>
 <deep.gunsmith.stattypes.WalkingSpeed>Walking Speed</deep.gunsmith.stattypes.WalkingSpeed>
@@ -45,42 +45,42 @@
 <deep.gunsmith.stattypes.BuffDurationMultiplier>Buff Duration</deep.gunsmith.stattypes.BuffDurationMultiplier>
 <deep.gunsmith.stattypes.DebuffDurationMultiplier>Debuff Duration</deep.gunsmith.stattypes.DebuffDurationMultiplier>
 <deep.gunsmith.stattypes.MedicalItemEffectivenessMultiplier>Medical Item Effectiveness</deep.gunsmith.stattypes.MedicalItemEffectivenessMultiplier>
-<deep.gunsmith.stattypes.FlowResistance>Flow Resistance</deep.gunsmith.stattypes.FlowResistance>
+<deep.gunsmith.stattypes.FlowResistance>Water Flow Resistance</deep.gunsmith.stattypes.FlowResistance>
 <deep.gunsmith.stattypes.AttackMultiplier>Attack Damage</deep.gunsmith.stattypes.AttackMultiplier>
-<deep.gunsmith.stattypes.TeamAttackMultiplier>Team Attack Damage</deep.gunsmith.stattypes.TeamAttackMultiplier>
-<deep.gunsmith.stattypes.RangedAttackSpeed>Rate of Fire</deep.gunsmith.stattypes.RangedAttackSpeed>
-<deep.gunsmith.stattypes.RangedAttackMultiplier>Ranged Damage</deep.gunsmith.stattypes.RangedAttackMultiplier>
+<deep.gunsmith.stattypes.TeamAttackMultiplier>Friendly-Fire Damage</deep.gunsmith.stattypes.TeamAttackMultiplier>
+<deep.gunsmith.stattypes.RangedAttackSpeed>Rate of Fire Modifier</deep.gunsmith.stattypes.RangedAttackSpeed>
+<deep.gunsmith.stattypes.RangedAttackMultiplier>Damage Modifier</deep.gunsmith.stattypes.RangedAttackMultiplier>
 <deep.gunsmith.stattypes.TurretAttackSpeed>Turret Rate of Fire</deep.gunsmith.stattypes.TurretAttackSpeed>
-<deep.gunsmith.stattypes.TurretPowerCostReduction>Turret Power Cost Reduction</deep.gunsmith.stattypes.TurretPowerCostReduction>
+<deep.gunsmith.stattypes.TurretPowerCostReduction>Turret Power Consumption Reduction</deep.gunsmith.stattypes.TurretPowerCostReduction>
 <deep.gunsmith.stattypes.TurretChargeSpeed>Turret Charge Speed</deep.gunsmith.stattypes.TurretChargeSpeed>
 <deep.gunsmith.stattypes.MeleeAttackSpeed>Melee Attack Speed</deep.gunsmith.stattypes.MeleeAttackSpeed>
-<deep.gunsmith.stattypes.MeleeAttackMultiplier>Melee Attack Damage</deep.gunsmith.stattypes.MeleeAttackMultiplier>
-<deep.gunsmith.stattypes.RangedSpreadReduction>Ranged Spread Reduction</deep.gunsmith.stattypes.RangedSpreadReduction>
+<deep.gunsmith.stattypes.MeleeAttackMultiplier>Melee Damage</deep.gunsmith.stattypes.MeleeAttackMultiplier>
+<deep.gunsmith.stattypes.RangedSpreadReduction>Spread Improvement</deep.gunsmith.stattypes.RangedSpreadReduction>
 <deep.gunsmith.stattypes.RepairSpeed>Repair Speed</deep.gunsmith.stattypes.RepairSpeed>
 <deep.gunsmith.stattypes.MechanicalRepairSpeed>Mechanical Repair Speed</deep.gunsmith.stattypes.MechanicalRepairSpeed>
 <deep.gunsmith.stattypes.ElectricalRepairSpeed>Electrical Repair Speed</deep.gunsmith.stattypes.ElectricalRepairSpeed>
-<deep.gunsmith.stattypes.DeconstructorSpeedMultiplier>Deconstructor Speed</deep.gunsmith.stattypes.DeconstructorSpeedMultiplier>
+<deep.gunsmith.stattypes.DeconstructorSpeedMultiplier>Deconstruction Speed</deep.gunsmith.stattypes.DeconstructorSpeedMultiplier>
 <deep.gunsmith.stattypes.RepairToolStructureRepairMultiplier>Repair Tool Structure Repair</deep.gunsmith.stattypes.RepairToolStructureRepairMultiplier>
 <deep.gunsmith.stattypes.RepairToolStructureDamageMultiplier>Repair Tool Structure Damage</deep.gunsmith.stattypes.RepairToolStructureDamageMultiplier>
-<deep.gunsmith.stattypes.RepairToolDeattachTimeMultiplier>Repair Tool Detachment Time</deep.gunsmith.stattypes.RepairToolDeattachTimeMultiplier>
-<deep.gunsmith.stattypes.MaxRepairConditionMultiplierMechanical>Maximum Mechanical Repair Condition</deep.gunsmith.stattypes.MaxRepairConditionMultiplierMechanical>
-<deep.gunsmith.stattypes.MaxRepairConditionMultiplierElectrical>Maximum Electrical Repair Condition</deep.gunsmith.stattypes.MaxRepairConditionMultiplierElectrical>
-<deep.gunsmith.stattypes.IncreaseFabricationQuality>Fabrication Quality</deep.gunsmith.stattypes.IncreaseFabricationQuality>
+<deep.gunsmith.stattypes.RepairToolDeattachTimeMultiplier>Repair Tool Detach Time</deep.gunsmith.stattypes.RepairToolDeattachTimeMultiplier>
+<deep.gunsmith.stattypes.MaxRepairConditionMultiplierMechanical>Maximum Mechanical Repair Quality</deep.gunsmith.stattypes.MaxRepairConditionMultiplierMechanical>
+<deep.gunsmith.stattypes.MaxRepairConditionMultiplierElectrical>Maximum Electrical Repair Quality</deep.gunsmith.stattypes.MaxRepairConditionMultiplierElectrical>
+<deep.gunsmith.stattypes.IncreaseFabricationQuality>Fabrication Quality Increase</deep.gunsmith.stattypes.IncreaseFabricationQuality>
 <deep.gunsmith.stattypes.GeneticMaterialRefineBonus>Genetic Material Refining Bonus</deep.gunsmith.stattypes.GeneticMaterialRefineBonus>
-<deep.gunsmith.stattypes.GeneticMaterialTaintedProbabilityReductionOnCombine>Reduced Taint Chance When Combining Genetic Material</deep.gunsmith.stattypes.GeneticMaterialTaintedProbabilityReductionOnCombine>
+<deep.gunsmith.stattypes.GeneticMaterialTaintedProbabilityReductionOnCombine>Reduced Gene Taint Chance When Combining</deep.gunsmith.stattypes.GeneticMaterialTaintedProbabilityReductionOnCombine>
 <deep.gunsmith.stattypes.SkillGainSpeed>Skill Gain Rate</deep.gunsmith.stattypes.SkillGainSpeed>
 <deep.gunsmith.stattypes.ExtraLevelGain>Extra Level Gain</deep.gunsmith.stattypes.ExtraLevelGain>
-<deep.gunsmith.stattypes.HelmSkillGainSpeed>Helm Skill Gain Rate</deep.gunsmith.stattypes.HelmSkillGainSpeed>
-<deep.gunsmith.stattypes.WeaponsSkillGainSpeed>Weapons Skill Gain Rate</deep.gunsmith.stattypes.WeaponsSkillGainSpeed>
-<deep.gunsmith.stattypes.MedicalSkillGainSpeed>Medical Skill Gain Rate</deep.gunsmith.stattypes.MedicalSkillGainSpeed>
-<deep.gunsmith.stattypes.ElectricalSkillGainSpeed>Electrical Skill Gain Rate</deep.gunsmith.stattypes.ElectricalSkillGainSpeed>
-<deep.gunsmith.stattypes.MechanicalSkillGainSpeed>Mechanical Skill Gain Rate</deep.gunsmith.stattypes.MechanicalSkillGainSpeed>
+<deep.gunsmith.stattypes.HelmSkillGainSpeed>Helm skill Gain Rate</deep.gunsmith.stattypes.HelmSkillGainSpeed>
+<deep.gunsmith.stattypes.WeaponsSkillGainSpeed>Weapon Handling Gain Rate</deep.gunsmith.stattypes.WeaponsSkillGainSpeed>
+<deep.gunsmith.stattypes.MedicalSkillGainSpeed>Medical skill Gain Rate</deep.gunsmith.stattypes.MedicalSkillGainSpeed>
+<deep.gunsmith.stattypes.ElectricalSkillGainSpeed>Electrical Engineering Skill Gain Rate</deep.gunsmith.stattypes.ElectricalSkillGainSpeed>
+<deep.gunsmith.stattypes.MechanicalSkillGainSpeed>Mechanical Engineering Skill Gain Rate</deep.gunsmith.stattypes.MechanicalSkillGainSpeed>
 <deep.gunsmith.stattypes.MedicalItemApplyingMultiplier>Medical Item Application Multiplier</deep.gunsmith.stattypes.MedicalItemApplyingMultiplier>
 <deep.gunsmith.stattypes.BuffItemApplyingMultiplier>Buff Item Application Multiplier</deep.gunsmith.stattypes.BuffItemApplyingMultiplier>
 <deep.gunsmith.stattypes.PoisonMultiplier>Poison Effect</deep.gunsmith.stattypes.PoisonMultiplier>
-<deep.gunsmith.stattypes.TinkeringDuration>Tinkering Duration</deep.gunsmith.stattypes.TinkeringDuration>
-<deep.gunsmith.stattypes.TinkeringStrength>Tinkering Strength</deep.gunsmith.stattypes.TinkeringStrength>
-<deep.gunsmith.stattypes.TinkeringDamage>Tinkering Damage</deep.gunsmith.stattypes.TinkeringDamage>
+<deep.gunsmith.stattypes.TinkeringDuration>Overclock Duration</deep.gunsmith.stattypes.TinkeringDuration>
+<deep.gunsmith.stattypes.TinkeringStrength>Overclock Strength</deep.gunsmith.stattypes.TinkeringStrength>
+<deep.gunsmith.stattypes.TinkeringDamage>Overclock Damage</deep.gunsmith.stattypes.TinkeringDamage>
 <deep.gunsmith.stattypes.ReputationGainMultiplier>Reputation Gain</deep.gunsmith.stattypes.ReputationGainMultiplier>
 <deep.gunsmith.stattypes.ReputationLossMultiplier>Reputation Loss</deep.gunsmith.stattypes.ReputationLossMultiplier>
 <deep.gunsmith.stattypes.MissionMoneyGainMultiplier>Mission Pay</deep.gunsmith.stattypes.MissionMoneyGainMultiplier>
@@ -93,22 +93,21 @@
 <deep.gunsmith.stattypes.StoreBuyMultiplier>Store Buy Price</deep.gunsmith.stattypes.StoreBuyMultiplier>
 <deep.gunsmith.stattypes.ShipyardBuyMultiplierAffiliated>Affiliated Shipyard Buy Price</deep.gunsmith.stattypes.ShipyardBuyMultiplierAffiliated>
 <deep.gunsmith.stattypes.ShipyardBuyMultiplier>Shipyard Buy Price</deep.gunsmith.stattypes.ShipyardBuyMultiplier>
-<deep.gunsmith.stattypes.MaxAttachableCount>Maximum Attachments</deep.gunsmith.stattypes.MaxAttachableCount>
+<deep.gunsmith.stattypes.MaxAttachableCount>Maximum Attachable Count</deep.gunsmith.stattypes.MaxAttachableCount>
 <deep.gunsmith.stattypes.ExplosionRadiusMultiplier>Explosion Radius</deep.gunsmith.stattypes.ExplosionRadiusMultiplier>
 <deep.gunsmith.stattypes.ExplosionDamageMultiplier>Explosion Damage</deep.gunsmith.stattypes.ExplosionDamageMultiplier>
 <deep.gunsmith.stattypes.FabricationSpeed>Fabrication Speed</deep.gunsmith.stattypes.FabricationSpeed>
 <deep.gunsmith.stattypes.BallastFloraDamageMultiplier>Ballast Flora Damage</deep.gunsmith.stattypes.BallastFloraDamageMultiplier>
 <deep.gunsmith.stattypes.HoldBreathMultiplier>Breath-Holding Time</deep.gunsmith.stattypes.HoldBreathMultiplier>
 <deep.gunsmith.stattypes.Apprenticeship>Apprenticeship Bonus</deep.gunsmith.stattypes.Apprenticeship>
-<deep.gunsmith.stattypes.CPRBoost>CPR Boost</deep.gunsmith.stattypes.CPRBoost>
+<deep.gunsmith.stattypes.CPRBoost>CPR Bonus</deep.gunsmith.stattypes.CPRBoost>
 <deep.gunsmith.stattypes.LockedTalents>Locked Talents</deep.gunsmith.stattypes.LockedTalents>
 <deep.gunsmith.stattypes.HireCostMultiplier>Hire Cost</deep.gunsmith.stattypes.HireCostMultiplier>
-<deep.gunsmith.stattypes.InventoryExtraStackSize>Extra Inventory Stack Size</deep.gunsmith.stattypes.InventoryExtraStackSize>
+<deep.gunsmith.stattypes.InventoryExtraStackSize>Extra Stack Size</deep.gunsmith.stattypes.InventoryExtraStackSize>
 <deep.gunsmith.stattypes.SoundRangeMultiplier>Sound Range</deep.gunsmith.stattypes.SoundRangeMultiplier>
 <deep.gunsmith.stattypes.SightRangeMultiplier>Sight Range</deep.gunsmith.stattypes.SightRangeMultiplier>
 <deep.gunsmith.stattypes.DualWieldingPenaltyReduction>Dual Wielding Penalty Reduction</deep.gunsmith.stattypes.DualWieldingPenaltyReduction>
-<deep.gunsmith.stattypes.NaturalMeleeAttackMultiplier>Limb Attack Damage</deep.gunsmith.stattypes.NaturalMeleeAttackMultiplier>
-<!-- GunSmith Localization - Screen Paths & Mounts -->
+<deep.gunsmith.stattypes.NaturalMeleeAttackMultiplier>Appendage Melee Damage</deep.gunsmith.stattypes.NaturalMeleeAttackMultiplier>
 <deep.gunsmith.path.receiver>Receiver</deep.gunsmith.path.receiver>
 <deep.gunsmith.path.upper_receiver>Upper Receiver</deep.gunsmith.path.upper_receiver>
 <deep.gunsmith.path.buffer_tube>Buffer Tube</deep.gunsmith.path.buffer_tube>
@@ -126,9 +125,9 @@
 <deep.gunsmith.path.optic_mount>Optic Mount</deep.gunsmith.path.optic_mount>
 <deep.gunsmith.path.dust_cover>Dust Cover</deep.gunsmith.path.dust_cover>
 <deep.gunsmith.path.stock_mount>Stock Mount</deep.gunsmith.path.stock_mount>
-<deep.gunsmith.path.dovetail_groove>Dovetail Mount</deep.gunsmith.path.dovetail_groove>
-<deep.gunsmith.path.rear_sight_mount>Rear Sight Mount</deep.gunsmith.path.rear_sight_mount>
-<deep.gunsmith.path.front_sight_mount>Front Sight Mount</deep.gunsmith.path.front_sight_mount>
+<deep.gunsmith.path.dovetail_groove>Dovetail Groove</deep.gunsmith.path.dovetail_groove>
+<deep.gunsmith.path.rear_sight_mount>Rear Sight</deep.gunsmith.path.rear_sight_mount>
+<deep.gunsmith.path.front_sight_mount>Front Sight</deep.gunsmith.path.front_sight_mount>
 <deep.gunsmith.path.upgrade_rifle>Rifle Upgrade Kit</deep.gunsmith.path.upgrade_rifle>
 <deep.gunsmith.path.weapon_upgrade_a>Weapon Upgrade Slot A</deep.gunsmith.path.weapon_upgrade_a>
 <deep.gunsmith.path.weapon_upgrade_b>Weapon Upgrade Slot B</deep.gunsmith.path.weapon_upgrade_b>
@@ -144,12 +143,8 @@
 <deep.gunsmith.mount.barrel.muzzle_mount>Muzzle Mount</deep.gunsmith.mount.barrel.muzzle_mount>
 <deep.gunsmith.mount.AR_receiver_top_rail.rear_optic_mount>Optic Mount</deep.gunsmith.mount.AR_receiver_top_rail.rear_optic_mount>
 <deep.gunsmith.mount.AR_receiver_top_rail.front_optic_mount>Front Optic Mount</deep.gunsmith.mount.AR_receiver_top_rail.front_optic_mount>
-
-<!-- GunSmith Localization - Attachment List -->
 <deep.gunsmith.part.deep_hk416_receiver_main>HK416 Main Receiver</deep.gunsmith.part.deep_hk416_receiver_main>
 <deep.gunsmith.part.deep_hk416a5_upper_receiver>HK416A5 Upper Receiver</deep.gunsmith.part.deep_hk416a5_upper_receiver>
-
-<!-- Stocks -->
 <deep.gunsmith.part.deep_ctr_fde_stock>CTR FDE Standard Stock</deep.gunsmith.part.deep_ctr_fde_stock>
 <deep.gunsmith.part.deep_m4ss_stock>M4SS Standard Stock</deep.gunsmith.part.deep_m4ss_stock>
 <deep.gunsmith.part.deep_dde_black_stock>DDE Black Standard Stock</deep.gunsmith.part.deep_dde_black_stock>
@@ -162,7 +157,7 @@
 <deep.gunsmith.part.deep_mft_bus_stock>MFT BUS Lightweight Stock</deep.gunsmith.part.deep_mft_bus_stock>
 <deep.gunsmith.part.deep_colt_n1_stock>Colt N1 Lightweight Stock</deep.gunsmith.part.deep_colt_n1_stock>
 <deep.gunsmith.part.deep_b5_systems_stock>B5 Systems Heavy Stock</deep.gunsmith.part.deep_b5_systems_stock>
-<deep.gunsmith.part.deep_cmmg_rig_stock>CMMG Lightweight RipStock</deep.gunsmith.part.deep_cmmg_rig_stock>
+<deep.gunsmith.part.deep_cmmg_rig_stock>CMMG RipStock Lightweight Stock</deep.gunsmith.part.deep_cmmg_rig_stock>
 <deep.gunsmith.part.deep_tactical_sba3_stock>Tactical SBA3 Lightweight Stock</deep.gunsmith.part.deep_tactical_sba3_stock>
 <deep.gunsmith.part.deep_prs_gen3_stock>PRS Gen3 Heavy Stock</deep.gunsmith.part.deep_prs_gen3_stock>
 <deep.gunsmith.part.deep_acs_b_stock>ACS B Heavy Stock</deep.gunsmith.part.deep_acs_b_stock>
@@ -174,7 +169,6 @@
 <deep.gunsmith.part.deep_viper_mod1_stock>Viper MOD1 Lightweight Stock</deep.gunsmith.part.deep_viper_mod1_stock>
 <deep.gunsmith.part.deep_dde_fde_stock>DDE FDE Standard Stock</deep.gunsmith.part.deep_dde_fde_stock>
 <deep.gunsmith.part.deep_hk_slim_line_stock>HK Slim Line Lightweight Stock</deep.gunsmith.part.deep_hk_slim_line_stock>
-
 <deep.gunsmith.part.deep_ace_arfx_stock>ACE ARFX Integrated Stock</deep.gunsmith.part.deep_ace_arfx_stock>
 <deep.gunsmith.part.deep_viper_pdw_stock>Viper PDW Integrated Stock</deep.gunsmith.part.deep_viper_pdw_stock>
 <deep.gunsmith.part.deep_ums_arey_stock>UMS ARE Y Integrated Stock</deep.gunsmith.part.deep_ums_arey_stock>
@@ -186,12 +180,8 @@
 <deep.gunsmith.part.deep_f93_pro_stock>F93 PRO Integrated Stock</deep.gunsmith.part.deep_f93_pro_stock>
 <deep.gunsmith.part.deep_ubr_gen2_b_stock>UBR Gen2 B Integrated Stock</deep.gunsmith.part.deep_ubr_gen2_b_stock>
 <deep.gunsmith.part.deep_ubr_gen2_fde_stock>UBR Gen2 FDE Integrated Stock</deep.gunsmith.part.deep_ubr_gen2_fde_stock>
-
-<!-- Buffer Tubes -->
 <deep.gunsmith.part.deep_hket_buffer_tube>HKET Buffer Tube</deep.gunsmith.part.deep_hket_buffer_tube>
 <deep.gunsmith.part.deep_advanced_buffer_tube>Advanced Buffer Tube</deep.gunsmith.part.deep_advanced_buffer_tube>
-
-<!-- Pistol Grips -->
 <deep.gunsmith.part.AR_grip_std>M4 Standard Grip</deep.gunsmith.part.AR_grip_std>
 <deep.gunsmith.part.deep_miad_pistol_grip>MIAD Pistol Grip</deep.gunsmith.part.deep_miad_pistol_grip>
 <deep.gunsmith.part.deep_colta2_pistol_grip>Colt A2 Pistol Grip</deep.gunsmith.part.deep_colta2_pistol_grip>
@@ -210,7 +200,6 @@
 <deep.gunsmith.part.deep_hg15_pistol_grip>HG-15 Pistol Grip</deep.gunsmith.part.deep_hg15_pistol_grip>
 <deep.gunsmith.part.deep_aeroknoxorion_pistol_grip>Aeroknox Orion Pistol Grip</deep.gunsmith.part.deep_aeroknoxorion_pistol_grip>
 <deep.gunsmith.part.deep_hogue_overMolded_green_pistol_grip>Hogue OverMolded Green Pistol Grip</deep.gunsmith.part.deep_hogue_overMolded_green_pistol_grip>
-
 <deep.gunsmith.part.deep_hk_beaver_tail_pistol_grip>HK "Beavertail" Pistol Grip</deep.gunsmith.part.deep_hk_beaver_tail_pistol_grip>
 <deep.gunsmith.part.deep_f1_firearms_type1_pistol_grip>F1 Firearms Skeletonized Type 1 Pistol Grip</deep.gunsmith.part.deep_f1_firearms_type1_pistol_grip>
 <deep.gunsmith.part.deep_f1_firearms_type2_pistol_grip>F1 Firearms Skeletonized Type 2 Pistol Grip</deep.gunsmith.part.deep_f1_firearms_type2_pistol_grip>
@@ -218,46 +207,35 @@
 <deep.gunsmith.part.deep_hex_pistol_grip>Hex Skeletonized Pistol Grip</deep.gunsmith.part.deep_hex_pistol_grip>
 <deep.gunsmith.part.deep_mod_chevron_pistol_grip>MOD Chevron Skeletonized Pistol Grip</deep.gunsmith.part.deep_mod_chevron_pistol_grip>
 <deep.gunsmith.part.deep_gral_s_pistol_grip>GRAL-S Skeletonized Pistol Grip</deep.gunsmith.part.deep_gral_s_pistol_grip>
-
-<!-- Handguards -->
-<deep.gunsmith.part.deep_hk416_four_rail_handguard>HK416 Quad Rail Handguard</deep.gunsmith.part.deep_hk416_four_rail_handguard>
-<deep.gunsmith.part.deep_hk416_9mlok_handguard>HK416 9" M-LOK Handguard</deep.gunsmith.part.deep_hk416_9mlok_handguard>
-<deep.gunsmith.part.deep_hk416_13mlok_handguard>HK416 13" M-LOK Handguard</deep.gunsmith.part.deep_hk416_13mlok_handguard>
-<deep.gunsmith.part.deep_hk416_14mrs_handguard>HK416 14" MRS Handguard</deep.gunsmith.part.deep_hk416_14mrs_handguard>
-<deep.gunsmith.part.deep_hk416_15mlok_handguard>HK416 15" M-LOK Handguard</deep.gunsmith.part.deep_hk416_15mlok_handguard>
-<deep.gunsmith.part.deep_nl545_10_5mlok_fde_handguard>NL545 10.5" M-LOK FDE Handguard</deep.gunsmith.part.deep_nl545_10_5mlok_fde_handguard>
-
-<!-- Barrels -->
+<deep.gunsmith.part.deep_hk416_four_rail_handguard>HK416 Quad-Rail Handguard</deep.gunsmith.part.deep_hk416_four_rail_handguard>
+<deep.gunsmith.part.deep_hk416_9mlok_handguard>HK416 9-Inch M-LOK Handguard</deep.gunsmith.part.deep_hk416_9mlok_handguard>
+<deep.gunsmith.part.deep_hk416_13mlok_handguard>HK416 13-Inch M-LOK Handguard</deep.gunsmith.part.deep_hk416_13mlok_handguard>
+<deep.gunsmith.part.deep_hk416_14mrs_handguard>HK416 14-Inch MRS Handguard</deep.gunsmith.part.deep_hk416_14mrs_handguard>
+<deep.gunsmith.part.deep_hk416_15mlok_handguard>HK416 15-Inch M-LOK Handguard</deep.gunsmith.part.deep_hk416_15mlok_handguard>
+<deep.gunsmith.part.deep_nl545_10_5mlok_fde_handguard>NL545 10.5-Inch M-LOK FDE Handguard</deep.gunsmith.part.deep_nl545_10_5mlok_fde_handguard>
 <deep.gunsmith.part.deep_556_45_260mm_barrel>5.56x45 260mm Rifle Barrel</deep.gunsmith.part.deep_556_45_260mm_barrel>
 <deep.gunsmith.part.deep_556_45_348mm_barrel>5.56x45 348mm Rifle Barrel</deep.gunsmith.part.deep_556_45_348mm_barrel>
 <deep.gunsmith.part.deep_556_45_370mm_barrel>5.56x45 370mm Rifle Barrel</deep.gunsmith.part.deep_556_45_370mm_barrel>
 <deep.gunsmith.part.deep_556_45_457mm_barrel>5.56x45 457mm Rifle Barrel</deep.gunsmith.part.deep_556_45_457mm_barrel>
 <deep.gunsmith.part.deep_556_45_508mm_barrel>5.56x45 508mm Rifle Barrel</deep.gunsmith.part.deep_556_45_508mm_barrel>
-
-<!-- Gas Blocks -->
 <deep.gunsmith.part.deep_mk12_gas_block>MK12 Gas Block</deep.gunsmith.part.deep_mk12_gas_block>
 <deep.gunsmith.part.deep_lo_pro_gas_block>LO-PRO Gas Block</deep.gunsmith.part.deep_lo_pro_gas_block>
 <deep.gunsmith.part.deep_weaponry_gas_block>Weaponry Gas Block</deep.gunsmith.part.deep_weaponry_gas_block>
 <deep.gunsmith.part.deep_sentry7_gas_block>Sentry 7 Gas Block</deep.gunsmith.part.deep_sentry7_gas_block>
 <deep.gunsmith.part.deep_jp_5b_gas_block>JP 5B Gas Block</deep.gunsmith.part.deep_jp_5b_gas_block>
 <deep.gunsmith.part.deep_hk416a5_gas_block>HK416A5 Gas Block</deep.gunsmith.part.deep_hk416a5_gas_block>
-
-<!-- Rear Sights -->
 <deep.gunsmith.part.deep_ar15_rear_sight>AR-15 Universal Rear Sight</deep.gunsmith.part.deep_ar15_rear_sight>
 <deep.gunsmith.part.deep_ar15_no_rear_sight>No Rear Sight (Upper Receiver Rail)</deep.gunsmith.part.deep_ar15_no_rear_sight>
 <deep.gunsmith.part.deep_ar15_handle_rear_sight>AR-15 Carry Handle Rear Sight</deep.gunsmith.part.deep_ar15_handle_rear_sight>
-
-<!-- Front Sights -->
 <deep.gunsmith.part.deep_ar15_front_sight>AR-15 Universal Front Sight</deep.gunsmith.part.deep_ar15_front_sight>
- 
 <deep.gunsmith.part.deep_holo_sight>Holographic Sight</deep.gunsmith.part.deep_holo_sight>
 <deep.gunsmith.part.deep_red_dot>Red Dot Sight</deep.gunsmith.part.deep_red_dot>
-<deep.gunsmith.part.deep_thermalgoggles_sight>1x Thermal Sight (30Hz)</deep.gunsmith.part.deep_thermalgoggles_sight>
+<deep.gunsmith.part.deep_thermalgoggles_sight>1x Thermal Imaging Sight (30HZ)</deep.gunsmith.part.deep_thermalgoggles_sight>
 <deep.gunsmith.part.deep_2x_sight>2x Sight</deep.gunsmith.part.deep_2x_sight>
 <deep.gunsmith.part.deep_2x5x_sight>2.5x Sight</deep.gunsmith.part.deep_2x5x_sight>
-<deep.gunsmith.part.deep_1_3x_sight>1-3x Combo Sight</deep.gunsmith.part.deep_1_3x_sight>
+<deep.gunsmith.part.deep_1_3x_sight>1-3x Combination Sight</deep.gunsmith.part.deep_1_3x_sight>
 <deep.gunsmith.part.deep_1_6x_sight>1-6x 'Vudu' Sight</deep.gunsmith.part.deep_1_6x_sight>
-<deep.gunsmith.part.deep_thermalgoggles_sight_6x>6x Thermal Sight (60Hz)</deep.gunsmith.part.deep_thermalgoggles_sight_6x>
+<deep.gunsmith.part.deep_thermalgoggles_sight_6x>6x Thermal Imaging Sight (60HZ)</deep.gunsmith.part.deep_thermalgoggles_sight_6x>
 <deep.gunsmith.part.deep_8x_sight>8x Sniper Scope</deep.gunsmith.part.deep_8x_sight>
 <deep.gunsmith.part.deep_vertical_grip>Vertical Grip</deep.gunsmith.part.deep_vertical_grip>
 <deep.gunsmith.part.deep_vertical_grips_short>Short Vertical Grip</deep.gunsmith.part.deep_vertical_grips_short>
@@ -269,7 +247,7 @@
 <deep.gunsmith.part.deep_sub_hanging_m203>M203 Underbarrel Grenade Launcher</deep.gunsmith.part.deep_sub_hanging_m203>
 <deep.gunsmith.part.deep_sub_hanging_master_key>"Masterkey" Underbarrel Shotgun</deep.gunsmith.part.deep_sub_hanging_master_key>
 <deep.gunsmith.part.focusingflashlight>Focusing Flashlight</deep.gunsmith.part.focusingflashlight>
-<deep.gunsmith.part.spreadflashlight>Wide-Beam Flashlight</deep.gunsmith.part.spreadflashlight>
+<deep.gunsmith.part.spreadflashlight>Wide-Area Flashlight</deep.gunsmith.part.spreadflashlight>
 <deep.gunsmith.part.deep_laser>Laser Sight</deep.gunsmith.part.deep_laser>
 <deep.gunsmith.part.extended_barrel>Extended Barrel</deep.gunsmith.part.extended_barrel>
 <deep.gunsmith.part.deep_muzzle_brake>Muzzle Brake</deep.gunsmith.part.deep_muzzle_brake>
@@ -277,176 +255,168 @@
 <deep.gunsmith.part.deep_flash_hider>Flash Hider</deep.gunsmith.part.deep_flash_hider>
 <deep.gunsmith.part.deep_muffler>"SAKER ASR" Suppressor</deep.gunsmith.part.deep_muffler>
 <deep.gunsmith.part.deep_ak_receiver_main>AK Universal Main Receiver</deep.gunsmith.part.deep_ak_receiver_main>
-<deep.gunsmith.part.deep_6p1_01_ak_dustcover>6P1 0-1 Dust Cover (No Optic Rail)</deep.gunsmith.part.deep_6p1_01_ak_dustcover>
-<deep.gunsmith.part.deep_pdc_ak_dustcover>PDC Dust Cover (Optic Rail)</deep.gunsmith.part.deep_pdc_ak_dustcover>
+<deep.gunsmith.part.deep_6p1_01_ak_dustcover>6P1 0-1 Dust Cover (Cannot Mount Optics)</deep.gunsmith.part.deep_6p1_01_ak_dustcover>
+<deep.gunsmith.part.deep_pdc_ak_dustcover>PDC Dust Cover (Can Mount Optics)</deep.gunsmith.part.deep_pdc_ak_dustcover>
 <deep.gunsmith.part.deep_6p20_sb6_ak_handguard>6P20 Sb.6 Wooden Handguard</deep.gunsmith.part.deep_6p20_sb6_ak_handguard>
 <deep.gunsmith.part.deep_6p20_sb5_ak_stock>6P20 Sb.5 Stock</deep.gunsmith.part.deep_6p20_sb5_ak_stock>
 <deep.gunsmith.part.deep_6p4_sb9_ak_pistol_grip>6P4 Sb.9 Pistol Grip</deep.gunsmith.part.deep_6p4_sb9_ak_pistol_grip>
 <deep.gunsmith.part.deep_b13v_dovetail_groove_rail>B-13V "Classic" Rail Platform</deep.gunsmith.part.deep_b13v_dovetail_groove_rail>
-
-<!-- GunSmith Localization - Items & Descriptions -->
+<deep.gunsmith.part.deep_upgrade_rifle_steel>Deep Dive Rifle Upgrade Kit (Steel)</deep.gunsmith.part.deep_upgrade_rifle_steel>
+<deep.gunsmith.part.deep_upgrade_rifle_tit>Deep Dive Rifle Upgrade Kit (Titanium)</deep.gunsmith.part.deep_upgrade_rifle_tit>
+<deep.gunsmith.part.deep_upgrade_rifle_phy>Deep Dive Rifle Upgrade Kit (Physicorium)</deep.gunsmith.part.deep_upgrade_rifle_phy>
+<deep.gunsmith.part.deep_upgrade_rifle_tun_phy>Deep Dive Rifle Upgrade Kit (Tungsten Physicorium)</deep.gunsmith.part.deep_upgrade_rifle_tun_phy>
+<deep.gunsmith.part.chip_friendly_fire>"Friendly Shield" Weapon Upgrade</deep.gunsmith.part.chip_friendly_fire>
+<deep.gunsmith.part.chip_rapid_receiver>"Rapid-Fire Receiver" Weapon Upgrade</deep.gunsmith.part.chip_rapid_receiver>
 <entityname.deep_ak_receiver_main>AK Universal Main Receiver</entityname.deep_ak_receiver_main>
-<entitydescription.deep_ak_receiver_main>Main body of AK series firearms, customizable with various attachments.</entitydescription.deep_ak_receiver_main>
+<entitydescription.deep_ak_receiver_main>The main body of AK series firearms, compatible with a wide range of attachments.</entitydescription.deep_ak_receiver_main>
 <entityname.deep_6p20_sb6_ak_handguard>6P20 Sb.6 Wooden Handguard (AK)</entityname.deep_6p20_sb6_ak_handguard>
-<entitydescription.deep_6p20_sb6_ak_handguard>An old-school wooden handguard for AK series rifles. Inexpensive and durable.</entitydescription.deep_6p20_sb6_ak_handguard>
+<entitydescription.deep_6p20_sb6_ak_handguard>An old-style wooden handguard for AK series rifles: inexpensive and built to last.</entitydescription.deep_6p20_sb6_ak_handguard>
 <entityname.deep_6p1_01_ak_dustcover>6P1 0-1 Dust Cover (AK)</entityname.deep_6p1_01_ak_dustcover>
-<entitydescription.deep_6p1_01_ak_dustcover>An old-school dust cover for AK series rifles, providing basic receiver protection.</entitydescription.deep_6p1_01_ak_dustcover>
+<entitydescription.deep_6p1_01_ak_dustcover>An old-style dust cover for AK series rifles that provides basic protection for the receiver.</entitydescription.deep_6p1_01_ak_dustcover>
 <entityname.deep_pdc_ak_dustcover>PDC Dust Cover (AK)</entityname.deep_pdc_ak_dustcover>
-<entitydescription.deep_pdc_ak_dustcover>A modern dust cover for AK series rifles with an integrated Picatinny rail for mounting optics.</entitydescription.deep_pdc_ak_dustcover>
+<entitydescription.deep_pdc_ak_dustcover>A modern dust cover for AK series rifles, fitted with a Picatinny rail for mounting optics.</entitydescription.deep_pdc_ak_dustcover>
 <entityname.deep_6p4_sb9_ak_pistol_grip>6P4 Sb.9 Pistol Grip (AK)</entityname.deep_6p4_sb9_ak_pistol_grip>
-<entitydescription.deep_6p4_sb9_ak_pistol_grip>An old-style Bakelite pistol grip for AK series rifles, providing basic ergonomics.</entitydescription.deep_6p4_sb9_ak_pistol_grip>
+<entitydescription.deep_6p4_sb9_ak_pistol_grip>An old-style Bakelite pistol grip for AK series rifles, offering a basic grip feel.</entitydescription.deep_6p4_sb9_ak_pistol_grip>
 <entityname.deep_6p20_sb5_ak_stock>6P20 Sb.5 Stock (AK)</entityname.deep_6p20_sb5_ak_stock>
-<entitydescription.deep_6p20_sb5_ak_stock>An old-school wooden stock for AK series rifles, providing basic stability.</entitydescription.deep_6p20_sb5_ak_stock>
+<entitydescription.deep_6p20_sb5_ak_stock>An old-style wooden stock for AK series rifles, providing basic stability.</entitydescription.deep_6p20_sb5_ak_stock>
 <entityname.deep_hk416_receiver_main>HK416 Main Receiver</entityname.deep_hk416_receiver_main>
-<entitydescription.deep_hk416_receiver_main>Main body of HK416 firearms, customizable with various attachments.</entitydescription.deep_hk416_receiver_main>
+<entitydescription.deep_hk416_receiver_main>The main body of HK416 firearms, compatible with a wide range of attachments.</entitydescription.deep_hk416_receiver_main>
 <entityname.deep_hk416a5_upper_receiver>HK416A5 Upper Receiver</entityname.deep_hk416a5_upper_receiver>
-<entitydescription.deep_hk416a5_upper_receiver>Upper receiver of the HK416A5, featuring a built-in Picatinny rail for mounting optics.</entitydescription.deep_hk416a5_upper_receiver>
+<entitydescription.deep_hk416a5_upper_receiver>The upper receiver of the HK 416A5, with a built-in Picatinny rail for mounting compatible optics.</entitydescription.deep_hk416a5_upper_receiver>
 <entityname.deep_b13v_dovetail_groove_rail>B-13V "Classic" Rail Platform</entityname.deep_b13v_dovetail_groove_rail>
-<entitydescription.deep_b13v_dovetail_groove_rail>B-13V "Classic" rail platform, mountable to the dovetail side-rail of AK platforms to provide an optics rail.</entitydescription.deep_b13v_dovetail_groove_rail>
-
-<!-- Stocks -->
+<entitydescription.deep_b13v_dovetail_groove_rail>The B-13V "Classic" rail platform mounts to the dovetail groove of AK platforms and provides an additional optic mount.</entitydescription.deep_b13v_dovetail_groove_rail>
 <entityname.deep_ctr_fde_stock>CTR FDE Standard Stock (AR-15)</entityname.deep_ctr_fde_stock>
-<entitydescription.deep_ctr_fde_stock>A short, inexpensive CTR FDE stock with balanced performance.</entitydescription.deep_ctr_fde_stock>
+<entitydescription.deep_ctr_fde_stock>A relatively short CTR FDE stock: inexpensive and balanced in every respect.</entitydescription.deep_ctr_fde_stock>
 <entityname.deep_m4ss_stock>M4SS Standard Stock (AR-15)</entityname.deep_m4ss_stock>
-<entitydescription.deep_m4ss_stock>The classic M4SS strikes a balance between ergonomics and recoil control.</entitydescription.deep_m4ss_stock>
+<entitydescription.deep_m4ss_stock>The classic M4SS stock strikes a balance between ergonomics and recoil control.</entitydescription.deep_m4ss_stock>
 <entityname.deep_dde_black_stock>DDE Black Standard Stock (AR-15)</entityname.deep_dde_black_stock>
-<entitydescription.deep_dde_black_stock>This version of the DDE Black emphasizes recoil damping and offers excellent recoil control.</entitydescription.deep_dde_black_stock>
+<entitydescription.deep_dde_black_stock>The DDE Black stock, in a version specialized for recoil buffering, delivers outstanding recoil control for the firearm.</entitydescription.deep_dde_black_stock>
 <entityname.deep_lmt_sopmod_stock>LMT SOPMOD Heavy Stock (AR-15)</entityname.deep_lmt_sopmod_stock>
-<entitydescription.deep_lmt_sopmod_stock>A classic heavy stock with good stability and durability.</entitydescription.deep_lmt_sopmod_stock>
+<entitydescription.deep_lmt_sopmod_stock>A classic heavy stock offering solid stability and durability.</entitydescription.deep_lmt_sopmod_stock>
 <entityname.deep_hk_e1_stock>HK E1 Heavy Stock (AR-15)</entityname.deep_hk_e1_stock>
-<entitydescription.deep_hk_e1_stock>A heavy stock from HK's Europa division, designed for steady fire.</entitydescription.deep_hk_e1_stock>
+<entitydescription.deep_hk_e1_stock>The heavy HK E1 stock is manufactured by HK's Europa branch and built for steady shooting.</entitydescription.deep_hk_e1_stock>
 <entityname.deep_ak12_stock>AK-12 Standard Stock (AR-15)</entityname.deep_ak12_stock>
-<entitydescription.deep_ak12_stock>A standard AK-12 stock that fits a buffer tube and handles well.</entitydescription.deep_ak12_stock>
+<entitydescription.deep_ak12_stock>The AK-12 standard stock mounts on a buffer tube and provides a pleasant shooting experience.</entitydescription.deep_ak12_stock>
 <entityname.deep_vltor_emod_stock>VLTOR EMOD Heavy Stock (AR-15)</entityname.deep_vltor_emod_stock>
-<entitydescription.deep_vltor_emod_stock>The heavy VLTOR EMOD substantially reduces recoil at the cost of mobility.</entitydescription.deep_vltor_emod_stock>
+<entitydescription.deep_vltor_emod_stock>The VLTOR EMOD heavy stock greatly reduces firearm recoil, but at the cost of mobility.</entitydescription.deep_vltor_emod_stock>
 <entityname.deep_ds150b_stock>DS150 B Standard Stock (AR-15)</entityname.deep_ds150b_stock>
-<entitydescription.deep_ds150b_stock>A well-balanced DS150 B stock tuned for tighter shot grouping.</entitydescription.deep_ds150b_stock>
+<entitydescription.deep_ds150b_stock>The DS150 B stock is balanced across the board and optimized for tighter spread.</entitydescription.deep_ds150b_stock>
 <entityname.deep_gl_core_stock>GL-CORE Lightweight Stock (AR-15)</entityname.deep_gl_core_stock>
-<entitydescription.deep_gl_core_stock>The GL-CORE is a top-of-the-line option for keeping your weapon light.</entitydescription.deep_gl_core_stock>
+<entitydescription.deep_gl_core_stock>As a top-tier lightweight stock, the GL-CORE gives your firearm an outstanding weight-saving solution.</entitydescription.deep_gl_core_stock>
 <entityname.deep_mft_bus_stock>MFT BUS Lightweight Stock (AR-15)</entityname.deep_mft_bus_stock>
-<entitydescription.deep_mft_bus_stock>The MFT BUS keeps weight to a minimum while retaining good ergonomics.</entitydescription.deep_mft_bus_stock>
+<entitydescription.deep_mft_bus_stock>The lightweight MFT BUS stock cuts weight as far as possible while retaining good ergonomics.</entitydescription.deep_mft_bus_stock>
 <entityname.deep_colt_n1_stock>Colt N1 Lightweight Stock (AR-15)</entityname.deep_colt_n1_stock>
-<entitydescription.deep_colt_n1_stock>The lightweight Colt N1 offers good ergonomics and mobility.</entitydescription.deep_colt_n1_stock>
+<entitydescription.deep_colt_n1_stock>The lightweight Colt N1 stock offers high ergonomics and mobility.</entitydescription.deep_colt_n1_stock>
 <entityname.deep_b5_systems_stock>B5 Systems Heavy Stock (AR-15)</entityname.deep_b5_systems_stock>
-<entitydescription.deep_b5_systems_stock>A classic heavy stock from the Coalition Research Institute, popular with security officers.</entitydescription.deep_b5_systems_stock>
-<entityname.deep_cmmg_rig_stock>CMMG Lightweight RipStock (AR-15)</entityname.deep_cmmg_rig_stock>
-<entitydescription.deep_cmmg_rig_stock>The lightweight aluminum CMMG RipStock trades some accuracy for good ergonomics and mobility.</entitydescription.deep_cmmg_rig_stock>
+<entitydescription.deep_b5_systems_stock>The B5 Systems heavy stock is a classic model produced by the Coalition Defense Institute and highly favored by security officers.</entitydescription.deep_b5_systems_stock>
+<entityname.deep_cmmg_rig_stock>CMMG RipStock Lightweight Stock (AR-15)</entityname.deep_cmmg_rig_stock>
+<entitydescription.deep_cmmg_rig_stock>The CMMG RipStock lightweight stock is machined from aluminum; it sacrifices accuracy, but once installed it offers high ergonomics and mobility.</entitydescription.deep_cmmg_rig_stock>
 <entityname.deep_tactical_sba3_stock>Tactical SBA3 Lightweight Stock (AR-15)</entityname.deep_tactical_sba3_stock>
-<entitydescription.deep_tactical_sba3_stock>A lightweight Tactical SBA3 variant for situations where mobility matters.</entitydescription.deep_tactical_sba3_stock>
+<entitydescription.deep_tactical_sba3_stock>A specialized lightweight Tactical SBA3 stock, well suited to combat environments that call for rapid mobility.</entitydescription.deep_tactical_sba3_stock>
 <entityname.deep_prs_gen3_stock>PRS Gen3 Heavy Stock (AR-15)</entityname.deep_prs_gen3_stock>
-<entitydescription.deep_prs_gen3_stock>The heavy PRS Gen3 uses the latest materials and manufacturing techniques for excellent all-around performance.</entitydescription.deep_prs_gen3_stock>
+<entitydescription.deep_prs_gen3_stock>The PRS Gen3 heavy stock is built with the latest materials and processes for outstanding performance.</entitydescription.deep_prs_gen3_stock>
 <entityname.deep_acs_b_stock>ACS B Heavy Stock (AR-15)</entityname.deep_acs_b_stock>
-<entitydescription.deep_acs_b_stock>This heavy black ACS variant uses several recoil dampers for smoother shooting. The extra weight reduces mobility.</entitydescription.deep_acs_b_stock>
+<entitydescription.deep_acs_b_stock>A specialized black ACS stock: a heavy stock with multiple recoil-cancellation devices that provides a good shooting feel, though its weight sacrifices mobility.</entitydescription.deep_acs_b_stock>
 <entityname.deep_gl_shock_stock>GL-SHOCK Heavy Stock (AR-15)</entityname.deep_gl_shock_stock>
-<entitydescription.deep_gl_shock_stock>This heavy GL-SHOCK variant has an advanced recoil damper. Its weight costs the user some mobility.</entitydescription.deep_gl_shock_stock>
+<entitydescription.deep_gl_shock_stock>The specialized heavy GL-SHOCK stock features a higher-grade buffering device, but its weight costs some mobility.</entitydescription.deep_gl_shock_stock>
 <entityname.deep_ds150_fde_stock>DS150 FDE Standard Stock (AR-15)</entityname.deep_ds150_fde_stock>
-<entitydescription.deep_ds150_fde_stock>The DS150 FDE offers balanced performance.</entitydescription.deep_ds150_fde_stock>
+<entitydescription.deep_ds150_fde_stock>The DS150 FDE stock, balanced across every attribute.</entitydescription.deep_ds150_fde_stock>
 <entityname.deep_ctr_b_stock>CTR B Standard Stock (AR-15)</entityname.deep_ctr_b_stock>
-<entitydescription.deep_ctr_b_stock>A short, inexpensive CTR B stock with balanced performance.</entitydescription.deep_ctr_b_stock>
+<entitydescription.deep_ctr_b_stock>A relatively short CTR B stock: inexpensive and balanced in every respect.</entitydescription.deep_ctr_b_stock>
 <entityname.deep_moe_slk_stock>MOE SL-K Lightweight Stock (AR-15)</entityname.deep_moe_slk_stock>
-<entitydescription.deep_moe_slk_stock>The lightweight MOE SL-K is a favorite for fighting on the move.</entitydescription.deep_moe_slk_stock>
+<entitydescription.deep_moe_slk_stock>The lightweight MOE SL-K stock is the obvious choice for mobile combat.</entitydescription.deep_moe_slk_stock>
 <entityname.deep_acs_fde_stock>ACS FDE Heavy Stock (AR-15)</entityname.deep_acs_fde_stock>
-<entitydescription.deep_acs_fde_stock>A heavy stock with a recoil damper that keeps shooting comfortable while preserving some mobility.</entitydescription.deep_acs_fde_stock>
+<entitydescription.deep_acs_fde_stock>A heavy stock with a recoil-cancellation device that provides a good shooting feel while preserving some mobility.</entitydescription.deep_acs_fde_stock>
 <entityname.deep_viper_mod1_stock>Viper MOD1 Lightweight Stock (AR-15)</entityname.deep_viper_mod1_stock>
-<entitydescription.deep_viper_mod1_stock>This lightweight Viper MOD1 variant offers excellent ergonomics.</entitydescription.deep_viper_mod1_stock>
+<entitydescription.deep_viper_mod1_stock>A specialized lightweight Viper MOD1 stock: excellent ergonomics and light weight.</entitydescription.deep_viper_mod1_stock>
 <entityname.deep_dde_fde_stock>DDE FDE Standard Stock (AR-15)</entityname.deep_dde_fde_stock>
-<entitydescription.deep_dde_fde_stock>The DDE FDE balances its handling characteristics exceptionally well.</entitydescription.deep_dde_fde_stock>
+<entitydescription.deep_dde_fde_stock>The DDE FDE stock boasts outstanding balanced attributes.</entitydescription.deep_dde_fde_stock>
 <entityname.deep_hk_slim_line_stock>HK Slim Line Lightweight Stock (AR-15)</entityname.deep_hk_slim_line_stock>
-<entitydescription.deep_hk_slim_line_stock>Aluminum and lightweight plastic keep the HK Slim Line easy to carry and handle.</entitydescription.deep_hk_slim_line_stock>
-
+<entitydescription.deep_hk_slim_line_stock>A lightweight stock made from aluminum and lightweight plastic, giving shooters a light, easy shooting experience.</entitydescription.deep_hk_slim_line_stock>
 <entityname.deep_ace_arfx_stock>ACE ARFX Integrated Stock (AR-15)</entityname.deep_ace_arfx_stock>
-<entitydescription.deep_ace_arfx_stock>A quick-detach, skeletonized ACE ARFX well suited to rookie security officers.</entitydescription.deep_ace_arfx_stock>
+<entitydescription.deep_ace_arfx_stock>The quick-detach skeletonized ACE ARFX stock, very well suited to rookie security officers.</entitydescription.deep_ace_arfx_stock>
 <entityname.deep_viper_pdw_stock>Viper PDW Integrated Stock (AR-15)</entityname.deep_viper_pdw_stock>
-<entitydescription.deep_viper_pdw_stock>The Viper PDW was designed to save weight and offers excellent ergonomics.</entitydescription.deep_viper_pdw_stock>
+<entitydescription.deep_viper_pdw_stock>The Viper PDW stock sets its sights on low weight and delivers excellent ergonomics.</entitydescription.deep_viper_pdw_stock>
 <entityname.deep_ums_arey_stock>UMS ARE Y Integrated Stock (AR-15)</entityname.deep_ums_arey_stock>
-<entitydescription.deep_ums_arey_stock>A quick-detach UMS ARE Y with good ergonomics and a small bonus to weapon handling.</entitydescription.deep_ums_arey_stock>
+<entitydescription.deep_ums_arey_stock>The quick-detach UMS ARE Y stock has good ergonomics and also provides a modest amount of Weapon Handling.</entitydescription.deep_ums_arey_stock>
 <entityname.deep_ums_areb_stock>UMS ARE B Integrated Stock (AR-15)</entityname.deep_ums_areb_stock>
-<entitydescription.deep_ums_areb_stock>A specialized quick-detach UMS ARE B with good ergonomics and a small bonus to weapon handling.</entitydescription.deep_ums_areb_stock>
+<entitydescription.deep_ums_areb_stock>The quick-detach specialized UMS ARE B stock has good ergonomics and also provides a modest amount of Weapon Handling.</entitydescription.deep_ums_areb_stock>
 <entityname.deep_ace_socom_gen4_stock>ACE SOCOM Gen.4 Integrated Stock (AR-15)</entityname.deep_ace_socom_gen4_stock>
-<entitydescription.deep_ace_socom_gen4_stock>The quick-detach ACE SOCOM Gen.4 is a staple for new shooters.</entitydescription.deep_ace_socom_gen4_stock>
+<entitydescription.deep_ace_socom_gen4_stock>The quick-detach ACE SOCOM Gen.4 stock, one of the must-have stocks for newcomer shooters.</entitydescription.deep_ace_socom_gen4_stock>
 <entityname.deep_m7a1_stock>M7A1 PDW Integrated Stock (AR-15)</entityname.deep_m7a1_stock>
-<entitydescription.deep_m7a1_stock>The quick-detach M7A1 PDW offers excellent ergonomics but little recoil damping.</entitydescription.deep_m7a1_stock>
+<entitydescription.deep_m7a1_stock>The quick-detach M7A1 PDW stock has excellent ergonomics, but its recoil buffering is poor.</entitydescription.deep_m7a1_stock>
 <entityname.deep_ravage_b_stock>RAVAGE B Integrated Stock (AR-15)</entityname.deep_ravage_b_stock>
-<entitydescription.deep_ravage_b_stock>A quick-detach RAVAGE B variant with enhanced damping for good recoil control.</entitydescription.deep_ravage_b_stock>
+<entitydescription.deep_ravage_b_stock>The quick-detach RAVAGE B stock, a specialized buffering version with high recoil control.</entitydescription.deep_ravage_b_stock>
 <entityname.deep_ravage_r_stock>RAVAGE R Integrated Stock (AR-15)</entityname.deep_ravage_r_stock>
-<entitydescription.deep_ravage_r_stock>This quick-detach RAVAGE R variant uses a longer buffer tube for excellent recoil control.</entitydescription.deep_ravage_r_stock>
+<entitydescription.deep_ravage_r_stock>The quick-detach RAVAGE R stock, a recoil-regulation version whose longer buffer tube delivers excellent recoil control.</entitydescription.deep_ravage_r_stock>
 <entityname.deep_f93_pro_stock>F93 PRO Integrated Stock (AR-15)</entityname.deep_f93_pro_stock>
-<entitydescription.deep_f93_pro_stock>A finely crafted F93 PRO that sits comfortably against the shoulder and offers excellent recoil control.</entitydescription.deep_f93_pro_stock>
+<entitydescription.deep_f93_pro_stock>The finely styled F93 PRO stock offers a good shoulder-seated shooting stance and excellent recoil control.</entitydescription.deep_f93_pro_stock>
 <entityname.deep_ubr_gen2_b_stock>UBR Gen2 B Integrated Stock (AR-15)</entityname.deep_ubr_gen2_b_stock>
-<entitydescription.deep_ubr_gen2_b_stock>This specialized quick-detach UBR Gen2 B handles well and is particularly forgiving for new recruits.</entitydescription.deep_ubr_gen2_b_stock>
+<entitydescription.deep_ubr_gen2_b_stock>The quick-detach specialized UBR Gen2 B stock gives shooters a good shooting experience and is very suitable for recruits.</entitydescription.deep_ubr_gen2_b_stock>
 <entityname.deep_ubr_gen2_fde_stock>UBR Gen2 FDE Integrated Stock (AR-15)</entityname.deep_ubr_gen2_fde_stock>
-<entitydescription.deep_ubr_gen2_fde_stock>The quick-detach UBR Gen2 FDE handles well and suits new recruits.</entitydescription.deep_ubr_gen2_fde_stock>
-
-<!-- Buffer Tubes -->
+<entitydescription.deep_ubr_gen2_fde_stock>The quick-detach UBR Gen2 FDE stock gives shooters a good shooting experience and is suitable for recruits.</entitydescription.deep_ubr_gen2_fde_stock>
 <entityname.deep_hket_buffer_tube>HKET Buffer Tube</entityname.deep_hket_buffer_tube>
-<entitydescription.deep_hket_buffer_tube>Standard black buffer tube, compatible with universal AR series stocks.</entitydescription.deep_hket_buffer_tube>
+<entitydescription.deep_hket_buffer_tube>A standard black buffer tube, compatible with common AR series stocks.</entitydescription.deep_hket_buffer_tube>
 <entityname.deep_advanced_buffer_tube>Advanced Buffer Tube</entityname.deep_advanced_buffer_tube>
-<entitydescription.deep_advanced_buffer_tube>Advanced buffer tube, providing superior shooting stability.</entitydescription.deep_advanced_buffer_tube>
-
-<!-- Pistol Grips -->
+<entitydescription.deep_advanced_buffer_tube>An advanced buffer tube that provides better shooting stability.</entitydescription.deep_advanced_buffer_tube>
 <entityname.deep_miad_pistol_grip>MIAD Pistol Grip (AR-15)</entityname.deep_miad_pistol_grip>
-<entitydescription.deep_miad_pistol_grip>Polymer MIAD pistol grip, designed for the AR-15 platform.</entitydescription.deep_miad_pistol_grip>
+<entitydescription.deep_miad_pistol_grip>A MIAD pistol grip made of polymer, compatible with the AR-15 platform.</entitydescription.deep_miad_pistol_grip>
 <entityname.deep_colta2_pistol_grip>Colt A2 Pistol Grip (AR-15)</entityname.deep_colta2_pistol_grip>
-<entitydescription.deep_colta2_pistol_grip>Classic Colt A2 pistol grip, designed for the AR-15 platform.</entitydescription.deep_colta2_pistol_grip>
+<entitydescription.deep_colta2_pistol_grip>The classic Colt A2 pistol grip, compatible with the AR-15 platform.</entitydescription.deep_colta2_pistol_grip>
 <entityname.deep_stark_black_pistol_grip>Stark Black Pistol Grip (AR-15)</entityname.deep_stark_black_pistol_grip>
-<entitydescription.deep_stark_black_pistol_grip>Stark Black pistol grip, designed for the AR-15 platform.</entitydescription.deep_stark_black_pistol_grip>
+<entitydescription.deep_stark_black_pistol_grip>Stark Black pistol grip, compatible with the AR-15 platform.</entitydescription.deep_stark_black_pistol_grip>
 <entityname.deep_sig_m400_pistol_grip>SIG M400 Pistol Grip (AR-15)</entityname.deep_sig_m400_pistol_grip>
-<entitydescription.deep_sig_m400_pistol_grip>SIG M400 pistol grip, designed for the AR-15 platform.</entitydescription.deep_sig_m400_pistol_grip>
+<entitydescription.deep_sig_m400_pistol_grip>SIG M400 pistol grip, compatible with the AR-15 platform.</entitydescription.deep_sig_m400_pistol_grip>
 <entityname.deep_hk_beaver_tail_pistol_grip>HK "Beavertail" Pistol Grip (AR-15)</entityname.deep_hk_beaver_tail_pistol_grip>
-<entitydescription.deep_hk_beaver_tail_pistol_grip>HK "Beavertail" pistol grip, designed for the AR-15 platform.</entitydescription.deep_hk_beaver_tail_pistol_grip>
+<entitydescription.deep_hk_beaver_tail_pistol_grip>HK "Beavertail" pistol grip, compatible with the AR-15 platform.</entitydescription.deep_hk_beaver_tail_pistol_grip>
 <entityname.deep_moe_pistol_grip>MOE Pistol Grip (AR-15)</entityname.deep_moe_pistol_grip>
-<entitydescription.deep_moe_pistol_grip>MOE pistol grip, designed for the AR-15 platform.</entitydescription.deep_moe_pistol_grip>
+<entitydescription.deep_moe_pistol_grip>MOE pistol grip, compatible with the AR-15 platform.</entitydescription.deep_moe_pistol_grip>
 <entityname.deep_hk_ergo_pistol_grip>HK ERGO Pistol Grip (AR-15)</entityname.deep_hk_ergo_pistol_grip>
-<entitydescription.deep_hk_ergo_pistol_grip>HK ERGO pistol grip, designed for the AR-15 platform.</entitydescription.deep_hk_ergo_pistol_grip>
+<entitydescription.deep_hk_ergo_pistol_grip>HK ERGO pistol grip, compatible with the AR-15 platform.</entitydescription.deep_hk_ergo_pistol_grip>
 <entityname.deep_dlg_138_pistol_grip>DLG-138 Pistol Grip (AR-15)</entityname.deep_dlg_138_pistol_grip>
-<entitydescription.deep_dlg_138_pistol_grip>DLG-138 pistol grip, designed for the AR-15 platform.</entitydescription.deep_dlg_138_pistol_grip>
+<entitydescription.deep_dlg_138_pistol_grip>DLG-138 pistol grip, compatible with the AR-15 platform.</entitydescription.deep_dlg_138_pistol_grip>
 <entityname.deep_dlg_123_pistol_grip>DLG-123 Pistol Grip (AR-15)</entityname.deep_dlg_123_pistol_grip>
-<entitydescription.deep_dlg_123_pistol_grip>DLG-123 pistol grip, designed for the AR-15 platform.</entitydescription.deep_dlg_123_pistol_grip>
+<entitydescription.deep_dlg_123_pistol_grip>DLG-123 pistol grip, compatible with the AR-15 platform.</entitydescription.deep_dlg_123_pistol_grip>
 <entityname.deep_stark_fde_pistol_grip>Stark FDE Pistol Grip (AR-15)</entityname.deep_stark_fde_pistol_grip>
-<entitydescription.deep_stark_fde_pistol_grip>Stark FDE pistol grip, designed for the AR-15 platform.</entitydescription.deep_stark_fde_pistol_grip>
+<entitydescription.deep_stark_fde_pistol_grip>Stark FDE pistol grip, compatible with the AR-15 platform.</entitydescription.deep_stark_fde_pistol_grip>
 <entityname.deep_colta1_pistol_grip>Colt A1 Pistol Grip (AR-15)</entityname.deep_colta1_pistol_grip>
-<entitydescription.deep_colta1_pistol_grip>Colt A1 pistol grip, designed for the AR-15 platform.</entitydescription.deep_colta1_pistol_grip>
+<entitydescription.deep_colta1_pistol_grip>Colt A1 pistol grip, compatible with the AR-15 platform.</entitydescription.deep_colta1_pistol_grip>
 <entityname.deep_hk_battle_grip_pistol_grip>HK Battle Grip Pistol Grip (AR-15)</entityname.deep_hk_battle_grip_pistol_grip>
-<entitydescription.deep_hk_battle_grip_pistol_grip>HK Battle Grip pistol grip, designed for the AR-15 platform.</entitydescription.deep_hk_battle_grip_pistol_grip>
+<entitydescription.deep_hk_battle_grip_pistol_grip>HK Battle Grip pistol grip, compatible with the AR-15 platform.</entitydescription.deep_hk_battle_grip_pistol_grip>
 <entityname.deep_hogue_overMolded_pistol_grip>Hogue OverMolded Pistol Grip (AR-15)</entityname.deep_hogue_overMolded_pistol_grip>
-<entitydescription.deep_hogue_overMolded_pistol_grip>Hogue OverMolded pistol grip, designed for the AR-15 platform.</entitydescription.deep_hogue_overMolded_pistol_grip>
+<entitydescription.deep_hogue_overMolded_pistol_grip>Hogue OverMolded pistol grip, compatible with the AR-15 platform.</entitydescription.deep_hogue_overMolded_pistol_grip>
 <entityname.deep_mcx_pistol_grip>MCX Pistol Grip (AR-15)</entityname.deep_mcx_pistol_grip>
-<entitydescription.deep_mcx_pistol_grip>MCX pistol grip, designed for the AR-15 platform.</entitydescription.deep_mcx_pistol_grip>
+<entitydescription.deep_mcx_pistol_grip>MCX pistol grip, compatible with the AR-15 platform.</entitydescription.deep_mcx_pistol_grip>
 <entityname.deep_hg15_pistol_grip>HG-15 Pistol Grip (AR-15)</entityname.deep_hg15_pistol_grip>
-<entitydescription.deep_hg15_pistol_grip>HG-15 pistol grip, designed for the AR-15 platform.</entitydescription.deep_hg15_pistol_grip>
+<entitydescription.deep_hg15_pistol_grip>HG-15 pistol grip, compatible with the AR-15 platform.</entitydescription.deep_hg15_pistol_grip>
 <entityname.deep_aeroknoxorion_pistol_grip>Aeroknox Orion Pistol Grip (AR-15)</entityname.deep_aeroknoxorion_pistol_grip>
-<entitydescription.deep_aeroknoxorion_pistol_grip>Aeroknox Orion pistol grip, designed for the AR-15 platform.</entitydescription.deep_aeroknoxorion_pistol_grip>
+<entitydescription.deep_aeroknoxorion_pistol_grip>Aeroknox Orion pistol grip, compatible with the AR-15 platform.</entitydescription.deep_aeroknoxorion_pistol_grip>
 <entityname.deep_hogue_overMolded_green_pistol_grip>Hogue OverMolded Green Pistol Grip (AR-15)</entityname.deep_hogue_overMolded_green_pistol_grip>
-<entitydescription.deep_hogue_overMolded_green_pistol_grip>Hogue OverMolded Green pistol grip, designed for the AR-15 platform.</entitydescription.deep_hogue_overMolded_green_pistol_grip>
-
+<entitydescription.deep_hogue_overMolded_green_pistol_grip>Hogue OverMolded Green pistol grip, compatible with the AR-15 platform.</entitydescription.deep_hogue_overMolded_green_pistol_grip>
 <entityname.deep_tac_hollowedout_pistol_grip>Tac Skeletonized Pistol Grip (AR-15)</entityname.deep_tac_hollowedout_pistol_grip>
-<entitydescription.deep_tac_hollowedout_pistol_grip>Tac pistol grip with skeletonized design, designed for the AR-15 platform.</entitydescription.deep_tac_hollowedout_pistol_grip>
+<entitydescription.deep_tac_hollowedout_pistol_grip>A skeletonized-design Tac pistol grip, compatible with the AR-15 platform.</entitydescription.deep_tac_hollowedout_pistol_grip>
 <entityname.deep_f1_firearms_type1_pistol_grip>F1 Firearms Skeletonized Type 1 Pistol Grip (AR-15)</entityname.deep_f1_firearms_type1_pistol_grip>
-<entitydescription.deep_f1_firearms_type1_pistol_grip>F1 Firearms Skeletonized Type 1 pistol grip, designed for the AR-15 platform.</entitydescription.deep_f1_firearms_type1_pistol_grip>
+<entitydescription.deep_f1_firearms_type1_pistol_grip>F1 Firearms Skeletonized Type 1 pistol grip, compatible with the AR-15 platform.</entitydescription.deep_f1_firearms_type1_pistol_grip>
 <entityname.deep_f1_firearms_type2_pistol_grip>F1 Firearms Skeletonized Type 2 Pistol Grip (AR-15)</entityname.deep_f1_firearms_type2_pistol_grip>
-<entitydescription.deep_f1_firearms_type2_pistol_grip>F1 Firearms Skeletonized Type 2 pistol grip, designed for the AR-15 platform.</entitydescription.deep_f1_firearms_type2_pistol_grip>
+<entitydescription.deep_f1_firearms_type2_pistol_grip>F1 Firearms Skeletonized Type 2 pistol grip, compatible with the AR-15 platform.</entitydescription.deep_f1_firearms_type2_pistol_grip>
 <entityname.deep_f1_firearms_type3_pistol_grip>F1 Firearms Skeletonized Type 3 Pistol Grip (AR-15)</entityname.deep_f1_firearms_type3_pistol_grip>
-<entitydescription.deep_f1_firearms_type3_pistol_grip>F1 Firearms Skeletonized Type 3 pistol grip, designed for the AR-15 platform.</entitydescription.deep_f1_firearms_type3_pistol_grip>
+<entitydescription.deep_f1_firearms_type3_pistol_grip>F1 Firearms Skeletonized Type 3 pistol grip, compatible with the AR-15 platform.</entitydescription.deep_f1_firearms_type3_pistol_grip>
 <entityname.deep_mod_chevron_pistol_grip>MOD Chevron Skeletonized Pistol Grip (AR-15)</entityname.deep_mod_chevron_pistol_grip>
-<entitydescription.deep_mod_chevron_pistol_grip>MOD Chevron skeletonized pistol grip, designed for the AR-15 platform.</entitydescription.deep_mod_chevron_pistol_grip>
+<entitydescription.deep_mod_chevron_pistol_grip>MOD Chevron skeletonized pistol grip, compatible with the AR-15 platform.</entitydescription.deep_mod_chevron_pistol_grip>
 <entityname.deep_gral_s_pistol_grip>GRAL-S Skeletonized Pistol Grip (AR-15)</entityname.deep_gral_s_pistol_grip>
-<entitydescription.deep_gral_s_pistol_grip>GRAL-S skeletonized pistol grip, designed for the AR-15 platform.</entitydescription.deep_gral_s_pistol_grip>
-
-<!-- Handguards -->
-<entityname.deep_hk416_four_rail_handguard>HK416 Quad Rail Handguard</entityname.deep_hk416_four_rail_handguard>
-<entitydescription.deep_hk416_four_rail_handguard>Quad rail handguard used on the HK416 rifle, providing multiple attachment mounting points.</entitydescription.deep_hk416_four_rail_handguard>
-<entityname.deep_hk416_9mlok_handguard>HK416 9" M-LOK Handguard</entityname.deep_hk416_9mlok_handguard>
+<entitydescription.deep_gral_s_pistol_grip>GRAL-S skeletonized pistol grip, compatible with the AR-15 platform.</entitydescription.deep_gral_s_pistol_grip>
+<entityname.deep_hk416_four_rail_handguard>HK416 Quad-Rail Handguard</entityname.deep_hk416_four_rail_handguard>
+<entitydescription.deep_hk416_four_rail_handguard>The four-rail handguard used on the HK416 rifle, offering multiple attachment mounting points.</entitydescription.deep_hk416_four_rail_handguard>
+<entityname.deep_hk416_9mlok_handguard>HK416 9-Inch M-LOK Handguard</entityname.deep_hk416_9mlok_handguard>
 <entitydescription.deep_hk416_9mlok_handguard></entitydescription.deep_hk416_9mlok_handguard>
-<entityname.deep_hk416_13mlok_handguard>HK416 13" M-LOK Handguard</entityname.deep_hk416_13mlok_handguard>
+<entityname.deep_hk416_13mlok_handguard>HK416 13-Inch M-LOK Handguard</entityname.deep_hk416_13mlok_handguard>
 <entitydescription.deep_hk416_13mlok_handguard></entitydescription.deep_hk416_13mlok_handguard>
-<entityname.deep_hk416_14mrs_handguard>HK416 14" MRS Handguard</entityname.deep_hk416_14mrs_handguard>
+<entityname.deep_hk416_14mrs_handguard>HK416 14-Inch MRS Handguard</entityname.deep_hk416_14mrs_handguard>
 <entitydescription.deep_hk416_14mrs_handguard></entitydescription.deep_hk416_14mrs_handguard>
-<entityname.deep_hk416_15mlok_handguard>HK416 15" M-LOK Handguard</entityname.deep_hk416_15mlok_handguard>
+<entityname.deep_hk416_15mlok_handguard>HK416 15-Inch M-LOK Handguard</entityname.deep_hk416_15mlok_handguard>
 <entitydescription.deep_hk416_15mlok_handguard></entitydescription.deep_hk416_15mlok_handguard>
-<entityname.deep_nl545_10_5mlok_fde_handguard>NL545 10.5" M-LOK FDE Handguard</entityname.deep_nl545_10_5mlok_fde_handguard>
+<entityname.deep_nl545_10_5mlok_fde_handguard>NL545 10.5-Inch M-LOK FDE Handguard</entityname.deep_nl545_10_5mlok_fde_handguard>
 <entitydescription.deep_nl545_10_5mlok_fde_handguard></entitydescription.deep_nl545_10_5mlok_fde_handguard>
-
-<!-- Barrels -->
 <entityname.deep_556_45_260mm_barrel>5.56x45 260mm Rifle Barrel</entityname.deep_556_45_260mm_barrel>
 <entitydescription.deep_556_45_260mm_barrel></entitydescription.deep_556_45_260mm_barrel>
 <entityname.deep_556_45_348mm_barrel>5.56x45 348mm Rifle Barrel</entityname.deep_556_45_348mm_barrel>
@@ -457,8 +427,6 @@
 <entitydescription.deep_556_45_457mm_barrel></entitydescription.deep_556_45_457mm_barrel>
 <entityname.deep_556_45_508mm_barrel>5.56x45 508mm Rifle Barrel</entityname.deep_556_45_508mm_barrel>
 <entitydescription.deep_556_45_508mm_barrel></entitydescription.deep_556_45_508mm_barrel>
-
-<!-- Gas Blocks -->
 <entityname.deep_mk12_gas_block>MK12 Gas Block</entityname.deep_mk12_gas_block>
 <entitydescription.deep_mk12_gas_block></entitydescription.deep_mk12_gas_block>
 <entityname.deep_lo_pro_gas_block>LO-PRO Gas Block</entityname.deep_lo_pro_gas_block>
@@ -471,55 +439,33 @@
 <entitydescription.deep_jp_5b_gas_block></entitydescription.deep_jp_5b_gas_block>
 <entityname.deep_hk416a5_gas_block>HK416A5 Gas Block</entityname.deep_hk416a5_gas_block>
 <entitydescription.deep_hk416a5_gas_block></entitydescription.deep_hk416a5_gas_block>
-
-<!-- Rear Sights -->
 <entityname.deep_ar15_rear_sight>AR-15 Universal Rear Sight</entityname.deep_ar15_rear_sight>
 <entitydescription.deep_ar15_rear_sight></entitydescription.deep_ar15_rear_sight>
 <entityname.deep_ar15_handle_rear_sight>AR-15 Carry Handle Rear Sight</entityname.deep_ar15_handle_rear_sight>
-<entitydescription.deep_ar15_handle_rear_sight>An improvised AR-15 foregrip made from a carry handle. Soldiers fit it to the lower rail for a small bonus to weapon handling.
-‖color:gui.red‖(Hold it in your hand to convert it to a grip.)‖end‖</entitydescription.deep_ar15_handle_rear_sight>
-
-<!-- Front Sights -->
+<entitydescription.deep_ar15_handle_rear_sight>An improvised AR-15 carry-handle grip; soldiers mount it on the lower rail to slightly improve Weapon Handling.
+‖color:gui.red‖(Holding it in hand turns it into a grip.)‖end‖</entitydescription.deep_ar15_handle_rear_sight>
 <entityname.deep_ar15_front_sight>AR-15 Universal Front Sight</entityname.deep_ar15_front_sight>
 <entitydescription.deep_ar15_front_sight></entitydescription.deep_ar15_front_sight>
-
-<!-- Rifle Upgrade Kits -->
 <entityname.deep_upgrade_rifle_steel>Deep Dive Rifle Upgrade Kit (Steel)</entityname.deep_upgrade_rifle_steel>
-<entitydescription.deep_upgrade_rifle_steel>A complete set of steel rifle parts. Can upgrade the rifle's internal parts to steel, improving rifle firepower and durability.</entitydescription.deep_upgrade_rifle_steel>
+<entitydescription.deep_upgrade_rifle_steel>A complete set of steel rifle parts that upgrades a rifle's internal components to steel, improving the rifle's firepower and durability.</entitydescription.deep_upgrade_rifle_steel>
 <entityname.deep_upgrade_rifle_tit>Deep Dive Rifle Upgrade Kit (Titanium)</entityname.deep_upgrade_rifle_tit>
-<entitydescription.deep_upgrade_rifle_tit>A complete set of titanium rifle parts. Can upgrade the rifle's internal parts to titanium, significantly improving rifle firepower and durability.</entitydescription.deep_upgrade_rifle_tit>
+<entitydescription.deep_upgrade_rifle_tit>A complete set of titanium rifle parts that upgrades a rifle's internal components to titanium, significantly improving the rifle's firepower and durability.</entitydescription.deep_upgrade_rifle_tit>
 <entityname.deep_upgrade_rifle_tit>Deep Dive Rifle Upgrade Kit (Titanium)</entityname.deep_upgrade_rifle_tit>
-<entitydescription.deep_upgrade_rifle_tit>A complete set of titanium rifle parts. Can upgrade the rifle's internal parts to titanium, significantly improving rifle firepower and durability.</entitydescription.deep_upgrade_rifle_tit>
+<entitydescription.deep_upgrade_rifle_tit>A complete set of titanium rifle parts that upgrades a rifle's internal components to titanium, significantly improving the rifle's firepower and durability.</entitydescription.deep_upgrade_rifle_tit>
 <entityname.deep_upgrade_rifle_phy>Deep Dive Rifle Upgrade Kit (Physicorium)</entityname.deep_upgrade_rifle_phy>
-<entitydescription.deep_upgrade_rifle_phy>A complete set of physicorium rifle parts. Replacing the rifle's internals with these greatly improves firepower and durability.</entitydescription.deep_upgrade_rifle_phy>
+<entitydescription.deep_upgrade_rifle_phy>A complete set of Physicorium rifle parts that upgrades a rifle's internal components to Physicorium, greatly improving the rifle's firepower and durability.</entitydescription.deep_upgrade_rifle_phy>
 <entityname.deep_upgrade_rifle_tun_phy>Deep Dive Rifle Upgrade Kit (Tungsten Physicorium)</entityname.deep_upgrade_rifle_tun_phy>
-<entitydescription.deep_upgrade_rifle_tun_phy>A complete set of tungsten physicorium rifle parts. Replacing the rifle's internals with these brings firepower and durability to their limit.</entitydescription.deep_upgrade_rifle_tun_phy>
-<!-- Rifle Upgrade Kits -->
-
-<!-- Firearm Upgrades -->
-<deep.gunsmith.part.deep_upgrade_rifle_steel>Deep Dive Rifle Upgrade Kit (Steel)</deep.gunsmith.part.deep_upgrade_rifle_steel>
-<deep.gunsmith.part.deep_upgrade_rifle_tit>Deep Dive Rifle Upgrade Kit (Titanium)</deep.gunsmith.part.deep_upgrade_rifle_tit>
-<deep.gunsmith.part.deep_upgrade_rifle_phy>Deep Dive Rifle Upgrade Kit (Physicorium)</deep.gunsmith.part.deep_upgrade_rifle_phy>
-<deep.gunsmith.part.deep_upgrade_rifle_tun_phy>Deep Dive Rifle Upgrade Kit (Tungsten Physicorium)</deep.gunsmith.part.deep_upgrade_rifle_tun_phy>
-<deep.gunsmith.part.chip_friendly_fire>"Friendly Shield" Firearm Upgrade</deep.gunsmith.part.chip_friendly_fire>
-<deep.gunsmith.part.chip_rapid_receiver>"Rapid-Fire Receiver" Firearm Upgrade</deep.gunsmith.part.chip_rapid_receiver>
-<!-- Firearm Upgrades -->
-
-<!-- Attachment Molds -->
+<entitydescription.deep_upgrade_rifle_tun_phy>A complete set of Tungsten Physicorium rifle parts that upgrades a rifle's internal components to Tungsten Physicorium, improving the rifle's firepower and durability to the limit.</entitydescription.deep_upgrade_rifle_tun_phy>
 <entityname.deep_mold_tit>Deep Dive Firearm Attachment Mold (Titanium)</entityname.deep_mold_tit>
 <entitydescription.deep_mold_tit>A mold used to craft advanced firearm attachments. It is not consumed after crafting.</entitydescription.deep_mold_tit>
 <entityname.deep_mold_phy>Deep Dive Firearm Attachment Mold (Physicorium)</entityname.deep_mold_phy>
 <entitydescription.deep_mold_phy>A mold used to craft high-end firearm attachments. It is not consumed after crafting.</entitydescription.deep_mold_phy>
 <entityname.deep_mold_tun_phy>Deep Dive Firearm Attachment Mold (Tungsten Physicorium)</entityname.deep_mold_tun_phy>
 <entitydescription.deep_mold_tun_phy>A mold used to craft top-tier firearm attachments. It is not consumed after crafting.</entitydescription.deep_mold_tun_phy>
-<!-- Attachment Molds -->
-
-<!-- GunSmith Localization - Subcategories -->
 <subcategory.deep_ak_receiver_main>Deep Diving Armory \nAK Series Rifle Receivers</subcategory.deep_ak_receiver_main>
 <subcategory.deep_ak_handguard>Deep Diving Armory \nAK Series Rifle Handguards</subcategory.deep_ak_handguard>
 <subcategory.deep_ak_dustcover>Deep Diving Armory \nAK Series Rifle Dust Covers</subcategory.deep_ak_dustcover>
 <subcategory.deep_gunsmith_part_ak_pistol_grip>Deep Diving Armory \nAK Series Rifle Pistol Grips</subcategory.deep_gunsmith_part_ak_pistol_grip>
 <subcategory.deep_gunsmith_part_ak_stock>Deep Diving Armory \nAK Series Rifle Stocks</subcategory.deep_gunsmith_part_ak_stock>
 <subcategory.deep_ar_receiver_main>Deep Diving Armory \nAR Series Rifle Main Receivers</subcategory.deep_ar_receiver_main>
-
 </infotexts>
