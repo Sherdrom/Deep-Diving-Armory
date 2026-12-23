@@ -1,81 +1,52 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Randomevents>
      <EventPrefabs>
-
-          <!-- 战无不休——N3 -->
+          <!-- 战无不休——N3 / 战争幽灵——N3（已直接由 C# ContractEnemyEffects 实现，不走 event / marker affliction） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_never_ending_battle" commonness="150">
                <Label name="deep_contract_never_ending_battle_loop" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_never_ending_battle_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_never_ending_battle_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_never_ending_battle_loop" />
           </ScriptedEvent>
-
-          <!-- 战争幽灵——N3 -->
           <ScriptedEvent identifier="deep_contract_ghosts_of_war" commonness="150">
-               <Label name="deep_contract_ghosts_of_war" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
+               <Label name="deep_contract_ghosts_of_war_loop" />
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_never_ending_battle_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_never_ending_battle_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
+               <WaitAction time="2" />
+               <Goto name="deep_contract_ghosts_of_war_loop" />
           </ScriptedEvent>
-
-          <!-- 严正以待——N3 -->
+          -->
+          <!-- 严正以待——N3（已直接由 C# ContractCrewEffects 实现，不走 event / marker affliction） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_ready_or_not" commonness="150">
                <Label name="deep_contract_ready_or_not" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_ready_or_not_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_ready_or_not_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_ready_or_not" />
           </ScriptedEvent>
-
+          -->
           <!-- 永恒追猎——N3海盗 -->
-          <ScriptedEvent identifier="deep_contract_eternal_hunt_pirate" commonness="150">
-               <TagAction criteria="itemidentifier:deep_contract_terminal_operation_tidal_hunt" tag="deep_contract_terminal_operation_tidal_hunt" submarinetype="outpost" />
-
-               <SpawnAction itemidentifier="deep_balance_contract_eternal_hunt" targetinventory="deep_contract_terminal_operation_tidal_hunt" targettag="deep_balance_contract_eternal_hunt"/>
-
-               <Label name="deep_contract_eternal_hunt" />
-
-               <CountTargetsAction targettag="deep_balance_contract_eternal_hunt" MaxAmount="0">
-                    <Success>
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pirate" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pirate" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pirate" />
-                    </Success>
-                    <Failure>
-                         <WaitAction time="2" />
-                         <Goto name="deep_contract_eternal_hunt" />
-                    </Failure>
-               </CountTargetsAction>
-          </ScriptedEvent>
+          <!-- 旧塞卡轮询版已停用（已改用 deep_contract_eternal_hunt_wave_*）: deep_contract_eternal_hunt_pirate -->
           <!-- 永恒追猎——海盗 -->
           <ScriptedEvent identifier="deep_contract_eternal_hunt_hunter_pirate" commonness="150">
                <TagAction criteria="player" tag="player" />
@@ -104,30 +75,8 @@
                     </StatusEffect>
                </StatusEffectAction>
           </ScriptedEvent>
-
           <!-- 永恒追猎——N3分离主义部队 -->
-          <ScriptedEvent identifier="deep_contract_eternal_hunt_separatist" commonness="150">
-               <TagAction criteria="itemidentifier:deep_contract_terminal_operation_tidal_hunt" tag="deep_contract_terminal_operation_tidal_hunt" submarinetype="outpost" />
-
-               <SpawnAction itemidentifier="deep_balance_contract_eternal_hunt" targetinventory="deep_contract_terminal_operation_tidal_hunt" targettag="deep_balance_contract_eternal_hunt"/>
-
-               <Label name="deep_contract_eternal_hunt" />
-
-               <CountTargetsAction targettag="deep_balance_contract_eternal_hunt" MaxAmount="0">
-                    <Success>
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_separatist" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_separatist" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_separatist" />
-                    </Success>
-                    <Failure>
-                         <WaitAction time="2" />
-                         <Goto name="deep_contract_eternal_hunt" />
-                    </Failure>
-               </CountTargetsAction>
-          </ScriptedEvent>
+          <!-- 旧塞卡轮询版已停用（已改用 deep_contract_eternal_hunt_wave_*）: deep_contract_eternal_hunt_separatist -->
           <!-- 永恒追猎——分离主义部队 -->
           <ScriptedEvent identifier="deep_contract_eternal_hunt_hunter_separatist" commonness="150">
                <TagAction criteria="player" tag="player" />
@@ -156,30 +105,8 @@
                     </StatusEffect>
                </StatusEffectAction>
           </ScriptedEvent>
-
           <!-- 永恒追猎——N3联盟军 -->
-          <ScriptedEvent identifier="deep_contract_eternal_hunt_coalition" commonness="150">
-               <TagAction criteria="itemidentifier:deep_contract_terminal_operation_tidal_hunt" tag="deep_contract_terminal_operation_tidal_hunt" submarinetype="outpost" />
-
-               <SpawnAction itemidentifier="deep_balance_contract_eternal_hunt" targetinventory="deep_contract_terminal_operation_tidal_hunt" targettag="deep_balance_contract_eternal_hunt"/>
-
-               <Label name="deep_contract_eternal_hunt" />
-
-               <CountTargetsAction targettag="deep_balance_contract_eternal_hunt" MaxAmount="0">
-                    <Success>
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_coalition" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_coalition" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_coalition" />
-                    </Success>
-                    <Failure>
-                         <WaitAction time="2" />
-                         <Goto name="deep_contract_eternal_hunt" />
-                    </Failure>
-               </CountTargetsAction>
-          </ScriptedEvent>
+          <!-- 旧塞卡轮询版已停用（已改用 deep_contract_eternal_hunt_wave_*）: deep_contract_eternal_hunt_coalition -->
           <!-- 永恒追猎——联盟军 -->
           <ScriptedEvent identifier="deep_contract_eternal_hunt_hunter_coalition" commonness="150">
                <TagAction criteria="player" tag="player" />
@@ -208,30 +135,8 @@
                     </StatusEffect>
                </StatusEffectAction>
           </ScriptedEvent>
-
           <!-- 永恒追猎——N3幽灵 -->
-          <ScriptedEvent identifier="deep_contract_eternal_hunt_ghost" commonness="150">
-               <TagAction criteria="itemidentifier:deep_contract_terminal_operation_tidal_hunt" tag="deep_contract_terminal_operation_tidal_hunt" submarinetype="outpost" />
-
-               <SpawnAction itemidentifier="deep_balance_contract_eternal_hunt" targetinventory="deep_contract_terminal_operation_tidal_hunt" targettag="deep_balance_contract_eternal_hunt"/>
-
-               <Label name="deep_contract_eternal_hunt" />
-
-               <CountTargetsAction targettag="deep_balance_contract_eternal_hunt" MaxAmount="0">
-                    <Success>
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_ghost" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_ghost" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_ghost" />
-                    </Success>
-                    <Failure>
-                         <WaitAction time="2" />
-                         <Goto name="deep_contract_eternal_hunt" />
-                    </Failure>
-               </CountTargetsAction>
-          </ScriptedEvent>
+          <!-- 旧塞卡轮询版已停用（已改用 deep_contract_eternal_hunt_wave_*）: deep_contract_eternal_hunt_ghost -->
           <!-- 永恒追猎——幽灵 -->
           <ScriptedEvent identifier="deep_contract_eternal_hunt_hunter_ghost" commonness="150">
                <TagAction criteria="player" tag="player" />
@@ -260,30 +165,8 @@
                     </StatusEffect>
                </StatusEffectAction>
           </ScriptedEvent>
-
           <!-- 永恒追猎——N3灰熊 -->
-          <ScriptedEvent identifier="deep_contract_eternal_hunt_grizzlies" commonness="150">
-               <TagAction criteria="itemidentifier:deep_contract_terminal_operation_tidal_hunt" tag="deep_contract_terminal_operation_tidal_hunt" submarinetype="outpost" />
-
-               <SpawnAction itemidentifier="deep_balance_contract_eternal_hunt" targetinventory="deep_contract_terminal_operation_tidal_hunt" targettag="deep_balance_contract_eternal_hunt"/>
-
-               <Label name="deep_contract_eternal_hunt" />
-
-               <CountTargetsAction targettag="deep_balance_contract_eternal_hunt" MaxAmount="0">
-                    <Success>
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_grizzlies" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_grizzlies" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_grizzlies" />
-                    </Success>
-                    <Failure>
-                         <WaitAction time="2" />
-                         <Goto name="deep_contract_eternal_hunt" />
-                    </Failure>
-               </CountTargetsAction>
-          </ScriptedEvent>
+          <!-- 旧塞卡轮询版已停用（已改用 deep_contract_eternal_hunt_wave_*）: deep_contract_eternal_hunt_grizzlies -->
           <!-- 永恒追猎——灰熊 -->
           <ScriptedEvent identifier="deep_contract_eternal_hunt_hunter_grizzlies" commonness="150">
                <TagAction criteria="player" tag="player" />
@@ -312,31 +195,8 @@
                     </StatusEffect>
                </StatusEffectAction>
           </ScriptedEvent>
-
           <!-- 永恒追猎——N3猪队 -->
-          <ScriptedEvent identifier="deep_contract_eternal_hunt_pigcat" commonness="150">
-
-               <TagAction criteria="itemidentifier:deep_contract_terminal_operation_tidal_hunt" tag="deep_contract_terminal_operation_tidal_hunt" submarinetype="outpost" />
-
-               <SpawnAction itemidentifier="deep_balance_contract_eternal_hunt" targetinventory="deep_contract_terminal_operation_tidal_hunt" targettag="deep_balance_contract_eternal_hunt"/>
-
-               <Label name="deep_contract_eternal_hunt" />
-               <CountTargetsAction targettag="deep_balance_contract_eternal_hunt" MaxAmount="0">
-                    <Success>
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pigcat_1" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pigcat_2" />
-                         <WaitAction time="180" />
-                         <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pigcat_3" />
-                    </Success>
-                    <Failure>
-                         <WaitAction time="2" />
-                         <Goto name="deep_contract_eternal_hunt" />
-                    </Failure>
-               </CountTargetsAction>
-
-          </ScriptedEvent>
+          <!-- 旧塞卡轮询版已停用（已改用 deep_contract_eternal_hunt_wave_*）: deep_contract_eternal_hunt_pigcat -->
           <!-- 永恒追猎——猪队1 -->
           <ScriptedEvent identifier="deep_contract_eternal_hunt_hunter_pigcat_1" commonness="150">
                <TagAction criteria="player" tag="player" />
@@ -365,7 +225,6 @@
                     </StatusEffect>
                </StatusEffectAction>
           </ScriptedEvent>
-
           <!-- 永恒追猎——猪队2 -->
           <ScriptedEvent identifier="deep_contract_eternal_hunt_hunter_pigcat_2" commonness="150">
                <TagAction criteria="player" tag="player" />
@@ -394,7 +253,6 @@
                     </StatusEffect>
                </StatusEffectAction>
           </ScriptedEvent>
-
           <!-- 永恒追猎——猪队3 -->
           <ScriptedEvent identifier="deep_contract_eternal_hunt_hunter_pigcat_3" commonness="150">
                <TagAction criteria="player" tag="player" />
@@ -423,57 +281,50 @@
                     </StatusEffect>
                </StatusEffectAction>
           </ScriptedEvent>
-
-          <!-- 最终防线——N3 -->
+          <!-- 最终防线——N3（已直接由 C# ContractRuntime.IsContractActive("no_dealth") + TalentsTeam1Patch 实现，不走 event / marker affliction） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_no_dealth" commonness="150">
                <Label name="deep_contract_no_dealth" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_no_dealth_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_no_dealth_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_no_dealth" />
           </ScriptedEvent>
-
-          <!-- 二战老兵——N3 -->
+          -->
+          <!-- 二战老兵——N3（已迁移为 deep_contracttags + ContractRestrictions，不走 event） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_wwt" commonness="150">
                <Label name="deep_contract_wwt" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_wwt_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_wwt_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_wwt" />
           </ScriptedEvent>
-
-          <!-- 闪电战——N3 -->
+          -->
+          <!-- 闪电战——N3（已直接由 C# ContractRuntime + BlitzkriegClockHud 实现，不走 event / marker affliction） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_blitzkrieg" commonness="150">
                <Label name="deep_contract_blitzkrieg" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false">
                          <Affliction identifier="deep_contract_blitzkrieg_detect" strength="0.001" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_blitzkrieg" />
           </ScriptedEvent>
-
+          -->
           <!-- 画地为牢——N3 -->
           <ScriptedEvent identifier="deep_contract_draw_a_circle" commonness="150">
                <!-- 标记所有门 -->
@@ -483,22 +334,16 @@
                <TagAction criteria="itemidentifier:windoweddoorwbuttons" tag="targetdoor" submarinetype="Outpost" continueifnotargetsfound="true" />
                <TagAction criteria="itemidentifier:hatch" tag="targetdoor" submarinetype="Outpost" continueifnotargetsfound="true" />
                <TagAction criteria="itemidentifier:hatchwbuttons" tag="targetdoor" submarinetype="Outpost" continueifnotargetsfound="true" />
-
                <StatusEffectAction targettag="targetdoor">
-                    <StatusEffect target="This" comparison="and" stackable="false" setvalue="true" InvulnerabletoDamage="true" window="0.0,0.0,0.0,0.0">
-                    </StatusEffect>
+                    <StatusEffect target="This" comparison="and" stackable="false" setvalue="true" InvulnerabletoDamage="true" window="0.0,0.0,0.0,0.0"></StatusEffect>
                </StatusEffectAction>
-
-
           </ScriptedEvent>
-
-          <!-- 天神射手——N2 -->
+          <!-- 天神射手 / 死里逃生 / 束手就擒 / 勇冠三军 / 爆破专家（已直接由 C# ContractEnemyEffects 实现，不走 event / marker affliction） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_deep_diving_marksman" commonness="150">
                <Label name="deep_contract_deep_diving_marksman" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_deep_diving_marksman_detect="lt 0.5" />
@@ -508,14 +353,10 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_deep_diving_marksman" />
           </ScriptedEvent>
-
-          <!-- 死里逃生——N2 -->
           <ScriptedEvent identifier="deep_contract_narrow_escape" commonness="150">
                <Label name="deep_contract_narrow_escape" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_narrow_escape_detect="lt 0.5" />
@@ -525,14 +366,10 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_narrow_escape" />
           </ScriptedEvent>
-
-          <!-- 束手就擒——N2 -->
           <ScriptedEvent identifier="deep_contract_surrender_without_fight" commonness="150">
                <Label name="deep_contract_surrender_without_fight" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_surrender_without_fight_detect="lt 0.5" />
@@ -542,14 +379,10 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_surrender_without_fight" />
           </ScriptedEvent>
-
-          <!-- 勇冠三军——N2 -->
           <ScriptedEvent identifier="deep_contract_the_bravest" commonness="150">
                <Label name="deep_contract_the_bravest" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_the_bravest_detect="lt 0.5" />
@@ -559,14 +392,10 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_the_bravest" />
           </ScriptedEvent>
-
-          <!-- 爆破专家——N2 -->
           <ScriptedEvent identifier="deep_contract_demolition_expert" commonness="150">
                <Label name="deep_contract_demolition_expert" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_demolition_expert_detect="lt 0.5" />
@@ -576,82 +405,70 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_demolition_expert" />
           </ScriptedEvent>
-
-          <!-- 禁用爆破物——N2 -->
+          -->
+          <!-- 禁用爆破物/轻装上阵（已迁移为 deep_contracttags + ContractRestrictions，不走 event） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_no_explosive" commonness="150">
                <Label name="deep_contract_no_explosive" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_no_explosive_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_no_explosive_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_no_explosive" />
           </ScriptedEvent>
-
-          <!-- 轻装上阵——N2 -->
           <ScriptedEvent identifier="deep_contract_travel_light" commonness="150">
                <Label name="deep_contract_travel_light" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_travel_light_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_travel_light_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_travel_light" />
           </ScriptedEvent>
-
-          <!-- 不痛不痒——N2 -->
+          -->
+          <!-- 不痛不痒——N2（已直接由 C# ContractCrewEffects 实现，不走 event / marker affliction） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_neither_painful_nor_itching" commonness="150">
                <Label name="deep_contract_neither_painful_nor_itching" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_neither_painful_nor_itching_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_neither_painful_nor_itching_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_neither_painful_nor_itching" />
           </ScriptedEvent>
-
-          <!-- 抵近射击——N2 -->
+          -->
+          <!-- 抵近射击——N2（已迁移为 deep_contracttags + ContractRestrictions，不走 event） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_no_sight" commonness="150">
                <Label name="deep_contract_no_sight" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_no_sight_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_no_sight_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_no_sight" />
           </ScriptedEvent>
-
-          <!-- 身强体壮——N1 -->
+          -->
+          <!-- 身强体壮 / 突袭指令 / 精确射击 / 额外缓冲层 / 武器改装 / 严酷训练（已直接由 C# ContractEnemyEffects 实现，不走 event / marker affliction） -->
+          <!--
           <ScriptedEvent identifier="deep_contract_strongbody" commonness="150">
                <Label name="deep_contract_strongbody" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_strongbody_detect="lt 0.5" />
@@ -661,14 +478,10 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_strongbody" />
           </ScriptedEvent>
-
-          <!-- 突袭指令——N1 -->
           <ScriptedEvent identifier="deep_contract_raid_command" commonness="150">
                <Label name="deep_contract_raid_command" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_raid_command_detect="lt 0.5" />
@@ -678,14 +491,10 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_raid_command" />
           </ScriptedEvent>
-
-          <!-- 精确射击——N1 -->
           <ScriptedEvent identifier="deep_contract_precision_shooting" commonness="150">
                <Label name="deep_contract_precision_shooting" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_precision_shooting_detect="lt 0.5" />
@@ -695,14 +504,10 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_precision_shooting" />
           </ScriptedEvent>
-
-          <!-- 额外缓冲层——N1 -->
           <ScriptedEvent identifier="deep_contract_exquisite_armor" commonness="150">
                <Label name="deep_contract_exquisite_armor" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_exquisite_armor_detect="lt 0.5" />
@@ -712,14 +517,10 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_exquisite_armor" />
           </ScriptedEvent>
-
-          <!-- 武器改装——N1 -->
           <ScriptedEvent identifier="deep_contract_weapon_modification" commonness="150">
                <Label name="deep_contract_weapon_modification" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_weapon_modification_detect="lt 0.5" />
@@ -729,14 +530,10 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_weapon_modification" />
           </ScriptedEvent>
-
-          <!-- 严酷训练——N1 -->
           <ScriptedEvent identifier="deep_contract_harsh_training" commonness="150">
                <Label name="deep_contract_harsh_training" />
-               <!-- 使用深潜安全官，深潜医生作为特殊职业，方便统一给Affliction -->
                <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
                <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="enemy" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="enemy">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_harsh_training_detect="lt 0.5" />
@@ -746,111 +543,130 @@
                <WaitAction time="2" />
                <Goto name="deep_contract_harsh_training" />
           </ScriptedEvent>
-
-          <!-- 中距离作战——N1 -->
+          -->
+          <!-- 以下 6 条禁用类合约已迁移为 deep_contracttags / ContractRestrictions / ContractNoHighPenetration，不走 event -->
+          <!--
           <ScriptedEvent identifier="deep_contract_no_6x_8x_sight" commonness="150">
                <Label name="deep_contract_no_6x_8x_sight" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_no_6x_8x_sight_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_no_6x_8x_sight_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_no_6x_8x_sight" />
           </ScriptedEvent>
-
-          <!-- 禁用狙械——N1 -->
           <ScriptedEvent identifier="deep_contract_no_sniper" commonness="150">
                <Label name="deep_contract_no_sniper" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_no_sniper_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_no_sniper_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_no_sniper" />
           </ScriptedEvent>
-
-          <!-- 禁用霰弹——N1 -->
           <ScriptedEvent identifier="deep_contract_no_shotgun" commonness="150">
                <Label name="deep_contract_no_shotgun" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_no_shotgun_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_no_shotgun_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_no_shotgun" />
           </ScriptedEvent>
-
-          <!-- 禁用机枪——N1 -->
           <ScriptedEvent identifier="deep_contract_no_machinegun" commonness="150">
                <Label name="deep_contract_no_machinegun" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_no_machinegun_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_no_machinegun_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_no_machinegun" />
           </ScriptedEvent>
-
-          <!-- 禁用榴弹——N1 -->
           <ScriptedEvent identifier="deep_contract_no_gl" commonness="150">
                <Label name="deep_contract_no_gl" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_no_gl_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_no_gl_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_no_gl" />
           </ScriptedEvent>
-
-          <!-- 禁用高穿弹——N1 -->
           <ScriptedEvent identifier="deep_contract_no_high_penetration" commonness="150">
                <Label name="deep_contract_no_high_penetration" />
-               <!-- 标记我方小队，方便统一给Affliction -->
                <TagAction criteria="crew" tag="contract_player" ContinueIfNoTargetsFound="true" />
-
                <StatusEffectAction targettag="contract_player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" comparison="and" stackable="false" setvalue="true">
                          <Conditional deep_contract_no_high_penetration_detect="lt 0.5" />
                          <Affliction identifier="deep_contract_no_high_penetration_detect" strength="5" />
                     </StatusEffect>
                </StatusEffectAction>
-
                <WaitAction time="2" />
                <Goto name="deep_contract_no_high_penetration" />
           </ScriptedEvent>
-
-
-
+          -->
+          <!-- 永恒追猎直启波次事件（供新合约系统确定后直接触发，无需往终端塞卡轮询） -->
+          <ScriptedEvent identifier="deep_contract_eternal_hunt_wave_pirate" commonness="150">
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pirate" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pirate" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pirate" />
+          </ScriptedEvent>
+          <ScriptedEvent identifier="deep_contract_eternal_hunt_wave_separatist" commonness="150">
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_separatist" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_separatist" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_separatist" />
+          </ScriptedEvent>
+          <ScriptedEvent identifier="deep_contract_eternal_hunt_wave_coalition" commonness="150">
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_coalition" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_coalition" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_coalition" />
+          </ScriptedEvent>
+          <ScriptedEvent identifier="deep_contract_eternal_hunt_wave_ghost" commonness="150">
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_ghost" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_ghost" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_ghost" />
+          </ScriptedEvent>
+          <ScriptedEvent identifier="deep_contract_eternal_hunt_wave_grizzlies" commonness="150">
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_grizzlies" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_grizzlies" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_grizzlies" />
+          </ScriptedEvent>
+          <ScriptedEvent identifier="deep_contract_eternal_hunt_wave_pigcat" commonness="150">
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pigcat_1" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pigcat_2" />
+               <WaitAction time="180" />
+               <TriggerEventAction Identifier="deep_contract_eternal_hunt_hunter_pigcat_3" />
+          </ScriptedEvent>
      </EventPrefabs>
-
 </Randomevents>

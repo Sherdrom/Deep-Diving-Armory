@@ -112,7 +112,7 @@ internal static class ConditionTransferRules
             {
                 if (!string.Equals(block.Name.LocalName, "DeepConditionTransfer", StringComparison.OrdinalIgnoreCase)) { continue; }
 
-                string? blockIntervalRaw = GetAttribute(block, "deep_interval");
+                string? blockIntervalRaw = GetAttribute(block, "interval");
                 if (blockIntervalRaw is not null)
                 {
                     if (float.TryParse(blockIntervalRaw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float bi) &&
@@ -122,17 +122,17 @@ internal static class ConditionTransferRules
                     }
                     else
                     {
-                        errors.Add($"item \"{prefab.Identifier}\" <DeepConditionTransfer> has invalid deep_interval \"{blockIntervalRaw}\"; ignored.");
+                        errors.Add($"item \"{prefab.Identifier}\" <DeepConditionTransfer> has invalid interval \"{blockIntervalRaw}\"; ignored.");
                     }
                 }
 
                 bool blockContainerOnly = false;
-                string? containerOnlyRaw = GetAttribute(block, "deep_containeronly");
+                string? containerOnlyRaw = GetAttribute(block, "containeronly");
                 if (containerOnlyRaw is not null)
                 {
                     if (!TryParseBool(containerOnlyRaw, out blockContainerOnly))
                     {
-                        errors.Add($"item \"{prefab.Identifier}\" <DeepConditionTransfer> has invalid deep_containeronly \"{containerOnlyRaw}\"; ignored.");
+                        errors.Add($"item \"{prefab.Identifier}\" <DeepConditionTransfer> has invalid containeronly \"{containerOnlyRaw}\"; ignored.");
                         continue;
                     }
                     if (blockContainerOnly)
@@ -152,21 +152,21 @@ internal static class ConditionTransferRules
                         continue;
                     }
 
-                    string? targetRaw = GetAttribute(child, "deep_target")?.Trim();
+                    string? targetRaw = GetAttribute(child, "target")?.Trim();
                     if (string.IsNullOrEmpty(targetRaw))
                     {
-                        errors.Add($"item \"{prefab.Identifier}\" <DeepTransfer> is missing required deep_target attribute; ignored.");
+                        errors.Add($"item \"{prefab.Identifier}\" <DeepTransfer> is missing required target attribute; ignored.");
                         continue;
                     }
 
                     // If source is omitted, the declaring item itself is the source (ideal for repair kits).
-                    string? sourceRaw = GetAttribute(child, "deep_source")?.Trim();
+                    string? sourceRaw = GetAttribute(child, "source")?.Trim();
                     Identifier sourceRef = string.IsNullOrEmpty(sourceRaw) ? prefab.Identifier : new Identifier(sourceRaw);
                     Identifier targetRef = new(targetRaw);
 
-                    if (!TryParseRequiredPositiveFloat(child, "deep_gain", prefab.Identifier, errors, out float gain) ||
-                        !TryParseNonNegativeFloat(child, "deep_drain", 0f, prefab.Identifier, errors, out float drain) ||
-                        !TryParsePositiveFloat(child, "deep_full", DefaultFullCondition, prefab.Identifier, errors, out float full))
+                    if (!TryParseRequiredPositiveFloat(child, "gain", prefab.Identifier, errors, out float gain) ||
+                        !TryParseNonNegativeFloat(child, "drain", 0f, prefab.Identifier, errors, out float drain) ||
+                        !TryParsePositiveFloat(child, "full", DefaultFullCondition, prefab.Identifier, errors, out float full))
                     {
                         continue;
                     }

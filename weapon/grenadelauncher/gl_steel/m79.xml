@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_m79" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,provocativetohumanai,mountableweapon,deep_condition_100,deep_gl_upgrade_tool_steel_tit" Scale="0.3" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_m79" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,provocativetohumanai,mountableweapon,deep_condition_100,deep_gl_upgrade_tool_steel_tit" Scale="0.3" impactsoundtag="impact_metal_light" deep_contracttags="gl">
     <PreferredContainer primary="secarmcab" amount="1" spawnprobability="0.02" notcampaign="true" />
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" amount="1" spawnprobability="0.02" />
     <Price baseprice="400" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -23,16 +23,6 @@
     <Sprite texture="%ModDir%/weapon/grenadelauncher/gl_steel/Sprite/M79.png" sourcerect="8,5,355,81" depth="0.55" origin="0.5,0.5" />
     <Body width="220" height="45" density="10" />
     <Holdable slots="RightHand+LeftHand" controlpose="true" holdpos="50,-10" aimpos="60,0" handle1="-25,-25" handle2="80,10" holdangle="-35" pickkey="Select" msg="ItemMsgEquipSelect">
-      <!-- 禁用榴弹合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_gl_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
 
 
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.2" setvalue="true" />
@@ -76,13 +66,13 @@
         <Containable items="flashlight,deep_laser" excludedidentifiers="spreadflashlight,focusingflashlight" hide="false" itempos="35,-3" setactive="true" />
       </SubContainer>
     </ItemContainer>
-    <DeepGrenadeReload deep_style="breakaction"
-                   deep_opentime="0.45" deep_inserttime="0.65" deep_closetime="0.65"
-                   deep_opensourcerect="8,132,352,117"
-                   deep_opensound="%ModDir%/weapon/ammo/40mm_re.ogg"
-                   deep_ejectdelay="0.08"
-                   deep_ejectparticle="deep_casingfirearm_40mm"
-                   deep_ejectsmoke="true" />
+    <DeepGrenadeReload style="breakaction"
+                   opentime="0.45" inserttime="0.65" closetime="0.65"
+                   opensourcerect="8,132,352,117"
+                   opensound="%ModDir%/weapon/ammo/40mm_re.ogg"
+                   ejectdelay="0.08"
+                   ejectparticle="deep_casingfirearm_40mm"
+                   ejectsmoke="true" />
     <aitarget sightrange="2000" soundrange="4000" fadeouttime="5" />
     <Quality>
       <QualityStat stattype="FirepowerMultiplier" value="0.05" />

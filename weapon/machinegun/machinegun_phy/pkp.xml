@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_pkp" subcategory="machinegun" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100" Scale="0.3" impactsoundtag="impact_metal_light" health="190">
+  <Item name="" identifier="deep_pkp" subcategory="machinegun" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100" Scale="0.3" impactsoundtag="impact_metal_light" health="190" deep_contracttags="machinegun">
     <Price baseprice="1100" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
       <Price storeidentifier="merchantoutpost" multiplier="1" />
       <Price storeidentifier="merchantcity" multiplier="1" />
@@ -22,16 +22,6 @@
     <Sprite texture="%ModDir%/weapon/machinegun/machinegun_phy/Sprite/PKP.png" sourcerect="10,6,492,94" depth="0.55" origin="0.5,0.5" />
     <Body width="340" height="70" density="10" />
     <Holdable slots="RightHand+LeftHand" controlpose="true" holdpos="45,-15" aimpos="73,8" handle1="-90,-30" handle2="60,20" holdangle="-35" pickkey="Select" msg="ItemMsgEquipSelect">
-      <!-- 禁用机枪合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_machinegun_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
       <!--弹箱打空时，回归原始贴图-->
       <StatusEffect type="OnActive" interval="0.9" target="Contained" comparison="and" setvalue="true">
         <Conditional condition="eq 0" />
@@ -206,13 +196,13 @@
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="100" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="held" deep_blockedbydeepenemy="true">
+      <DeepEffect source="held" blockedbydeepenemy="true">
         <DeepConditional team1="true" />
         <DeepConditional crouched="true" />
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.7" />
+        <DeepStat stattype="RangedSpreadReduction" value="0.7" />
       </DeepEffect>
-      <DeepEffect deep_source="held" deep_blockedbydeepenemy="true">
-        <DeepTalentMarker deep_name="deep_machinegunner_heavy_detect" />
+      <DeepEffect source="held" blockedbydeepenemy="true">
+        <DeepTalentMarker name="deep_machinegunner_heavy_detect" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

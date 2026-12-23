@@ -3,67 +3,49 @@
   <!-- 莱特城 -->
   <Item name="" identifier="latte_map_icon" category="Electrical" subcategory="deep_map" tags="weaponholder" canflipx="false" canflipy="false" scale="0.5">
     <sprite texture="%ModDir%/electricity/map_icon.png" sourcerect="17,7,810,238" depth="0.65" premultiplyalpha="false" origin="0.5,0.5" />
-    <ItemContainer capacity="8" slotsperrow="7" canbeselected="true" hide="true" msg="ItemMsgInteractSelect">
-      <GuiFrame relativesize="0.5,0.6" anchor="Center" style="ItemUI" />
-      <Containable tags="deep_map_contract,deep_map_information">
-        <StatusEffect type="OnRemoved" target="Contained" InvulnerabletoDamage="false"></StatusEffect>
-      </Containable>
-      <StatusEffect type="NotInwater" target="Contained" InvulnerabletoDamage="true"></StatusEffect>
+    <ItemContainer hideitems="true" capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" msg="ItemMsgInteractSelect">
+      <GuiFrame relativesize="0.2,0.25" anchor="Center" minsize="140,170" maxsize="280,280" style="ItemUI" />
+      <Containable items="deep_map_contract,deep_map_information"/>
     </ItemContainer>
   </Item>
   <!-- 冰封据点 -->
   <Item name="" identifier="frozen_armory_map_icon" category="Electrical" subcategory="deep_map" tags="weaponholder" canflipx="false" canflipy="false" scale="0.5">
     <sprite texture="%ModDir%/electricity/map_icon.png" sourcerect="887,28,501,335" depth="0.65" premultiplyalpha="false" origin="0.5,0.5" />
-    <ItemContainer capacity="8" slotsperrow="7" canbeselected="true" hide="true" msg="ItemMsgInteractSelect">
-      <GuiFrame relativesize="0.5,0.6" anchor="Center" style="ItemUI" />
-      <Containable tags="deep_map_contract,deep_map_information">
-        <StatusEffect type="OnRemoved" target="Contained" InvulnerabletoDamage="false"></StatusEffect>
-      </Containable>
-      <StatusEffect type="NotInwater" target="Contained" InvulnerabletoDamage="true"></StatusEffect>
+    <ItemContainer hideitems="true" capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" msg="ItemMsgInteractSelect">
+      <GuiFrame relativesize="0.2,0.25" anchor="Center" minsize="140,170" maxsize="280,280" style="ItemUI" />
+      <Containable items="deep_map_contract,deep_map_information"/>
     </ItemContainer>
   </Item>
   <!-- 矿业中心 -->
   <Item name="" identifier="mining_map_icon" category="Electrical" subcategory="deep_map" tags="weaponholder" canflipx="false" canflipy="false" scale="0.5">
     <sprite texture="%ModDir%/electricity/map_icon.png" sourcerect="58,748,810,302" depth="0.65" premultiplyalpha="false" origin="0.5,0.5" />
-    <ItemContainer capacity="8" slotsperrow="7" canbeselected="true" hide="true" msg="ItemMsgInteractSelect">
-      <GuiFrame relativesize="0.5,0.6" anchor="Center" style="ItemUI" />
-      <Containable tags="deep_map_contract,deep_map_information">
-        <StatusEffect type="OnRemoved" target="Contained" InvulnerabletoDamage="false"></StatusEffect>
-      </Containable>
-      <StatusEffect type="NotInwater" target="Contained" InvulnerabletoDamage="true"></StatusEffect>
+    <ItemContainer hideitems="true" capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" msg="ItemMsgInteractSelect">
+      <GuiFrame relativesize="0.2,0.25" anchor="Center" minsize="140,170" maxsize="280,280" style="ItemUI" />
+      <Containable items="deep_map_contract,deep_map_information"/>
     </ItemContainer>
   </Item>
   <!-- 废弃船厂 -->
   <Item name="" identifier="ship_map_icon" category="Electrical" subcategory="deep_map" tags="weaponholder" canflipx="false" canflipy="false" scale="0.5">
     <sprite texture="%ModDir%/electricity/map_icon.png" sourcerect="29,427,980,232" depth="0.65" premultiplyalpha="false" origin="0.5,0.5" />
-    <ItemContainer capacity="8" slotsperrow="7" canbeselected="true" hide="true" msg="ItemMsgInteractSelect">
-      <GuiFrame relativesize="0.5,0.6" anchor="Center" style="ItemUI" />
-      <Containable tags="deep_map_contract,deep_map_information">
-        <StatusEffect type="OnRemoved" target="Contained" InvulnerabletoDamage="false"></StatusEffect>
-      </Containable>
-      <StatusEffect type="NotInwater" target="Contained" InvulnerabletoDamage="true"></StatusEffect>
+    <ItemContainer hideitems="true" capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" msg="ItemMsgInteractSelect">
+      <GuiFrame relativesize="0.2,0.25" anchor="Center" minsize="140,170" maxsize="280,280" style="ItemUI" />
+      <Containable items="deep_map_contract,deep_map_information"/>
     </ItemContainer>
   </Item>
   <!-- 远港船厂 -->
   <Item name="" identifier="farport_map_icon" category="Electrical" subcategory="deep_map" tags="weaponholder" canflipx="false" canflipy="false" scale="0.5">
     <sprite texture="%ModDir%/electricity/map_icon.png" sourcerect="18,1214,1016,446" depth="0.65" premultiplyalpha="false" origin="0.5,0.5" />
-    <ItemContainer capacity="8" slotsperrow="7" canbeselected="true" hide="true" msg="ItemMsgInteractSelect">
-      <GuiFrame relativesize="0.5,0.6" anchor="Center" style="ItemUI" />
-      <Containable tags="deep_map_contract,deep_map_information">
-        <StatusEffect type="OnRemoved" target="Contained" InvulnerabletoDamage="false"></StatusEffect>
-      </Containable>
-      <StatusEffect type="NotInwater" target="Contained" InvulnerabletoDamage="true"></StatusEffect>
+    <ItemContainer hideitems="true" capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" msg="ItemMsgInteractSelect">
+      <GuiFrame relativesize="0.2,0.25" anchor="Center" minsize="140,170" maxsize="280,280" style="ItemUI" />
+      <Containable items="deep_map_contract,deep_map_information"/>
     </ItemContainer>
   </Item>
   <!-- 台风 -->
   <Item name="" identifier="typhoon_map_icon" category="Electrical" subcategory="deep_map" tags="weaponholder" canflipx="false" canflipy="false" scale="0.5">
     <sprite texture="%ModDir%/electricity/map_icon.png" sourcerect="45,1784,1147,196" depth="0.65" premultiplyalpha="false" origin="0.5,0.5" />
-    <ItemContainer capacity="8" slotsperrow="7" canbeselected="true" hide="true" msg="ItemMsgInteractSelect">
-      <GuiFrame relativesize="0.5,0.6" anchor="Center" style="ItemUI" />
-      <Containable tags="deep_map_contract,deep_map_information">
-        <StatusEffect type="OnRemoved" target="Contained" InvulnerabletoDamage="false"></StatusEffect>
-      </Containable>
-      <StatusEffect type="NotInwater" target="Contained" InvulnerabletoDamage="true"></StatusEffect>
+    <ItemContainer hideitems="true" capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" msg="ItemMsgInteractSelect">
+      <GuiFrame relativesize="0.2,0.25" anchor="Center" minsize="140,170" maxsize="280,280" style="ItemUI" />
+      <Containable items="deep_map_contract,deep_map_information"/>
     </ItemContainer>
   </Item>
   <!-- 莱特城信息 -->

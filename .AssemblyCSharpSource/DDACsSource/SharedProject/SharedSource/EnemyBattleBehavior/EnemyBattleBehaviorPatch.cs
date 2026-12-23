@@ -31,8 +31,6 @@ internal static class EnemyBattleBehaviorPatch
     private const float RandomWeaponMinPriority = 30f;
     private const float RandomWeaponPriorityLockThreshold = 1000f;
 
-    private static readonly Identifier LegacyEnemyResistanceId = new("deep_enemy_affliction_resistance");
-
     // Per-character runtime states (ConditionalWeakTable auto-cleans GC'd characters and is
     // explicitly cleared on ClearRound / Dispose to avoid ALC unload leaks).
     private static readonly ConditionalWeakTable<Character, AiState> States = new();
@@ -71,6 +69,7 @@ internal static class EnemyBattleBehaviorPatch
     private sealed class AiState
     {
         internal double LastSpotTime = double.NegativeInfinity;
+        internal double LastAttackedTime = double.NegativeInfinity;
 
         internal bool Fleeing;
         internal float FleeX;
@@ -349,13 +348,11 @@ internal static class EnemyBattleBehaviorPatch
         Character? character = __instance?.Character;
         if (character is null || character.Removed || character.IsDead || character.IsIncapacitated) { return; }
 
-        // 2a. Prevent crouching for jobs with deep_nocrouch="true" (plus legacy affliction fallback).
+        // 2a. Prevent crouching for jobs with deep_nocrouch="true".
         AnimController? anim = character.AnimController;
         if (anim is HumanoidAnimController { Crouching: true } humanAnim)
         {
-            if ((TryGetJobRule(character, out EnemyJobRule jobRule) && jobRule.NoCrouch) ||
-                (character.CharacterHealth is { } health &&
-                 health.GetAfflictionStrengthByIdentifier(LegacyEnemyResistanceId) > 0.1f))
+            if (TryGetJobRule(character, out EnemyJobRule jobRule) && jobRule.NoCrouch)
             {
                 humanAnim.Crouching = false;
             }
@@ -635,9 +632,13 @@ internal static class EnemyBattleBehaviorPatch
         if (!TryGetJobRule(character, out EnemyJobRule rule) || rule.CanReport) { return true; }
         if (attacker is not null && __instance.IsFriendly(attacker)) { return true; }
 
-        if (character.IsBot && attacker is not null)
+        if (attacker is not null)
         {
-            InvokeAddCombatObjective(__instance, AIObjectiveCombat.CombatMode.Offensive, attacker);
+            States.GetOrCreateValue(character).LastAttackedTime = Timing.TotalTime;
+            if (character.IsBot)
+            {
+                InvokeAddCombatObjective(__instance, AIObjectiveCombat.CombatMode.Offensive, attacker);
+            }
         }
         return false;
     }
@@ -657,6 +658,15 @@ internal static class EnemyBattleBehaviorPatch
 
         // Job-based ranged weapon distance limit (NFF-compatible).
         if (!TryGetJobRule(character, out EnemyJobRule rule) || rule.AttackDistanceLimitSqr <= 0f) { return true; }
+
+        // Being attacked lifts the distance limit for deep_counterattackbypassseconds (default 1s)
+        // so enemies can return fire immediately without the retired deep_enemy_attacked_result affliction.
+        if (rule.CounterAttackBypassSeconds > 0.0 &&
+            States.TryGetValue(character, out AiState? attackedState) &&
+            Timing.TotalTime - attackedState.LastAttackedTime <= rule.CounterAttackBypassSeconds)
+        {
+            return true;
+        }
 
         if (!rule.BypassAffliction.IsEmpty &&
             character.CharacterHealth is { } health &&

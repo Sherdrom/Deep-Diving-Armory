@@ -17,9 +17,6 @@ internal static class NoFriendlyDamageRules
     private const string LogPrefix = "[NoFriendlyDamage] ";
     private const string MultiplierAttribute = "deep_friendlydamagemultiplier";
 
-    /// <summary>Enemy talent debuff that suppressed accessory effects in the Lua configuration.</summary>
-    internal static readonly Identifier EnemyResistanceId = new("deep_enemy_affliction_resistance");
-
     // Swap the whole table instead of mutating it: readers always see a complete rule set.
     private static Dictionary<uint, float> _multipliers = new();
     private static string _lastSignature = string.Empty;
@@ -51,12 +48,9 @@ internal static class NoFriendlyDamageRules
         return found;
     }
 
-    /// <summary>Enemy talents switch accessory effects off; the Lua gated the marker the same way.</summary>
+    /// <summary>Jobs declaring deep_ignorenofriendlyfire="true" ignore friendly-fire accessory multipliers.</summary>
     internal static bool IsBlocked(Character attacker)
-    {
-        if (attacker.CharacterHealth is not { } health) { return false; }
-        return health.GetAfflictionStrengthByIdentifier(EnemyResistanceId) > 0f;
-    }
+        => TalentsEnemy.EnemyTalentsPatch.IgnoreNoFriendlyFire(attacker);
 
     /// <summary>
     /// Rebuilds the cache. Called after content load and at every round start: OnContentLoaded fires

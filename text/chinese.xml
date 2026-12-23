@@ -549,12 +549,12 @@
 <entityname.holographic_sight>全息瞄具</entityname.holographic_sight>
 <entitydescription.holographic_sight>提供1倍镜的全息瞄具（-30%散布，+20%移动速度，+15%伤害，+15武器操作）</entitydescription.holographic_sight>
 <entitydescription.2x_sight>提供2倍放大的瞄具，可让射手更容易击中要害（-40%散布，+10武器操作，+10%伤害，+15%移速）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供较少距离加成）‖end‖</entitydescription.2x_sight>
+‖color:gui.red‖（右键瞄准时，提供较少距离加成）‖end‖</entitydescription.2x_sight>
 <entitydescription.2.5x_sight>2.5倍镜可极大提高枪械精度，让射手更精确的命中要害（-60%散布，+20武器操作，+5%伤害，+10%移速）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供中距离加成）‖end‖</entitydescription.2.5x_sight>
+‖color:gui.red‖（右键瞄准时，提供中距离加成）‖end‖</entitydescription.2.5x_sight>
 <entitydescription.3x_sight>1-6倍"Vudu"镜，在精确射手中好评如潮
 （-80%散布，+30武器操作，-25%移速）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供较多距离加成）‖end‖
+‖color:gui.red‖（右键瞄准时，提供较多距离加成）‖end‖
 ‖color:gui.red‖（使用鼠标滚轮缩放）‖end‖</entitydescription.3x_sight>
 <entitydescription.red_sight>1倍红点瞄具，非常适合室内突击（-15%散布，+30%移动速度，+20%伤害，+20武器操作）</entitydescription.red_sight>
 <entitydescription.chemicalreactionchamber>用于制作化学品的反应室（鼠标右键+E安装）</entitydescription.chemicalreactionchamber>
@@ -1032,11 +1032,11 @@ AK-201的改进涉及材料和制造工艺，以及一些设计上的调整，�
 <entityname.8x_sight>8倍狙击瞄具</entityname.8x_sight>
 <entitydescription.8x_sight>8倍长程狙击镜，用于狙击枪的致命射击
 （-90%散布，+30武器操作，+30%伤害，-20%射速，-30%移速）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供极远距离加成）‖end‖</entitydescription.8x_sight>
+‖color:gui.red‖（右键瞄准时，提供极远距离加成）‖end‖</entitydescription.8x_sight>
 <entityname.1_3x_sight>1-3倍组合瞄具</entityname.1_3x_sight>
 <entitydescription.1_3x_sight>可进行1-3倍切换的组合镜，整合了2种镜子的优点
 （-70%散布，+25武器操作）
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供较多距离加成）‖end‖
+‖color:gui.red‖（右键瞄准时，提供较多距离加成）‖end‖
 ‖color:gui.red‖（使用鼠标滚轮缩放）‖end‖</entitydescription.1_3x_sight>
 <entityname.NTW_design>NTW-20设计图</entityname.NTW_design>
 <entitydescription.NTW_design>一张十分稀有的NTW20设计图，可用于制作其原型枪械</entitydescription.NTW_design>
@@ -1185,7 +1185,7 @@ AK-201的改进涉及材料和制造工艺，以及一些设计上的调整，�
 （-80%散布，+25武器操作，-30%移速）
 ‖color:gui.orange‖（右键瞄准时开启热成像）‖end‖
 ‖color:gui.red‖（热成像距离20米）‖end‖
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供长距离视野加成）‖end‖</entitydescription.thermalgoggles_sight_6x>
+‖color:gui.red‖（右键瞄准时，提供长距离视野加成）‖end‖</entitydescription.thermalgoggles_sight_6x>
 <entityname.deep_m82a1>M82A1反器材狙击步枪（刚素狙击枪）</entityname.deep_m82a1>
 <entitydescription.deep_m82a1>M82A1半自动狙击步枪，采用枪管短后坐原理，半自动发射方式，其使用大口径12.7×99mm（.50BMG）弹药具有毁灭性打击
 请注意，没有老道的武器操作经验请勿使用这把大家伙，后果自负
@@ -1942,7 +1942,7 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 ‖color:gui.red‖（关闭战术设备按钮以更换）‖end‖</entitydescription.deep_healthscan_helmet>
 <entityname.deep_8x_telescope>"斥候"1-8倍望远镜</entityname.deep_8x_telescope>
 <entitydescription.deep_8x_telescope>斥候望远镜，由深潜武装公司生产，可1-8倍变焦，帮助侦察兵快速获得敌人信息
-‖color:gui.red‖（需安装Lua：右键瞄准时，提供极大距离加成）‖end‖
+‖color:gui.red‖（右键瞄准时，提供极大距离加成）‖end‖
 ‖color:gui.red‖（使用鼠标滚轮缩放）‖end‖</entitydescription.deep_8x_telescope>
 <entityname.deep_handheldstatusmonitor>状态显示器</entityname.deep_handheldstatusmonitor>
 <entitydescription.deep_handheldstatusmonitor>可显示遗迹的显示器</entitydescription.deep_handheldstatusmonitor>
@@ -2241,6 +2241,20 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 <missionmessage0.deep_mine_sulfur_mineral>已开采到足量的硫磺样本。带回前哨站换取报酬吧。</missionmessage0.deep_mine_sulfur_mineral>
 <missionsuccess.deep_mine_sulfur_mineral>你们的努力证实了硫磺切实存在。</missionsuccess.deep_mine_sulfur_mineral>
 <missionsonarlabel.deep_mine_sulfur_mineral>硫磺</missionsonarlabel.deep_mine_sulfur_mineral>
+<missionname.deep_mine_tungsten_mineral>为钨矿潜入深渊</missionname.deep_mine_tungsten_mineral>
+<missiondescription.deep_mine_tungsten_mineral>据小道消息称，[location1]与[location2]之间的深渊矿岛中藏有钨矿。
+潜入深渊采集8块钨矿，无需上交，带回潜艇即可。</missiondescription.deep_mine_tungsten_mineral>
+<missionheader0.deep_mine_tungsten_mineral>开采到的钨矿</missionheader0.deep_mine_tungsten_mineral>
+<missionmessage0.deep_mine_tungsten_mineral>已采集到足量的钨矿，所有矿石可全部保留。</missionmessage0.deep_mine_tungsten_mineral>
+<missionsuccess.deep_mine_tungsten_mineral>这批深渊钨矿已全部收入囊中。</missionsuccess.deep_mine_tungsten_mineral>
+<missionsonarlabel.deep_mine_tungsten_mineral>钨矿</missionsonarlabel.deep_mine_tungsten_mineral>
+<missionname.deep_mine_gold_mineral>淘金热</missionname.deep_mine_gold_mineral>
+<missiondescription.deep_mine_gold_mineral>据小道消息称，[location1]与[location2]之间的深渊矿岛中藏有金矿。
+潜入深渊采集8块金矿，无需上交，带回潜艇即可。</missiondescription.deep_mine_gold_mineral>
+<missionheader0.deep_mine_gold_mineral>开采到的金矿</missionheader0.deep_mine_gold_mineral>
+<missionmessage0.deep_mine_gold_mineral>已采集到足量的金矿，所有矿石可全部保留。</missionmessage0.deep_mine_gold_mineral>
+<missionsuccess.deep_mine_gold_mineral>这批深渊金矿已全部收入囊中。</missionsuccess.deep_mine_gold_mineral>
+<missionsonarlabel.deep_mine_gold_mineral>金矿</missionsonarlabel.deep_mine_gold_mineral>
 <missionname.deep_clear_wreck>沉船清理</missionname.deep_clear_wreck>
 <missiondescription.deep_clear_wreck>"我们最近和一艘运输船失联了，去看看情况，不会让你们白跑一趟"</missiondescription.deep_clear_wreck>
 <missionheader0.deep_clear_wreck>核心已摧毁</missionheader0.deep_clear_wreck>
@@ -2688,16 +2702,6 @@ super90可在半自动与泵动之间切换，方便不同射击方式的士兵�
 <talentname.deep_machinegun_shot>机枪使用心得</talentname.deep_machinegun_shot>
 <talentdescription.deep_machinegun_shot>想成为一名合格的机枪手，后坐力管控很重要
 手持机枪蹲下时，-70%散布</talentdescription.deep_machinegun_shot>
-<talentname.deep_talent_all>深潜武装天赋集合</talentname.deep_talent_all>
-<talentdescription.deep_talent_all>（深潜武装全天赋集合，整合成一个天赋以减少卡顿）
-‖color:gui.red‖深潜武装模组对战斗的改变：子弹会有60%概率穿过双臂，并对躯干部位造成伤害，缓解钢铁手臂的问题，因为原版手臂肢体有50%减伤
-所有盾牌将不会推人，但是会阻挡子弹，提供更好的战术体验‖end‖
-深潜武装特有的数值平衡，原版枪械及其他模组的枪械，不在水中时，爆头将造成4倍伤害，+30%枪伤
-你可以使用其他模组枪械战斗
-‖color:gui.red‖当使用深潜武器攻击其他生物时，双方只要有其中一人在水中，都会触发水中阻力伤害衰减，只造成50%伤害（你可以安装"水中阻力优化"抵消）‖end‖
-‖color:gui.red‖深潜武器攻击巨兽时，只造成10%伤害，mass≥3000的生物会被判定成巨兽‖end‖
-致命爆头是深潜作战的重要机制，你可以使用低级枪械白嫖高级敌人
-致命爆头只对人类生效，对其他生物不生效</talentdescription.deep_talent_all>
 <talentname.deep_chip_talent>枪械升级</talentname.deep_chip_talent>
 <talentdescription.deep_chip_talent>枪械升级已接入，插入不同芯片以激活不同效果</talentdescription.deep_chip_talent>
 <talentname.deep_melee_talent>近战指导</talentname.deep_melee_talent>
@@ -3347,10 +3351,6 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 <entityname.deep_refresh_tool>物品刷新器</entityname.deep_refresh_tool>
 <entitydescription.deep_refresh_tool>用于在更新后刷新物品的工具\n 别 把 他 和 垃 圾 桶 认 错 了</entitydescription.deep_refresh_tool>
 
-<afflictionname.deep_missing_Lua>Lua缺失</afflictionname.deep_missing_Lua>
-<afflictiondescription.deep_missing_Lua>深潜武装依赖于Lua和Cs运行, 很显然你需要安装本地Lua并使用Lua可执行文件启动
-如果你是直接将Lua模组直接拖进左边模组列表并启用的话，这是错误的，请去工坊简介或者B站查找教学安装视频</afflictiondescription.deep_missing_Lua>
-
 <entityname.deep_dining_table>钢制餐桌（互动掩体）</entityname.deep_dining_table>
 <entitydescription.deep_dining_table>钢筋做成的餐桌，把它立起来能抵挡子弹</entitydescription.deep_dining_table>
 <entityname.deep_dining_table_cover>钢制餐桌（掩体）</entityname.deep_dining_table_cover>
@@ -3569,8 +3569,7 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 
 <entityname.deep_map_display_short>深潜地图展览（短）</entityname.deep_map_display_short>
 <entityname.deep_map_display_long>深潜地图展览（长）</entityname.deep_map_display_long>
-<entityname.deep_contract_terminal_old_contract>深潜合约终端（旧约）</entityname.deep_contract_terminal_old_contract>
-<entityname.deep_contract_terminal_operation_tidal_hunt>深潜合约终端（猎潮行动）</entityname.deep_contract_terminal_operation_tidal_hunt>
+<entityname.deep_contract_terminal_contract>深潜合约终端</entityname.deep_contract_terminal_contract>
 <!-- N3词条 -->
 <entityname.deep_balance_contract_never_ending_battle>战无不休</entityname.deep_balance_contract_never_ending_battle>
 <entitydescription.deep_balance_contract_never_ending_battle>"战争永远不会结束，它会留下千锤百炼而麻木的安全官"——灰熊"传奇大尉"
@@ -3586,57 +3585,6 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 ‖color:gui.blue‖（奖励1个深潜武装稀有补给箱）‖end‖
 ‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖
 ‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_eternal_hunt>
-
-<entityname.deep_balance_contract_eternal_hunt_pirate>永恒追猎（海盗）</entityname.deep_balance_contract_eternal_hunt_pirate>
-<entitydescription.deep_balance_contract_eternal_hunt_pirate>"老大，那群联盟走狗丝毫没发现我潜伏在这，看我把他们后背打烂！"——狡猾海盗
-‖color:gui.red‖每隔一段时间，增援2名主动攻击玩家的敌人，追猎者数量有上限‖end‖
-‖color:gui.blue‖（奖励1个深潜武装稀有补给箱）‖end‖
-‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖
-‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_eternal_hunt_pirate>
-
-<entityname.deep_balance_contract_eternal_hunt_sp>永恒追猎（分离主义部队）</entityname.deep_balance_contract_eternal_hunt_sp>
-<entitydescription.deep_balance_contract_eternal_hunt_sp>"请求增援，我将敌人的位置上报给增援部队，快！"——分离主义部队小队长
-‖color:gui.red‖每隔一段时间，增援2名主动攻击玩家的敌人，追猎者数量有上限‖end‖
-‖color:gui.blue‖（奖励1个深潜武装稀有补给箱）‖end‖
-‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖
-‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_eternal_hunt_sp>
-
-<entityname.deep_balance_contract_eternal_hunt_co>永恒追猎（联盟军）</entityname.deep_balance_contract_eternal_hunt_co>
-<entitydescription.deep_balance_contract_eternal_hunt_co>"热成像屏蔽已开启，追猎开始"——联盟军"追猎者"
-‖color:gui.red‖每隔一段时间，增援2名主动攻击玩家的敌人，追猎者数量有上限‖end‖
-‖color:gui.blue‖（奖励1个深潜武装稀有补给箱）‖end‖
-‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖
-‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_eternal_hunt_co>
-
-<entityname.deep_balance_contract_eternal_hunt_ghost>永恒追猎（幽灵小队）</entityname.deep_balance_contract_eternal_hunt_ghost>
-<entitydescription.deep_balance_contract_eternal_hunt_ghost>"灰猎犬报告，我已发现他们的足迹，他们不会活着离开这里..."——幽灵"追猎者"
-‖color:gui.red‖每隔一段时间，增援2名主动攻击玩家的敌人，追猎者数量有上限‖end‖
-‖color:gui.blue‖（奖励1个深潜武装稀有补给箱）‖end‖
-‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖
-‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_eternal_hunt_ghost>
-
-<entityname.deep_balance_contract_eternal_hunt_grizzlies>永恒追猎（灰熊小队）</entityname.deep_balance_contract_eternal_hunt_grizzlies>
-<entitydescription.deep_balance_contract_eternal_hunt_grizzlies>"这次碰到硬茬了，没想到竟连灰熊渗透部队也加入了战场"——灰熊小队首领
-‖color:gui.red‖每隔一段时间，增援2名主动攻击玩家的敌人，追猎者数量有上限‖end‖
-‖color:gui.blue‖（奖励1个深潜武装稀有补给箱）‖end‖
-‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖
-‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_eternal_hunt_grizzlies>
-
-<entityname.deep_balance_contract_eternal_hunt_pigcat>永恒追猎（深潜小队）</entityname.deep_balance_contract_eternal_hunt_pigcat>
-<entitydescription.deep_balance_contract_eternal_hunt_pigcat>"给，这支船队签了追猎合约，该你们露一手了，不知道他们是否能撑过这次合约呢？"——猪咪先辈
-‖color:gui.red‖每隔一段时间，增援2名主动攻击玩家的敌人，追猎者数量有上限‖end‖
-‖color:gui.blue‖（此任务的追猎者为6名深潜队员）‖end‖
-‖color:gui.blue‖（奖励1个深潜武装稀有补给箱）‖end‖
-‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖
-‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_eternal_hunt_pigcat>
-
-<entityname.deep_balance_contract_ghosts_of_war>战争幽灵</entityname.deep_balance_contract_ghosts_of_war>
-<entitydescription.deep_balance_contract_ghosts_of_war>"哨站灯光被强制关闭，热成像没有信号，提高警惕，这座哨站蛰伏着敌人"
-"你问当时我们怎么战胜幽灵小队的？同志，准备好伏特加，我们边喝边聊"——灰熊"传奇大尉"
-‖color:gui.red‖强制将哨站灯光关闭，增援敌人将隐藏热源，并降低能见度‖end‖
-‖color:gui.blue‖（奖励1个深潜武装稀有补给箱）‖end‖
-‖color:gui.orange‖拿在手上右键+左键启用该合约，合约生效不可撤销，除非重开这个巡回‖end‖
-‖color:gui.red‖拿在手上看5s，视为自动同意‖end‖</entitydescription.deep_balance_contract_ghosts_of_war>
 
 <entityname.deep_balance_contract_ready_or_not>严正以待</entityname.deep_balance_contract_ready_or_not>
 <entitydescription.deep_balance_contract_ready_or_not>"冒失不是我们的作风，逐步推进才是歼灭敌人的最好方法"
@@ -3910,6 +3858,8 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 <deep_white_card_required>需要白色加密卡，该卡在第一波增援的首领身上</deep_white_card_required>
 <jobname.deep_securityofficer_enemy>深潜武装安全官（敌人）</jobname.deep_securityofficer_enemy>
 <jobname.deep_medicaldoctor_enemy>深潜武装战地医师（敌人）</jobname.deep_medicaldoctor_enemy>
+<jobname.deep_securityofficer_enemy_elite>深潜武装安全官（精英敌人）</jobname.deep_securityofficer_enemy_elite>
+<jobname.deep_medicaldoctor_enemy_elite>深潜武装战地医师（精英敌人）</jobname.deep_medicaldoctor_enemy_elite>
 <entityname.deep_56rig>56式胸挂</entityname.deep_56rig>
 <entitydescription.deep_56rig>56式胸挂是一款老式胸挂，其历史超过了百年，但在木卫二，依旧有不少士兵在使用这款简洁，设计方便的胸挂
 自带一个简易对讲机，可以和队友进行交流
@@ -4089,6 +4039,7 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
 <label.ConfirmContract>确认合约↓</label.ConfirmContract>
 <label.quickmove>突击终端</label.quickmove>
 <label.quickmove_contract_room>快速终端</label.quickmove_contract_room>
+<label.ContractTerminal>深潜合约终端</label.ContractTerminal>
 
 <dda.ammoloader.intake>放置弹药箱/弹药包</dda.ammoloader.intake>
 <dda.ammoloader.stockandsupply>库存[stock]\n弹药箱[supply]</dda.ammoloader.stockandsupply>
@@ -4697,7 +4648,7 @@ THOR全面防护型因此诞生，该防弹衣在联盟军中装备数量较少�
   <dda.ammoloader.remove>删除</dda.ammoloader.remove>
   <dda.ammoloader.dragorder>拖动名称调整顺序</dda.ammoloader.dragorder>
   <deep-diving-armory.missionenemyradar.displayname>交战区最后剩余敌人显示</deep-diving-armory.missionenemyradar.displayname>
-  <deep-diving-armory.missionenemyradar.tooltip>当交战区敌人小于等于2时，提示其位置</deep-diving-armory.missionenemyradar.tooltip>
+  <deep-diving-armory.missionenemyradar.tooltip>当交战区敌人小于等于2时，提示其位置（追猎者不计入敌人数量）</deep-diving-armory.missionenemyradar.tooltip>
   <deep-diving-armory.deephitmarker.displayname>战术命中反馈准星</deep-diving-armory.deephitmarker.displayname>
   <deep-diving-armory.deephitmarker.tooltip>命中、爆头、护甲未击穿/跳弹与击杀时在准星处显示战术反馈标记</deep-diving-armory.deephitmarker.tooltip>
   <deep-recycler.title>回收专员</deep-recycler.title>

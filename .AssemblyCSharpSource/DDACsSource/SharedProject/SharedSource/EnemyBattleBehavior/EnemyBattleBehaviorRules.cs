@@ -14,6 +14,7 @@ internal enum AimLimbKind : byte
 internal sealed class EnemyJobRule
 {
     internal readonly float AttackDistanceLimitSqr; // <= 0 means no limit
+    internal readonly double CounterAttackBypassSeconds; // <= 0 means disabled
     internal readonly Identifier BypassAffliction;
     internal readonly bool CanReport;
     internal readonly bool ForceOffensive;
@@ -27,6 +28,7 @@ internal sealed class EnemyJobRule
 
     internal EnemyJobRule(
         float attackDistanceLimit,
+        double counterAttackBypassSeconds,
         Identifier bypassAffliction,
         bool canReport,
         bool forceOffensive,
@@ -38,6 +40,7 @@ internal sealed class EnemyJobRule
         float weaponSwitchInterval)
     {
         AttackDistanceLimitSqr = attackDistanceLimit > 0f ? attackDistanceLimit * attackDistanceLimit : 0f;
+        CounterAttackBypassSeconds = counterAttackBypassSeconds;
         BypassAffliction = bypassAffliction;
         CanReport = canReport;
         ForceOffensive = forceOffensive;
@@ -123,6 +126,7 @@ internal static class EnemyBattleBehaviorRules
     private const string LogPrefix = "[EnemyBattleBehavior] ";
 
     internal const float DefaultVisionFovDegrees = 180f;
+    internal const float DefaultCounterAttackBypassSeconds = 1.0f;
     internal const float DefaultWeaponSwitchInterval = 4f;
     internal const float DefaultFleeRange = 1300f;
     internal const float DefaultFleeThreshold = 90f;
@@ -187,6 +191,7 @@ internal static class EnemyBattleBehaviorRules
 
             bool hasAnyAttr =
                 HasAttribute(element, "deep_attackdistancelimit") ||
+                HasAttribute(element, "deep_counterattackbypassseconds") ||
                 HasAttribute(element, "deep_attackdistancelimitbypassaffliction") ||
                 HasAttribute(element, "deep_canreport") ||
                 HasAttribute(element, "deep_forceoffensive") ||
@@ -200,6 +205,7 @@ internal static class EnemyBattleBehaviorRules
             if (!hasAnyAttr) { continue; }
 
             if (!TryParseOptionalPositiveFloat(element, "deep_attackdistancelimit", 0f, $"job \"{job.Identifier}\"", errors, out float distLimit) ||
+                !TryParseOptionalNonNegativeFloat(element, "deep_counterattackbypassseconds", DefaultCounterAttackBypassSeconds, $"job \"{job.Identifier}\"", errors, out float counterBypass) ||
                 !TryParseOptionalBool(element, "deep_canreport", true, $"job \"{job.Identifier}\"", errors, out bool canReport) ||
                 !TryParseOptionalBool(element, "deep_forceoffensive", false, $"job \"{job.Identifier}\"", errors, out bool forceOffensive) ||
                 !TryParseOptionalPositiveFloat(element, "deep_targetupdatetimemultiplier", 0f, $"job \"{job.Identifier}\"", errors, out float targetMult) ||
@@ -216,7 +222,7 @@ internal static class EnemyBattleBehaviorRules
             Identifier bypassId = string.IsNullOrEmpty(bypassRaw) ? Identifier.Empty : new Identifier(bypassRaw);
 
             jobRules[job.UintIdentifier] = new EnemyJobRule(
-                distLimit, bypassId, canReport, forceOffensive,
+                distLimit, counterBypass, bypassId, canReport, forceOffensive,
                 targetMult, spotInterval, noCrouch, visionFov,
                 randomSwitch, switchInterval);
         }
@@ -422,6 +428,26 @@ internal static class EnemyBattleBehaviorRules
             return true;
         }
         errors.Add($"{ownerDesc} has invalid {attrName} \"{raw}\" (expected positive finite number); ignored.");
+        value = defaultValue;
+        return false;
+    }
+
+    private static bool TryParseOptionalNonNegativeFloat(
+        XElement element, string attrName, float defaultValue, string ownerDesc, List<string> errors, out float value)
+    {
+        string? raw = GetAttribute(element, attrName);
+        if (raw is null)
+        {
+            value = defaultValue;
+            return true;
+        }
+        if (float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) &&
+            float.IsFinite(parsed) && parsed >= 0f)
+        {
+            value = parsed;
+            return true;
+        }
+        errors.Add($"{ownerDesc} has invalid {attrName} \"{raw}\" (expected non-negative finite number); ignored.");
         value = defaultValue;
         return false;
     }

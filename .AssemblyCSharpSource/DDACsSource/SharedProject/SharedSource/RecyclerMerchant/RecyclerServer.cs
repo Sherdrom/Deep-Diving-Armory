@@ -617,8 +617,7 @@ internal static class RecyclerServer
     }
 
     private static bool IsEnemyJob(Character character)
-        => character.Info?.Job?.Prefab?.Identifier.Value is string jobId
-           && Array.IndexOf(RecyclerShared.EnemyJobIdentifiers, jobId) >= 0;
+        => TalentsEnemy.EnemyTalentsPatch.IsAnyDeepEnemy(character);
 
     /// <summary>
     /// 遗物袋带 job:职业本地化名称 标签（由 Character.Despawn 写入）。
@@ -626,9 +625,9 @@ internal static class RecyclerServer
     /// </summary>
     private static bool IsEnemyJobBag(Item bag)
     {
-        foreach (string jobId in RecyclerShared.EnemyJobIdentifiers)
+        foreach (Identifier jobId in TalentsEnemy.EnemyJobProfileRules.EnemyJobIdentifiers)
         {
-            string jobName = TextManager.Get("JobName." + jobId).Value;
+            string jobName = TextManager.Get("JobName." + jobId.Value).Value;
             if (string.IsNullOrEmpty(jobName)) { continue; }
             if (bag.HasTag(("job:" + jobName).ToIdentifier())) { return true; }
         }

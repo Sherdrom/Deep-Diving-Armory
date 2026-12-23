@@ -278,12 +278,12 @@ namespace MoreInformationDisplay
             {
                 foreach (var effect in effects.Elements().Where(e => NameIs(e, "DeepEffect")))
                 {
-                    if (!AttributeIs(effect, "deep_source", "weapon")) continue;
+                    if (!AttributeIs(effect, "source", "weapon")) continue;
                     foreach (var stat in effect.Elements().Where(e => NameIs(e, "DeepStat")))
                     {
-                        string type = AttributeValue(stat, "deep_stattype").Trim();
+                        string type = AttributeValue(stat, "stattype").Trim();
                         if (type.Length == 0) continue;
-                        if (!float.TryParse(AttributeValue(stat, "deep_value"), NumberStyles.Float,
+                        if (!float.TryParse(AttributeValue(stat, "value"), NumberStyles.Float,
                                 CultureInfo.InvariantCulture, out float value)) continue;
                         if (!float.IsFinite(value) || value == 0f) continue;
                         stats.Add((type, value));

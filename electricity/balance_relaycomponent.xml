@@ -59,25 +59,9 @@
   <Item name="" identifier="deep_contract_terminal_quick_move_contract_room" InvulnerabletoDamage="true" category="Electrical" subcategory="deep_balance_relaycomponent" tags="deep_contract_container" linkable="true" spritecolor="255,255,255,255" pickdistance="150" waterproof="true" fireproof="true" scale="0.5">
     <Sprite texture="containers.png" depth="0.84" sourcerect="126,383,167,154" origin="0.5,0.5" />
   </Item>
-  <Item name="" identifier="deep_contract_terminal_old_contract" InvulnerabletoDamage="true" category="Electrical" subcategory="deep_balance_relaycomponent" tags="deep_contract_container" linkable="true" spritecolor="255,255,255,255" pickdistance="150" waterproof="true" fireproof="true" scale="0.5">
+  <Item name="" identifier="deep_contract_terminal_contract" InvulnerabletoDamage="true" category="Electrical" subcategory="deep_balance_relaycomponent" tags="deep_contract_container" linkable="true" spritecolor="255,255,255,255" pickdistance="150" waterproof="true" fireproof="true" scale="0.5">
     <Sprite texture="containers.png" depth="0.84" sourcerect="126,383,167,154" origin="0.5,0.5" />
-    <ItemContainer capacity="30" slotsperrow="10" canbeselected="true" hideitems="true" msg="ItemMsgInteractSelect">
-      <GuiFrame relativesize="0.5,0.6" anchor="Center" style="ItemUI" />
-      <Containable items="contract,deep_balance_contract_start">
-        <StatusEffect type="OnRemoved" target="Contained" InvulnerabletoDamage="false"></StatusEffect>
-      </Containable>
-      <StatusEffect type="NotInwater" target="Contained" InvulnerabletoDamage="true"></StatusEffect>
-    </ItemContainer>
-  </Item>
-  <Item name="" identifier="deep_contract_terminal_operation_tidal_hunt" InvulnerabletoDamage="true" category="Electrical" subcategory="deep_balance_relaycomponent" tags="deep_contract_container" linkable="true" spritecolor="255,255,255,255" pickdistance="150" waterproof="true" fireproof="true" scale="0.5">
-    <Sprite texture="containers.png" depth="0.84" sourcerect="126,383,167,154" origin="0.5,0.5" />
-    <ItemContainer capacity="30" slotsperrow="10" canbeselected="true" hideitems="true" msg="ItemMsgInteractSelect">
-      <GuiFrame relativesize="0.5,0.6" anchor="Center" style="ItemUI" />
-      <Containable items="contract,deep_balance_contract_start">
-        <StatusEffect type="OnRemoved" target="Contained" InvulnerabletoDamage="false"></StatusEffect>
-      </Containable>
-      <StatusEffect type="NotInwater" target="Contained" InvulnerabletoDamage="true"></StatusEffect>
-    </ItemContainer>
+    <DeepContractTerminal selectkey="Use" pickkey="Use" canbepicked="false" canbeselected="true" msg="itemmsginteractcontract" />
   </Item>
   <!--<Item name="" identifier="deep_balance_relaycomponent_no_6x_8x_sight" category="Electrical" subcategory="deep_balance_relaycomponent" Tags="smallitem,deep_balance_relaycomponent_no_6x_8x_sight,deep_ssd_relaycomponent" maxstacksize="1" maxstacksizecharacterinventory="1" cargocontaineridentifier="metalcrate" description="" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true" signalcomponentcolor="#694341" linkable="true" allowedlinks="securesteelcabinet">
     <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />

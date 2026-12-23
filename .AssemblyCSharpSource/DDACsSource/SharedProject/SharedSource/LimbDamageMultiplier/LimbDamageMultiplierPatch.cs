@@ -1,22 +1,39 @@
+using VCE_VirtualizedMagazine;
+
 namespace LimbDamageMultiplier;
 
 /// <summary>
-/// Scales gunshot wounds on configured limbs for configured weapons.
+/// Scales gunshot wounds (or other configured afflictions) on configured limbs for configured weapons
+/// and ammo items (both physical rounds and VCE virtualized ammo).
 /// Ported from Lua/Scripts/PeachTechnology/LimbDamageMultiplier.lua.
 ///
-/// ApplyAttack resolves the firing gun (projectiles report their launcher) and records the profile
-/// when the hit lands on a configured limb; AddLimbAffliction then multiplies the configured
-/// afflictions and consumes them one by one. Unlike the headshot module there is no resistance
-/// compensation: the engine's resistance step still applies afterwards, exactly like Lua.
+/// ApplyAttack resolves both the fired round (unwrapping <c>VCE_VirtualizedProjectile</c> via the
+/// magazine's top identifier) and the firing gun (via <see cref="PeachCombatHelper.SourceGun"/>),
+/// recording any matching profiles when the hit lands on a configured limb. AddLimbAffliction then
+/// multiplies matching afflictions and consumes them independently per profile via bitmasks. When
+/// both ammo and gun carry matching rules, their multipliers multiply together. Unlike the headshot
+/// module there is no resistance compensation: the engine's resistance step still applies afterwards,
+/// exactly like Lua.
 ///
-/// The record is dropped by the postfix and by a finalizer, so it can never outlive its attack.
+/// The record is saved and restored by a single finalizer, so it survives nested attacks and can
+/// never outlive its attack even on early returns or exceptions.
 /// </summary>
 internal static class LimbDamageMultiplierPatch
 {
     private const string LogPrefix = "[LimbDamageMultiplier] ";
 
-    /// <summary>Which of the profile's afflictions this attack already consumed.</summary>
-    private readonly record struct PendingHit(LimbDamageMultiplierRules.Profile Profile, LimbType Limb, ulong Consumed);
+    private static readonly Identifier VirtualizedProjectileId = new("VCE_VirtualizedProjectile");
+
+    /// <summary>Which of the ammo/gun profiles' afflictions this attack already consumed.</summary>
+    private readonly record struct PendingHit(
+        LimbDamageMultiplierRules.Profile? AmmoProfile,
+        LimbDamageMultiplierRules.Profile? GunProfile,
+        LimbType Limb,
+        ulong AmmoConsumed,
+        ulong GunConsumed,
+        bool IsElite);
+
+    private readonly record struct RestoreState(ushort CharacterId, bool HadPrevious, PendingHit Previous);
 
     /// <summary>Keyed by Character.ID; a record only lives for the duration of one ApplyAttack.</summary>
     private static readonly Dictionary<ushort, PendingHit> Pending = [];
@@ -42,8 +59,7 @@ internal static class LimbDamageMultiplierPatch
 
         harmony.Patch(applyAttack,
             prefix: new HarmonyMethod(typeof(LimbDamageMultiplierPatch), nameof(RecordHit)),
-            postfix: new HarmonyMethod(typeof(LimbDamageMultiplierPatch), nameof(DropHit)),
-            finalizer: new HarmonyMethod(typeof(LimbDamageMultiplierPatch), nameof(DropHitOnFault)));
+            finalizer: new HarmonyMethod(typeof(LimbDamageMultiplierPatch), nameof(RestoreHit)));
         harmony.Patch(addAffliction, prefix: new HarmonyMethod(typeof(LimbDamageMultiplierPatch), nameof(ScaleAffliction)));
 
         DebugConsole.NewMessage(LogPrefix +
@@ -53,28 +69,90 @@ internal static class LimbDamageMultiplierPatch
     /// <summary>Called from Plugin.ClearRound; pending records never outlive a round anyway.</summary>
     internal static void Clear() => Pending.Clear();
 
-    private static void RecordHit(Character __instance, Attack? attack, Limb? targetLimb)
+    private static void RecordHit(Character __instance, Attack? attack, Limb? targetLimb, out RestoreState __state)
     {
-        // A stale record from a cancelled attack must not leak into this hit.
-        Pending.Remove(__instance.ID);
+        ushort id = __instance.ID;
+        if (Pending.TryGetValue(id, out PendingHit previous))
+        {
+            __state = new RestoreState(id, true, previous);
+            Pending.Remove(id);
+        }
+        else
+        {
+            __state = new RestoreState(id, false, default);
+        }
 
         if (__instance.Removed || targetLimb is null) { return; }
 
-        Item? gun = PeachCombatHelper.SourceGun.Find(attack?.SourceItem);
-        if (gun?.Prefab is null) { return; }
-        if (!LimbDamageMultiplierRules.TryGet(gun.Prefab.UintIdentifier, out LimbDamageMultiplierRules.Profile profile)) { return; }
-        if (!profile.AffectsLimb(targetLimb.type)) { return; }
+        Item? source = attack?.SourceItem;
+        ItemPrefab? ammoPrefab = ResolveAmmoPrefab(source);
+        Item? gun = PeachCombatHelper.SourceGun.Find(source);
+        ItemPrefab? gunPrefab = gun?.Prefab;
 
-        Pending[__instance.ID] = new PendingHit(profile, targetLimb.type, 0UL);
+        LimbDamageMultiplierRules.Profile? ammoProfile = null;
+        if (ammoPrefab is not null &&
+            LimbDamageMultiplierRules.TryGet(ammoPrefab.UintIdentifier, out LimbDamageMultiplierRules.Profile resolvedAmmo) &&
+            resolvedAmmo.AffectsLimb(targetLimb.type))
+        {
+            ammoProfile = resolvedAmmo;
+        }
+
+        LimbDamageMultiplierRules.Profile? gunProfile = null;
+        if (gunPrefab is not null &&
+            (ammoPrefab is null || gunPrefab.UintIdentifier != ammoPrefab.UintIdentifier) &&
+            LimbDamageMultiplierRules.TryGet(gunPrefab.UintIdentifier, out LimbDamageMultiplierRules.Profile resolvedGun) &&
+            resolvedGun.AffectsLimb(targetLimb.type))
+        {
+            gunProfile = resolvedGun;
+        }
+
+        if (ammoProfile is null && gunProfile is null) { return; }
+
+        bool isElite = (ammoProfile is { HasEliteOverride: true } || gunProfile is { HasEliteOverride: true }) &&
+            TalentsEnemy.EnemyTalentsPatch.IsElite(__instance);
+
+        Pending[id] = new PendingHit(ammoProfile, gunProfile, targetLimb.type, 0UL, 0UL, isElite);
     }
 
-    private static void DropHit(Character __instance) => Pending.Remove(__instance.ID);
-
-    /// <summary>A finalizer still runs when the original throws, where the postfix is skipped.</summary>
-    private static Exception? DropHitOnFault(Character __instance, Exception? __exception)
+    /// <summary>
+    /// Always runs when ApplyAttack exits (including early returns and exceptions) so an attack that
+    /// never reaches AddLimbAffliction cannot leave a stale record behind, and nested attacks restore
+    /// their enclosing state.
+    /// </summary>
+    private static Exception? RestoreHit(RestoreState __state, Exception? __exception)
     {
-        if (__exception is not null) { Pending.Remove(__instance.ID); }
+        if (__state.HadPrevious)
+        {
+            Pending[__state.CharacterId] = __state.Previous;
+        }
+        else
+        {
+            Pending.Remove(__state.CharacterId);
+        }
         return __exception;
+    }
+
+    /// <summary>
+    /// Resolves the round prefab that produced the attack. Virtualized rounds are placeholders whose
+    /// real ammo is the magazine's top identifier. Physical rounds are dropped mid-shot and removed
+    /// with a short delay, so the direct lookup deliberately works past <c>Removed</c> (matching
+    /// <c>DamageFallOffPatch.TryResolveRule</c>).
+    /// </summary>
+    private static ItemPrefab? ResolveAmmoPrefab(Item? source)
+    {
+        if (source is null) { return null; }
+
+        ItemPrefab prefab = source.Prefab;
+        if (prefab.Identifier == VirtualizedProjectileId)
+        {
+            if (source.Removed ||
+                source.ParentInventory is not ItemInventory { Container: VirtualizedMagazine magazine }) { return null; }
+            Identifier ammo = magazine.TopIdentifier;
+            if (ammo.IsEmpty) { return null; }
+            return ItemPrefab.Prefabs.TryGet(ammo, out ItemPrefab? ammoPrefab) ? ammoPrefab : null;
+        }
+
+        return prefab;
     }
 
     private static void ScaleAffliction(CharacterHealth __instance, Limb? limb, Affliction? newAffliction)
@@ -89,26 +167,60 @@ internal static class LimbDamageMultiplierPatch
         AfflictionPrefab? prefab = newAffliction?.Prefab;
         if (prefab is null) { return; }
 
-        int index = hit.Profile.IndexOfAffliction(prefab.Identifier.Value);
-        if (index < 0) { return; }
+        string id = prefab.Identifier.Value;
+        float multiplier = 1f;
+        bool changed = false;
+        ulong ammoConsumed = hit.AmmoConsumed;
+        ulong gunConsumed = hit.GunConsumed;
 
-        ulong bit = 1UL << index;
-        if ((hit.Consumed & bit) != 0) { return; }
+        if (TryConsumeMultiplier(hit.AmmoProfile, hit.Limb, id, hit.IsElite, ref ammoConsumed, out float ammoMult))
+        {
+            multiplier *= ammoMult;
+            changed = true;
+        }
+        if (TryConsumeMultiplier(hit.GunProfile, hit.Limb, id, hit.IsElite, ref gunConsumed, out float gunMult))
+        {
+            multiplier *= gunMult;
+            changed = true;
+        }
+        if (!changed) { return; }
 
-        // Rows are per (limb, affliction): a row for the torso must not scale a leg hit.
-        if (!hit.Profile.TryGetMultiplier(hit.Limb, prefab.Identifier.Value, out float multiplier)) { return; }
-
-        // Consume first: one profile entry must not scale the same affliction twice within one attack.
-        ulong consumed = hit.Consumed | bit;
-        if (consumed == hit.Profile.AllMask)
+        bool ammoDone = hit.AmmoProfile is null || ammoConsumed == hit.AmmoProfile.AllMask;
+        bool gunDone = hit.GunProfile is null || gunConsumed == hit.GunProfile.AllMask;
+        if (ammoDone && gunDone)
         {
             Pending.Remove(character.ID);
         }
         else
         {
-            Pending[character.ID] = hit with { Consumed = consumed };
+            Pending[character.ID] = hit with { AmmoConsumed = ammoConsumed, GunConsumed = gunConsumed };
         }
 
         newAffliction!.Strength = newAffliction.Strength * multiplier;
+    }
+
+    private static bool TryConsumeMultiplier(
+        LimbDamageMultiplierRules.Profile? profile,
+        LimbType limb,
+        string afflictionId,
+        bool isElite,
+        ref ulong consumed,
+        out float multiplier)
+    {
+        multiplier = 1f;
+        if (profile is null) { return false; }
+
+        int index = profile.IndexOfAffliction(afflictionId);
+        if (index < 0) { return false; }
+
+        ulong bit = 1UL << index;
+        if ((consumed & bit) != 0) { return false; }
+
+        // Rows are per (limb, affliction): a row for the torso must not scale a leg hit.
+        if (!profile.TryGetMultiplier(limb, afflictionId, isElite, out multiplier)) { return false; }
+
+        // Consume first: one profile entry must not scale the same affliction twice within one attack.
+        consumed |= bit;
+        return true;
     }
 }

@@ -1,0 +1,721 @@
+<?xml version="1.0" encoding="utf-8"?>
+<infotexts language="Simplified Chinese" nowhitespace="false" translatedname="中文(简体)">
+  <!-- UI 基础文本 -->
+  <dda.quest.ui.tab>NPC 委托</dda.quest.ui.tab>
+  <dda.quest.ui.close>关闭</dda.quest.ui.close>
+  <dda.quest.ui.all>全部</dda.quest.ui.all>
+  <dda.quest.ui.ready>可交付</dda.quest.ui.ready>
+  <dda.quest.ui.active>进行中</dda.quest.ui.active>
+  <dda.quest.ui.available>可接取</dda.quest.ui.available>
+  <dda.quest.ui.archived>已归档</dda.quest.ui.archived>
+  <dda.quest.ui.locked>未解锁</dda.quest.ui.locked>
+  <dda.quest.ui.completed>已完成</dda.quest.ui.completed>
+  <dda.quest.ui.publishers>全部发布者</dda.quest.ui.publishers>
+  <dda.quest.ui.summary>共 [count] 项委托</dda.quest.ui.summary>
+  <dda.quest.ui.empty>当前筛选下没有委托</dda.quest.ui.empty>
+  <dda.quest.ui.trust>信任度</dda.quest.ui.trust>
+  <dda.quest.ui.trust_marks_tooltip>当前信任度：[trust] / [max]&#10;马克增益：+[bonus]%</dda.quest.ui.trust_marks_tooltip>
+  <dda.quest.ui.trust_kill_penalty>[npc] 被玩家队伍击杀，信任度 -[loss]（当前 [trust] / [max]）</dda.quest.ui.trust_kill_penalty>
+  <dda.quest.ui.no_objectives>无额外条件，接取后可直接交付</dda.quest.ui.no_objectives>
+  <dda.quest.ui.reward_toship>直接送至主潜艇货舱</dda.quest.ui.reward_toship>
+  <dda.quest.ui.reward_toship_crate>装入物资回收箱送至货舱</dda.quest.ui.reward_toship_crate>
+  <dda.quest.ui.reward_toship_note>含送至货舱奖励</dda.quest.ui.reward_toship_note>
+  <dda.quest.ui.reward_toship_delivered>部分任务奖励已直接送至主潜艇货舱。</dda.quest.ui.reward_toship_delivered>
+  <dda.quest.ui.reward_perplayer>多人模式下按当前玩家数量发放</dda.quest.ui.reward_perplayer>
+  <dda.quest.ui.onaccept_tag>任务道具</dda.quest.ui.onaccept_tag>
+  <dda.quest.ui.onaccept_tag_claimed>已领取</dda.quest.ui.onaccept_tag_claimed>
+  <dda.quest.ui.onaccept_item_once>接取时发放（仅限一次，不可重复刷取）</dda.quest.ui.onaccept_item_once>
+  <dda.quest.ui.onaccept_item_claimed>已领取过该任务道具</dda.quest.ui.onaccept_item_claimed>
+  <dda.quest.ui.onaccept_granted>任务道具已发放入背包。</dda.quest.ui.onaccept_granted>
+  <dda.quest.ui.cat_label>分类</dda.quest.ui.cat_label>
+  <dda.quest.ui.cat_all>全部分类</dda.quest.ui.cat_all>
+  <dda.quest.ui.cat_main>主线</dda.quest.ui.cat_main>
+  <dda.quest.ui.cat_side>支线</dda.quest.ui.cat_side>
+  <dda.quest.ui.cat_repeat>重复</dda.quest.ui.cat_repeat>
+  <dda.quest.ui.side>支线</dda.quest.ui.side>
+  <dda.quest.ui.zone_fallback>第 [value] 图</dda.quest.ui.zone_fallback>
+  <dda.quest.zone.1>寒冰洞穴</dda.quest.zone.1>
+  <dda.quest.zone.2>欧罗巴海脊</dda.quest.zone.2>
+  <dda.quest.zone.3>无光海原</dda.quest.zone.3>
+  <dda.quest.zone.4>渊洋</dda.quest.zone.4>
+  <dda.quest.zone.5>热液废土</dda.quest.zone.5>
+  <dda.quest.ui.reputation>阵营声望</dda.quest.ui.reputation>
+  <dda.quest.ui.marks>马克</dda.quest.ui.marks>
+  <dda.quest.ui.marksdesc>银行结算马克</dda.quest.ui.marksdesc>
+  <dda.quest.ui.talent_bonus>基础 [base]，含天赋加成</dda.quest.ui.talent_bonus>
+  <dda.quest.ui.opposing_faction>对立阵营</dda.quest.ui.opposing_faction>
+  <dda.quest.ui.rewards>任务奖励</dda.quest.ui.rewards>
+  <dda.quest.ui.description>任务描述</dda.quest.ui.description>
+  <dda.quest.ui.achieved>达成</dda.quest.ui.achieved>
+  <dda.quest.ui.accepted>已接</dda.quest.ui.accepted>
+  <dda.quest.ui.morepublishers>切换发布者</dda.quest.ui.morepublishers>
+  <dda.quest.ui.canrepeat>可重复接取</dda.quest.ui.canrepeat>
+  <dda.quest.ui.remote>可远程交付</dda.quest.ui.remote>
+  <dda.quest.ui.inperson>须当面交付</dda.quest.ui.inperson>
+  <dda.quest.ui.objectives>任务条件与进度</dda.quest.ui.objectives>
+  <dda.quest.ui.requires>前置委托</dda.quest.ui.requires>
+  <dda.quest.ui.unlock>解锁</dda.quest.ui.unlock>
+  <dda.quest.ui.unlockchain>解锁后续委托</dda.quest.ui.unlockchain>
+  <dda.quest.ui.unlockdesc>完成后开启下一阶段任务链</dda.quest.ui.unlockdesc>
+  <dda.quest.ui.accept>接受</dda.quest.ui.accept>
+  <dda.quest.ui.handin>上交</dda.quest.ui.handin>
+  <dda.quest.ui.handedin>已上交</dda.quest.ui.handedin>
+  <dda.quest.ui.handinstock>当前可上交 [count] 份</dda.quest.ui.handinstock>
+  <dda.quest.ui.stock>库存 [count]</dda.quest.ui.stock>
+  <dda.quest.ui.nostock>主潜艇和船员身上暂无可上交的材料</dda.quest.ui.nostock>
+  <dda.quest.ui.submit>提交</dda.quest.ui.submit>
+  <dda.quest.ui.track>追踪</dda.quest.ui.track>
+  <dda.quest.ui.untrack>取消追踪</dda.quest.ui.untrack>
+  <dda.quest.ui.visit>请找[npc]办理</dda.quest.ui.visit>
+  <dda.quest.ui.preview>预览 · 请与发布者交互</dda.quest.ui.preview>
+  <dda.quest.ui.campaign>等待战役数据</dda.quest.ui.campaign>
+  <dda.quest.ui.denied>操作未完成，请核对物资和发布者位置。</dda.quest.ui.denied>
+  <dda.quest.ui.chain>任务链</dda.quest.ui.chain>
+  <dda.quest.ui.main>主线</dda.quest.ui.main>
+  <dda.quest.ui.repeat>重复</dda.quest.ui.repeat>
+  <dda.quest.ui.bounty>悬赏</dda.quest.ui.bounty>
+  <dda.quest.ui.obj.deliveritem>交付[target]</dda.quest.ui.obj.deliveritem>
+  <dda.quest.ui.obj.delivermarks>上交马克</dda.quest.ui.obj.delivermarks>
+  <dda.quest.ui.marks_desc>从潜艇银行账户一次性扣除（多人模式下优先扣除个人钱包）</dda.quest.ui.marks_desc>
+  <dda.quest.ui.marks_balance>余额 [count] MK</dda.quest.ui.marks_balance>
+  <dda.quest.ui.marks_insufficient>可用马克不足（需 [need] MK，当前 [count] MK）</dda.quest.ui.marks_insufficient>
+  <dda.quest.ui.marks_handin_tip>点击一次性扣除 [need] MK</dda.quest.ui.marks_handin_tip>
+  <dda.quest.ui.obj.killtag>击败 [target]</dda.quest.ui.obj.killtag>
+  <dda.quest.ui.obj.reachlocation>抵达 [target]</dda.quest.ui.obj.reachlocation>
+  <dda.quest.ui.obj.custom>完成 [target]</dda.quest.ui.obj.custom>
+  <dda.quest.ui.obj.completemission>完成航道任务：[target]</dda.quest.ui.obj.completemission>
+  <dda.quest.ui.mission.onaccept>接取后派发至航道</dda.quest.ui.mission.onaccept>
+  <dda.quest.ui.mission.after_objectives>完成前置条件后解锁派发</dda.quest.ui.mission.after_objectives>
+  <dda.quest.ui.mission.unlocked_dispatched>前置条件已满足，航道任务已解锁并派发！</dda.quest.ui.mission.unlocked_dispatched>
+  <dda.quest.ui.mission.failed_reset>航道任务未完成，委托「[title]」已失败并重置，需重新接取并上交费用。</dda.quest.ui.mission.failed_reset>
+  <dda.quest.ui.mission.manual_accept>需自行接取对应委托</dda.quest.ui.mission.manual_accept>
+  <dda.quest.ui.mission.dispatched>已派发至当前航道</dda.quest.ui.mission.dispatched>
+  <dda.quest.ui.mission.selected>当前航道已勾选</dda.quest.ui.mission.selected>
+  <dda.quest.ui.mission.missing>当前站点未派发</dda.quest.ui.mission.missing>
+  <dda.quest.ui.mission.manual_missing>尚未接取对应委托</dda.quest.ui.mission.manual_missing>
+  <dda.quest.ui.mission.incompatible>当前站点不兼容</dda.quest.ui.mission.incompatible>
+  <dda.quest.ui.mission.redispatch>重新派发</dda.quest.ui.mission.redispatch>
+  <dda.quest.ui.mission.redispatch_tip>将该航道任务重新派发到当前前哨站</dda.quest.ui.mission.redispatch_tip>
+  <dda.quest.ui.mission.conflict>同组航道任务互斥</dda.quest.ui.mission.conflict>
+  <dda.quest.ui.mission.base_reward>航道任务报酬</dda.quest.ui.mission.base_reward>
+  <dda.quest.ui.mission.base_reward_desc>出航完成时按原版规则另行结算</dda.quest.ui.mission.base_reward_desc>
+  <dda.quest.ui.mindifficulty>地图难度 ≥ [value]</dda.quest.ui.mindifficulty>
+  <dda.quest.ui.mindifficulty_accept_hint>需地图难度 ≥ [value] 方可接取</dda.quest.ui.mindifficulty_accept_hint>
+  <dda.quest.ui.minzone>[zone]及以上区域解锁</dda.quest.ui.minzone>
+  <dda.quest.ui.minzone_short>需[zone]</dda.quest.ui.minzone_short>
+  <dda.quest.ui.minzone_accept_hint>需在[zone]及以上区域接取</dda.quest.ui.minzone_accept_hint>
+  <dda.quest.ui.trust_short>需信任度 ≥ [value]</dda.quest.ui.trust_short>
+  <dda.quest.ui.trust_accept_hint>需信任度达到 [value] 后方可接取</dda.quest.ui.trust_accept_hint>
+  <dda.quest.ui.interact>[use] 查看委托</dda.quest.ui.interact>
+  <dda.quest.ui.turninpanel>打开委托面板提交</dda.quest.ui.turninpanel>
+  <dda.quest.faction.location>木卫二联盟</dda.quest.faction.location>
+  <dda.quest.faction.coalition>木卫二联盟</dda.quest.faction.coalition>
+  <dda.quest.faction.separatists>木星分离派</dda.quest.faction.separatists>
+
+  <!-- 6 位核心发布者 -->
+  <dda.quest.npc.peachhat.name>“台风大百货” 桃帽</dda.quest.npc.peachhat.name>
+  <dda.quest.npc.peachhat.role>百货掌柜</dda.quest.npc.peachhat.role>
+  <dda.quest.npc.peachhat.faction>台风级移动城市</dda.quest.npc.peachhat.faction>
+  <dda.quest.npc.peachhat.location>台风移动城市 · 百货柜台</dda.quest.npc.peachhat.location>
+
+  <dda.quest.npc.benzene.name>“枪匠” 氧化苯</dda.quest.npc.benzene.name>
+  <dda.quest.npc.benzene.role>首席兵器技师</dda.quest.npc.benzene.role>
+  <dda.quest.npc.benzene.faction>中立军械工坊</dda.quest.npc.benzene.faction>
+  <dda.quest.npc.benzene.location>军械库与改枪工位</dda.quest.npc.benzene.location>
+
+  <dda.quest.npc.sterling.name>艾琳·斯特林上校</dda.quest.npc.sterling.name>
+  <dda.quest.npc.sterling.role>战区作战官</dda.quest.npc.sterling.role>
+  <dda.quest.npc.sterling.faction>木卫二联盟</dda.quest.npc.sterling.faction>
+  <dda.quest.npc.sterling.location>联盟哨站 · 行政区</dda.quest.npc.sterling.location>
+
+  <dda.quest.npc.natalia.name>政委 娜塔莉亚</dda.quest.npc.natalia.name>
+  <dda.quest.npc.natalia.role>前线政治委员</dda.quest.npc.natalia.role>
+  <dda.quest.npc.natalia.faction>木星分离派</dda.quest.npc.natalia.faction>
+  <dda.quest.npc.natalia.location>分离哨站 · 指挥处</dda.quest.npc.natalia.location>
+
+  <dda.quest.npc.harland.name>马库斯·哈兰德博士</dda.quest.npc.harland.name>
+  <dda.quest.npc.harland.role>防护研究所顾问</dda.quest.npc.harland.role>
+  <dda.quest.npc.harland.faction>联盟防护研究所</dda.quest.npc.harland.faction>
+  <dda.quest.npc.harland.location>科研前哨 · 补给站</dda.quest.npc.harland.location>
+
+  <dda.quest.npc.liaison.name>深潜武装猪咪先辈</dda.quest.npc.liaison.name>
+  <dda.quest.npc.liaison.role>外勤联络员</dda.quest.npc.liaison.role>
+  <dda.quest.npc.liaison.faction>深潜武装（匿名）</dda.quest.npc.liaison.faction>
+  <dda.quest.npc.liaison.location></dda.quest.npc.liaison.location>
+
+  <!-- 6 位专属任务 NPC 角色名与原生对话 -->
+  <charactername.dda_npc_peachhat>“台风大百货” 桃帽</charactername.dda_npc_peachhat>
+  <charactername.dda_npc_benzene>“枪匠” 氧化苯</charactername.dda_npc_benzene>
+  <charactername.dda_npc_sterling>艾琳·斯特林上校</charactername.dda_npc_sterling>
+  <charactername.dda_npc_natalia>政委 娜塔莉亚</charactername.dda_npc_natalia>
+  <charactername.dda_npc_harland>马库斯·哈兰德博士</charactername.dda_npc_harland>
+  <charactername.dda_npc_liaison>深潜武装猪咪先辈</charactername.dda_npc_liaison>
+
+  <dda.quest.dialog.open_contracts>查看委托</dda.quest.dialog.open_contracts>
+  <dda.quest.dialog.leave>先走了</dda.quest.dialog.leave>
+
+  <dda.quest.dialog.peachhat.greet>船长，停稳了？台风大百货今天货全、单子也多，来看看有什么能顺路赚一笔的活？</dda.quest.dialog.peachhat.greet>
+  <dda.quest.dialog.peachhat.ask>台风城最近行情怎么样？</dda.quest.dialog.peachhat.ask>
+  <dda.quest.dialog.peachhat.info>船长，这几周海脊往下的航道越来越乱，子弹和急救包都紧俏得很。只要你信誉够硬、肯按时交货，台风大百货的门路和好东西少不了你的。</dda.quest.dialog.peachhat.info>
+
+  <dda.quest.dialog.benzene.greet>伙计，别踩到地上的游标卡尺。找我改枪还是来接工坊的单子？</dda.quest.dialog.benzene.greet>
+  <dda.quest.dialog.benzene.ask>你这工坊都在忙活什么？</dda.quest.dialog.benzene.ask>
+  <dda.quest.dialog.benzene.info>伙计，少听军方吹牛，能救命的只有靠谱的材料和公差。我这儿常年缺好料做测试，顺便查点旧船厂的老账，有空就帮我带点货回来。</dda.quest.dialog.benzene.info>
+
+  <dda.quest.dialog.sterling.greet>舰长，欢迎来到联盟辖区。如果你和你的船员愿意接军方外包单，现在就可以核对任务清单。</dda.quest.dialog.sterling.greet>
+  <dda.quest.dialog.sterling.ask>联盟前线现在是什么情况？</dda.quest.dialog.sterling.ask>
+  <dda.quest.dialog.sterling.info>舰长，浅层海盗泛滥，深层分离派也在不断试探防线。按规矩办事、别乱轰哨站设施，联盟给的报酬和补给绝对不会亏待你们。</dda.quest.dialog.sterling.info>
+
+  <dda.quest.dialog.natalia.greet>同志，辛苦跑这一趟了。前线缺人手也缺硬货，看看手头有没有你能接下的活吧。</dda.quest.dialog.natalia.greet>
+  <dda.quest.dialog.natalia.ask>分离派这边近况如何？</dda.quest.dialog.natalia.ask>
+  <dda.quest.dialog.natalia.info>同志，联盟封锁越收越紧，咱们只能靠自己人的矿洞和压弹点撑住。只要你肯跟我们一起打破封锁，兄弟们和灰熊都不会亏待朋友。</dda.quest.dialog.natalia.info>
+
+  <dda.quest.dialog.harland.greet>舰长，别碰台面上的培养皿。防护研究所刚好有几项外勤采集委托，你要看看吗？</dda.quest.dialog.harland.greet>
+  <dda.quest.dialog.harland.ask>研究所最近在查什么？</dda.quest.dialog.harland.ask>
+  <dda.quest.dialog.harland.info>舰长，画皮寄生体的异常行为、深渊钨矿硬度，还有神经芯片在深水里的稳定性——每一项都需要真实的一手样本，你可以帮我省不少麻烦。</dda.quest.dialog.harland.info>
+
+  <dda.quest.dialog.liaison.greet>哟，老板！又见面了。咱们小作坊刚挂出几张新单子，远程都能结账，要不要瞅一眼？</dda.quest.dialog.liaison.greet>
+  <dda.quest.dialog.liaison.ask>你们到底是哪家机构？</dda.quest.dialog.liaison.ask>
+  <dda.quest.dialog.liaison.info>老板，别瞎打听啦，咱们就是个给上头跑腿收实战数据的小摊子。马克给得痛快、货色够硬，这就够了嘛！</dda.quest.dialog.liaison.info>
+
+  <!-- ==================== 桃帽 · 台风大百货 (8) —— 统一称呼：船长 ==================== -->
+  <dda.quest.typhoon_powder_stock.title>铅弹原料补货</dda.quest.typhoon_powder_stock.title>
+  <dda.quest.typhoon_powder_stock.desc>船长，最近寒冰洋打得太凶，连民用船都在狂囤铅弹，我柜台底下压子弹的火药料快见底了。下次路过矿道，顺手凿三块硝石、三块硫磺带回台风大百货。分批交也行，货干爽不掺冰渣就按高价现结，再搭你一箱铅制复装弹。</dda.quest.typhoon_powder_stock.desc>
+  <dda.quest.typhoon_powder_stock.obj.saltpeter>上交硝石矿块</dda.quest.typhoon_powder_stock.obj.saltpeter>
+  <dda.quest.typhoon_powder_stock.obj.sulfur>上交硫磺矿块</dda.quest.typhoon_powder_stock.obj.sulfur>
+
+  <dda.quest.typhoon_dock_run.title>台风泊位报到</dda.quest.typhoon_dock_run.title>
+  <dda.quest.typhoon_dock_run.desc>船长，面生啊，欢迎来到台风级移动城市——冰盖底下少有不问出身、只认马克和信用的地方。老霍尔姆刚把修码头栈道的单子甩我桌上，缺四块好钢。把船停进台风城泊位，顺手把钢材送到台风大百货柜台，以后这儿的好货和内幕消息，咱就算搭上线了。</dda.quest.typhoon_dock_run.desc>
+  <dda.quest.typhoon_dock_run.quote>“停稳了就来柜台报个到，台风号不问来路，只认好货和马克。”</dda.quest.typhoon_dock_run.quote>
+  <dda.quest.typhoon_dock_run.obj.typhoon>停靠一座台风级移动城市</dda.quest.typhoon_dock_run.obj.typhoon>
+  <dda.quest.typhoon_dock_run.obj.steel>交付修补用钢材</dda.quest.typhoon_dock_run.obj.steel>
+  <dda.quest.typhoon_dock_run.location>台风级移动城市</dda.quest.typhoon_dock_run.location>
+
+  <dda.quest.typhoon_medical_shortage.title>止血带涨价潮</dda.quest.typhoon_medical_shortage.title>
+  <dda.quest.typhoon_medical_shortage.desc>船长，海脊那边这周不太平。三艘拉矿的民用船在航道口挨了黑枪，连大城市的诊所都在抢绷带。你下趟顺路进一趟殖民地城市看看行情，再帮我调两个小急救包送回台风大百货。别小看这点救急货，打到深处，半卷干净绷带能换半箱子弹。</dda.quest.typhoon_medical_shortage.desc>
+  <dda.quest.typhoon_medical_shortage.quote>“上周三艘货船刚过海脊就挨了黑枪，现在止血带比伏特加还好卖。”</dda.quest.typhoon_medical_shortage.quote>
+  <dda.quest.typhoon_medical_shortage.obj.city>停靠任意殖民地城市</dda.quest.typhoon_medical_shortage.obj.city>
+  <dda.quest.typhoon_medical_shortage.obj.medkits>交付小急救包</dda.quest.typhoon_medical_shortage.obj.medkits>
+  <dda.quest.typhoon_medical_shortage.location>任意殖民地城市 / 台风城</dda.quest.typhoon_medical_shortage.location>
+
+  <dda.quest.typhoon_farport_backlog.title>远港断货风波</dda.quest.typhoon_farport_backlog.title>
+  <dda.quest.typhoon_farport_backlog.desc>船长，出怪事了。往年远港造船厂每隔半个月就会给我们发一批复装弹和工程塑料外壳，这回整整拖了两趟航程。派去催货的跑腿回来说，远港民用码头突然被军方贴了封条，全线改造军火了。我手里几个买家催得紧，帮我匀一箱钛制复装弹加四块工程塑料顶顶账，我拿铜制空尖弹箱补你差价。</dda.quest.typhoon_farport_backlog.desc>
+  <dda.quest.typhoon_farport_backlog.quote>“远港那边突然停了所有民用单子，连台风大百货都得拆旧箱子凑子弹。”</dda.quest.typhoon_farport_backlog.quote>
+  <dda.quest.typhoon_farport_backlog.obj.tit_ammo>交付钛制复装弹药箱</dda.quest.typhoon_farport_backlog.obj.tit_ammo>
+  <dda.quest.typhoon_farport_backlog.obj.plastic>交付工程塑料</dda.quest.typhoon_farport_backlog.obj.plastic>
+
+  <dda.quest.typhoon_0041_crate.title>EU-0041 匿名箱</dda.quest.typhoon_0041_crate.title>
+  <dda.quest.typhoon_0041_crate.desc>船长，你来得正好，帮我把里间刚素弹药箱的缺口补上。远港断货以后，偏偏冒出一家怪得要命的供货商，隔三差五开着关了识别信号的小艇，把货往外围气闸一丢就走，尾款全走匿名转账。我忍不住拿商会系统查了箱底刻的编号 EU-0041，结果跳红字说这号在木卫二压根没注册过。算了，咱开百货只认好货不查户口，先帮我匀一箱刚素弹垫上。</dda.quest.typhoon_0041_crate.desc>
+  <dda.quest.typhoon_0041_crate.quote>“箱底刻着 EU-0041，商会系统却说这号从未存在过——货倒比军方流出来的还规整。”</dda.quest.typhoon_0041_crate.quote>
+  <dda.quest.typhoon_0041_crate.obj.phy_ammo>交付刚素制复装弹药箱</dda.quest.typhoon_0041_crate.obj.phy_ammo>
+
+  <dda.quest.typhoon_beacon_batteries.title>不买声呐的检修工</dda.quest.typhoon_beacon_batteries.title>
+  <dda.quest.typhoon_beacon_batteries.desc>船长，听氧化苯说，你最近也在查台风城的风声？巧了，我这边也觉得不对劲。港务局新招了几个外包检修工，花钱大手大脚，根本不像修压载舱的——专挑我柜台里的大功率远程信标电池扫货，却从来不买配套声呐。老霍尔姆最近停靠老撞埋伏，八成跟这群人有关。你去矿站帮我摸摸底，顺手备两颗烟雾弹和两颗碰炸手雷防身交差，无线电联系就行。</dda.quest.typhoon_beacon_batteries.desc>
+  <dda.quest.typhoon_beacon_batteries.quote>“专挑远程信标电池扫货，却从不买声呐——这帮外包工修的怕不是压载舱。”</dda.quest.typhoon_beacon_batteries.quote>
+  <dda.quest.typhoon_beacon_batteries.obj.mine>停靠一座矿业前哨</dda.quest.typhoon_beacon_batteries.obj.mine>
+  <dda.quest.typhoon_beacon_batteries.obj.smoke>交付 M18 烟雾手雷</dda.quest.typhoon_beacon_batteries.obj.smoke>
+  <dda.quest.typhoon_beacon_batteries.obj.grenades>交付 RGO 碰炸式手雷</dda.quest.typhoon_beacon_batteries.obj.grenades>
+  <dda.quest.typhoon_beacon_batteries.location>任意矿业前哨</dda.quest.typhoon_beacon_batteries.location>
+
+  <dda.quest.typhoon_leak_trail.title>十四号寄存柜</dda.quest.typhoon_leak_trail.title>
+  <dda.quest.typhoon_leak_trail.desc>实锤了，船长。外包工那几个混蛋连夜跑路了，走之前留下一张沾满机油的提货单，上面写着把台风号压载舱排水的时间表发到旧军用加密频道，报酬打进我店里的十四号匿名寄存柜。怪不得最近总有人卡着点在外面拦截台风号！你进一趟交战区把那批蹲点的武装分子干掉十个，再带一根金条把十四号柜的烂账平了，我拿钨刚复装弹箱谢你。</dda.quest.typhoon_leak_trail.desc>
+  <dda.quest.typhoon_leak_trail.quote>“十四号柜那个匿名租客再也没露过面……老霍尔姆要是知道，准得把人塞进鱼雷管。”</dda.quest.typhoon_leak_trail.quote>
+  <dda.quest.typhoon_leak_trail.obj.zone>抵达任意交战区</dda.quest.typhoon_leak_trail.obj.zone>
+  <dda.quest.typhoon_leak_trail.obj.raiders>在交战区击败武装袭击者</dda.quest.typhoon_leak_trail.obj.raiders>
+  <dda.quest.typhoon_leak_trail.obj.gold>交付金条以平账</dda.quest.typhoon_leak_trail.obj.gold>
+  <dda.quest.typhoon_leak_trail.location>任意交战区</dda.quest.typhoon_leak_trail.location>
+
+  <dda.quest.typhoon_mk17_legacy.title>柜台底下的 MK17</dda.quest.typhoon_mk17_legacy.title>
+  <dda.quest.typhoon_mk17_legacy.desc>船长，看你一路从寒冰洋杀到渊洋，手里家伙也换了好几轮。不瞒你说，我退下来守台风大百货之前，也是天天扛着枪往深水里钻的。柜台最底下压着一份我自己攒出来的 MK17 战斗步枪设计图，陪我扛过不少烂摊子，留在这儿吃灰太可惜了。你凑两份钨刚枪械零件加一箱雷刚复装弹来换，就当替我把这把老伙计再带回深渊逛一圈吧。</dda.quest.typhoon_mk17_legacy.desc>
+  <dda.quest.typhoon_mk17_legacy.quote>“该出发了老伙计，深渊在等着我们……”</dda.quest.typhoon_mk17_legacy.quote>
+  <dda.quest.typhoon_mk17_legacy.obj.parts>交付钨刚枪械零件</dda.quest.typhoon_mk17_legacy.obj.parts>
+  <dda.quest.typhoon_mk17_legacy.obj.fulg_ammo>交付雷刚复装弹药箱</dda.quest.typhoon_mk17_legacy.obj.fulg_ammo>
+
+  <!-- ==================== 氧化苯 · 首席枪匠 (9) —— 统一称呼：伙计 ==================== -->
+  <dda.quest.gunsmith_scrap_plates.title>废板拆解回收</dda.quest.gunsmith_scrap_plates.title>
+  <dda.quest.gunsmith_scrap_plates.desc>伙计，别光顾着问我工位后头那把高斯步枪什么时候完工，眼下连测试架的材料都不够。带三块钢材和两块工程塑料过来，我拿压好的四级铁板跟你换。别拿泡烂发脆的次品糊弄我，我上手一摸就听得出来。</dda.quest.gunsmith_scrap_plates.desc>
+  <dda.quest.gunsmith_scrap_plates.obj.steel>交付钢材</dda.quest.gunsmith_scrap_plates.obj.steel>
+  <dda.quest.gunsmith_scrap_plates.obj.plastic>交付工程塑料</dda.quest.gunsmith_scrap_plates.obj.plastic>
+
+  <dda.quest.gunsmith_plastic_test.title>水密工程塑料</dda.quest.gunsmith_plastic_test.title>
+  <dda.quest.gunsmith_plastic_test.desc>伙计，知道早期移民为什么不敢在潜艇里开枪吗？一怕跳弹打穿船壳，二怕高压海水灌进枪管里，两分钟就给你锈死。直到高密度工程塑料量产，现代枪械才算在木卫二站稳脚跟。给我送四块合格的工程塑料过来，我要测一批新护木的耐腐蚀情况。办妥了，送你一套防弹插板载体。</dda.quest.gunsmith_plastic_test.desc>
+  <dda.quest.gunsmith_plastic_test.quote>“在两千米水压下，卡壳半秒就够画皮把你肋骨拆下来当笛子吹了。”</dda.quest.gunsmith_plastic_test.quote>
+  <dda.quest.gunsmith_plastic_test.obj.plastic>交付工程塑料</dda.quest.gunsmith_plastic_test.obj.plastic>
+
+  <dda.quest.gunsmith_titanium_parts.title>第一批钛制枪身</dda.quest.gunsmith_titanium_parts.title>
+  <dda.quest.gunsmith_titanium_parts.desc>伙计，看你还在用海盗同款铁管子我就来气。那玩意儿除了拿枪托砸人，连射一快就飘得没边。想往欧罗巴海脊底下钻，趁早把枪身和内部零件换成钛铝合金。替我收两套钛制枪械零件，再带两块四级铁板当防弹衬垫，我回你一根调校好的钛制枪管。</dda.quest.gunsmith_titanium_parts.desc>
+  <dda.quest.gunsmith_titanium_parts.quote>“别留恋那些老掉牙的铁疙瘩了，换上钛铝合金枪身，你的手腕会谢谢你。”</dda.quest.gunsmith_titanium_parts.quote>
+  <dda.quest.gunsmith_titanium_parts.obj.tit_parts>交付钛制枪械零件</dda.quest.gunsmith_titanium_parts.obj.tit_parts>
+  <dda.quest.gunsmith_titanium_parts.obj.plates>交付 4 级金属插板（铁板）</dda.quest.gunsmith_titanium_parts.obj.plates>
+
+  <dda.quest.gunsmith_plate_bench.title>精度 0.02 毫米</dda.quest.gunsmith_plate_bench.title>
+  <dda.quest.gunsmith_plate_bench.desc>伙计，过来帮我搭把手。我刚在靶箱里测完一批黑市流出来的通用导轨——啧，加工精度居然能压到 0.02 毫米以内。全木卫二只有当年远港三号精密车床能做出这手感，可三号车床六年前在 103 船厂转移事故里早就报废沉海了，难不成深海鱼学会开机床了？先别管它，给我带两块五级金属板和一块五级陶瓷板来做防弹测试，咱们慢慢查。</dda.quest.gunsmith_plate_bench.desc>
+  <dda.quest.gunsmith_plate_bench.quote>“这精度只有远港三号车床做得出来——可它六年前就在 103 船厂登记沉没了，怪事。”</dda.quest.gunsmith_plate_bench.quote>
+  <dda.quest.gunsmith_plate_bench.obj.metal5>交付 5 级金属插板（轻质钢）</dda.quest.gunsmith_plate_bench.obj.metal5>
+  <dda.quest.gunsmith_plate_bench.obj.ceramic5>交付 5 级陶瓷插板（高纯度氧化铝）</dda.quest.gunsmith_plate_bench.obj.ceramic5>
+
+  <dda.quest.gunsmith_shield_stress.title>盾板耐压测试</dda.quest.gunsmith_shield_stress.title>
+  <dda.quest.gunsmith_shield_stress.desc>伙计，最近走廊里贴脸交火越来越多，拿胸口硬扛破片就是找死，机动护盾和加固板才是正经保命件。给我带两块钢筋加固板加一块六级钢板，我帮你压一块钛铝合金加固板试试手感。对了，前几天有个穿港务局制服的小子鬼鬼祟祟来借旧军用加密频道表，说是修台风号压载舱信号灯——修个破灯用得着军用频道？你路过百货柜台时顺嘴提醒桃帽一句。</dda.quest.gunsmith_shield_stress.desc>
+  <dda.quest.gunsmith_shield_stress.quote>“上周有个港务局小子来借旧军用加密频道表，说是修信号灯——真当我是第一天焊电路？”</dda.quest.gunsmith_shield_stress.quote>
+  <dda.quest.gunsmith_shield_stress.obj.shield_steel>交付钢筋加固板</dda.quest.gunsmith_shield_stress.obj.shield_steel>
+  <dda.quest.gunsmith_shield_stress.obj.metal6>交付 6 级金属插板（45号钢）</dda.quest.gunsmith_shield_stress.obj.metal6>
+
+  <dda.quest.gunsmith_103_recon.title>未完工的儒艮</dda.quest.gunsmith_103_recon.title>
+  <dda.quest.gunsmith_103_recon.desc>伙计，我越琢磨三号车床那事越不对劲。当年我在 103 号重工船厂干活，战火烧过来那天，船坞里那艘儒艮级潜艇的骨架还没焊完，我们就匆匆封库撤离了。如今旧址全成了海盗藏军火的老窝。你替我进一趟交战区，顺手清掉八个占着那片的海盗，把外围通路扫出来，无线电回报就行。</dda.quest.gunsmith_103_recon.desc>
+  <dda.quest.gunsmith_103_recon.quote>“我走那天那艘儒艮的骨架还没焊完，现在倒好，全成了海盗藏军火的老窝。”</dda.quest.gunsmith_103_recon.quote>
+  <dda.quest.gunsmith_103_recon.obj.zone>抵达任意交战区</dda.quest.gunsmith_103_recon.obj.zone>
+  <dda.quest.gunsmith_103_recon.obj.pirates>击败海盗武装人员</dda.quest.gunsmith_103_recon.obj.pirates>
+  <dda.quest.gunsmith_103_recon.location>任意交战区</dda.quest.gunsmith_103_recon.location>
+
+  <dda.quest.gunsmith_103_mold.title>103 船厂报废单</dda.quest.gunsmith_103_mold.title>
+  <dda.quest.gunsmith_103_mold.desc>伙计，刚托老关系翻到了 103 船厂当年的设备报废清单——果然有猫腻！“航道事故沉没”几个字被人拿黑笔划掉了，库管老周在背面留了一行铅笔小字，说三号精密车床和四台大型压弹机在沉没前两天，就被一家叫“深潜物流”的空壳公司拿着高层的条子连夜拉走了。算了，机器找不回来了，咱们自己干。带两套刚素枪械零件和两块七级钢板过来，我给你做一根刚素枪管。</dda.quest.gunsmith_103_mold.desc>
+  <dda.quest.gunsmith_103_mold.quote>“老周在报废单背面写了行铅笔字——三号车床压根没沉，是被人连夜拉走的。”</dda.quest.gunsmith_103_mold.quote>
+  <dda.quest.gunsmith_103_mold.obj.phy_parts>交付刚素枪械零件</dda.quest.gunsmith_103_mold.obj.phy_parts>
+  <dda.quest.gunsmith_103_mold.obj.metal7>交付 7 级金属插板（复合钢）</dda.quest.gunsmith_103_mold.obj.metal7>
+
+  <dda.quest.gunsmith_tungsten_bore.title>钨刚枪管校准</dda.quest.gunsmith_tungsten_bore.title>
+  <dda.quest.gunsmith_tungsten_bore.desc>伙计，既然你已经摸到渊洋边上，普通刚素件很快就不够看了。精炼钨配刚素锻出来的钨刚，硬度比钻石还高——我拿它给我台后那把高斯原型机配导轨，光磨一条槽就报废了三把刀头。带两份钨刚枪械零件和一块刚素盾加固板过来，我替你锻一块顶配钨刚加固板，拿去砸穿那帮重甲铁罐头。</dda.quest.gunsmith_tungsten_bore.desc>
+  <dda.quest.gunsmith_tungsten_bore.quote>“报废三把刀头才磨出一根枪管——但一枪打穿十级板的那一刻，值了。”</dda.quest.gunsmith_tungsten_bore.quote>
+  <dda.quest.gunsmith_tungsten_bore.obj.tun_parts>交付钨刚枪械零件</dda.quest.gunsmith_tungsten_bore.obj.tun_parts>
+  <dda.quest.gunsmith_tungsten_bore.obj.shield_phy>交付刚素加固板</dda.quest.gunsmith_tungsten_bore.obj.shield_phy>
+
+  <dda.quest.gunsmith_blackbox_check.title>解不开的黑盒子</dda.quest.gunsmith_blackbox_check.title>
+  <dda.quest.gunsmith_blackbox_check.desc>伙计，别跟我聊外面谁又占了哪座站，我只对一件事感兴趣：你从无光海原带回来的那台热成像干扰器。联盟研究所成天吹嘘他们的生物锁多厉害，死人身上的盒子谁也撬不开——我倒不打算破解里面的程序，我只想拆开外壳看看里面的电路和焊点。给我弄一台完好的放到工作台上。别拿焊枪硬割，弄坏了主板我就拿卡尺敲你脑袋。</dda.quest.gunsmith_blackbox_check.desc>
+  <dda.quest.gunsmith_blackbox_check.quote>“外壳封条是联盟研究所的，可里面焊电路的手法……操，跟六年前在 103 船厂一起失踪的那批老师傅一模一样。”</dda.quest.gunsmith_blackbox_check.quote>
+  <dda.quest.gunsmith_blackbox_check.obj.jammer>交付缴获的热成像干扰器</dda.quest.gunsmith_blackbox_check.obj.jammer>
+
+  <!-- ==================== 艾琳·斯特林上校 · 联盟战区 (9) —— 统一称呼：舰长 ==================== -->
+  <dda.quest.co_pirate_bounty.title>航道清道夫</dda.quest.co_pirate_bounty.title>
+  <dda.quest.co_pirate_bounty.desc>舰长，联盟清剿海盗的悬赏一直开着。不管你在航道还是交战区撞见武装海盗，都可以直接动手。干掉六名海盗后用无线电汇报就能自动领赏，这项悬赏长期有效。</dda.quest.co_pirate_bounty.desc>
+  <dda.quest.co_pirate_bounty.obj.pirates>击败海盗武装人员</dda.quest.co_pirate_bounty.obj.pirates>
+
+  <dda.quest.co_pirate_patrol.title>寒冰洋治安巡逻</dda.quest.co_pirate_patrol.title>
+  <dda.quest.co_pirate_patrol.desc>舰长，我是联盟战区作战官艾琳·斯特林。寒冰洋浅层航道最近海盗劫船越来越频繁，联盟决定雇佣信得过的独立潜艇帮忙清理航道。先证明你们的纪律性：干掉五名武装海盗，并用无线电汇报。顺便重申联盟铁规——站内交火严禁用舰炮把还能用的哨站设施轰烂，违者扣光酬金。</dda.quest.co_pirate_patrol.desc>
+  <dda.quest.co_pirate_patrol.quote>“联盟付你马克是为了完整收回哨站和航道，不是看你拿舰炮把几百万的反应堆炸成废铁。”</dda.quest.co_pirate_patrol.quote>
+  <dda.quest.co_pirate_patrol.obj.pirates>击败海盗武装人员</dda.quest.co_pirate_patrol.obj.pirates>
+
+  <dda.quest.co_beacon_recovery.title>信标站抢修料</dda.quest.co_beacon_recovery.title>
+  <dda.quest.co_beacon_recovery.desc>上一次行动很干净，舰长。现在我们需要抢修被海盗破坏的中继信标网，否则联盟补给船在浅层航道里寸步难行。请停靠一座普通前哨站确认航线，再给我送来四块钢材和一箱铅制复装弹，用来武装驻站工程队。</dda.quest.co_beacon_recovery.desc>
+  <dda.quest.co_beacon_recovery.quote>“信标站一瘫痪，整条浅层航线就成了瞎子。先稳住后勤，再谈清巢。”</dda.quest.co_beacon_recovery.quote>
+  <dda.quest.co_beacon_recovery.obj.outpost>停靠一座普通前哨站</dda.quest.co_beacon_recovery.obj.outpost>
+  <dda.quest.co_beacon_recovery.obj.steel>交付抢修用钢材</dda.quest.co_beacon_recovery.obj.steel>
+  <dda.quest.co_beacon_recovery.obj.lead_ammo>交付铅制复装弹药箱</dda.quest.co_beacon_recovery.obj.lead_ammo>
+  <dda.quest.co_beacon_recovery.location>任意普通前哨站</dda.quest.co_beacon_recovery.location>
+
+  <dda.quest.co_ironjaw_bounty.title>“铁颚”的过路税</dda.quest.co_ironjaw_bounty.title>
+  <dda.quest.co_ironjaw_bounty.desc>舰长，情况比预想的麻烦。一个外号“铁颚”的前阿尔伯利特矿场保安队长，正在把海脊上的零散海盗收编成一支有组织的武装——更反常的是，原本只端着老旧步枪的匪徒，最近竟然成批配上了制式钢制步枪和防弹插板。替联盟干掉十名海盗，并带回一块五级金属插板交给情报部门查查来路。</dda.quest.co_ironjaw_bounty.desc>
+  <dda.quest.co_ironjaw_bounty.quote>“一个矿场保安出身的逃犯，哪来的成箱制式步枪和防弹板？清干净，把货扣下来。”</dda.quest.co_ironjaw_bounty.quote>
+  <dda.quest.co_ironjaw_bounty.obj.pirates>击败海盗武装人员</dda.quest.co_ironjaw_bounty.obj.pirates>
+  <dda.quest.co_ironjaw_bounty.obj.plate>交付 5 级金属插板样本</dda.quest.co_ironjaw_bounty.obj.plate>
+
+  <dda.quest.co_latte_perimeter.title>莱特城外围稳控</dda.quest.co_latte_perimeter.title>
+  <dda.quest.co_latte_perimeter.desc>舰长，小打小闹结束了。分离主义正规军已经渗进了海脊的殖民地城市，连泰勒·莱特当年亲自设计的标准示范城都没放过。他们不是乌合之众，全身穿着防弹插板，火力很猛。进入交战区，干掉六名分离主义士兵后用加密频道汇报。顺带提醒：外围对接口挂着的那座灰色接驳舱，上面交代过不许军方去碰，你们心里有数就行。</dda.quest.co_latte_perimeter.desc>
+  <dda.quest.co_latte_perimeter.quote>“泰勒·莱特建标准城是为了让人类体面活下去，不是给分离派当交火碉堡用的。”</dda.quest.co_latte_perimeter.quote>
+  <dda.quest.co_latte_perimeter.obj.zone>抵达任意交战区</dda.quest.co_latte_perimeter.obj.zone>
+  <dda.quest.co_latte_perimeter.obj.seps>击败分离主义士兵</dda.quest.co_latte_perimeter.obj.seps>
+  <dda.quest.co_latte_perimeter.location>任意交战区</dda.quest.co_latte_perimeter.location>
+
+  <dda.quest.co_kaitenburg_line.title>凯腾堡补给线</dda.quest.co_kaitenburg_line.title>
+  <dda.quest.co_kaitenburg_line.desc>舰长，凯腾堡中继站是高原航线的关键节点，这两个月已经被分离主义抢走两次，这次他们连站内保险箱的加密硬盘都顺走了。我需要你们在交战区干掉十名分离主义主力，并亲自送来两箱钛制复装弹，支援联盟夺回航线。作为回报，我从军需库特批一套 Tactec 插板胸挂给你们。</dda.quest.co_kaitenburg_line.desc>
+  <dda.quest.co_kaitenburg_line.quote>“凯腾堡丢了两次，我们不能再丢第三次。把分离主力赶出航线中心。”</dda.quest.co_kaitenburg_line.quote>
+  <dda.quest.co_kaitenburg_line.obj.seps>击败分离主义士兵</dda.quest.co_kaitenburg_line.obj.seps>
+  <dda.quest.co_kaitenburg_line.obj.tit_ammo>交付钛制复装弹药箱</dda.quest.co_kaitenburg_line.obj.tit_ammo>
+
+  <dda.quest.co_beixun_supply.title>“备汛”优先配发</dda.quest.co_beixun_supply.title>
+  <dda.quest.co_beixun_supply.desc>舰长，接下来的单子属于战区最高保密级别的物资调运。远港造船厂已经奉命全面停造民用潜艇，二、三号车间连轴转赶制钨刚弹芯和重型插板，眼下原料不够用。我需要你们凑四份精炼钨和一箱刚素复装弹，亲自送到我这儿入库。提醒一句：签收单右上角盖的红章不该问的别问，也别跟任何中立港口或分离派提这批货。</dda.quest.co_beixun_supply.desc>
+  <dda.quest.co_beixun_supply.quote>【远港调度令 #409 · 加急事由：[备汛·最高优先级]】（背面圆珠笔涂鸦：“水底三千米，备哪门子的汛？！”）</dda.quest.co_beixun_supply.quote>
+  <dda.quest.co_beixun_supply.obj.tungsten>交付精炼钨</dda.quest.co_beixun_supply.obj.tungsten>
+  <dda.quest.co_beixun_supply.obj.phy_ammo>交付刚素制复装弹药箱</dda.quest.co_beixun_supply.obj.phy_ammo>
+
+  <dda.quest.co_mining_chokepoint.title>阿尔伯利特封锁令</dda.quest.co_mining_chokepoint.title>
+  <dda.quest.co_mining_chokepoint.desc>舰长，无光海原的阿尔伯利特矿业中心已经全面封锁。那座矿场掌握着木卫二最重要的深渊钨矿，分离主义正不惜代价想抢占上层通道和升降梯。去一趟矿业前哨，干掉十二名分离主义精锐。至于军舰为什么顺带封死了矿区深处的 14 号矿井——干好分内的活就行，在深海里，好奇心太重活不长。</dda.quest.co_mining_chokepoint.desc>
+  <dda.quest.co_mining_chokepoint.quote>“阿尔伯利特的钨矿决定了谁能撑过下一个十年。至于 14 号矿井封舱的理由——不在你的权限内。”</dda.quest.co_mining_chokepoint.quote>
+  <dda.quest.co_mining_chokepoint.obj.mine>停靠一座矿业前哨</dda.quest.co_mining_chokepoint.obj.mine>
+  <dda.quest.co_mining_chokepoint.obj.seps>击败分离主义士兵</dda.quest.co_mining_chokepoint.obj.seps>
+  <dda.quest.co_mining_chokepoint.location>任意矿业前哨</dda.quest.co_mining_chokepoint.location>
+
+  <dda.quest.co_grizzlies_wall.title>砸碎铁幕</dda.quest.co_grizzlies_wall.title>
+  <dda.quest.co_grizzlies_wall.desc>舰长，这是联盟战区能开出的最高悬赏。分离主义把王牌重装部队“灰熊”推进了渊洋入口，他们的重甲突击兵和机枪手已经连着打垮了两支联盟增援队。总部要求立刻重创灰熊：干掉八名灰熊重装兵，并上交一块八级刚素金属板，交给防护研究所测试穿甲效果。记住，绝不能让他们把渊洋封锁线炸开。</dda.quest.co_grizzlies_wall.desc>
+  <dda.quest.co_grizzlies_wall.quote>“灰熊大尉占着渊洋口不肯退。不管他们从 14 号矿井底下看到了什么，绝不能让他们把通道炸开。”</dda.quest.co_grizzlies_wall.quote>
+  <dda.quest.co_grizzlies_wall.obj.grizzlies>击败灰熊重装旅成员</dda.quest.co_grizzlies_wall.obj.grizzlies>
+  <dda.quest.co_grizzlies_wall.obj.plate8>交付 8 级金属插板（刚素板）</dda.quest.co_grizzlies_wall.obj.plate8>
+
+  <!-- ==================== 政委 娜塔莉亚 · 分离前线 (8) —— 统一称呼：同志 ==================== -->
+  <dda.quest.sp_raider_bounty.title>敌后袭扰</dda.quest.sp_raider_bounty.title>
+  <dda.quest.sp_raider_bounty.desc>同志，联盟封锁艇卡得越紧，我们越要在他们眼皮底下放血。不管你在哪座交战区撞上联盟正规军，干掉五个后直接用加密电台找我结账，马克和声望绝不克扣。</dda.quest.sp_raider_bounty.desc>
+  <dda.quest.sp_raider_bounty.obj.coalition>击败联盟军士兵</dda.quest.sp_raider_bounty.obj.coalition>
+
+  <dda.quest.sp_break_embargo.title>打破物资封锁</dda.quest.sp_break_embargo.title>
+  <dda.quest.sp_break_embargo.desc>同志，欢迎停靠真正属于木卫二人的哨站。联盟嘴上喊着“反恐管制”，背地里把钨矿、火药和船坞名额全锁进自己口袋，逼着底层矿工花高价买劣质子弹。想在这片冰盖底下活下去，第一步就是打破他们的弹药垄断。带三份精炼硝石和三份精炼硫磺交给我，咱们把第一批自造火药压出来。</dda.quest.sp_break_embargo.desc>
+  <dda.quest.sp_break_embargo.quote>“联盟管我们叫叛军，可这冰盖底下每一米管道都是矿工拿命焊出来的。”</dda.quest.sp_break_embargo.quote>
+  <dda.quest.sp_break_embargo.obj.saltpeter>交付精炼硝石</dda.quest.sp_break_embargo.obj.saltpeter>
+  <dda.quest.sp_break_embargo.obj.sulfur>交付精炼硫磺</dda.quest.sp_break_embargo.obj.sulfur>
+
+  <dda.quest.sp_underground_reloading.title>地下压弹点</dda.quest.sp_underground_reloading.title>
+  <dda.quest.sp_underground_reloading.desc>干得好，同志！火药有了，接下来得把矿洞里的地下压弹点转起来。远港造船厂的产线被联盟锁死了，我们靠老船厂退下来的技师和矿工自己改装压弹机。请走一趟矿业前哨摸清巡逻空档，再带四块工程塑料和两箱铅制复装弹交过来，我回你一箱精工钛弹。</dda.quest.sp_underground_reloading.desc>
+  <dda.quest.sp_underground_reloading.quote>“远港的产线被联盟锁死了，我们就用矿洞里的旧机床自己压子弹。”</dda.quest.sp_underground_reloading.quote>
+  <dda.quest.sp_underground_reloading.obj.mine>停靠一座矿业前哨</dda.quest.sp_underground_reloading.obj.mine>
+  <dda.quest.sp_underground_reloading.obj.plastic>交付工程塑料</dda.quest.sp_underground_reloading.obj.plastic>
+  <dda.quest.sp_underground_reloading.obj.lead_ammo>交付铅制复装弹药箱</dda.quest.sp_underground_reloading.obj.lead_ammo>
+  <dda.quest.sp_underground_reloading.location>任意矿业前哨</dda.quest.sp_underground_reloading.location>
+
+  <dda.quest.sp_cut_blockade.title>拔除封锁哨</dda.quest.sp_cut_blockade.title>
+  <dda.quest.sp_cut_blockade.desc>同志，联盟军刚在高原要道建起新的武装封锁点，截停了我们两艘运药潜艇。这帮穿制式战术背心的家伙装备很硬，别拿对付海盗的架势去碰他们。进战区干掉八名联盟正规军，打通航线后直接电台汇报。</dda.quest.sp_cut_blockade.desc>
+  <dda.quest.sp_cut_blockade.quote>“他们把民用船坞全改成了弹药厂，却连一颗平价子弹都不肯卖给独立船队。”</dda.quest.sp_cut_blockade.quote>
+  <dda.quest.sp_cut_blockade.obj.coalition>击败联盟军士兵</dda.quest.sp_cut_blockade.obj.coalition>
+
+  <dda.quest.sp_frozen_staging.title>冰封洞穴屯兵</dda.quest.sp_frozen_staging.title>
+  <dda.quest.sp_frozen_staging.desc>同志，大尉在极寒冰窟里找到一处天然能挡住联盟声呐的旧科考洞穴，我们正把反攻远港的突击队悄悄集结在那里。可冰冷海水加上狭小巷战让伤员越来越多，前线极缺创伤包和防弹插板。跑一趟交战区探探外围路线，再把两个创伤急救包和一块六级钢板交给我，我拿灰熊专属急救背包跟你换。</dda.quest.sp_frozen_staging.desc>
+  <dda.quest.sp_frozen_staging.quote>“零下水域能挡住联盟声呐，可也冻坏了不少小伙子的手。把创伤包送进去，下一仗会很惨。”</dda.quest.sp_frozen_staging.quote>
+  <dda.quest.sp_frozen_staging.obj.zone>抵达任意交战区</dda.quest.sp_frozen_staging.obj.zone>
+  <dda.quest.sp_frozen_staging.obj.trauma>交付创伤急救包</dda.quest.sp_frozen_staging.obj.trauma>
+  <dda.quest.sp_frozen_staging.obj.plate6>交付 6 级金属插板（45号钢）</dda.quest.sp_frozen_staging.obj.plate6>
+  <dda.quest.sp_frozen_staging.location>任意交战区</dda.quest.sp_frozen_staging.location>
+
+  <dda.quest.sp_ghost_traces.title>死寂的哨站</dda.quest.sp_ghost_traces.title>
+  <dda.quest.sp_ghost_traces.desc>同志，出大事了。无光海原边上那座对我们至关重要的中继站昨晚彻底失去联系——侦察艇靠近时站内灯光全灭，没有船壳破口，没有求救录音，热成像回放里整条过道空无一人，可里面的守军和援军已经全灭。能把一场屠杀干得这么安静的，只有联盟见不得光的黑手套：GHOST 幽灵小队。进交战区先撕开他们的防线，干掉三名幽灵成员。</dda.quest.sp_ghost_traces.desc>
+  <dda.quest.sp_ghost_traces.quote>“没有求救信号，没有船壳破口，热成像里整条走廊空无一人——那是 GHOST 动手了。”</dda.quest.sp_ghost_traces.quote>
+  <dda.quest.sp_ghost_traces.obj.zone>抵达任意交战区</dda.quest.sp_ghost_traces.obj.zone>
+  <dda.quest.sp_ghost_traces.obj.ghosts>击败 GHOST 幽灵成员</dda.quest.sp_ghost_traces.obj.ghosts>
+  <dda.quest.sp_ghost_traces.location>任意交战区</dda.quest.sp_ghost_traces.location>
+
+  <dda.quest.sp_ghost_hunt.title>熄灯之后</dda.quest.sp_ghost_hunt.title>
+  <dda.quest.sp_ghost_hunt.desc>同志，我就不跟你绕弯子了。GHOST 之所以敢在断电后单方面屠杀正规军，靠的正是每人腰上挂着的那台热成像干扰器——仗着熄灯欺负瞎子。去把那批幽灵精锐再干掉六个，顺手给我带回一台他们身上的热成像干扰器。大尉说了，就算联盟加了生物锁撬不开，也得让兄弟们记住这群鬼的信号特征。</dda.quest.sp_ghost_hunt.desc>
+  <dda.quest.sp_ghost_hunt.quote>“灯一灭，热成像里什么都看不见？那就拿大口径和曳光弹把整条走廊烧亮！”</dda.quest.sp_ghost_hunt.quote>
+  <dda.quest.sp_ghost_hunt.obj.ghosts>击败 GHOST 幽灵成员</dda.quest.sp_ghost_hunt.obj.ghosts>
+  <dda.quest.sp_ghost_hunt.obj.jammer>交付缴获的热成像干扰器</dda.quest.sp_ghost_hunt.obj.jammer>
+
+  <dda.quest.sp_blackout_truth.title>14 号矿井的铁罐</dda.quest.sp_blackout_truth.title>
+  <dda.quest.sp_blackout_truth.desc>同志，你能活着提着幽灵的干扰器回来，配得上听大尉喝醉后才肯说的一段旧事。四年前“黑灯之夜”那天，我们热成像里一片空白，以为走廊里全是开了屏蔽仪的幽灵，大尉直接砸碎目镜喊人拿燃烧瓶把通道烧亮——可火光炸开那一刻，连幽灵自己都在往角落里狂泼铝热剂。站在热成像盲区里的根本不是活人，而是从 14 号矿井捞上来的三个穿着老式动力甲、脑袋已烂却还在扣扳机的“死人”。联盟封锁渊洋根本不是怕我们。去一趟交战区，备齐四块钨刚和一块八级陶瓷板，这冰底下的大潮快压不住了。</dda.quest.sp_blackout_truth.desc>
+  <dda.quest.sp_blackout_truth.quote>“火光炸开那一刻，连幽灵都在发抖……同志，备好伏特加和钨刚弹吧。”</dda.quest.sp_blackout_truth.quote>
+  <dda.quest.sp_blackout_truth.obj.zone>抵达任意交战区</dda.quest.sp_blackout_truth.obj.zone>
+  <dda.quest.sp_blackout_truth.obj.tungsten_phy>交付钨刚</dda.quest.sp_blackout_truth.obj.tungsten_phy>
+  <dda.quest.sp_blackout_truth.obj.plate8>交付 8 级陶瓷插板（碳化硼）</dda.quest.sp_blackout_truth.obj.plate8>
+  <dda.quest.sp_blackout_truth.location>任意交战区</dda.quest.sp_blackout_truth.location>
+
+  <!-- ==================== 马库斯·哈兰德博士 · 联盟防护研究所 (7) —— 统一称呼：舰长 ==================== -->
+  <dda.quest.res_bio_bounty.title>画皮活动监测</dda.quest.res_bio_bounty.title>
+  <dda.quest.res_bio_bounty.desc>舰长，防护研究所需要持续跟踪各海域画皮感染体的活动情况。清理四名画皮目标并把击杀记录传回来即可领赏，这项委托长期开放。</dda.quest.res_bio_bounty.desc>
+  <dda.quest.res_bio_bounty.obj.husks>击败画皮类敌人</dda.quest.res_bio_bounty.obj.husks>
+
+  <dda.quest.res_radio_rumor.title>木卫二睡前故事</dda.quest.res_radio_rumor.title>
+  <dda.quest.res_radio_rumor.desc>舰长，最近“木卫二广播电台”那个三流主播又在频段里大肆炒作废弃信标站里的“捕蟹人”怪谈。离谱的民间传闻背后，往往藏着值得研究的生物变异。替我清理六只爬行者和三名画皮感染者，顺便让我看看那些信标站里究竟传出了什么怪声。</dda.quest.res_radio_rumor.desc>
+  <dda.quest.res_radio_rumor.quote>“捕蟹人并不存在；在木卫二听见怪声，十有八九是画皮寄生体又变异了。”</dda.quest.res_radio_rumor.quote>
+  <dda.quest.res_radio_rumor.obj.crawlers>击败爬行者</dda.quest.res_radio_rumor.obj.crawlers>
+  <dda.quest.res_radio_rumor.obj.husks>击败画皮类敌人</dda.quest.res_radio_rumor.obj.husks>
+
+  <dda.quest.res_husk_beacon.title>失联的 4 号巡逻班</dda.quest.res_husk_beacon.title>
+  <dda.quest.res_husk_beacon.desc>舰长，你上一份现场数据证实了我的猜想。我们在失联信标站捡回的防弹插板上认出了编号——那根本不是什么深海野兽，而是上周失踪的 4 号巡逻班。寄生体撑裂了他们的下巴，却没毁掉他们端枪射击的肌肉记忆。请再清理六名画皮目标，并停靠一座科研站同步数据，我奖你一枚独狼定位器升级。</dda.quest.res_husk_beacon.desc>
+  <dda.quest.res_husk_beacon.quote>“那块划伤的陶瓷插板属于 4 号班老马。画皮寄生了他们，却没让他们松开枪托。”</dda.quest.res_husk_beacon.quote>
+  <dda.quest.res_husk_beacon.obj.husks>击败画皮类敌人</dda.quest.res_husk_beacon.obj.husks>
+  <dda.quest.res_husk_beacon.obj.research>停靠一座科研前哨</dda.quest.res_husk_beacon.obj.research>
+  <dda.quest.res_husk_beacon.location>任意科研前哨</dda.quest.res_husk_beacon.location>
+
+  <dda.quest.res_tungsten_sample.title>深渊硬度极限</dda.quest.res_tungsten_sample.title>
+  <dda.quest.res_tungsten_sample.desc>舰长，聊完生物样本，再来看看真正决定木卫二胜负的东西：深渊钨矿。只有在无光海原往下才能挖到的高密度矿石，一旦跟刚素融合成“钨刚”，硬度和穿甲能力比钻石还强。给我送来四块原矿，我换你两份精炼钨，并把你列入研究所的高级合作名单。</dda.quest.res_tungsten_sample.desc>
+  <dda.quest.res_tungsten_sample.quote>“硬度胜过钻石，也比任何和平条约都管用。把原矿放下，别碰台面上的培养皿。”</dda.quest.res_tungsten_sample.quote>
+  <dda.quest.res_tungsten_sample.obj.ore>交付深渊钨矿</dda.quest.res_tungsten_sample.obj.ore>
+
+  <dda.quest.res_husk_crabman.title>无体温换弹</dda.quest.res_husk_crabman.title>
+  <dda.quest.res_husk_crabman.desc>舰长，有个很反常的发现。你知道军用热成像瞄具天生拍不到画皮——它们没有正常体温。可昨晚一位被困战地医生的残缺录音里提到，穿着陶瓷插板的感染者中弹后，竟然主动缩回铁箱后面完成了标准换弹。再清理十名画皮目标，并交给我一块六级碳化硅陶瓷板做防弹测试。以后深渊大潮真把这批东西卷上来，水下无衰减弹头或许能救你一命。</dda.quest.res_husk_crabman.desc>
+  <dda.quest.res_husk_crabman.quote>“热成像对画皮天然失效——更惊人的是，地上的空弹壳证明感染体完成了两次标准换弹。”</dda.quest.res_husk_crabman.quote>
+  <dda.quest.res_husk_crabman.obj.husks>击败画皮类敌人</dda.quest.res_husk_crabman.obj.husks>
+  <dda.quest.res_husk_crabman.obj.plate6>交付 6 级陶瓷插板（碳化硅）</dda.quest.res_husk_crabman.obj.plate6>
+
+  <dda.quest.res_neural_drift.title>低频波与耳鸣</dda.quest.res_neural_drift.title>
+  <dda.quest.res_neural_drift.desc>舰长，头盔里的神经调整芯片能让普通射手一秒打出老兵的反应速度。至于前线有人反映耳鸣、做噩梦、听见低频杂音？跟被钨刚弹掀开天灵盖比起来，这点副作用微不足道。不过最近渊洋底层的潮汐波动越来越剧烈，我需要两块钨刚和一块八级刚素板来校准防干扰外壳，酬劳是一枚友谊护盾基础升级。</dda.quest.res_neural_drift.desc>
+  <dda.quest.res_neural_drift.quote>“跟被 7.62 钨刚弹打穿面罩比起来，一点轻微的耳鸣和噩梦算不了什么。”</dda.quest.res_neural_drift.quote>
+  <dda.quest.res_neural_drift.obj.tungsten_phy>交付钨刚</dda.quest.res_neural_drift.obj.tungsten_phy>
+  <dda.quest.res_neural_drift.obj.plate8>交付 8 级金属插板（刚素板）</dda.quest.res_neural_drift.obj.plate8>
+
+  <dda.quest.res_chip_recall.title>第 7 批静默回收</dda.quest.res_chip_recall.title>
+  <dda.quest.res_chip_recall.desc>舰长，你的办事效率让我很放心，所以我决定把一项没走明面流程的私下调查交给你。之前我向联盟高层申请紧急召回第 7 批神经调整芯片——在模拟深渊低频波的实验舱里，一名已经脑死亡的测试体在断电四十秒后，被残留电流触发抬起了步枪，连扣三次扳机。高层压下了召回，只派 GHOST 去销毁样本。更蹊跷的是，前线监测站上周竟然在热液废土录到了一整支小队未经授权的热成像屏蔽信号。帮我带一台干扰器实物和两份钨刚枪械零件，我得做最后一次比对。</dda.quest.res_chip_recall.desc>
+  <dda.quest.res_chip_recall.quote>“批复红章写得很简洁：前线急缺芯片，压下报告。至于热液废土那边是谁绕过了我的生物锁……真耐人寻味。”</dda.quest.res_chip_recall.quote>
+  <dda.quest.res_chip_recall.obj.jammer>交付缴获的热成像干扰器</dda.quest.res_chip_recall.obj.jammer>
+  <dda.quest.res_chip_recall.obj.parts>交付钨刚枪械零件</dda.quest.res_chip_recall.obj.parts>
+
+  <!-- ==================== 深潜武装猪咪先辈 · 主线入职任务 ==================== -->
+  <dda.quest.dda_new_deep_diver.title>新的深潜人</dda.quest.dda_new_deep_diver.title>
+  <dda.quest.dda_new_deep_diver.desc>你想当一名深潜人？当然欢迎，深潜武装极度缺乏像你这样抱有深潜精神的人！在这里登记一下，我马上安排你的入职手续！</dda.quest.dda_new_deep_diver.desc>
+  <dda.quest.dda_new_deep_diver.quote>我在深潜武装待了很久，已经是你的前辈了，深潜路可不容易，收下这份见面礼吧</dda.quest.dda_new_deep_diver.quote>
+
+  <dda.quest.dda_pre_battle_prep.title>战前筹备</dda.quest.dda_pre_battle_prep.title>
+  <dda.quest.dda_pre_battle_prep.desc>我能看出你对子弹数量满脸愁容，深潜武装加工台可制作复装弹药箱，为此你需要火药。&#10;航道或者洞穴中有天然的硝石矿和硫磺矿，看到了不要错过，都带回船上</dda.quest.dda_pre_battle_prep.desc>
+  <dda.quest.dda_pre_battle_prep.quote>给我看看你做的火药样品吧</dda.quest.dda_pre_battle_prep.quote>
+  <dda.quest.dda_pre_battle_prep.obj.gunpowder>上交火药</dda.quest.dda_pre_battle_prep.obj.gunpowder>
+
+  <dda.quest.dda_armor_vs_ammo.title>甲弹对抗</dda.quest.dda_armor_vs_ammo.title>
+  <dda.quest.dda_armor_vs_ammo.desc>子弹穿透与护甲防护等级至关重要，4级穿透可以击穿4级防护等级，如果你的护甲被击穿，你将很快倒下。我这里还有库存的陶瓷插板，你拿去吧</dda.quest.dda_armor_vs_ammo.desc>
+  <dda.quest.dda_armor_vs_ammo.quote>陶瓷插板可以在被击穿的情况下提供减伤，但请注意，陶瓷插板无法承受多次击打</dda.quest.dda_armor_vs_ammo.quote>
+  <dda.quest.dda_armor_vs_ammo.obj.carrier>上交插板载体</dda.quest.dda_armor_vs_ammo.obj.carrier>
+
+  <dda.quest.dda_first_blood.title>初露锋芒</dda.quest.dda_first_blood.title>
+  <dda.quest.dda_first_blood.desc>看你这身装备，看来你已经做好了充足准备，正好目前有一桩差事：联盟那边公布了公开悬赏，凡是清理这批海盗并开启信标站的船队将获得丰厚奖赏</dda.quest.dda_first_blood.desc>
+  <dda.quest.dda_first_blood.quote>对了，给你这个。这是我多年清理狭小房间的经验，只需轻轻一丢，那些海盗必定会血肉横飞</dda.quest.dda_first_blood.quote>
+  <dda.quest.dda_first_blood.obj.mission>完成短兵相接（适中）任务</dda.quest.dda_first_blood.obj.mission>
+
+  <dda.quest.dda_welcome_to_dda.title>欢迎来到深潜武装！</dda.quest.dda_welcome_to_dda.title>
+  <dda.quest.dda_welcome_to_dda.desc>欢迎新人加入深潜武装！你在海盗信标站的出色表现已经证明你具备深潜资质。未来的旅程很长，武装自己，挑战深潜！</dda.quest.dda_welcome_to_dda.desc>
+  <dda.quest.dda_welcome_to_dda.quote>你成功入职深潜了，看来那些海盗在你面前不值一提</dda.quest.dda_welcome_to_dda.quote>
+
+  <!-- ==================== 深潜武装猪咪先辈 · 原版航道任务委托 (8) ==================== -->
+  <dda.quest.op_mine_saltpeter.title>开采硝石</dda.quest.op_mine_saltpeter.title>
+  <dda.quest.op_mine_saltpeter.desc>最近有点缺火药？据矿物扫描器得知，附近航道有硝石矿点，去挖10块甚至9块带回来吧！</dda.quest.op_mine_saltpeter.desc>
+  <dda.quest.op_mine_saltpeter.quote>“记得别把矿物分解了，不然就算任务失败”</dda.quest.op_mine_saltpeter.quote>
+  <dda.quest.op_mine_saltpeter.obj.mission>完成航道采矿任务：开采硝石</dda.quest.op_mine_saltpeter.obj.mission>
+
+  <dda.quest.op_mine_sulfur.title>开采硫磺</dda.quest.op_mine_sulfur.title>
+  <dda.quest.op_mine_sulfur.desc>最近有点缺火药？据矿物扫描器得知，附近航道有硫磺矿点，去挖10块甚至9块带回来吧！</dda.quest.op_mine_sulfur.desc>
+  <dda.quest.op_mine_sulfur.quote>“火药原料缺一不可，硝石+硫磺+碳即可制作火药”</dda.quest.op_mine_sulfur.quote>
+  <dda.quest.op_mine_sulfur.obj.mission>完成航道采矿任务：开采硫磺</dda.quest.op_mine_sulfur.obj.mission>
+
+  <dda.quest.op_mine_gold.title>淘金热</dda.quest.op_mine_gold.title>
+  <dda.quest.op_mine_gold.desc>无光海原拥有大量的金矿，不过他们都位于比较深处的位置，也就是深渊。巧的是，我这里刚好有你想要的情报！</dda.quest.op_mine_gold.desc>
+  <dda.quest.op_mine_gold.quote>地球上有一段时期为淘金热，看来同样的事情也发生在木卫二</dda.quest.op_mine_gold.quote>
+  <dda.quest.op_mine_gold.obj.marks>上交 3000 马克</dda.quest.op_mine_gold.obj.marks>
+  <dda.quest.op_mine_gold.obj.mission>完成航道采矿任务：淘金热（无需上交矿石）</dda.quest.op_mine_gold.obj.mission>
+
+  <dda.quest.op_mine_tungsten.title>为钨矿潜入深渊</dda.quest.op_mine_tungsten.title>
+  <dda.quest.op_mine_tungsten.desc>看你叹气的样子想必是缺材料了吧，说来给前辈我听听。钨矿吗？这东西可不好搞，自从联盟抢占了绝大多数钨矿资源点，钨的价格越来越高了。&#10;不过嘛，我这里有小道消息，这附近航道的深渊中可能藏有钨矿。我就友情价卖给你吧！</dda.quest.op_mine_tungsten.desc>
+  <dda.quest.op_mine_tungsten.quote>深渊巨兽是个问题，不过我相信你的舰炮能解决的</dda.quest.op_mine_tungsten.quote>
+  <dda.quest.op_mine_tungsten.obj.marks>上交 5000 马克</dda.quest.op_mine_tungsten.obj.marks>
+  <dda.quest.op_mine_tungsten.obj.ssd>上交 3 个固态硬盘（SSD）</dda.quest.op_mine_tungsten.obj.ssd>
+  <dda.quest.op_mine_tungsten.obj.mission>完成航道采矿任务：为钨矿潜入深渊（无需上交矿石）</dda.quest.op_mine_tungsten.obj.mission>
+
+  <dda.quest.op_clear_wreck.title>沉船清理</dda.quest.op_clear_wreck.title>
+  <dda.quest.op_clear_wreck.desc>我们最近和一艘运输船失联了，该运输船情况有点不对劲，不像是被锤头鲨撞沉的</dda.quest.op_clear_wreck.desc>
+  <dda.quest.op_clear_wreck.quote>“接近沉船时提高警惕”</dda.quest.op_clear_wreck.quote>
+  <dda.quest.op_clear_wreck.obj.mission>完成航道任务：沉船清理</dda.quest.op_clear_wreck.obj.mission>
+
+  <dda.quest.op_clear_husk_beacon.title>木卫二睡前故事</dda.quest.op_clear_husk_beacon.title>
+  <dda.quest.op_clear_husk_beacon.desc>声呐显示附近一处废弃信标站里传出怪声，小孩说那是捕蟹人，不过那只是小孩所说，木卫二可没有捕蟹人</dda.quest.op_clear_husk_beacon.desc>
+  <dda.quest.op_clear_husk_beacon.quote>“废弃信标站可能有迅猛龙，爬行者等本土生物筑巢，带上充足的弹药”</dda.quest.op_clear_husk_beacon.quote>
+  <dda.quest.op_clear_husk_beacon.obj.mission>完成航道任务：木卫二睡前故事</dda.quest.op_clear_husk_beacon.obj.mission>
+
+  <dda.quest.op_clear_husk_ruin.title>遗迹之声</dda.quest.op_clear_husk_ruin.title>
+  <dda.quest.op_clear_husk_ruin.desc>原本寂静的遗迹竟然传出了怪声，木卫二广播电台炒得沸沸扬扬。去把里面那些会喘气的怪物全清了，顺便让那群大嘴巴安静会儿。</dda.quest.op_clear_husk_ruin.desc>
+  <dda.quest.op_clear_husk_ruin.quote>“带上充足的弹药，记得给你的枪械安装水中阻力优化，准备好了就去清理遗迹吧。”</dda.quest.op_clear_husk_ruin.quote>
+  <dda.quest.op_clear_husk_ruin.obj.mission>完成航道任务：遗迹之声</dda.quest.op_clear_husk_ruin.obj.mission>
+
+  <dda.quest.op_beacon_pirate_normal.title>短兵相接（适中）</dda.quest.op_beacon_pirate_normal.title>
+  <dda.quest.op_beacon_pirate_normal.desc>一伙海盗占了附近的信标站，想赚快钱就去把他们端掉，顺手重启信标站。别忘了摸敌方首领身上的硬盘！</dda.quest.op_beacon_pirate_normal.desc>
+  <dda.quest.op_beacon_pirate_normal.quote>“30 分钟，5 万（指马克）”</dda.quest.op_beacon_pirate_normal.quote>
+  <dda.quest.op_beacon_pirate_normal.obj.mission>完成航道任务：短兵相接（适中）</dda.quest.op_beacon_pirate_normal.obj.mission>
+
+  <dda.quest.op_beacon_pirate_hard.title>短兵相接（困难）</dda.quest.op_beacon_pirate_hard.title>
+  <dda.quest.op_beacon_pirate_hard.desc>这回守在信标站里的大概率是海盗王的精锐爪牙，火力比平时凶得多。准备好F1手雷，可以让你的清剿事半功倍，拿到硬盘并重新激活信标站，马克自然厚实</dda.quest.op_beacon_pirate_hard.desc>
+  <dda.quest.op_beacon_pirate_hard.quote>“果然我还是王道征途……”</dda.quest.op_beacon_pirate_hard.quote>
+  <dda.quest.op_beacon_pirate_hard.obj.mission>完成航道任务：短兵相接（困难）</dda.quest.op_beacon_pirate_hard.obj.mission>
+
+  <dda.quest.op_battleground_separatists.title>兵戎相见（分离主义部队——困难）</dda.quest.op_battleground_separatists.title>
+  <dda.quest.op_battleground_separatists.desc>分离主义在军事哨站中藏了一批绝密情报，联盟那边开出了高价！上交情报的人将获得丰厚奖励</dda.quest.op_battleground_separatists.desc>
+  <dda.quest.op_battleground_separatists.quote>“压力马斯内！武装好自己，这里面的人绝非海盗那些软柿子，他们可是受过训练的正经军队”</dda.quest.op_battleground_separatists.quote>
+  <dda.quest.op_battleground_separatists.obj.mission>完成航道任务：兵戎相见（分离派 - 困难）</dda.quest.op_battleground_separatists.obj.mission>
+
+  <!-- ==================== 深潜合约系统 ==================== -->
+  <dda.contract.ui.tab>深潜合约</dda.contract.ui.tab>
+  <dda.contract.ui.quests_tab>NPC 委托</dda.contract.ui.quests_tab>
+  <dda.contract.ui.all>全部</dda.contract.ui.all>
+  <dda.contract.ui.close>关闭</dda.contract.ui.close>
+  <dda.contract.ui.selected>已选</dda.contract.ui.selected>
+  <dda.contract.ui.clear>清空</dda.contract.ui.clear>
+  <dda.contract.ui.confirm>确定合约</dda.contract.ui.confirm>
+  <dda.contract.ui.confirm_title>确认锁定合约？</dda.contract.ui.confirm_title>
+  <dda.contract.ui.confirm_body>本回合将锁定已选的 [count] 条合约，生效后不可撤销。确认启动？</dda.contract.ui.confirm_body>
+  <dda.contract.ui.confirm_empty>本回合未选择任何合约，锁定后无额外补给箱，仍可交付白色加密卡领取保底奖励（1 个 SSD）。确认锁定？</dda.contract.ui.confirm_empty>
+  <dda.contract.ui.confirm_yes>确认锁定</dda.contract.ui.confirm_yes>
+  <dda.contract.ui.confirm_no>取消</dda.contract.ui.confirm_no>
+  <dda.contract.ui.locked>合约已生效</dda.contract.ui.locked>
+  <dda.contract.ui.locked_none>本回合未启用合约</dda.contract.ui.locked_none>
+  <dda.contract.ui.claim>交付白卡领取奖励</dda.contract.ui.claim>
+  <dda.contract.ui.claimed>✓ 已领取本回合奖励</dda.contract.ui.claimed>
+  <dda.contract.ui.keycard_ready>检测到白色加密卡，可交付领取全部奖励</dda.contract.ui.keycard_ready>
+  <dda.contract.ui.keycard_missing>需要白色加密卡（第一波增援全歼灭后发放）</dda.contract.ui.keycard_missing>
+  <dda.contract.ui.rewards>预计奖励</dda.contract.ui.rewards>
+  <dda.contract.ui.rewards_empty>尚未勾选任何合约</dda.contract.ui.rewards_empty>
+  <dda.contract.ui.visit_terminal>请前往深潜合约终端按 E 办理确认或领取奖励</dda.contract.ui.visit_terminal>
+  <dda.contract.ui.host_admin_only>仅房主与管理员可选择并锁定合约</dda.contract.ui.host_admin_only>
+  <dda.contract.ui.unavailable>当前任务不可用</dda.contract.ui.unavailable>
+  <dda.contract.ui.unavailable_mission>仅在匹配的突击行动任务中生效</dda.contract.ui.unavailable_mission>
+  <dda.contract.ui.denied>操作未生效，请刷新后重试</dda.contract.ui.denied>
+  <dda.contract.ui.denied_locked>本回合合约已锁定，无法更改</dda.contract.ui.denied_locked>
+  <dda.contract.ui.denied_permission>仅房主与管理员可确认合约</dda.contract.ui.denied_permission>
+  <dda.contract.ui.denied_distance>请靠近深潜合约终端办理合约</dda.contract.ui.denied_distance>
+  <dda.contract.ui.denied_keycard>未找到可用的白色加密卡</dda.contract.ui.denied_keycard>
+  <dda.contract.ui.denied_claimed>本回合合约奖励已领取</dda.contract.ui.denied_claimed>
+  <dda.contract.ui.denied_empty>本回合没有可领取的合约奖励</dda.contract.ui.denied_empty>
+  <dda.contract.ui.no_round>请进入回合后再配置深潜合约</dda.contract.ui.no_round>
+  <dda.contract.ui.presets>合约预设</dda.contract.ui.presets>
+  <dda.contract.ui.preset_empty>暂无预设</dda.contract.ui.preset_empty>
+  <dda.contract.ui.preset_new>新建预设</dda.contract.ui.preset_new>
+  <dda.contract.ui.preset_save>覆盖</dda.contract.ui.preset_save>
+  <dda.contract.ui.preset_rename>重命名</dda.contract.ui.preset_rename>
+  <dda.contract.ui.preset_delete>删除</dda.contract.ui.preset_delete>
+  <dda.contract.ui.preset_apply>应用</dda.contract.ui.preset_apply>
+  <dda.contract.ui.preset_prompt>输入预设名称（1–24 字）</dda.contract.ui.preset_prompt>
+  <dda.contract.ui.preset_saved>已保存预设：[name]</dda.contract.ui.preset_saved>
+  <dda.contract.ui.preset_deleted>已删除预设：[name]</dda.contract.ui.preset_deleted>
+  <dda.contract.ui.preset_applied>已应用预设：[name]</dda.contract.ui.preset_applied>
+  <dda.contract.ui.preset_skipped>已跳过 [count] 条当前不可用的合约</dda.contract.ui.preset_skipped>
+  <dda.contract.ui.preset_limit>最多保存 20 套预设</dda.contract.ui.preset_limit>
+  <dda.contract.ui.preset_invalid>请输入有效的预设名称</dda.contract.ui.preset_invalid>
+  <dda.contract.ui.preset_exists>已存在同名预设</dda.contract.ui.preset_exists>
+  <dda.contract.ui.extra_tab>额外增援</dda.contract.ui.extra_tab>
+  <dda.contract.ui.extra_title>额外敌人增援</dda.contract.ui.extra_title>
+  <dda.contract.ui.extra_status_locked>未解锁</dda.contract.ui.extra_status_locked>
+  <dda.contract.ui.extra_status_available>等待决策</dda.contract.ui.extra_status_available>
+  <dda.contract.ui.extra_status_summoned>激战中</dda.contract.ui.extra_status_summoned>
+  <dda.contract.ui.extra_status_abandoned>已放弃</dda.contract.ui.extra_status_abandoned>
+  <dda.contract.ui.extra_status_cleared>已全部歼灭</dda.contract.ui.extra_status_cleared>
+  <dda.contract.ui.extra_total>预计额外敌人：共 [count] 名</dda.contract.ui.extra_total>
+  <dda.contract.ui.extra_alive>剩余存活：[alive] / [spawned]（总计 [total] 名）</dda.contract.ui.extra_alive>
+  <dda.contract.ui.extra_waiting_spawn>增援部队正在赶来……（已进场 [spawned] / [total] 名）</dda.contract.ui.extra_waiting_spawn>
+  <dda.contract.ui.extra_elite>精英</dda.contract.ui.extra_elite>
+  <dda.contract.ui.extra_normal>常规</dda.contract.ui.extra_normal>
+  <dda.contract.ui.extra_empty>当前任务没有可召唤的额外敌人增援</dda.contract.ui.extra_empty>
+  <dda.contract.ui.extra_rules_title>合约效果说明</dda.contract.ui.extra_rules_title>
+  <dda.contract.ui.extra_rules_body>确定召唤额外敌人后，所有已激活的合约效果将继续生效，只有当额外敌人全部死亡后才会自动清除。
+直接放弃额外敌人将立即清空所有已激活的合约效果（不影响已锁定合约的奖励结算，仍可交付白卡领取奖励）。</dda.contract.ui.extra_rules_body>
+  <dda.contract.ui.extra_active_contracts>当前生效中的合约（[count]）</dda.contract.ui.extra_active_contracts>
+  <dda.contract.ui.extra_no_active>当前没有生效中的合约效果</dda.contract.ui.extra_no_active>
+  <dda.contract.ui.extra_effects_cleared>✓ 本回合所有激活的合约效果已清除</dda.contract.ui.extra_effects_cleared>
+  <dda.contract.ui.extra_effects_active_note>合约效果持续生效中（全部额外敌人死亡后清除）</dda.contract.ui.extra_effects_active_note>
+  <dda.contract.ui.extra_hint_locked>请先击败初始敌人触发第一波增援并取得白色加密卡</dda.contract.ui.extra_hint_locked>
+  <dda.contract.ui.extra_hint_available>房主或管理员可选择召唤额外敌人或直接放弃</dda.contract.ui.extra_hint_available>
+  <dda.contract.ui.extra_hint_permission>仅房主与管理员可确认召唤或放弃额外敌人</dda.contract.ui.extra_hint_permission>
+  <dda.contract.ui.extra_summon>确定召唤额外敌人</dda.contract.ui.extra_summon>
+  <dda.contract.ui.extra_abandon>放弃额外敌人</dda.contract.ui.extra_abandon>
+  <dda.contract.ui.extra_summon_title>确认召唤额外敌人？</dda.contract.ui.extra_summon_title>
+  <dda.contract.ui.extra_summon_body>将立即召唤 [count] 名额外敌人。召唤后所有激活的合约效果会继续生效，只有当额外敌人全部死亡后才会清除。确认召唤？</dda.contract.ui.extra_summon_body>
+  <dda.contract.ui.extra_summon_yes>确定召唤</dda.contract.ui.extra_summon_yes>
+  <dda.contract.ui.extra_abandon_title>确认放弃额外敌人？</dda.contract.ui.extra_abandon_title>
+  <dda.contract.ui.extra_abandon_body>放弃后将不再召唤额外敌人，并立即清空所有已激活的合约效果（不影响交付白卡领取已锁定合约的奖励）。确认放弃？</dda.contract.ui.extra_abandon_body>
+  <dda.contract.ui.extra_abandon_yes>确认放弃</dda.contract.ui.extra_abandon_yes>
+  <dda.contract.ui.extra_notice_summoned>已确认召唤额外敌人！合约效果将继续生效，直到额外敌人全部死亡。</dda.contract.ui.extra_notice_summoned>
+  <dda.contract.ui.extra_notice_abandoned>已放弃额外敌人，所有激活的合约效果已立即清除！</dda.contract.ui.extra_notice_abandoned>
+  <dda.contract.ui.extra_notice_cleared>额外敌人已全部死亡，所有激活的合约效果已清除！</dda.contract.ui.extra_notice_cleared>
+  <dda.contract.ui.denied_extra_permission>仅房主与管理员可操作额外敌人增援</dda.contract.ui.denied_extra_permission>
+  <dda.contract.ui.denied_extra_state>当前状态无法操作额外敌人增援</dda.contract.ui.denied_extra_state>
+  <dda.contract.ui.denied_extra_event>未能启动额外敌人增援事件，请检查事件配置</dda.contract.ui.denied_extra_event>
+
+  <dda.contract.group.old_contract>#00 旧约</dda.contract.group.old_contract>
+  <dda.contract.group.operation_tidal_hunt>#01 猎潮行动</dda.contract.group.operation_tidal_hunt>
+  <dda.contract.group.map_debuff>环境合约</dda.contract.group.map_debuff>
+
+  <dda.contract.tier.N1>N1 · 普通</dda.contract.tier.N1>
+  <dda.contract.tier.N2>N2 · 困难</dda.contract.tier.N2>
+  <dda.contract.tier.N3>N3 · 极度困难</dda.contract.tier.N3>
+
+  <dda.contract.variant.pirate>当前：海盗</dda.contract.variant.pirate>
+  <dda.contract.variant.separatist>当前：分离主义部队</dda.contract.variant.separatist>
+  <dda.contract.variant.coalition>当前：联盟军</dda.contract.variant.coalition>
+  <dda.contract.variant.ghost>当前：幽灵小队</dda.contract.variant.ghost>
+  <dda.contract.variant.grizzlies>当前：灰熊小队</dda.contract.variant.grizzlies>
+  <dda.contract.variant.pigcat>当前：深潜小队</dda.contract.variant.pigcat>
+
+  <!-- #00 旧约 -->
+  <dda.contract.no_dealth.name>最终防线</dda.contract.no_dealth.name>
+  <dda.contract.no_dealth.desc>不允许出现友军死亡（宠物不算，友好NPC不算），否则将重开巡回</dda.contract.no_dealth.desc>
+  <dda.contract.no_dealth.triggered>[最终防线] 友军 [name] 已阵亡，巡回将在 [seconds] 秒后重开！</dda.contract.no_dealth.triggered>
+  <dda.contract.wwt.name>二战老兵</dda.contract.wwt.name>
+  <dda.contract.wwt.desc>只可使用钢制狙击枪与钢制手枪</dda.contract.wwt.desc>
+  <dda.contract.blitzkrieg.name>闪电战</dda.contract.blitzkrieg.name>
+  <dda.contract.blitzkrieg.desc>12 分钟战斗时间，超时后给予 10 秒延长时间；仍未进入下一巡回则重开当前巡回</dda.contract.blitzkrieg.desc>
+  <dda.contract.blitzkrieg.overtime>[闪电战] 战斗时间已到！若 [seconds] 秒内未进入下一巡回，将重开当前巡回！</dda.contract.blitzkrieg.overtime>
+  <dda.contract.blitzkrieg.ot_banner>闪电战加时</dda.contract.blitzkrieg.ot_banner>
+  <dda.contract.draw_a_circle.name>画地为牢</dda.contract.draw_a_circle.name>
+  <dda.contract.draw_a_circle.desc>所有舱门无法被破坏，并且带窗门打开后无视野</dda.contract.draw_a_circle.desc>
+  <dda.contract.ready_or_not.name>严正以待</dda.contract.ready_or_not.name>
+  <dda.contract.ready_or_not.desc>无法奔跑，但 +30% 走路速度，+20% 最大生命</dda.contract.ready_or_not.desc>
+  <dda.contract.no_explosive.name>禁用爆破物</dda.contract.no_explosive.name>
+  <dda.contract.no_explosive.desc>禁用手雷、榴弹、C4 等爆破物</dda.contract.no_explosive.desc>
+  <dda.contract.travel_light.name>轻装上阵</dda.contract.travel_light.name>
+  <dda.contract.travel_light.desc>禁用躯干金属插板，且装备的插板不可超过 8 级</dda.contract.travel_light.desc>
+  <dda.contract.neither_painful_nor_itching.name>不痛不痒</dda.contract.neither_painful_nor_itching.name>
+  <dda.contract.neither_painful_nor_itching.desc>自身生命 +20%，免疫流血，但 -90% 医疗物品治疗效果</dda.contract.neither_painful_nor_itching.desc>
+  <dda.contract.no_sight.name>抵近射击</dda.contract.no_sight.name>
+  <dda.contract.no_sight.desc>只能使用 1 倍瞄具</dda.contract.no_sight.desc>
+  <dda.contract.no_6x_8x_sight.name>中距离作战</dda.contract.no_6x_8x_sight.name>
+  <dda.contract.no_6x_8x_sight.desc>禁止使用 ≥6 倍的瞄具</dda.contract.no_6x_8x_sight.desc>
+  <dda.contract.no_sniper.name>禁用狙械</dda.contract.no_sniper.name>
+  <dda.contract.no_sniper.desc>禁用狙击枪</dda.contract.no_sniper.desc>
+  <dda.contract.no_shotgun.name>禁用霰弹</dda.contract.no_shotgun.name>
+  <dda.contract.no_shotgun.desc>禁用霰弹枪</dda.contract.no_shotgun.desc>
+  <dda.contract.no_machinegun.name>禁用机枪</dda.contract.no_machinegun.name>
+  <dda.contract.no_machinegun.desc>禁用机枪</dda.contract.no_machinegun.desc>
+  <dda.contract.no_gl.name>禁用榴弹</dda.contract.no_gl.name>
+  <dda.contract.no_gl.desc>禁用榴弹发射器</dda.contract.no_gl.desc>
+  <dda.contract.no_high_penetration.name>禁用高穿弹</dda.contract.no_high_penetration.name>
+  <dda.contract.no_high_penetration.desc>≥9 穿的子弹无法造成伤害</dda.contract.no_high_penetration.desc>
+
+  <!-- #01 猎潮行动 -->
+  <dda.contract.never_ending_battle.name>战无不休</dda.contract.never_ending_battle.name>
+  <dda.contract.never_ending_battle.desc>所有深潜敌人免疫流血，解锁第二血条</dda.contract.never_ending_battle.desc>
+  <dda.contract.eternal_hunt.name>永恒追猎</dda.contract.eternal_hunt.name>
+  <dda.contract.eternal_hunt.desc>每隔 3 分钟增援 2 名主动攻击玩家的追猎者（共 3 波）</dda.contract.eternal_hunt.desc>
+  <dda.contract.deep_diving_marksman.name>天神射手</dda.contract.deep_diving_marksman.name>
+  <dda.contract.deep_diving_marksman.desc>所有深潜敌人 -30% 枪伤，但会造成 5 倍致命爆头</dda.contract.deep_diving_marksman.desc>
+  <dda.contract.narrow_escape.name>死里逃生</dda.contract.narrow_escape.name>
+  <dda.contract.narrow_escape.desc>第一血条清空但未死亡的敌人将在 8s 后恢复大量血量</dda.contract.narrow_escape.desc>
+  <dda.contract.surrender_without_fight.name>束手就擒</dda.contract.surrender_without_fight.name>
+  <dda.contract.surrender_without_fight.desc>被深潜敌人击倒后将被戴上 120s 手铐并止血</dda.contract.surrender_without_fight.desc>
+  <dda.contract.the_bravest.name>勇冠三军</dda.contract.the_bravest.name>
+  <dda.contract.the_bravest.desc>敌人生命高于半血 +30% 伤害；低于半血获 30% 物理与爆头抗性</dda.contract.the_bravest.desc>
+  <dda.contract.demolition_expert.name>爆破专家</dda.contract.demolition_expert.name>
+  <dda.contract.demolition_expert.desc>敌人 +50% 爆炸伤害、+50% 投掷距离、+20% 爆炸范围</dda.contract.demolition_expert.desc>
+  <dda.contract.strongbody.name>身强体壮</dda.contract.strongbody.name>
+  <dda.contract.strongbody.desc>所有深潜敌人 +60% 生命值</dda.contract.strongbody.desc>
+  <dda.contract.raid_command.name>突袭指令</dda.contract.raid_command.name>
+  <dda.contract.raid_command.desc>所有深潜敌人 +30% 移速</dda.contract.raid_command.desc>
+  <dda.contract.precision_shooting.name>精确射击</dda.contract.precision_shooting.name>
+  <dda.contract.precision_shooting.desc>所有深潜敌人 +40% 射击精度</dda.contract.precision_shooting.desc>
+  <dda.contract.exquisite_armor.name>额外缓冲层</dda.contract.exquisite_armor.name>
+  <dda.contract.exquisite_armor.desc>所有深潜敌人获得 50% 子弹钝伤抗性</dda.contract.exquisite_armor.desc>
+  <dda.contract.weapon_modification.name>武器改装</dda.contract.weapon_modification.name>
+  <dda.contract.weapon_modification.desc>所有深潜敌人 +20% 伤害、+20% 射速</dda.contract.weapon_modification.desc>
+  <dda.contract.harsh_training.name>严酷训练</dda.contract.harsh_training.name>
+  <dda.contract.harsh_training.desc>敌人手臂受伤准星不晃动，腿部受伤不降移速</dda.contract.harsh_training.desc>
+
+  <!-- 环境合约 -->
+  <dda.contract.map_night.name>夜战夺隘</dda.contract.map_night.name>
+  <dda.contract.map_night.desc>敌人破坏了哨站照明系统，请准备好手电筒</dda.contract.map_night.desc>
+
+  <!-- 已选合约窗口与风味引语 -->
+  <dda.contract.ui.selected_panel>已选合约</dda.contract.ui.selected_panel>
+  <dda.contract.ui.selected_empty>暂未选择合约</dda.contract.ui.selected_empty>
+  <dda.contract.ui.total_score>合约总分</dda.contract.ui.total_score>
+  <dda.contract.ui.danger_warning>此次行动极度危险，请谨慎作战</dda.contract.ui.danger_warning>
+  <dda.contract.ui.selected_hint>悬停查看效果 · 点击取消勾选</dda.contract.ui.selected_hint>
+  <dda.contract.ui.blocked_equip>当前合约已禁用该装备</dda.contract.ui.blocked_equip>
+
+  <dda.contract.no_dealth.quote>"战火将他摧毁，亦使他重生，你是否能做到百战首领那样炉火纯青的技艺？"</dda.contract.no_dealth.quote>
+  <dda.contract.wwt.quote>"曾经有一名安全官使用一把M1891莫辛纳甘单刷了幽灵小队并且没有使用手雷，我有点不信，不如你去证明试试？"</dda.contract.wwt.quote>
+  <dda.contract.blitzkrieg.quote>"在20世纪的地球，闪电战在战略上整体协同，全局性强，战术上精妙奇特，灵活多变，记得时刻查看你的时间"</dda.contract.blitzkrieg.quote>
+  <dda.contract.draw_a_circle.quote>"敌人加固了所有舱门，在丢失距离与视野优势的情况下，我相信你还有妙计"</dda.contract.draw_a_circle.quote>
+  <dda.contract.ready_or_not.quote>"冒失不是我们的作风，逐步推进才是歼灭敌人的最好方法"</dda.contract.ready_or_not.quote>
+  <dda.contract.no_explosive.quote>"手雷，榴弹，C4等爆破物，在老兵手里是致命的武器，我知道这很难，但人总喜欢挑战自我，不是吗？"</dda.contract.no_explosive.quote>
+  <dda.contract.travel_light.quote>"高机动性的配装总是能出其不意的攻击敌人，而不是慢吞吞的重装"</dda.contract.travel_light.quote>
+  <dda.contract.neither_painful_nor_itching.quote>"医疗包？不需要，待我去去就回！"</dda.contract.neither_painful_nor_itching.quote>
+  <dda.contract.no_sight.quote>"室内CQB，胜负往往只在一瞬间"</dda.contract.no_sight.quote>
+  <dda.contract.no_6x_8x_sight.quote>"深潜武装公司想要知道你的中距离作战能力如何，在没有高倍镜的情况下，你会采取什么战术？"</dda.contract.no_6x_8x_sight.quote>
+  <dda.contract.no_sniper.quote>"狙击枪可以很轻松的狙杀敌人，或者穿墙击杀敌人，想挑战下没有狙击的战斗条件吗？"</dda.contract.no_sniper.quote>
+  <dda.contract.no_shotgun.quote>"霰弹枪是近距离作战的首选，击杀敌人的效率就如战壕清扫器一般，但现在我想知道你真正的近距离作战能力"</dda.contract.no_shotgun.quote>
+  <dda.contract.no_machinegun.quote>"机枪拥有强大的火力压制能力，是战场的主宰，签下这份合约，这个巡回我来帮你保养你的老战友"</dda.contract.no_machinegun.quote>
+  <dda.contract.no_gl.quote>"榴弹发射器在处理人海战术或落单敌人时具备强大的压制力，不过这次行动你可不能带这个大家伙"</dda.contract.no_gl.quote>
+  <dda.contract.no_high_penetration.quote>"钨刚弹的威力，想必不必我多说，联盟和分离一直在争夺钨矿资源点，这次作战就当节省点钨刚弹吧"</dda.contract.no_high_penetration.quote>
+  <dda.contract.never_ending_battle.quote>"战争永远不会结束，它会留下千锤百炼而麻木的安全官"——灰熊"传奇大尉"</dda.contract.never_ending_battle.quote>
+  <dda.contract.eternal_hunt.quote>"灰猎犬报告，我已发现他们的足迹，他们不会活着离开这里..."——幽灵"追猎者"</dda.contract.eternal_hunt.quote>
+  <dda.contract.deep_diving_marksman.quote>"用机瞄命中200米外敌人的脑袋，老兄你一定是在开玩笑吧！"&#10;"其实在联盟狙击手中，这是最差的成绩，如果让鸟眼知道的话，狙击测试那天你会被加练到吐血"——联盟军</dda.contract.deep_diving_marksman.quote>
+  <dda.contract.narrow_escape.quote>"上次冰面战争，我趴在地上装死捡了一条狗命，但是我的其他战友就没那么走运了..."</dda.contract.narrow_escape.quote>
+  <dda.contract.surrender_without_fight.quote>"将这些人带回去审问，现在活人比死人有用点"——联盟军典狱长</dda.contract.surrender_without_fight.quote>
+  <dda.contract.the_bravest.quote>"勇气是一名士兵必备的特质，我培养的方案很简单，独自一人去深渊矿岛挖矿，并活着回来"——灰熊"传奇大尉"</dda.contract.the_bravest.quote>
+  <dda.contract.demolition_expert.quote>"A really big fucking hole coming right up!"</dda.contract.demolition_expert.quote>
+  <dda.contract.strongbody.quote>"好了大兵们，今天我们的训练项目是武装游泳10公里，这片海域常年有虎尾蛇出没，不想成为虎尾蛇晚饭的人，给我拼命游！"</dda.contract.strongbody.quote>
+  <dda.contract.raid_command.quote>"接到上级情报，敌人很快会来增援哨站，采用突袭队列，速战速决！"</dda.contract.raid_command.quote>
+  <dda.contract.precision_shooting.quote>"实弹射击训练的目的：对准敌人的脑袋，一击毙命"</dda.contract.precision_shooting.quote>
+  <dda.contract.exquisite_armor.quote>"把你的旧防弹衣交给军需官，他会为你替换防护更好的款式，敌人的进攻越来越频繁了，保护好自己"</dda.contract.exquisite_armor.quote>
+  <dda.contract.weapon_modification.quote>"新的镀铬枪管，调整过的导气箍，以及一番完美的保养！跟新的一样，同志"</dda.contract.weapon_modification.quote>
+  <dda.contract.harsh_training.quote>"严苛的训练和任务几乎要了我的老命，但至少我的记忆可以喘息片刻"</dda.contract.harsh_training.quote>
+  <dda.contract.map_night.quote>"狡猾的敌人破坏了哨站的灯光系统，队友们准备好你们的手电！"</dda.contract.map_night.quote>
+  <itemmsginteractcontract>[[use]]打开合约终端</itemmsginteractcontract>
+</infotexts>

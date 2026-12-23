@@ -31,6 +31,7 @@ namespace Barotrauma
     {
         public bool IsHuman = true, Removed;
         public int Team;
+        public bool IsOnPlayerTeam => Team == 0;
         public CharacterInfo? Info;
         public CharacterHealth? CharacterHealth;
         public bool IsFriendly(Character other) => Team == other.Team;
@@ -53,4 +54,13 @@ namespace FarseerPhysics.Dynamics
 {
     public sealed record Body(object? UserData);
     public sealed record Fixture(Body Body);
+}
+
+namespace DeepDivingArmory.Quests
+{
+    public static class ContractRuntime
+    {
+        public static readonly HashSet<string> ActiveTestContracts = new(StringComparer.OrdinalIgnoreCase);
+        public static bool IsContractActive(string contractId) => ActiveTestContracts.Contains(contractId);
+    }
 }

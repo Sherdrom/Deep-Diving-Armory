@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item identifier="deep_xm25" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount,exotic_supply_create_4,deep_upgrade_tool_tun_phy" deep_zoommultiplier="0.3" scale="0.32" impactsoundtag="impact_metal_light">
+  <Item identifier="deep_xm25" subcategory="deep_gl" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,noammocount,exotic_supply_create_4,deep_upgrade_tool_tun_phy" deep_zoommultiplier="0.3" scale="0.32" impactsoundtag="impact_metal_light" deep_contracttags="gl">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="80" />
       <RequiredItem identifier="tungsten_phy_barrel" amount="4" />
@@ -15,16 +15,6 @@
     <Sprite texture="%ModDir%/weapon/grenadelauncher/gl_tun/Sprite/XM25.png" sourcerect="4,8,316,141" depth="0.55" origin="0.5,0.5" />
     <Body width="400" height="70" density="52" />
     <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="45,0" aimpos="52,5" handle1="-20,-30" handle2="80,10" holdangle="-50" msg="ItemMsgPickUpSelect">
-      <!-- 禁用榴弹合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_gl_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
       <StatusEffect type="OnActive" target="Character" SpeedMultiplier="0.9" setvalue="true" />
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.8" setvalue="true" />
       <StatusEffect type="OnUse" target="Character" SpeedMultiplier="0.6" setvalue="true" />

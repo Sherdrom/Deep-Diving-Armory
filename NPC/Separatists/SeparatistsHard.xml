@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <npcsets>
 	<npcset identifier="deep_separatists_hard">
-		<npc identifier="deep_separatist_soldier_hard" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Active" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="30" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_separatist_soldier_hard" commonness="0" tags="bandit,dda_separatist" job="deep_medicaldoctor_enemy" behavior="Active" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="30" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="separatists_soidier_hard" />
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--7穿武器，2甲，6金属板-->
 			<ItemSet commonness="0.5">
@@ -26,7 +27,6 @@
 				<Item identifier="deep_545x39_virtual_30_6l23" amount="4" deep_loadoutammo="545x39round_phy" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_soidier_hard" />
 			</ItemSet>
 
 			<!--7穿武器，2甲，6金属板-->
@@ -50,13 +50,13 @@
 				<Item identifier="deep_338lm_virtual_10_awm" amount="2" deep_loadoutammo="338lmround_tit" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_soidier_hard" />
 			</ItemSet>
 		</npc>
 
-		<npc identifier="deep_separatist_striker_hard" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="50" aimaccuracy="10" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_separatist_striker_hard" commonness="0" tags="bandit,dda_separatist" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="50" aimaccuracy="10" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="separatists_striker_hard" />
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--1穿武器，2甲，5金属板-->
 			<ItemSet commonness="0.5">
@@ -79,7 +79,6 @@
 				<Item identifier="deep_12shell_lead" amount="12" />
 				<Item identifier="deep_45acp_virtual_30_mac" amount="4" deep_loadoutammo="45acpround_lead" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_striker_hard" />
 			</ItemSet>
 
 			<!--1穿武器，2甲，5金属板-->
@@ -103,14 +102,14 @@
 				<Item identifier="deep_12shell_tit" amount="16" />
 				<Item identifier="deep_45acp_virtual_30_mac" amount="4" deep_loadoutammo="45acpround_lead" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_striker_hard" />
 			</ItemSet>
 		</npc>
 
 
-		<npc identifier="deep_separatist_heavy_hard" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="15" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_separatist_heavy_hard" commonness="0" tags="bandit,dda_separatist" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="15" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="separatists_heavy_hard" />
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--7穿武器，3甲，7金属板-->
 			<ItemSet commonness="0.5">
@@ -134,7 +133,6 @@
 				<Item identifier="deep_545x39_virtual_30_6l23" amount="4" deep_loadoutammo="545x39round_tit" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_heavy_hard" />
 			</ItemSet>
 
 			<ItemSet commonness="0.5">
@@ -158,13 +156,13 @@
 				<Item identifier="deep_556x45_virtual_30_stanag" amount="4" deep_loadoutammo="556x45round_tit" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_heavy_hard" />
 			</ItemSet>
 		</npc>
 
-		<npc identifier="deep_separatist_leader_hard" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="60" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_separatist_leader_hard" commonness="0" tags="bandit,dda_separatist" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="60" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="separatists_leader_hard" />
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--7穿武器，3甲，7金属板-->
 			<ItemSet commonness="0.5">
@@ -189,7 +187,6 @@
 				<Item identifier="deep_medical_kit_small" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_leader_hard" />
 				<Item identifier="deep_ssd" amount="4" />
 				<Item identifier="deep_rgd5_weapon" amount="1" />
 			</ItemSet>
@@ -217,7 +214,6 @@
 				<Item identifier="deep_545x39_virtual_95_rpk16" amount="3" deep_loadoutammo="545x39round_tit" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_leader_hard" />
 				<Item identifier="deep_ssd" amount="4" />
 				<Item identifier="deep_rgd5_weapon" amount="1" />
 			</ItemSet>
@@ -245,7 +241,6 @@
 				<Item identifier="deep_12shell_tit" amount="16" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_leader_hard" />
 				<Item identifier="deep_ssd" amount="4" />
 				<Item identifier="deep_rgd5_weapon" amount="1" />
 			</ItemSet>
@@ -272,7 +267,6 @@
 				<Item identifier="deep_12shell_tit" amount="16" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_leader_hard" />
 				<Item identifier="deep_ssd" amount="2" />
 				<Item identifier="deep_rgd5_weapon" amount="1" />
 			</ItemSet>
@@ -300,7 +294,6 @@
 				<Item identifier="deep_762x51_virtual_20_kac" amount="4" deep_loadoutammo="762x51round_tit" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_leader_hard" />
 				<Item identifier="deep_ssd" amount="4" />
 				<Item identifier="deep_rgd5_weapon" amount="1" />
 			</ItemSet>
@@ -328,7 +321,6 @@
 				<Item identifier="deep_338lm_virtual_10_awm" amount="4" deep_loadoutammo="338lmround_tit" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_leader_hard" />
 				<Item identifier="deep_ssd" amount="4" />
 				<Item identifier="deep_rgd5_weapon" amount="1" />
 			</ItemSet>
@@ -354,15 +346,15 @@
 				<Item identifier="ptrd_145mm_tit" amount="4" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_leader_hard" />
 				<Item identifier="deep_ssd" amount="4" />
 				<Item identifier="deep_rgd5_weapon" amount="1" />
 			</ItemSet>
 		</npc>
 
-		<npc identifier="deep_separatist_dreadnaught" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="60" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_separatist_dreadnaught" commonness="0" tags="bandit,dda_separatist" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="60" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="separatists_dreadnaught" />
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--5穿武器，0甲，6陶瓷板-->
 			<ItemSet commonness="0.5">
@@ -377,13 +369,13 @@
 				<Item identifier="tanzan_m22" equip="true" />
 				<Item identifier="deep_knife" equip="true" />
 				<Item identifier="deep_m18_weapon" amount="1" />
-				<Item identifier="deep_talent_separatists_dreadnaught" />
 			</ItemSet>
 		</npc>
 
-		<npc identifier="deep_separatist_sniper_hard" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_separatist_sniper_hard" commonness="0" tags="bandit,dda_separatist" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="separatists_sniper_hard" />
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--7穿武器，0甲，6陶瓷板-->
 			<ItemSet commonness="0.5">
@@ -407,7 +399,6 @@
 				<Item identifier="deep_338lm_virtual_10_awm" amount="2" deep_loadoutammo="338lmround_tit" />
 				<Item identifier="deep_45acp_virtual_30_mac" amount="4" deep_loadoutammo="45acpround_lead" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_sniper_hard" />
 			</ItemSet>
 
 			<ItemSet commonness="0.5">
@@ -431,7 +422,6 @@
 				<Item identifier="deep_762x51_virtual_20_kac" amount="2" deep_loadoutammo="762x51round_tit" />
 				<Item identifier="deep_45acp_virtual_30_mac" amount="4" deep_loadoutammo="45acpround_lead" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_sniper_hard" />
 			</ItemSet>
 
 			<!--8穿武器，0甲，6陶瓷板-->
@@ -456,13 +446,13 @@
 				<Item identifier="deep_127x99_virtual_10_m82a1" amount="1" deep_loadoutammo="127x99round_tit" />
 				<Item identifier="deep_45acp_virtual_30_mac" amount="4" deep_loadoutammo="45acpround_lead" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_sniper_hard" />
 			</ItemSet>
 		</npc>
 
-		<npc identifier="deep_separatist_grenadier_hard" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_separatist_grenadier_hard" commonness="0" tags="bandit,dda_separatist" job="deep_securityofficer_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="separatists_soidier_hard" />
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--5穿武器，2甲，6陶瓷板-->
 			<ItemSet commonness="0.5">
@@ -487,13 +477,13 @@
 				<Item identifier="deep_45acp_virtual_30_mac" amount="4" deep_loadoutammo="45acpround_lead" />
 				<Item identifier="deep_57x28_virtual_50_p90" amount="4" deep_loadoutammo="57x28round_tit" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_soidier_hard" />
 			</ItemSet>
 		</npc>
 
-		<npc identifier="deep_separatist_blaster_hard" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+		<npc identifier="deep_separatist_blaster_hard" commonness="0" tags="bandit,dda_separatist" job="deep_medicaldoctor_enemy" behavior="Passive" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+			<DeepNpcAbility preset="separatists_blaster_hard" />
 			<DeepResistanceLimit>
-				<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+				<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
 			</DeepResistanceLimit>
 			<!--2穿武器，2甲，6陶瓷板-->
 			<ItemSet commonness="0.5">
@@ -515,7 +505,6 @@
 				<Item identifier="deep_45acp_virtual_30_mac" amount="4" deep_loadoutammo="45acpround_lead" />
 				<Item identifier="deep_40mmgrenade_he" amount="2" />
 				<Item identifier="deep_knife" equip="false" />
-				<Item identifier="deep_talent_separatists_blaster_hard" />
 			</ItemSet>
 		</npc>
 	</npcset>

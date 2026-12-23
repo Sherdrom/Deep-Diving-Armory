@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_M1911" subcategory="pistol" category="Weapon" cargocontaineridentifier="metalcrate" tags="smallitem,weapon,gun,pistolitem,gunsmith,mountableweapon,deep_condition_100,deep_pistol_upgrade_tool_steel_tit" Scale="0.32" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_M1911" subcategory="pistol" category="Weapon" cargocontaineridentifier="metalcrate" tags="smallitem,weapon,gun,pistolitem,gunsmith,mountableweapon,deep_condition_100,deep_pistol_upgrade_tool_steel_tit" Scale="0.32" impactsoundtag="impact_metal_light" deep_contracttags="pistol,wwt_allow">
     <PreferredContainer primary="secarmcab" amount="1" spawnprobability="0.02" notcampaign="true" />
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" amount="1" spawnprobability="0.02" />
     <Price baseprice="130" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -165,11 +165,11 @@
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="30" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="held" deep_statskey="deep_pistol_mozambique_aff" deep_blockedbydeepenemy="true">
+      <DeepEffect source="held" statskey="deep_pistol_mozambique_aff" blockedbydeepenemy="true">
         <DeepConditional team1="true" />
         <DeepConditional vitalityratio="lte 0.5" />
-        <DeepStat deep_stattype="AttackMultiplier" deep_value="0.5" />
-        <DeepStat deep_stattype="RangedAttackSpeed" deep_value="0.1" />
+        <DeepStat stattype="AttackMultiplier" value="0.5" />
+        <DeepStat stattype="RangedAttackSpeed" value="0.1" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

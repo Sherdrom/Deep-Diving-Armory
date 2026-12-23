@@ -19,7 +19,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="9" removeonhit="true" spread="12">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="97,255,107,175" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="3" itemdamage="12" severlimbsprobability="0.2" penetration="0.2">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="10" />
         <Affliction identifier="bleeding" strength="6" />
       </Attack>
@@ -41,7 +40,10 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12shell_lead" />
-    <DeepDamageFallOffAll deep_falloffstartdistance="600" deep_falloffenddistance="1200" deep_mindamagemultiplier="0.05" deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll falloffstartdistance="600" falloffenddistance="1200" mindamagemultiplier="0.05" inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
   </Item>
   <Item name="" identifier="deep_12shell_tit" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_round_shotgun_attenuation,deep_ammo,deep_ammopackage" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="35" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -62,7 +64,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="9" removeonhit="true" spread="12">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="250,200,255,175" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="3.5" itemdamage="12" severlimbsprobability="0.4" penetration="0.5">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="10" />
         <Affliction identifier="bleeding" strength="8" />
       </Attack>
@@ -84,7 +85,10 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12shell_tit" />
-    <DeepDamageFallOffAll deep_falloffstartdistance="600" deep_falloffenddistance="1200" deep_mindamagemultiplier="0.05" deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll falloffstartdistance="600" falloffenddistance="1200" mindamagemultiplier="0.05" inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
   </Item>
   <Item name="" identifier="deep_12shell_phy" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_round_shotgun_attenuation,deep_ammo,deep_ammopackage" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="35" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -105,7 +109,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="9" removeonhit="true" spread="12">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="255,193,114,175" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="4" itemdamage="12" severlimbsprobability="0.6" penetration="0.6">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="10" />
         <Affliction identifier="bleeding" strength="10" />
       </Attack>
@@ -127,7 +130,10 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12shell_phy" />
-    <DeepDamageFallOffAll deep_falloffstartdistance="600" deep_falloffenddistance="1200" deep_mindamagemultiplier="0.05" deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll falloffstartdistance="600" falloffenddistance="1200" mindamagemultiplier="0.05" inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
   </Item>
   <Item name="" identifier="deep_12shell_fu" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_round_shotgun_attenuation,deep_ammo,deep_ammopackage" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="35" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -148,7 +154,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="9" removeonhit="true" spread="12">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="0,195,255,175" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="4" itemdamage="12" severlimbsprobability="0.8" penetration="0.7">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="10" />
         <Affliction identifier="bleeding" strength="12" />
       </Attack>
@@ -170,7 +175,10 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12shell_fu" />
-    <DeepDamageFallOffAll deep_falloffstartdistance="600" deep_falloffenddistance="1200" deep_mindamagemultiplier="0.05" deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll falloffstartdistance="600" falloffenddistance="1200" mindamagemultiplier="0.05" inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
   </Item>
   <Item name="" identifier="deep_12shell_ap" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_round_shotgun_attenuation,deep_ammo,deep_ammopackage,deep_high_penetration" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="35" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -191,7 +199,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="9" removeonhit="true" spread="12">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="48,72,109,175" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="4" itemdamage="12" severlimbsprobability="0.8" penetration="0.8">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="gunshotwound" strength="10" />
         <Affliction identifier="bleeding" strength="12" />
       </Attack>
@@ -213,7 +220,10 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12shell_ap" />
-    <DeepDamageFallOffAll deep_falloffstartdistance="600" deep_falloffenddistance="1200" deep_mindamagemultiplier="0.05" deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll falloffstartdistance="600" falloffenddistance="1200" mindamagemultiplier="0.05" inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
   </Item>
   <Item name="" identifier="deep_12shell_du" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_round_shotgun_attenuation,deep_ammo,deep_ammopackage" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="35" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -234,7 +244,6 @@
     <Projectile characterusable="false" hitscan="true" hitscancount="9" removeonhit="true" spread="12" friendlyfire="false">
       <ParticleEmitter particle="tracerfirearm" particleamount="1" velocitymin="0" velocitymax="0" colormultiplier="255,233,0,175" scalemultiplier="1,0.5" />
       <Attack structuredamage="0.1" targetforce="3.5" itemdamage="12" severlimbsprobability="0.4" penetration="0.5">
-        <Affliction identifier="deep_legshot_shotgun_100" strength="1" MultiplyByMaxVitality="true" />
         <Affliction identifier="deep_du_buff" strength="20" />
         <Affliction identifier="gunshotwound" strength="10" />
         <Affliction identifier="bleeding" strength="6" />
@@ -265,7 +274,10 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12shell_du" />
-    <DeepDamageFallOffAll deep_falloffstartdistance="600" deep_falloffenddistance="1200" deep_mindamagemultiplier="0.05" deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll falloffstartdistance="600" falloffenddistance="1200" mindamagemultiplier="0.05" inwatermultiplier="0.5" leviathanmultiplier="0.1" />
+    <DeepLimbDamageMultiplier>
+      <DeepLimbDamage targetlimbs="LeftThigh,RightThigh,LeftLeg,RightLeg,LeftFoot,RightFoot" targetafflictions="gunshotwound" multiplier="1.5" multiplier_elite="2.25" />
+    </DeepLimbDamageMultiplier>
   </Item>
   <Item name="" identifier="deep_12slug_lead" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_headshot_gunshotwound_2,deep_ammo,deep_ammopackage" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="55" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -309,7 +321,7 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12slug_lead" />
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="deep_12slug_tit" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_headshot_gunshotwound_2,deep_ammo,deep_ammopackage" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="55" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -353,7 +365,7 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12slug_tit" />
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="deep_12slug_phy" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_headshot_gunshotwound_2,deep_ammo,deep_ammopackage" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="55" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -397,7 +409,7 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12slug_phy" />
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="deep_12slug_fu" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_headshot_gunshotwound_2,deep_ammo,deep_ammopackage" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="55" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -441,7 +453,7 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12slug_fu" />
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="deep_12slug_ap" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_headshot_gunshotwound_2,deep_ammo,deep_ammopackage,deep_high_penetration" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="55" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -485,7 +497,7 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12slug_ap" />
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
   <Item name="" identifier="deep_12slug_du" subcategory="deep_virtual_ammo_package" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="15" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,shotgunammo,handheldammo,deep_shotgun_ammo,deep_headshot_gunshotwound_2,deep_ammo,deep_ammopackage" Scale="0.25" impactsoundtag="impact_metal_light" health="1">
     <Price baseprice="55" sold="false" buyingpricemultiplier="2.0" minamount="32" maxamount="32" canbespecial="true" minleveldifficulty="15" displaynonempty="false">
@@ -538,6 +550,6 @@
       </StatusEffect>
     </Projectile>
     <VirtualizedAmmoStorage ProjectileIdentifier="deep_12slug_du" />
-    <DeepDamageFallOffAll deep_inwatermultiplier="0.5" deep_leviathanmultiplier="0.1" />
+    <DeepDamageFallOffAll inwatermultiplier="0.5" leviathanmultiplier="0.1" />
   </Item>
 </Items>

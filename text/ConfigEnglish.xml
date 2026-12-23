@@ -29,4 +29,10 @@
     <dda.manualunload.start>Unload</dda.manualunload.start>
     <dda.manualunload.stop>Stop unloading</dda.manualunload.stop>
     <dda.manualunload.hint>Unloading · [key] to stop</dda.manualunload.hint>
+    <Deep-Diving-Armory.QuestMenu.DisplayName>NPC contracts</Deep-Diving-Armory.QuestMenu.DisplayName>
+    <Deep-Diving-Armory.QuestMenu.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.QuestMenu.DisplayCategory>
+    <Deep-Diving-Armory.QuestMenu.Tooltip>Open or close the NPC contract page</Deep-Diving-Armory.QuestMenu.Tooltip>
+    <Deep-Diving-Armory.ContractHostAdminOnly.DisplayName>Host/Admin only contract selection</Deep-Diving-Armory.ContractHostAdminOnly.DisplayName>
+    <Deep-Diving-Armory.ContractHostAdminOnly.DisplayCategory>Deep-Diving-Armory</Deep-Diving-Armory.ContractHostAdminOnly.DisplayCategory>
+    <Deep-Diving-Armory.ContractHostAdminOnly.Tooltip>When enabled, only the host and admins can select and lock contracts in multiplayer. Turning in a white keycard to claim rewards is always open to everyone</Deep-Diving-Armory.ContractHostAdminOnly.Tooltip>
 </infotexts>

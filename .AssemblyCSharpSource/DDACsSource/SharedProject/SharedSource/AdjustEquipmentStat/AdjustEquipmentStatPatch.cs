@@ -47,12 +47,8 @@ internal static class AdjustEquipmentStatPatch
     private const string SupporterPackageName = "Deep-Diving-Armory-Supporter-Pack";
 
     /// <summary>
-    /// <c>deep_blockedbydeepenemy</c> only applies to the two deep enemy jobs. They are the only jobs
-    /// whose talents grant <c>deep_enemy_affliction_resistance</c>, so the job check replaces the old
-    /// affliction-strength read and stays correct even before the talent's first interval tick.
+    /// <c>deep_blockedbydeepenemy</c> only applies to the four deep enemy jobs (common and elite).
     /// </summary>
-    private static readonly Identifier MedicalDoctorEnemyJob = new("deep_medicaldoctor_enemy");
-    private static readonly Identifier SecurityOfficerEnemyJob = new("deep_securityofficer_enemy");
     private static readonly Identifier FireModePropertyId = new("currentFireModeSelected");
     private static readonly Identifier ProjectilePropertyId = new("currentProjectileSelected");
 #if CLIENT
@@ -1344,6 +1340,10 @@ internal static class AdjustEquipmentStatPatch
                 return host is not null &&
                     CompareFloat(host.Condition, term.FloatValue,
                         term.Op == ComparisonOp.None ? ComparisonOp.Lt : term.Op);
+            case EffectConditionKind.DeepEnemyTier:
+                return term.Identifier.Value == "elite"
+                    ? TalentsEnemy.EnemyTalentsPatch.IsElite(character)
+                    : TalentsEnemy.EnemyTalentsPatch.IsCommon(character);
             case EffectConditionKind.HasTalent:
                 if (term.Identifiers is null) { return false; }
                 for (int i = 0; i < term.Identifiers.Length; i++)
@@ -1624,12 +1624,7 @@ internal static class AdjustEquipmentStatPatch
     }
 
     private static bool IsEnemySpecialJob(Character character)
-    {
-        Job? job = character.Info?.Job;
-        if (job is null) { return false; }
-        Identifier identifier = job.Prefab.Identifier;
-        return identifier == MedicalDoctorEnemyJob || identifier == SecurityOfficerEnemyJob;
-    }
+        => TalentsEnemy.EnemyTalentsPatch.IsAnyDeepEnemy(character);
 
     private static void ApplyAffliction(Character character, CharacterHealth health, Identifier identifier, float strength)
     {

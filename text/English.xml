@@ -613,12 +613,12 @@ Contains 60 rounds of 7.62x39mm Physicorium ammunition.
 <entitydescription.steel_part>A box filled with steel firearm parts, including springs, triggers, sights, etc.</entitydescription.steel_part>
 <entitydescription.holographic_sight>Holographic sight providing 1x magnification (-30% Spread, +20% Movement Speed, +15% Damage, +15 Weapon Handling).</entitydescription.holographic_sight>
 <entitydescription.2x_sight>Provides 2x magnification, allowing the shooter to more easily hit vital spots (-40% Spread, +10 Weapon Handling, +10% Damage, +15% Movement Speed).
-‖color:gui.red‖(Requires Lua: Provides minor range bonus when aiming down sights (RMB))‖end‖</entitydescription.2x_sight>
+‖color:gui.red‖(Provides minor range bonus when aiming down sights (RMB))‖end‖</entitydescription.2x_sight>
 <entitydescription.2.5x_sight>2.5x sight greatly enhances weapon accuracy, allowing the shooter to hit vital spots more precisely (-60% Spread, +20 Weapon Handling, +5% Damage, +10% Movement Speed).
-‖color:gui.red‖(Requires Lua: Provides medium range bonus when aiming down sights (RMB))‖end‖</entitydescription.2.5x_sight>
+‖color:gui.red‖(Provides medium range bonus when aiming down sights (RMB))‖end‖</entitydescription.2.5x_sight>
 <entitydescription.3x_sight>1-6x "Vudu" sight, highly praised among marksmen.
 (-80% Spread, +30 Weapon Handling, -25% Movement Speed)
-‖color:gui.red‖(Requires Lua: Provides significant range bonus when aiming down sights (RMB))‖end‖
+‖color:gui.red‖(Provides significant range bonus when aiming down sights (RMB))‖end‖
 ‖color:gui.red‖(Use Mouse Wheel to zoom)‖end‖</entitydescription.3x_sight>
 <entitydescription.red_sight>1x red dot sight, ideal for indoor assaults (-15% Spread, +30% Movement Speed, +20% Damage, +20 Weapon Handling).</entitydescription.red_sight>
 <entitydescription.chemicalreactionchamber>Reaction chamber used for crafting chemicals (Install with Right Mouse Button + E).</entitydescription.chemicalreactionchamber>
@@ -1433,11 +1433,11 @@ It boasts the highest mobility among anti-materiel sniper rifles, and its rate o
 <entityname.8x_sight>8x Sniper Scope</entityname.8x_sight>
 <entitydescription.8x_sight>8x long-range sniper scope, used for lethal shots with sniper rifles.
 (-90% Spread, +30 Weapon Handling, +30% Damage, -20% Rate of Fire, -30% Movement Speed)
-‖color:gui.red‖(Requires Lua: Provides extreme range bonus when aiming down sights (RMB))‖end‖</entitydescription.8x_sight>
+‖color:gui.red‖(Provides extreme range bonus when aiming down sights (RMB))‖end‖</entitydescription.8x_sight>
 <entityname.1_3x_sight>1-3x Combo Sight</entityname.1_3x_sight>
 <entitydescription.1_3x_sight>A combo sight switchable between 1x and 3x magnification, integrating the advantages of two types of scopes.
 (-70% Spread, +25 Weapon Handling)
-‖color:gui.red‖(Requires Lua: Provides significant range bonus when aiming down sights (RMB))‖end‖
+‖color:gui.red‖(Provides significant range bonus when aiming down sights (RMB))‖end‖
 ‖color:gui.red‖(Use Mouse Wheel to zoom)‖end‖</entitydescription.1_3x_sight>
 <entityname.NTW_design>NTW-20 Blueprint</entityname.NTW_design>
 <entitydescription.NTW_design>A very rare NTW-20 blueprint, used to craft its prototype firearm.</entitydescription.NTW_design>
@@ -1603,7 +1603,7 @@ When holding a shotgun, additional +40% Damage.
 (-80% Spread, +25 Weapon Handling, -30% Movement Speed)
 ‖color:gui.orange‖(Enable thermal imaging when aiming with RMB)‖end‖
 ‖color:gui.red‖(Thermal Range: 20 meters)‖end‖
-‖color:gui.red‖(Requires Lua: Provides long-range vision bonus when aiming down sights (RMB))‖end‖</entitydescription.thermalgoggles_sight_6x>
+‖color:gui.red‖(Provides long-range vision bonus when aiming down sights (RMB))‖end‖</entitydescription.thermalgoggles_sight_6x>
 <entityname.deep_m82a1>M82A1 Anti-Materiel Sniper Rifle (Physicorium Sniper)</entityname.deep_m82a1>
 <entitydescription.deep_m82a1>The M82A1 semi-automatic sniper rifle uses a short recoil principle and semi-automatic firing mode. Its large caliber 12.7x99mm (.50 BMG) ammunition delivers devastating impact.
 Warning: Do not use this behemoth without seasoned weapon handling experience. Consequences are your own.
@@ -3333,7 +3333,7 @@ Although incompatible with headsets, its high protection level masks this flaw.
 ‖color:gui.red‖(Turn off tactical equipment button to swap)‖end‖</entitydescription.deep_healthscan_helmet>
 <entityname.deep_8x_telescope>"Scout" 1-8x Telescope</entityname.deep_8x_telescope>
 <entitydescription.deep_8x_telescope>Scout telescope, produced by Deep Diving Armory company. Features 1-8x zoom, helping scouts quickly gather enemy information.
-‖color:gui.red‖(Requires Lua: Provides extreme range bonus when aiming down sights (RMB))‖end‖
+‖color:gui.red‖(Provides extreme range bonus when aiming down sights (RMB))‖end‖
 ‖color:gui.red‖(Use Mouse Wheel to zoom)‖end‖</entitydescription.deep_8x_telescope>
 <entityname.deep_handheldstatusmonitor>Status Monitor</entityname.deep_handheldstatusmonitor>
 <entitydescription.deep_handheldstatusmonitor>A monitor capable of displaying ruin status.</entitydescription.deep_handheldstatusmonitor>
@@ -3851,6 +3851,20 @@ Please bring back 8 sulfur samples to verify the mineral deposit.</missiondescri
 <missionmessage0.deep_mine_sulfur_mineral>Sufficient sulfur samples have been mined. Return them to the outpost for payment.</missionmessage0.deep_mine_sulfur_mineral>
 <missionsuccess.deep_mine_sulfur_mineral>Your efforts confirm the presence of sulfur.</missionsuccess.deep_mine_sulfur_mineral>
 <missionsonarlabel.deep_mine_sulfur_mineral>Sulfur</missionsonarlabel.deep_mine_sulfur_mineral>
+<missionname.deep_mine_tungsten_mineral>Dive into the Abyss for Tungsten</missionname.deep_mine_tungsten_mineral>
+<missiondescription.deep_mine_tungsten_mineral>Word has it that tungsten ore lies hidden on an abyssal mineral island between [location1] and [location2].
+Dive into the abyss and harvest 8 chunks of tungsten ore—no handover required, keep everything you bring back to the sub.</missiondescription.deep_mine_tungsten_mineral>
+<missionheader0.deep_mine_tungsten_mineral>Tungsten Mined</missionheader0.deep_mine_tungsten_mineral>
+<missionmessage0.deep_mine_tungsten_mineral>Sufficient tungsten ore has been harvested. You may keep all of it.</missionmessage0.deep_mine_tungsten_mineral>
+<missionsuccess.deep_mine_tungsten_mineral>The abyssal tungsten ore is all yours.</missionsuccess.deep_mine_tungsten_mineral>
+<missionsonarlabel.deep_mine_tungsten_mineral>Tungsten Ore</missionsonarlabel.deep_mine_tungsten_mineral>
+<missionname.deep_mine_gold_mineral>Gold Rush</missionname.deep_mine_gold_mineral>
+<missiondescription.deep_mine_gold_mineral>Word has it that gold ore lies hidden on an abyssal mineral island between [location1] and [location2].
+Dive into the abyss and harvest 8 chunks of gold ore—no handover required, keep everything you bring back to the sub.</missiondescription.deep_mine_gold_mineral>
+<missionheader0.deep_mine_gold_mineral>Gold Mined</missionheader0.deep_mine_gold_mineral>
+<missionmessage0.deep_mine_gold_mineral>Sufficient gold ore has been harvested. You may keep all of it.</missionmessage0.deep_mine_gold_mineral>
+<missionsuccess.deep_mine_gold_mineral>The abyssal gold ore is all yours.</missionsuccess.deep_mine_gold_mineral>
+<missionsonarlabel.deep_mine_gold_mineral>Gold Ore</missionsonarlabel.deep_mine_gold_mineral>
 <missionname.deep_clear_wreck>Wreck Salvage</missionname.deep_clear_wreck>
 <missiondescription.deep_clear_wreck>"We recently lost contact with a transport ship. Go check the situation. We won't let you run errands for nothing."</missiondescription.deep_clear_wreck>
 <missionheader0.deep_clear_wreck>Core Destroyed</missionheader0.deep_clear_wreck>
@@ -4327,16 +4341,6 @@ When health &lt; 20%: -30% Damage, +90% Spread.</talentdescription.deep_sniper_h
 -70% Spread when crouching while holding a machine gun.</talentdescription.deep_machinegun_shot>
 
 
-<talentname.deep_talent_all>Deep Diving Armory Talent Collection</talentname.deep_talent_all>
-<talentdescription.deep_talent_all>(Collection of all Deep Diving Armory talents, consolidated into one talent to reduce lag.)
-‖color:gui.red‖Deep Diving Armory's changes to combat: Bullets have a 60% chance to pass through both arms and deal damage to the torso, alleviating the issue of "steel arms" (as vanilla arms have a 50% damage reduction).
-All shields will not push targets but will block bullets, providing a better tactical experience.‖end‖
-Deep Diving Armory's unique numerical balance: Vanilla and other modded firearms deal 4x headshot damage and +30% gun damage when not in water.
-You can use firearms from other mods in combat.
-‖color:gui.red‖When using Deep Diving weapons to attack other creatures, if either party is in the water, a water resistance damage reduction will trigger, dealing only 50% damage (this can be offset by installing "Underwater Drag Optimization").‖end‖
-‖color:gui.red‖Deep Diving guns deal only 10% damage when attacking behemoths; creatures with a mass ≥ 3000 are determined to be behemoths.‖end‖
-Lethal Headshot is a crucial mechanic in Deep Diving combat, allowing you to cheese high-tier enemies with low-tier weapons.
-Lethal Headshot only affects humans and is ineffective against other creatures.</talentdescription.deep_talent_all>
 <talentname.deep_chip_talent>Weapon Upgrade</talentname.deep_chip_talent>
 <talentdescription.deep_chip_talent>Weapon Upgrade connected. Insert different chips to activate different effects.</talentdescription.deep_chip_talent>
 <talentname.deep_melee_talent>Melee Guidance</talentname.deep_melee_talent>
@@ -5171,10 +5175,6 @@ Fires: 40mm High-Explosive Fragmentation (HE) rocket
 <entityname.deep_refresh_tool>Item Refresher</entityname.deep_refresh_tool>
 <entitydescription.deep_refresh_tool>A tool for refreshing items after an update.\nD o n ' t   m i s t a k e   i t   f o r   a   t r a s h   c a n.</entitydescription.deep_refresh_tool>
 
-<afflictionname.deep_missing_Lua>Lua Missing</afflictionname.deep_missing_Lua>
-<afflictiondescription.deep_missing_Lua>Deep Diving Armory depends on Lua and CS to run. You clearly need to install local Lua and launch the game using the Lua executable.
-If you simply dragged the Lua mod into the mod list on the left and enabled it, that is incorrect. Please find an installation tutorial video on the Workshop page or Bilibili.</afflictiondescription.deep_missing_Lua>
-
 <entityname.deep_dining_table>Steel Dining Table (Interactive Cover)</entityname.deep_dining_table>
 <entitydescription.deep_dining_table>A dining table made of steel bars. Flip it on its side to block bullets.</entitydescription.deep_dining_table>
 <entityname.deep_dining_table_cover>Steel Dining Table (Cover)</entityname.deep_dining_table_cover>
@@ -5579,8 +5579,7 @@ This rifle still serves within the Separatist forces, mainly issued to infiltrat
 
 <entityname.deep_map_display_short>Deep Diving Map Exhibition (Short)</entityname.deep_map_display_short>
 <entityname.deep_map_display_long>Deep Diving Map Exhibition (Long)</entityname.deep_map_display_long>
-<entityname.deep_contract_terminal_old_contract>Deep Diving Contract Terminal (Old Contract)</entityname.deep_contract_terminal_old_contract>
-<entityname.deep_contract_terminal_operation_tidal_hunt>Deep Diving Contract Terminal (Operation Tidal Hunt)</entityname.deep_contract_terminal_operation_tidal_hunt>
+<entityname.deep_contract_terminal_contract>Deep Diving Contract Terminal</entityname.deep_contract_terminal_contract>
 <!-- N3 entries -->
 <entityname.deep_balance_contract_never_ending_battle>Never-Ending Battle</entityname.deep_balance_contract_never_ending_battle>
 <entitydescription.deep_balance_contract_never_ending_battle>"The war will never end. It only leaves behind battle-hardened and numb security officers." — Grizzly "Legendary Captain"
@@ -5914,6 +5913,8 @@ The battle at Farport will undoubtedly be a duel between snipers. With the Comma
 <deep_white_card_required>Requires a White Encrypted Keycard, which is held by the leader of the first reinforcement wave.</deep_white_card_required>
 <jobname.deep_securityofficer_enemy>Deep Diving Security Officer (Enemy)</jobname.deep_securityofficer_enemy>
 <jobname.deep_medicaldoctor_enemy>Deep Diving Combat Medic (Enemy)</jobname.deep_medicaldoctor_enemy>
+<jobname.deep_securityofficer_enemy_elite>Deep Diving Security Officer (Elite Enemy)</jobname.deep_securityofficer_enemy_elite>
+<jobname.deep_medicaldoctor_enemy_elite>Deep Diving Combat Medic (Elite Enemy)</jobname.deep_medicaldoctor_enemy_elite>
 <entityname.deep_56rig>Type 56 Chest Rig</entityname.deep_56rig>
 <entitydescription.deep_56rig>The Type 56 Chest Rig is an old-school chest rig with over a century of history. Yet, on Europa, many soldiers still use this simple, conveniently designed rig.
 Features a built-in simple radio to communicate with teammates.
@@ -6116,6 +6117,7 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
 <label.ConfirmContract>Confirm Contract ↓</label.ConfirmContract>
 <label.quickmove>Assault Terminal</label.quickmove>
 <label.quickmove_contract_room>Quick Terminal</label.quickmove_contract_room>
+<label.ContractTerminal>Deep Diving Contract Terminal</label.ContractTerminal>
 
 <dda.ammoloader.intake>Insert ammo boxes or packages</dda.ammoloader.intake>
 <dda.ammoloader.stockandsupply>Stock [stock]\nBox [supply]</dda.ammoloader.stockandsupply>
@@ -6846,7 +6848,7 @@ The THOR Full Protection was born; this body armor is issued in small numbers wi
   <dda.ammoloader.remove>Delete</dda.ammoloader.remove>
   <dda.ammoloader.dragorder>Drag the name to reorder</dda.ammoloader.dragorder>
   <deep-diving-armory.missionenemyradar.displayname>Show Last Remaining Enemies in Combat Zone</deep-diving-armory.missionenemyradar.displayname>
-  <deep-diving-armory.missionenemyradar.tooltip>When 2 or fewer enemies remain in the combat zone, indicate their positions.</deep-diving-armory.missionenemyradar.tooltip>
+  <deep-diving-armory.missionenemyradar.tooltip>When 2 or fewer enemies remain in the combat zone, indicate their positions (Stalkers are not counted).</deep-diving-armory.missionenemyradar.tooltip>
   <deep-diving-armory.deephitmarker.displayname>Tactical Hitmarker</deep-diving-armory.deephitmarker.displayname>
   <deep-diving-armory.deephitmarker.tooltip>Display tactical crosshair feedback for hits, headshots, armor blocks/ricochets, and kills.</deep-diving-armory.deephitmarker.tooltip>
   <deep-recycler.title>Recycling Specialist</deep-recycler.title>

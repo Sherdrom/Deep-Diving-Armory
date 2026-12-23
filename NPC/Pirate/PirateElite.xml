@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <npcsets>
     <npcset identifier="deep_pirate_elite">
-        <npc identifier="deep_pirate_soldier_elite" commonness="0" tags="bandit" job="deep_medicaldoctor_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+        <npc identifier="deep_pirate_soldier_elite" commonness="0" tags="bandit,dda_pirate" job="deep_medicaldoctor_enemy_elite" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+        	<DeepNpcAbility preset="pirate_soidier_elite" />
         	<DeepResistanceLimit>
-        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
             <!--4穿武器-->
             <ItemSet commonness="100">
@@ -43,7 +44,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_soidier" />
                 <!--天赋-->
             </ItemSet>
 
@@ -84,7 +84,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_soidier" />
                 <!--天赋-->
             </ItemSet>
 
@@ -125,7 +124,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_soidier" />
                 <!--天赋-->
             </ItemSet>
 
@@ -166,7 +164,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_soidier" />
                 <!--天赋-->
             </ItemSet>
 
@@ -207,15 +204,15 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_soidier" />
                 <!--天赋-->
             </ItemSet>
 
         </npc>
 
-        <npc identifier="deep_pirate_scout_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="5" findweaponsrange="2000">
+        <npc identifier="deep_pirate_scout_elite" commonness="0" tags="bandit,dda_pirate" job="deep_securityofficer_enemy_elite" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="5" findweaponsrange="2000">
+        	<DeepNpcAbility preset="pirate_scout_elite" />
         	<DeepResistanceLimit>
-        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
             <!--1穿武器-->
             <ItemSet commonness="100">
@@ -255,7 +252,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_scout" />
                 <!--天赋-->
             </ItemSet>
 
@@ -296,7 +292,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_scout" />
                 <!--天赋-->
             </ItemSet>
 
@@ -333,7 +328,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_scout" />
                 <!--天赋-->
             </ItemSet>
 
@@ -374,15 +368,15 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_scout" />
                 <!--天赋-->
             </ItemSet>
 
         </npc>
 
-        <npc identifier="deep_pirate_heavy_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="5" findweaponsrange="1000">
+        <npc identifier="deep_pirate_heavy_elite" commonness="0" tags="bandit,dda_pirate" job="deep_securityofficer_enemy_elite" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="5" findweaponsrange="1000">
+        	<DeepNpcAbility preset="pirate_heavy_elite" />
         	<DeepResistanceLimit>
-        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
             <!--3穿武器-->
             <ItemSet commonness="100">
@@ -423,7 +417,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_heavy" />
                 <!--天赋-->
             </ItemSet>
 
@@ -465,7 +458,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_heavy" />
                 <!--天赋-->
             </ItemSet>
 
@@ -507,7 +499,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_heavy" />
                 <!--天赋-->
             </ItemSet>
 
@@ -549,15 +540,15 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_heavy" />
                 <!--天赋-->
             </ItemSet>
 
         </npc>
 
-        <npc identifier="deep_pirate_leader_normal_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="5" findweaponsrange="2000">
+        <npc identifier="deep_pirate_leader_normal_elite" commonness="0" tags="bandit,dda_pirate" job="deep_securityofficer_enemy_elite" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="5" findweaponsrange="2000">
+        	<DeepNpcAbility preset="pirate_leader_normal_elite" />
         	<DeepResistanceLimit>
-        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
             <!--4,5穿武器，4陶瓷甲-->
             <ItemSet commonness="100">
@@ -599,7 +590,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
             </ItemSet>
@@ -643,7 +633,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
             </ItemSet>
@@ -687,7 +676,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
 
@@ -732,7 +720,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
             </ItemSet>
@@ -776,15 +763,15 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
             </ItemSet>
         </npc>
 
-        <npc identifier="deep_pirate_leader_hard_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+        <npc identifier="deep_pirate_leader_hard_elite" commonness="0" tags="bandit,dda_pirate" job="deep_securityofficer_enemy_elite" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+        	<DeepNpcAbility preset="pirate_leader_normal_elite" />
         	<DeepResistanceLimit>
-        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
             <!--5,6穿武器，5板-->
             <ItemSet commonness="100">
@@ -827,7 +814,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
             </ItemSet>
@@ -871,7 +857,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
             </ItemSet>
@@ -916,7 +901,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
             </ItemSet>
@@ -925,9 +909,10 @@
         </npc>
 
 
-        <npc identifier="deep_pirate_hunter_elite" commonness="0" tags="bandit" job="deep_securityofficer_enemy" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000">
+        <npc identifier="deep_pirate_hunter_elite" commonness="0" tags="bandit,dda_pirate" job="deep_securityofficer_enemy_elite" behavior="Patrol" healthmultiplier="1" healthmultiplierinmultiplayer="1" aimspeed="100" aimaccuracy="1" reportrange="500" hearing="0" pathfinderpriority="0.5" skillmultiplier="10" findweaponsrange="2000" deep_exclude_enemyRadar="true">
+        	<DeepNpcAbility preset="pirate_leader_normal_elite" />
         	<DeepResistanceLimit>
-        		<DeepTargetAffliction deep_target="gunshotwound" deep_limitmax="0.8" />
+        		<DeepTargetAffliction target="gunshotwound" limitmax="0.8" />
         	</DeepResistanceLimit>
             <!--5,6穿武器，5板-->
             <ItemSet commonness="100">
@@ -966,7 +951,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
             </ItemSet>
@@ -1006,7 +990,6 @@
                 <!--奖励品-->
 
                 <!--天赋-->
-                <Item identifier="deep_elite_talent_pirate_leader_normal" />
                 <!--天赋-->
 
             </ItemSet>

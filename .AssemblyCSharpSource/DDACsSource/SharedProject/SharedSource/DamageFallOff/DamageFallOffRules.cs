@@ -57,11 +57,11 @@ internal static class DamageFallOffRules
 {
     private const string LogPrefix = "[DamageFallOff] ";
     private const string ElementName = "DeepDamageFallOffAll";
-    private const string StartAttribute = "deep_falloffstartdistance";
-    private const string EndAttribute = "deep_falloffenddistance";
-    private const string MinAttribute = "deep_mindamagemultiplier";
-    private const string InWaterAttribute = "deep_inwatermultiplier";
-    private const string LeviathanAttribute = "deep_leviathanmultiplier";
+    private const string StartAttribute = "falloffstartdistance";
+    private const string EndAttribute = "falloffenddistance";
+    private const string MinAttribute = "mindamagemultiplier";
+    private const string InWaterAttribute = "inwatermultiplier";
+    private const string LeviathanAttribute = "leviathanmultiplier";
 
     private const float DefaultMinMultiplier = 0.05f;
 
@@ -179,7 +179,7 @@ internal static class DamageFallOffRules
 
         if (!hasStart && !hasWater && !hasLeviathan)
         {
-            reason = "no usable attribute (expected a deep_falloffstartdistance/deep_falloffenddistance pair, " +
+            reason = "no usable attribute (expected a falloffstartdistance/falloffenddistance pair, " +
                 $"{InWaterAttribute} or {LeviathanAttribute})";
             return false;
         }

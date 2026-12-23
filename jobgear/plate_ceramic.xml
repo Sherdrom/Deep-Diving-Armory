@@ -24,12 +24,12 @@
       </StatusEffect>
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
+      <DeepEffect source="wearable" statgroup="deep_plate_debuff">
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
       </DeepEffect>
     </DeepEquipEffects>
-    <DeepArmor deep_type="ceramic" deep_level="4" deep_ricochetchance="0.15" deep_aftereffectmultiplier="0.8" deep_maxhits="60" deep_maxcondition="100" />
+    <DeepArmor type="ceramic" level="4" ricochetchance="0.15" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
   <Item name="" identifier="deep_plate_ceramic_5" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_ceramic,ceramic_repair_tool_28_5" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -56,12 +56,12 @@
       </StatusEffect>
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
+      <DeepEffect source="wearable" statgroup="deep_plate_debuff">
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
       </DeepEffect>
     </DeepEquipEffects>
-    <DeepArmor deep_type="ceramic" deep_level="5" deep_ricochetchance="0.2" deep_aftereffectmultiplier="0.8" deep_maxhits="60" deep_maxcondition="100" />
+    <DeepArmor type="ceramic" level="5" ricochetchance="0.2" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
   <Item name="" identifier="deep_plate_ceramic_6" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_ceramic,ceramic_repair_tool_33" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -89,12 +89,12 @@
       </StatusEffect>
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
+      <DeepEffect source="wearable" statgroup="deep_plate_debuff">
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
       </DeepEffect>
     </DeepEquipEffects>
-    <DeepArmor deep_type="ceramic" deep_level="6" deep_ricochetchance="0.25" deep_aftereffectmultiplier="0.8" deep_maxhits="60" deep_maxcondition="100" />
+    <DeepArmor type="ceramic" level="6" ricochetchance="0.25" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
   <Item name="" identifier="deep_plate_ceramic_7" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_ceramic,ceramic_repair_tool_40" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -123,12 +123,12 @@
       </StatusEffect>
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
+      <DeepEffect source="wearable" statgroup="deep_plate_debuff">
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
       </DeepEffect>
     </DeepEquipEffects>
-    <DeepArmor deep_type="ceramic" deep_level="7" deep_ricochetchance="0.3" deep_aftereffectmultiplier="0.8" deep_maxhits="60" deep_maxcondition="100" />
+    <DeepArmor type="ceramic" level="7" ricochetchance="0.3" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
   <Item name="" identifier="deep_plate_ceramic_8" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_ceramic,ceramic_repair_tool_50" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
@@ -159,14 +159,14 @@
       </StatusEffect>
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
+      <DeepEffect source="wearable" statgroup="deep_plate_debuff">
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
       </DeepEffect>
     </DeepEquipEffects>
-    <DeepArmor deep_type="ceramic" deep_level="8" deep_ricochetchance="0.35" deep_aftereffectmultiplier="0.8" deep_maxhits="60" deep_maxcondition="100" />
+    <DeepArmor type="ceramic" level="8" ricochetchance="0.35" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
-  <Item name="" identifier="deep_plate_ceramic_9" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_ceramic,deep_travel_light_torso,ceramic_repair_tool_66" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_plate_ceramic_9" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_ceramic,deep_travel_light_torso,ceramic_repair_tool_66" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light" deep_contracttags="travel_light_ban">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="120" />
       <RequiredItem identifier="deep_high_hardness_ceramics" amount="6" />
@@ -193,14 +193,14 @@
       </StatusEffect>
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
+      <DeepEffect source="wearable" statgroup="deep_plate_debuff">
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
       </DeepEffect>
     </DeepEquipEffects>
-    <DeepArmor deep_type="ceramic" deep_level="9" deep_ricochetchance="0.4" deep_aftereffectmultiplier="0.8" deep_maxhits="60" deep_maxcondition="100" />
+    <DeepArmor type="ceramic" level="9" ricochetchance="0.4" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
-  <Item name="" identifier="deep_plate_ceramic_10" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_ceramic,ceramic_repair_tool_100,legend_supply_create_16" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light">
+  <Item name="" identifier="deep_plate_ceramic_10" subcategory="plate_ceramic" category="Equipment" maxstacksize="4" maxstacksizecharacterinventory="1" Tags="smallitem,deep_plate,deep_plate_ceramic,ceramic_repair_tool_100,legend_supply_create_16" canbepicked="true" description="" cargocontaineridentifier="metalcrate" scale="0.2" impactsoundtag="impact_metal_light" deep_contracttags="travel_light_ban">
     <Fabricate suitablefabricators="deep_general_fabricator" requiredtime="10">
       <RequiredSkill identifier="weapons" level="130" />
       <RequiredItem identifier="deep_high_hardness_ceramics" amount="8" />
@@ -227,11 +227,11 @@
       </StatusEffect>
     </Holdable>
     <DeepEquipEffects>
-      <DeepEffect deep_source="wearable" deep_statgroup="deep_plate_debuff">
-        <DeepStat deep_stattype="MovementSpeed" deep_value="-0.1" />
-        <DeepStat deep_stattype="WeaponsSkillBonus" deep_value="-10" />
+      <DeepEffect source="wearable" statgroup="deep_plate_debuff">
+        <DeepStat stattype="MovementSpeed" value="-0.1" />
+        <DeepStat stattype="WeaponsSkillBonus" value="-10" />
       </DeepEffect>
     </DeepEquipEffects>
-    <DeepArmor deep_type="ceramic" deep_level="10" deep_ricochetchance="0.45" deep_aftereffectmultiplier="0.8" deep_maxhits="60" deep_maxcondition="100" />
+    <DeepArmor type="ceramic" level="10" ricochetchance="0.45" aftereffectmultiplier="0.8" maxhits="60" maxcondition="100" />
   </Item>
 </Items>

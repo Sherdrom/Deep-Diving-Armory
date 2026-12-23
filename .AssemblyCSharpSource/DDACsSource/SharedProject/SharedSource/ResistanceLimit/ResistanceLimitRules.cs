@@ -31,8 +31,8 @@ internal static class ResistanceLimitRules
     private const string LogPrefix = "[ResistanceLimit] ";
     private const string ElementName = "DeepResistanceLimit";
     private const string EntryElementName = "DeepTargetAffliction";
-    private const string TargetAttribute = "deep_target";
-    private const string LimitAttribute = "deep_limitmax";
+    private const string TargetAttribute = "target";
+    private const string LimitAttribute = "limitmax";
 
     // Swap the whole dictionary instead of mutating it: readers always see a complete rule set.
     private static Dictionary<string, ResistanceLimits> _limits = new(StringComparer.OrdinalIgnoreCase);

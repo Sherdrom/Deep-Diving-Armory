@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_qbz_03" subcategory="rifle" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100" Scale="0.25" impactsoundtag="impact_metal_light" RequireAimToUse="True" health="140">
+  <Item name="" identifier="deep_qbz_03" subcategory="rifle" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100" Scale="0.25" impactsoundtag="impact_metal_light" RequireAimToUse="True" health="140" deep_contracttags="rifle">
     <Price baseprice="950" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="35" displaynonempty="false">
       <Price storeidentifier="merchantoutpost" multiplier="1" />
       <Price storeidentifier="merchantcity" multiplier="1" />
@@ -22,11 +22,6 @@
     <Sprite texture="%ModDir%/weapon/rifle/rifle_phy/rifle_phy.png" sourcerect="835,775,541,130" depth="0.55" origin="0.5,0.5" />
     <Body width="541" height="130" density="10" />
     <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="40,-8" aimpos="70,5" handle1="-90,-25" handle2="80,10" holdangle="-35" msg="ItemMsgPickUpSelect">
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.7" setvalue="true" />
       <!-- 有短枪口件时，略微增加枪口距离-->
       <StatusEffect type="OnActive" interval="0.5" targettype="This,Character" targetitemcomponent="SwitchableRangedWeapon" barrelpos="301,28" comparison="and" setvalue="true">
@@ -255,15 +250,15 @@
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="80" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="held" deep_statgroup="deep_Semi" deep_statskey="deep_Semi" deep_interval="0.9">
+      <DeepEffect source="held" statgroup="deep_Semi" statskey="deep_Semi" interval="0.9">
         <DeepConditional firemode="eq 1" />
-        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.3" />
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.7" />
+        <DeepStat stattype="RangedAttackMultiplier" value="0.3" />
+        <DeepStat stattype="RangedSpreadReduction" value="0.7" />
       </DeepEffect>
-      <DeepEffect deep_source="held" deep_interval="0.5">
+      <DeepEffect source="held" interval="0.5">
         <DeepConditional projectile="eq 1" />
         <DeepConditional hostslot1="deep_sub_hanging_master_key" />
-        <DeepTalentMarker deep_name="deep_shotgun_damgage_balance" />
+        <DeepTalentMarker name="deep_shotgun_damgage_balance" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

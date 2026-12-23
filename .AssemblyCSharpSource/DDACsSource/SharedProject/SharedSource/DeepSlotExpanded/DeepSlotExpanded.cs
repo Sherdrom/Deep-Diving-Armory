@@ -517,14 +517,16 @@ namespace DeepSlotExpanded
         // 每实例隔离的布局状态，防止 G 互动双面板并存时静态字段互踩（ClearRound 清空防 ALC 泄漏）
         private static readonly ConditionalWeakTable<CharacterInventory, InstanceLayoutState> InstanceStates = new();
 
-        // SetSlotPositions Prefix -> Finalizer 零分配暂存表（仅记录被临时替换为 HealthInterface 的槽索引与原值）
-        private static (int Index, InvSlotType Original)[] _swapScratch = new (int, InvSlotType)[8];
+        // SetSlotPositions Prefix -> Finalizer 零分配暂存表（按线程隔离，仅记录被临时替换为 HealthInterface 的槽索引与原值）
+        [ThreadStatic]
+        private static (int Index, InvSlotType Original)[]? _swapScratch;
 
         private static int c_slotW = 80;
         private static int c_slotH = 80;
         private static int c_spacing = 5;
         private static bool c_metricsLocked;
-        private static bool slotIconsDone;
+        private static readonly object SlotIconsLock = new();
+        private static volatile bool slotIconsDone;
         private static readonly List<(Dictionary<InvSlotType, Sprite> Icons, InvSlotType Key, Sprite Icon, bool Owned)> installedIcons = new();
 
         // 原生整合原 Lua/Scripts/PeachTechnology/DdaRefreshUI.lua：
@@ -804,17 +806,19 @@ namespace DeepSlotExpanded
             InvSlotType[]? types = __instance.SlotTypes;
             if (types is null) { return; }
 
+            var scratch = _swapScratch ??= new (int, InvSlotType)[8];
             int count = 0;
             for (int i = 0; i < types.Length; i++)
             {
                 InvSlotType t = types[i];
                 if (((int)t & declaredMask) != 0)
                 {
-                    if (count >= _swapScratch.Length)
+                    if (count >= scratch.Length)
                     {
-                        Array.Resize(ref _swapScratch, _swapScratch.Length * 2);
+                        Array.Resize(ref scratch, scratch.Length * 2);
+                        _swapScratch = scratch;
                     }
-                    _swapScratch[count++] = (i, t);
+                    scratch[count++] = (i, t);
                     types[i] = InvSlotType.HealthInterface;
                 }
             }
@@ -823,11 +827,12 @@ namespace DeepSlotExpanded
 
         private static Exception? SetSlotPositionsLayoutFinalizer(CharacterInventory __instance, int __state, Exception? __exception)
         {
-            if (__state > 0 && __instance?.SlotTypes is { } types)
+            if (__state > 0 && __instance?.SlotTypes is { } types && _swapScratch is { } scratch)
             {
-                for (int k = 0; k < __state; k++)
+                int restoreCount = Math.Min(__state, scratch.Length);
+                for (int k = 0; k < restoreCount; k++)
                 {
-                    (int idx, InvSlotType orig) = _swapScratch[k];
+                    (int idx, InvSlotType orig) = scratch[k];
                     if ((uint)idx < (uint)types.Length)
                     {
                         types[idx] = orig;
@@ -1156,49 +1161,62 @@ namespace DeepSlotExpanded
         private static void EnsureSlotIcons()
         {
             if (slotIconsDone) { return; }
-            var icons = CharacterInventory.LimbSlotIcons;
-            if (icons is null || icons.Count == 0) { return; }
-
-            Sprite? fallback = null;
-            foreach (Sprite s in icons.Values)
+            lock (SlotIconsLock)
             {
-                fallback = s;
-                break;
-            }
-            if (fallback is null) { return; }
+                if (slotIconsDone) { return; }
+                var icons = CharacterInventory.LimbSlotIcons;
+                if (icons is null || icons.Count == 0) { return; }
 
-            string uiDir = Path.Combine(DeepDivingArmory.Plugin.Package.Dir, "UI");
-            SlotDef[] declared = SlotRegistry.DeclaredSnapshot;
-            for (int i = 0; i < declared.Length; i++)
-            {
-                SlotDef slot = declared[i];
-                InvSlotType key = (InvSlotType)slot.Bit;
-                if (icons.ContainsKey(key)) { continue; }
+                Sprite? fallback = null;
+                foreach (Sprite s in icons.Values)
+                {
+                    fallback = s;
+                    break;
+                }
+                if (fallback is null) { return; }
 
-                string file = "slot_" + slot.Id + ".png";
-                string path = Path.Combine(uiDir, "SlotIcon", file);
-                if (!File.Exists(path)) { path = Path.Combine(uiDir, file); }
-                bool owned = File.Exists(path);
-                Sprite sprite = owned ? new Sprite(path, sourceRectangle: null) : fallback;
-                icons.Add(key, sprite);
-                installedIcons.Add((icons, key, sprite, owned));
+                string uiDir = Path.Combine(DeepDivingArmory.Plugin.Package.Dir, "UI");
+                SlotDef[] declared = SlotRegistry.DeclaredSnapshot;
+                for (int i = 0; i < declared.Length; i++)
+                {
+                    SlotDef slot = declared[i];
+                    InvSlotType key = (InvSlotType)slot.Bit;
+                    if (icons.ContainsKey(key)) { continue; }
+
+                    string file = "slot_" + slot.Id + ".png";
+                    string path = Path.Combine(uiDir, "SlotIcon", file);
+                    if (!File.Exists(path)) { path = Path.Combine(uiDir, file); }
+                    bool owned = File.Exists(path);
+                    Sprite sprite = owned ? new Sprite(path, sourceRectangle: null) : fallback;
+                    if (icons.TryAdd(key, sprite))
+                    {
+                        installedIcons.Add((icons, key, sprite, owned));
+                    }
+                    else if (owned)
+                    {
+                        sprite.Remove();
+                    }
+                }
+                slotIconsDone = true;
             }
-            slotIconsDone = true;
         }
 
         internal static void RemoveSlotIcons()
         {
-            for (int i = 0; i < installedIcons.Count; i++)
+            lock (SlotIconsLock)
             {
-                var (icons, key, icon, owned) = installedIcons[i];
-                if (icons.TryGetValue(key, out Sprite? current) && ReferenceEquals(current, icon))
+                for (int i = 0; i < installedIcons.Count; i++)
                 {
-                    icons.Remove(key);
+                    var (icons, key, icon, owned) = installedIcons[i];
+                    if (icons.TryGetValue(key, out Sprite? current) && ReferenceEquals(current, icon))
+                    {
+                        icons.Remove(key);
+                    }
+                    if (owned) { icon.Remove(); }
                 }
-                if (owned) { icon.Remove(); }
+                installedIcons.Clear();
+                slotIconsDone = false;
             }
-            installedIcons.Clear();
-            slotIconsDone = false;
         }
 
         private static void CalculateBackgroundFramePostfix(CharacterInventory __instance)

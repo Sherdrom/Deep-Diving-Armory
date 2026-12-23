@@ -9,6 +9,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)SharedSource\**\*.cs" />
+    <!-- Single-player campaigns run the same authority as the dedicated server. -->
+    <Compile Condition="'$(BuildTarget)' == 'Client'" Include="$(MSBuildThisFileDirectory)../ServerProject/ServerSource/QuestSystem/QuestAuthority.cs" Link="QuestSystem/QuestAuthority.cs" />
+    <Compile Condition="'$(BuildTarget)' == 'Client'" Include="$(MSBuildThisFileDirectory)../ServerProject/ServerSource/QuestSystem/ContractAuthority.cs" Link="QuestSystem/ContractAuthority.cs" />
   </ItemGroup>
   <!--
     DLCMobileBase 已停用（暂时用不到，等接入 DLC 内容后再启用）。

@@ -92,8 +92,6 @@ internal static class RecyclerShared
     internal const float InteractRange = 300f;
     // 玩家装备回收解锁费用（马克）。
     internal const int PlayerUnlockPrice = 2000;
-    // 允许回收的深潜敌人 job。
-    internal static readonly string[] EnemyJobIdentifiers = { "deep_medicaldoctor_enemy", "deep_securityofficer_enemy" };
     // 遗物袋：原版死亡角色 despawn 时生成的容器标签/物品。
     internal const string RelicBagTag = "despawncontainer";
     internal const string RelicBagIdentifier = "duffelbag";

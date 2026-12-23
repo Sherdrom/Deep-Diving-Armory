@@ -1,3 +1,5 @@
+using DeepDivingArmory.Quests;
+
 namespace NoInjuryShaking;
 
 /// <summary>
@@ -61,16 +63,25 @@ internal static class NoInjuryShakingPatch
 
     private static bool SuppressAimWobble(AnimController __instance, ref float __result)
     {
-        if (!GetState(__instance.Character).StableAim) { return true; }
-        __result = 0f;
-        return false;
+        Character character = __instance.Character;
+        if ((ContractEnemyEffects.IsHarshTrainingActive && ContractEnemyEffects.IsDeepEnemy(character)) ||
+            GetState(character).StableAim)
+        {
+            __result = 0f;
+            return false;
+        }
+        return true;
     }
 
     private static bool SuppressMovementPenalty(Character __instance, ref float __result)
     {
-        if (!GetState(__instance).NoMovementPenalty) { return true; }
-        __result = 0f;
-        return false;
+        if ((ContractEnemyEffects.IsHarshTrainingActive && ContractEnemyEffects.IsDeepEnemy(__instance)) ||
+            GetState(__instance).NoMovementPenalty)
+        {
+            __result = 0f;
+            return false;
+        }
+        return true;
     }
 
     private static CharacterState GetState(Character character)

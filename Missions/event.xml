@@ -313,15 +313,6 @@
         <StatusEffect target="This" InvulnerabletoDamage="true"></StatusEffect>
       </StatusEffectAction>
     </ScriptedEvent>
-    <!-- 湮灭炸弹 -->
-    <ScriptedEvent identifier="deep_meet_on_the_battleground_clear">
-      <TagAction criteria="structureidentifier:ff_x_wall" tag="targetclear" submarinetype="wreck" continueifnotargetsfound="true" />
-      <StatusEffectAction targettag="targetclear">
-        <StatusEffect target="This" maxhealth="0">
-          <remove />
-        </StatusEffect>
-      </StatusEffectAction>
-    </ScriptedEvent>
     <ScriptedEvent identifier="deep_pigcat_easy" commonness="200">
       <SpawnAction npcsetidentifier="deep_outpostnpcs" npcidentifier="deep_pigcat_easy" targettag="deep_pigcat_easy_captain" spawnlocation="Outpost" spawnpointtype="Path" targetmoduletags="adminmodule" />
       <TagAction criteria="player" tag="player" />
@@ -408,15 +399,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_rookie" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
-      <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
-      <WaitAction time="1" />
       <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
+      <CountTargetsAction targettag="reinforce" MaxAmount="0">
+        <Conditional IsDead="False" />
         <Success>
-          <TriggerEventAction Identifier="deep_pirate_reinforce_easy_20min" />
+          <SpawnAction itemidentifier="deep_white_keycard" targetinventory="player" targettag="deep_keycard" />
         </Success>
         <Failure>
           <WaitAction time="1" />
@@ -441,15 +428,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_heavy" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
-      <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
-      <WaitAction time="1" />
       <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
+      <CountTargetsAction targettag="reinforce" MaxAmount="0">
+        <Conditional IsDead="False" />
         <Success>
-          <TriggerEventAction Identifier="deep_pirate_reinforce_normal_20min" />
+          <SpawnAction itemidentifier="deep_white_keycard" targetinventory="player" targettag="deep_keycard" />
         </Success>
         <Failure>
           <WaitAction time="1" />
@@ -474,15 +457,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_pirate" npcidentifier="deep_pirate_soldier" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
-      <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
-      <WaitAction time="1" />
       <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
+      <CountTargetsAction targettag="reinforce" MaxAmount="0">
+        <Conditional IsDead="False" />
         <Success>
-          <TriggerEventAction Identifier="deep_pirate_reinforce_hard_20min" />
+          <SpawnAction itemidentifier="deep_white_keycard" targetinventory="player" targettag="deep_keycard" />
         </Success>
         <Failure>
           <WaitAction time="1" />
@@ -511,15 +490,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_separatists_elite" npcidentifier="deep_separatist_sniper_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
-      <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
-      <WaitAction time="1" />
       <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
+      <CountTargetsAction targettag="reinforce" MaxAmount="0">
+        <Conditional IsDead="False" />
         <Success>
-          <TriggerEventAction Identifier="deep_separatists_reinforce_normal_20min" />
+          <SpawnAction itemidentifier="deep_white_keycard" targetinventory="player" targettag="deep_keycard" />
         </Success>
         <Failure>
           <WaitAction time="1" />
@@ -548,15 +523,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_separatists_hard" npcidentifier="deep_separatist_striker_hard" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
-      <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
-      <WaitAction time="1" />
       <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
+      <CountTargetsAction targettag="reinforce" MaxAmount="0">
+        <Conditional IsDead="False" />
         <Success>
-          <TriggerEventAction Identifier="deep_separatists_reinforce_hard_20min" />
+          <SpawnAction itemidentifier="deep_white_keycard" targetinventory="player" targettag="deep_keycard" />
         </Success>
         <Failure>
           <WaitAction time="1" />
@@ -585,15 +556,11 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_co" npcidentifier="deep_co_heavy" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
-      <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
-      <WaitAction time="1" />
       <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
+      <CountTargetsAction targettag="reinforce" MaxAmount="0">
+        <Conditional IsDead="False" />
         <Success>
-          <TriggerEventAction Identifier="deep_coalition_reinforce_hard_20min" />
+          <SpawnAction itemidentifier="deep_white_keycard" targetinventory="player" targettag="deep_keycard" />
         </Success>
         <Failure>
           <WaitAction time="1" />
@@ -622,15 +589,11 @@
       <WaitAction time="0.5" />
       <SpawnAction npcsetidentifier="deep_ghost_elite" npcidentifier="deep_ghost_special_forces_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
-      <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
-      <WaitAction time="1" />
       <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
+      <CountTargetsAction targettag="reinforce" MaxAmount="0">
+        <Conditional IsDead="False" />
         <Success>
-          <TriggerEventAction Identifier="deep_ghost_reinforce_20min" />
+          <SpawnAction itemidentifier="deep_white_keycard" targetinventory="player" targettag="deep_keycard" />
         </Success>
         <Failure>
           <WaitAction time="1" />
@@ -659,261 +622,17 @@
       <WaitAction time="1" />
       <SpawnAction npcsetidentifier="deep_grizzlies_elite" npcidentifier="deep_grizzlies_heavy_gl_elite" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
       <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="reinforce" targettag="deep_keycard" />
-      <TagAction criteria="itemidentifier:deep_securesteelcabinet" tag="deep_securesteelcabinet" submarinetype="outpost" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_reinforce_transmitter" targetinventory="deep_securesteelcabinet" targettag="deep_reinforce_transmitter" />
-      <WaitAction time="1" />
       <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="deep_reinforce_transmitter" MaxAmount="0">
+      <CountTargetsAction targettag="reinforce" MaxAmount="0">
+        <Conditional IsDead="False" />
         <Success>
-          <TriggerEventAction Identifier="deep_grizzlies_reinforce_20min" />
+          <SpawnAction itemidentifier="deep_white_keycard" targetinventory="player" targettag="deep_keycard" />
         </Success>
         <Failure>
           <WaitAction time="1" />
           <Goto name="deep_all_reinforce1_alive" />
         </Failure>
       </CountTargetsAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_end_2">
-      <RNGAction Chance="0.5">
-        <Success>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_2" />
-        </Success>
-        <Failure>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_team2_2" />
-        </Failure>
-      </RNGAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_end_3">
-      <RNGAction Chance="0.5">
-        <Success>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_3" />
-        </Success>
-        <Failure>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_team2_3" />
-        </Failure>
-      </RNGAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_team1_2" commonness="150">
-      <TagAction criteria="player" tag="player" />
-      <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_2.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
-      <WaitAction time="10" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_huohuade" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_moonwolf" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_man" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_paidaxing" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_koishi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <!--<SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_alice" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />-->
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_luoweier" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_xiaohua" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="pigcatteam_2" targettag="deep_keycard" />
-      <WaitAction time="1" />
-      <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="pigcatteam_2" MaxAmount="0">
-        <Success>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_end_3" />
-          <MissionStateAction missionidentifier="deep_destory_pigcatteam_nightmare_first" operation="Set" value="2" />
-        </Success>
-        <Failure>
-          <WaitAction time="1" />
-          <Goto name="deep_all_reinforce1_alive" />
-        </Failure>
-      </CountTargetsAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_team2_2">
-      <TagAction criteria="player" tag="player" />
-      <WaitAction time="5" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team2_2.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
-      <WaitAction time="10" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_qaz_75" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_qlocks" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_super_sitelin" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_feiyu" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_jiushang" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_xiaosong" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_xishen" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_zhuxi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_2" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction itemidentifier="deep_white_keycard" targetinventory="pigcatteam_2" targettag="deep_keycard" />
-      <WaitAction time="1" />
-      <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="pigcatteam_2" MaxAmount="0">
-        <Success>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_end_3" />
-          <MissionStateAction missionidentifier="deep_destory_pigcatteam_nightmare_first" operation="Set" value="2" />
-        </Success>
-        <Failure>
-          <WaitAction time="1" />
-          <Goto name="deep_all_reinforce1_alive" />
-        </Failure>
-      </CountTargetsAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_team1_3" commonness="150">
-      <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_3.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
-      <WaitAction time="5" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_binary" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_FL" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_heyuanmu" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_cat_master" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_baka" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_xiaochun" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_baixi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_ruarua" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="pigcatteam_3" MaxAmount="0">
-        <Success>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_4" />
-          <MissionStateAction missionidentifier="deep_destory_pigcatteam_nightmare_first" operation="Set" value="3" />
-        </Success>
-        <Failure>
-          <WaitAction time="1" />
-          <Goto name="deep_all_reinforce1_alive" />
-        </Failure>
-      </CountTargetsAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_team2_3" commonness="150">
-      <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team2_3.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
-      <WaitAction time="5" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_ruangutou" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_wuming" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_qingning" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_xiaoguang" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_meilisi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_luosu" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team2" npcidentifier="deep_pigcat_team2_tinqianxi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_3" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="pigcatteam_3" MaxAmount="0">
-        <Success>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_4" />
-          <MissionStateAction missionidentifier="deep_destory_pigcatteam_nightmare_first" operation="Set" value="3" />
-        </Success>
-        <Failure>
-          <WaitAction time="1" />
-          <Goto name="deep_all_reinforce1_alive" />
-        </Failure>
-      </CountTargetsAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_team1_4" commonness="150">
-      <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_4.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
-      <WaitAction time="5" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_39" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_4" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_yangpai" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_4" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_mark" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_4" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_xuefeng" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_4" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_diluka" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_4" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_roger" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_4" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="pigcatteam_4" MaxAmount="0">
-        <Success>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_5" />
-          <MissionStateAction missionidentifier="deep_destory_pigcatteam_nightmare_first" operation="Set" value="4" />
-        </Success>
-        <Failure>
-          <WaitAction time="1" />
-          <Goto name="deep_all_reinforce1_alive" />
-        </Failure>
-      </CountTargetsAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_team1_5" commonness="150">
-      <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_5.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
-      <WaitAction time="5" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_noob" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_5" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_top" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_5" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_handong" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_5" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_ludao" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_5" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_douzi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_5" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_pigbig" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_5" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="pigcatteam_5" MaxAmount="0">
-        <Success>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_team1_6" />
-          <MissionStateAction missionidentifier="deep_destory_pigcatteam_nightmare_first" operation="Set" value="5" />
-        </Success>
-        <Failure>
-          <WaitAction time="1" />
-          <Goto name="deep_all_reinforce1_alive" />
-        </Failure>
-      </CountTargetsAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_team1_6" commonness="150">
-      <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_team1_6.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
-      <WaitAction time="5" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_yangtuo" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_6" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_ben" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_6" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_rat_snake" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_6" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_50bro" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_6" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_baidi" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_6" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <SpawnAction npcsetidentifier="deep_pigcat_team" npcidentifier="deep_pigcat_team_xianbei" LootingIsStealing="false" TeamID="None" targettag="pigcatteam_6" spawnlocation="Outpost" spawnpointtag="deep_enemy_reinforce" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
-      <WaitAction time="1" />
-      <Label name="deep_all_reinforce1_alive" />
-      <CountTargetsAction targettag="pigcatteam_6" MaxAmount="0">
-        <Success>
-          <TriggerEventAction Identifier="deep_pigcat_reinforce_complete" />
-          <MissionStateAction missionidentifier="deep_destory_pigcatteam_nightmare_first" operation="Set" value="6" />
-        </Success>
-        <Failure>
-          <WaitAction time="1" />
-          <Goto name="deep_all_reinforce1_alive" />
-        </Failure>
-      </CountTargetsAction>
-    </ScriptedEvent>
-    <ScriptedEvent identifier="deep_pigcat_reinforce_complete" commonness="150">
-      <TagAction criteria="player" tag="player" />
-      <ConversationAction text="EventText.deep_pigcat_reinforce_complete.c1" dialogtype="Small" eventsprite="deep_pigcat_reinforce_end" />
     </ScriptedEvent>
     <ScriptedEvent identifier="deep_pirate_reinforce_easy_20min" commonness="150">
       <TagAction criteria="player" tag="player" />
@@ -1396,6 +1115,8 @@
     <ScriptedEvent identifier="deep_cancel_order_fightintruders">
       <TagAction criteria="jobidentifier:deep_securityofficer_enemy" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
       <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
+      <TagAction criteria="jobidentifier:deep_securityofficer_enemy_elite" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
+      <TagAction criteria="jobidentifier:deep_medicaldoctor_enemy_elite" tag="deep_initial_enemy" ContinueIfNoTargetsFound="true" />
       <StatusEffectAction targettag="deep_initial_enemy">
         <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" disabledeltatime="true" setvalue="true">
           <Affliction identifier="deep_cancel_order_detect" strength="10" />
@@ -1419,6 +1140,7 @@
       <SpawnAction npcsetidentifier="deep_separatists_hard" npcidentifier="deep_separatist_grenadier_hard" LootingIsStealing="false" TeamID="None" targettag="reinforce" spawnlocation="Wreck" spawnpointtag="deep_enemy_spawn" spawnpointtype="human" RequireSpawnPointTag="true" AllowInPlayerView="false" />
     </ScriptedEvent>-->
   </EventPrefabs>
+  <!-- 暂时注释：旧版 deep_pigcat_easy/medium 对话派发已接入 NPC 委托系统（由 dda_npc_liaison / 深潜武装猪咪先辈统一发放）
   <EventSet identifier="deep_outpost_mission_easy" leveltype="outpost" locationtype="deep_mobile_city_typhoon,outpost,city,research,military,mine,colony,settlement,construction,camp,base,blockade,survey,extraction,study,lab,clinic,hospital,surgery,hydroponics,biosphere,nourishment,factory,shipyard,fusion,MilitaryForces,HuskChurch,SinkingCircus" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="15" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true">
     <EventSet identifier="deep_pigcat_easy_man" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" chooserandom="false" campaign="false" selectalways="true" additive="true">
       <ScriptedEvent identifier="deep_pigcat_easy" commonness="100" probability="1" triggercooldown="false" />
@@ -1429,6 +1151,7 @@
       <ScriptedEvent identifier="deep_pigcat_medium" commonness="100" probability="1" triggercooldown="false" />
     </EventSet>
   </EventSet>
+  -->
   <EventSet identifier="deep_outpost_indestructible" leveltype="outpost" locationtype="deep_mobile_city_typhoon" allowatstart="true" minleveldifficulty="15" maxleveldifficulty="100" additive="true" selectalways="true" chooserandom="false" ignorecooldown="true">
     <EventSet identifier="deep_outpost_indestructible_2" allowatstart="true" minleveldifficulty="0" maxleveldifficulty="100" chooserandom="false" campaign="false" selectalways="true" additive="true">
       <ScriptedEvent identifier="deep_abandoned_indestructible" commonness="100" probability="1" triggercooldown="false" />

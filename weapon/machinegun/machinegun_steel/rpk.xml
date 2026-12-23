@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Items>
-  <Item name="" identifier="deep_rpk" subcategory="machinegun" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100,deep_machinegun_upgrade_tool_steel_tit" Scale="0.3" impactsoundtag="impact_metal_light" health="140">
+  <Item name="" identifier="deep_rpk" subcategory="machinegun" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,mountableweapon,deep_condition_100,deep_machinegun_upgrade_tool_steel_tit" Scale="0.3" impactsoundtag="impact_metal_light" health="140" deep_contracttags="machinegun">
     <PreferredContainer primary="secarmcab" amount="1" spawnprobability="0.02" notcampaign="true" />
     <PreferredContainer secondary="wrecksecarmcab,abandonedsecarmcab" amount="1" spawnprobability="0.02" />
     <Price baseprice="300" sold="false" buyingpricemultiplier="3.0" minamount="4" maxamount="4" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -23,16 +23,6 @@
     <Sprite texture="%ModDir%/weapon/machinegun/machinegun_steel/Sprite/RPK.png" sourcerect="7,7,439,83" depth="0.55" origin="0.5,0.5" />
     <Body width="220" height="50" density="10" />
     <Holdable slots="Any,RightHand+LeftHand" controlpose="true" holdpos="45,-15" aimpos="70,8" handle1="-90,-15" handle2="80,30" holdangle="-35" msg="ItemMsgPickUpSelect">
-      <!-- 禁用机枪合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_machinegun_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
-      <!-- 二战老兵合约-->
-      <StatusEffect type="OnActive" interval="0.9" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_wwt_detect="gt 0.0" />
-        <dropitem/>
-      </StatusEffect>
 
 
       <StatusEffect type="OnSecondaryUse" target="Character" SpeedMultiplier="0.5" setvalue="true" />
@@ -178,18 +168,18 @@
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
     <SkillRequirementHint identifier="weapons" level="50" />
     <DeepEquipEffects>
-      <DeepEffect deep_source="held" deep_blockedbydeepenemy="true">
+      <DeepEffect source="held" blockedbydeepenemy="true">
         <DeepConditional team1="true" />
         <DeepConditional crouched="true" />
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.7" />
+        <DeepStat stattype="RangedSpreadReduction" value="0.7" />
       </DeepEffect>
-      <DeepEffect deep_source="held" deep_blockedbydeepenemy="true">
-        <DeepTalentMarker deep_name="deep_machinegunner_light_detect" />
+      <DeepEffect source="held" blockedbydeepenemy="true">
+        <DeepTalentMarker name="deep_machinegunner_light_detect" />
       </DeepEffect>
-      <DeepEffect deep_source="held" deep_statgroup="deep_Semi" deep_statskey="deep_Semi" deep_interval="0.9">
+      <DeepEffect source="held" statgroup="deep_Semi" statskey="deep_Semi" interval="0.9">
         <DeepConditional firemode="eq 1" />
-        <DeepStat deep_stattype="RangedAttackMultiplier" deep_value="0.3" />
-        <DeepStat deep_stattype="RangedSpreadReduction" deep_value="0.7" />
+        <DeepStat stattype="RangedAttackMultiplier" value="0.3" />
+        <DeepStat stattype="RangedSpreadReduction" value="0.7" />
       </DeepEffect>
     </DeepEquipEffects>
   </Item>

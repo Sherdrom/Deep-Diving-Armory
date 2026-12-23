@@ -1618,11 +1618,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用高穿弹合约-->
-      <StatusEffect type="OnActive" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_high_penetration_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
@@ -1776,11 +1771,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用高穿弹合约-->
-      <StatusEffect type="OnActive" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_high_penetration_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
@@ -1903,11 +1893,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用高穿弹合约-->
-      <StatusEffect type="OnActive" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_high_penetration_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
@@ -2030,11 +2015,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用高穿弹合约-->
-      <StatusEffect type="OnActive" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_high_penetration_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
@@ -2156,11 +2136,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用高穿弹合约-->
-      <StatusEffect type="OnActive" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_high_penetration_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
@@ -2278,11 +2253,6 @@
     <Sprite texture="%ModDir%/weapon/ammo/ammo.png" sourcerect="563,164,102,20" origin="0.5,0.5" />
     <Body width="80" height="20" density="40" />
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用高穿弹合约-->
-      <StatusEffect type="OnActive" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_high_penetration_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Projectile characterusable="false" hitscan="true" maxtargetstohit="10" removeonhit="true">
       <ParticleEmitter particle="tracerfirearm" particleamount="3" velocitymin="0" velocitymax="0" colormultiplier="97,255,107,175" scalemultiplier="1,0.6" />
@@ -2397,11 +2367,6 @@
     </ItemContainer>
     <!--Magazines can be combined to raise condition.-->
     <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect">
-      <!-- 禁用高穿弹合约-->
-      <StatusEffect type="OnActive" targettype="This,Character" setvalue="true" comparison="and">
-        <Conditional deep_contract_no_high_penetration_detect="gt 0.0" />
-        <dropitem />
-      </StatusEffect>
     </Holdable>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>

@@ -13,5 +13,7 @@
     <Setting Name="StopManualLoading" Type="control" Value="Escape" ShowInMenus="true" />
     <Setting Name="MissionEnemyRadar" Type="bool" Value="true" ShowInMenus="true" />
     <Setting Name="DynamicalParticleEmitter" Type="bool" Value="true" ShowInMenus="true" />
+    <Setting Name="QuestMenu" Type="control" Value="J" ShowInMenus="true" />
+    <Setting Name="ContractHostAdminOnly" Type="bool" Value="true" ShowInMenus="true" />
   </Settings>
 </Configuration>

@@ -1753,7 +1753,7 @@
 			<damagemodifier afflictionidentifiers="bitewounds,explosiondamage" armorsector="0.0,360.0" damagemultiplier="0.5" damagesound="ricochet" deflectprojectiles="true" />
 			<damagemodifier afflictiontypes="bleeding" armorsector="0.0,360.0" damagemultiplier="0.1" damagesound="ricochet" deflectprojectiles="true" />
 			<damagemodifier afflictionidentifiers="concussion" armorsector="0.0,360.0" damagemultiplier="0.0" damagesound="ricochet" deflectprojectiles="true" />
-			<sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="5,4,107,98" origin="0.55,0.62">
+			<sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="false" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="5,4,107,98" origin="0.55,0.62">
 			</sprite>
 			<SkillModifier skillidentifier="weapons" skillvalue="10" />
 		</Wearable>
@@ -1891,7 +1891,7 @@
 			<damagemodifier afflictionidentifiers="bitewounds,explosiondamage" armorsector="0.0,360.0" damagemultiplier="0.5" damagesound="ricochet" deflectprojectiles="true" />
 			<damagemodifier afflictiontypes="bleeding" armorsector="0.0,360.0" damagemultiplier="0.1" damagesound="ricochet" deflectprojectiles="true" />
 			<damagemodifier afflictionidentifiers="concussion" armorsector="0.0,360.0" damagemultiplier="0.0" damagesound="ricochet" deflectprojectiles="true" />
-			<sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="6,229,140,99" origin="0.42,0.66">
+			<sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="false" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="6,229,140,99" origin="0.42,0.66">
 			</sprite>
 			<SkillModifier skillidentifier="weapons" skillvalue="10" />
 		</Wearable>
@@ -2049,7 +2049,7 @@
 			<damagemodifier afflictionidentifiers="bitewounds,explosiondamage" armorsector="0.0,360.0" damagemultiplier="0.5" damagesound="ricochet" deflectprojectiles="true" />
 			<damagemodifier afflictiontypes="bleeding" armorsector="0.0,360.0" damagemultiplier="0.1" damagesound="ricochet" deflectprojectiles="true" />
 			<damagemodifier afflictionidentifiers="concussion" armorsector="0.0,360.0" damagemultiplier="0.0" damagesound="ricochet" deflectprojectiles="true" />
-			<sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="4,112,143,98" origin="0.42,0.63">
+			<sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="false" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="4,112,143,98" origin="0.42,0.63">
 			</sprite>
 			<SkillModifier skillidentifier="weapons" skillvalue="10" />
 		</Wearable>
@@ -2201,7 +2201,7 @@
 			<damagemodifier afflictionidentifiers="bitewounds,explosiondamage" armorsector="0.0,360.0" damagemultiplier="0.5" damagesound="ricochet" deflectprojectiles="true" />
 			<damagemodifier afflictiontypes="bleeding" armorsector="0.0,360.0" damagemultiplier="0.1" damagesound="ricochet" deflectprojectiles="true" />
 			<damagemodifier afflictionidentifiers="concussion" armorsector="0.0,360.0" damagemultiplier="0.0" damagesound="ricochet" deflectprojectiles="true" />
-			<sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="12,343,127,98" origin="0.55,0.62">
+			<sprite name="6b47" texture="%ModDir%/jobgear/helmet/GHOST.png" depth="0.5" limb="Head" depthlimb="Jaw" hidelimb="false" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.57" sourcerect="12,343,127,98" origin="0.55,0.62">
 			</sprite>
 			<SkillModifier skillidentifier="weapons" skillvalue="10" />
 		</Wearable>

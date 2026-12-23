@@ -422,10 +422,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="true" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -514,7 +510,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
-    <DeepArmor deep_type="composite" deep_level="2" deep_aftereffectmultiplier="0.9" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.1" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist" />
+    <DeepArmor type="composite" level="2" aftereffectmultiplier="0.9" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.1" isplatecarrier="true" protectionarea="Torso,Waist" />
   </Item>
   <Item name="" identifier="deep_m1" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="450" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -558,10 +554,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -650,7 +642,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
-    <DeepArmor deep_type="composite" deep_level="2" deep_aftereffectmultiplier="0.8" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.1" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist" />
+    <DeepArmor type="composite" level="2" aftereffectmultiplier="0.8" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.1" isplatecarrier="true" protectionarea="Torso,Waist" />
   </Item>
   <Item name="" identifier="deep_osprey" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="800" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -701,10 +693,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -778,10 +766,6 @@
       <SubContainer capacity="1" maxstacksize="1">
         <!-- 轻装上阵合约 -->
         <Containable tags="deep_travel_light_arm" hide="true">
-          <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="1" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-            <Conditional deep_contract_travel_light_detect="gt 0.0" />
-            <dropitem />
-          </StatusEffect>
         </Containable>
         <!-- 4级金属手臂插板 -->
         <Containable items="deep_plate_metal_arm_4" hide="true">
@@ -854,7 +838,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
-    <DeepArmor deep_type="composite" deep_level="2" deep_aftereffectmultiplier="0.9" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
+    <DeepArmor type="composite" level="2" aftereffectmultiplier="0.9" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="deep_osprey_protection" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="900" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -907,10 +891,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -984,10 +964,6 @@
       <SubContainer capacity="1" maxstacksize="1">
         <!-- 轻装上阵合约 -->
         <Containable tags="deep_travel_light_arm" hide="true">
-          <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="1" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-            <Conditional deep_contract_travel_light_detect="gt 0.0" />
-            <dropitem />
-          </StatusEffect>
         </Containable>
         <!-- 4级金属手臂插板 -->
         <Containable items="deep_plate_metal_arm_4" hide="true">
@@ -1060,7 +1036,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
-    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.9" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
+    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.9" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="deep_bagariy" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="800" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1083,11 +1059,6 @@
     <Sprite texture="%ModDir%/jobgear/armor/armor_2.png" sourcerect="10,6,157,202" depth="0.6" origin="0.5,0.35" />
     <Body width="150" height="200" density="25" />
     <Wearable slots="Any,OuterClothes" msg="ItemMsgPickUpSelect">
-      <StatusEffect type="OnWearing" interval="0.9" targettype="Contained,Character" TargetSlot="1" setvalue="true" comparison="and">
-        <Conditional deep_contract_travel_light_detect="gt 0.0" />
-        <RequiredItems tags="deep_travel_light" type="Contained" TargetSlot="1" />
-        <dropitem />
-      </StatusEffect>
       <!-- 穿上胸挂时，给予人物胸挂检测 -->
       <StatusEffect type="OnWearing" interval="0.9" target="Character" setvalue="true" multiplyafflictionsbymaxvitality="true">
         <Affliction identifier="deep_platerig_detect" strength="5" />
@@ -1116,10 +1087,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -1193,10 +1160,6 @@
       <SubContainer capacity="1" maxstacksize="1">
         <!-- 轻装上阵合约 -->
         <Containable tags="deep_travel_light_arm" hide="true">
-          <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="1" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-            <Conditional deep_contract_travel_light_detect="gt 0.0" />
-            <dropitem />
-          </StatusEffect>
         </Containable>
         <!-- 4级金属手臂插板 -->
         <Containable items="deep_plate_metal_arm_4" hide="true">
@@ -1269,7 +1232,7 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
-    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.7" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
+    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.7" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand" />
   </Item>
   <Item name="" identifier="deep_Obsidian" InvulnerabletoDamage="true" subcategory="deep_armor" category="Equipment" tags="mediumitem,clothing,deep_rig,deep_cloth_invisible" scale="0.35" cargocontaineridentifier="metalcrate" description="" impactsoundtag="impact_soft">
     <Price baseprice="1000" sold="false" buyingpricemultiplier="2.0" minamount="2" maxamount="2" canbespecial="true" minleveldifficulty="0" displaynonempty="false">
@@ -1323,10 +1286,6 @@
     <ItemContainer capacity="1" maxstacksize="1" hideitems="false" containedstateindicatorslot="0">
       <!-- 轻装上阵合约 -->
       <Containable tags="deep_travel_light_torso" hide="true">
-        <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="0" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-          <Conditional deep_contract_travel_light_detect="gt 0.0" />
-          <dropitem />
-        </StatusEffect>
       </Containable>
       <!-- 3级钢板 -->
       <Containable items="deep_plate_metal_3" hide="true">
@@ -1400,10 +1359,6 @@
       <SubContainer capacity="1" maxstacksize="1">
         <!-- 轻装上阵合约 -->
         <Containable tags="deep_travel_light_arm" hide="true">
-          <StatusEffect type="OnWearing" target="Contained,Character" interval="0.9" delay="0.5" TargetSlot="1" comparison="and" setvalue="true" multiplyafflictionsbymaxvitality="true">
-            <Conditional deep_contract_travel_light_detect="gt 0.0" />
-            <dropitem />
-          </StatusEffect>
         </Containable>
         <!-- 4级金属手臂插板 -->
         <Containable items="deep_plate_metal_arm_4" hide="true">
@@ -1476,6 +1431,6 @@
         <Containable items="smallitem" excludedidentifiers="deep_plate,deep_chip_armor,deep_plate_arm,toolbelt,toolbox,bandolier,deep_rig" hide="true" />
       </SubContainer>
     </ItemContainer>
-    <DeepArmor deep_type="composite" deep_level="3" deep_aftereffectmultiplier="0.7" deep_ignoredamage="true" deep_enablecorrection="true" deep_correctionaffliction="deep_bullet_injury" deep_correctionmultiplier="0.05" deep_isplatecarrier="true" deep_protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
+    <DeepArmor type="composite" level="3" aftereffectmultiplier="0.7" ignoredamage="true" enablecorrection="true" correctionaffliction="deep_bullet_injury" correctionmultiplier="0.05" isplatecarrier="true" protectionarea="Torso,Waist,LeftArm,LeftForearm,LeftHand,RightArm,RightForearm,RightHand,LeftThigh,RightThigh" />
   </Item>
 </Items>

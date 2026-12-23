@@ -46,8 +46,7 @@ internal static class NoInjuryShakingRules
     // so an engine API change cannot silently drop the painkiller buff.
     private static readonly string[] LegacyImmunities =
     {
-        "deep_calm_buff",
-        "deep_contract_harsh_training_detect"
+        "deep_calm_buff"
     };
 
     private static readonly FieldInfo? ConfigElementField =

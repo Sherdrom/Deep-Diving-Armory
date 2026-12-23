@@ -1,32 +1,34 @@
+using DeepDivingArmory.Quests;
+
 namespace TalentsTeam1;
 
 /// <summary>
 /// Direct replacements for Team1 talent XML blocks in Talents/talents_all.xml.
 /// Ragdolled Team1 creatures take 90% less shrapnel residue and explosion damage (the old "lie down"
 /// talent granted these through deep_lie_down/deep_lie_down_stun; the stun resistance is not ported).
-/// A dead creature carrying the Last Stand contract mark removes its living same-team friendly crew
-/// (the old OnDieToCharacter block deep_contract_no_dealth_detect with removecharacter/dropitem:
-/// only living crew are targeted, self is excluded by GetFriendlyCrew, and dropitem has no Character target).
+/// When the "no_dealth" (Last Stand) contract is active and locked, the death of any Team1 non-pet
+/// crew member (excluding disconnects, pets and friendly NPCs) notifies everyone which ally died
+/// and restarts the round after 10 seconds, without any ScriptedEvent polling loop or marker affliction.
 /// Surrender Without a Fight is implemented directly for knocked-down Team1 victims attacked by a
-/// creature carrying deep_contract_surrender_without_fight_detect. It removes all bleeding directly
-/// and hands out handcuffs whenever the victim is downed and not currently wearing them, without
-/// granting or checking any CharacterTalent.
+/// deep enemy while the <c>surrender_without_fight</c> contract is active. It removes all bleeding
+/// directly and hands out handcuffs whenever the victim is downed and not currently wearing them,
+/// without granting or checking any CharacterTalent or marker affliction.
 /// </summary>
 internal static class TalentsTeam1Patch
 {
     private const string LogPrefix = "[TalentsTeam1] ";
+    private const string LastStandContractId = "no_dealth";
+    private const string LastStandTriggeredKey = "dda.contract.no_dealth.triggered";
+    private const float LastStandRestartDelay = 10f;
+    private const string LastStandRestartDelayText = "10";
 
     private static readonly Identifier ShrapnelResidueId = "Shrapnel_residue".ToIdentifier();
     private static readonly Identifier ExplosionDamageId = "explosiondamage".ToIdentifier();
-    private static readonly Identifier LastStandMarkId = "deep_contract_no_dealth_detect".ToIdentifier();
-    private static readonly Identifier SurrenderAttackSourceId = "deep_contract_surrender_without_fight_detect".ToIdentifier();
-    private static readonly Identifier SurrenderEnemyResistanceId = "deep_enemy_affliction_resistance".ToIdentifier();
     private static readonly Identifier SurrenderHandcuffsId = "deep_surrender_without_fight_handcuffs".ToIdentifier();
     private static readonly Identifier BleedingId = AfflictionPrefab.BleedingType;
     private const float RagdollResistance = 0.9f;
     private const float SurrenderInterval = 0.2f;
     private const float SurrenderAttackWindow = 0.5f;
-    private const float SurrenderResistanceLimit = 0.5f;
     private const double HandcuffsPendingTimeout = 1.0;
     private const int MaxPooledEntries = 8;
 
@@ -55,6 +57,8 @@ internal static class TalentsTeam1Patch
     private static readonly List<Item> heldItemsToDrop = new();
     private static readonly List<InvSlotType> handcuffsSlots = [CharacterInventory.HandSlots];
     private static int activeGeneration;
+    private static bool lastStandTriggered;
+    private static float lastStandRestartTimer;
 
     internal static void Install(Harmony harmony)
     {
@@ -73,7 +77,7 @@ internal static class TalentsTeam1Patch
             [typeof(CauseOfDeathType), typeof(Affliction), typeof(bool), typeof(bool)]);
         if (killTarget is null)
         {
-            DebugConsole.ThrowError(LogPrefix + "Character.Kill not found; Last Stand removal is disabled.");
+            DebugConsole.ThrowError(LogPrefix + "Character.Kill not found; Last Stand round restart is disabled.");
         }
         else
         {
@@ -93,12 +97,26 @@ internal static class TalentsTeam1Patch
             harmony.Patch(attackTarget, prefix: new HarmonyMethod(typeof(TalentsTeam1Patch), nameof(ArmSurrenderOnAttack)));
         }
 
-        DebugConsole.NewMessage(LogPrefix + "direct ragdoll resistance, surrender and Last Stand removal are active.");
+        DebugConsole.NewMessage(LogPrefix + "direct ragdoll resistance, surrender and Last Stand round restart are active.");
     }
 
     internal static void Update(float deltaTime)
     {
-        if (activeSurrenderEntries.Count == 0 || !IsAuthoritySide() || GameMain.GameSession is null || deltaTime <= 0f) { return; }
+        if (deltaTime <= 0f || !IsAuthoritySide() || GameMain.GameSession is not { IsRunning: true }) { return; }
+
+        if (lastStandTriggered)
+        {
+            lastStandRestartTimer -= deltaTime;
+            if (lastStandRestartTimer <= 0f)
+            {
+                lastStandTriggered = false;
+                lastStandRestartTimer = 0f;
+                ContractRuntime.RestartCurrentRound();
+                return;
+            }
+        }
+
+        if (activeSurrenderEntries.Count == 0) { return; }
 
         for (int i = activeSurrenderEntries.Count - 1; i >= 0; i--)
         {
@@ -126,9 +144,17 @@ internal static class TalentsTeam1Patch
         }
     }
 
+    internal static void ClearLastStandIfPending()
+    {
+        lastStandTriggered = false;
+        lastStandRestartTimer = 0f;
+    }
+
     internal static void ClearRound()
     {
         activeGeneration++;
+        lastStandTriggered = false;
+        lastStandRestartTimer = 0f;
         for (int i = 0; i < activeSurrenderEntries.Count; i++)
         {
             ReleaseEntry(activeSurrenderEntries[i]);
@@ -166,16 +192,28 @@ internal static class TalentsTeam1Patch
     {
         if (!__state || __instance is null || !__instance.IsDead || __instance.Removed) { return; }
         if (causeOfDeath == CauseOfDeathType.Disconnected) { return; }
-        if (!IsAuthoritySide()) { return; }
-        if (__instance.CharacterHealth is not { } health) { return; }
-        if (health.GetAfflictionStrengthByIdentifier(LastStandMarkId) <= 0f) { return; }
-        if (Entity.Spawner is not { } spawner) { return; }
+        if (lastStandTriggered || !IsAuthoritySide()) { return; }
+        if (!ContractRuntime.IsContractActive(LastStandContractId)) { return; }
+        if (!IsLastStandAlly(__instance)) { return; }
 
-        foreach (Character crewmate in Character.GetFriendlyCrew(__instance))
-        {
-            if (crewmate.Removed) { continue; }
-            spawner.AddEntityToRemoveQueue(crewmate);
-        }
+        lastStandTriggered = true;
+        lastStandRestartTimer = LastStandRestartDelay;
+        BroadcastLastStandTriggered(__instance);
+    }
+
+    private static bool IsLastStandAlly(Character character)
+        => character.Info is not null && !character.IsPet && character.TeamID == CharacterTeamType.Team1 &&
+           !ContractCrewEffects.IsContractExempt(character);
+
+    private static void BroadcastLastStandTriggered(Character deadCharacter)
+    {
+        string rawName = !string.IsNullOrWhiteSpace(deadCharacter.Info?.Name)
+            ? deadCharacter.Info.Name
+            : deadCharacter.Name;
+        ContractRuntime.BroadcastRoundAlert(
+            LastStandTriggeredKey,
+            ("[name]", rawName),
+            ("[seconds]", LastStandRestartDelayText));
     }
 
     private static bool IsAuthoritySide()
@@ -191,7 +229,7 @@ internal static class TalentsTeam1Patch
     {
         if (attacker is null || __instance is null || !IsAuthoritySide()) { return; }
         if (__instance.Removed || __instance.IsDead || __instance.TeamID != CharacterTeamType.Team1) { return; }
-        if (!HasActiveAffliction(attacker.CharacterHealth, SurrenderAttackSourceId)) { return; }
+        if (!ContractEnemyEffects.IsSurrenderActive || !ContractEnemyEffects.IsDeepEnemy(attacker)) { return; }
 
         for (int i = 0; i < activeSurrenderEntries.Count; i++)
         {
@@ -237,7 +275,7 @@ internal static class TalentsTeam1Patch
     {
         if (character.CharacterHealth is not { } health || health.Vitality > 0f) { return; }
         if (!character.IsRagdolled && character.Stun <= 0f && !character.IsIncapacitated) { return; }
-        if (health.GetAfflictionStrengthByIdentifier(SurrenderEnemyResistanceId) >= SurrenderResistanceLimit) { return; }
+        if (ContractEnemyEffects.IsDeepEnemy(character)) { return; }
 
         ClearBleeding(health);
         IssueSurrenderHandcuffs(entry, character);
@@ -248,9 +286,6 @@ internal static class TalentsTeam1Patch
         health.RemoveAfflictions(static affliction =>
             affliction.Prefab.Identifier == BleedingId || affliction.Prefab.AfflictionType == BleedingId);
     }
-
-    private static bool HasActiveAffliction(CharacterHealth? health, Identifier identifier)
-        => health is not null && health.GetAfflictionStrengthByIdentifier(identifier) > 0f;
 
     private static void IssueSurrenderHandcuffs(SurrenderEntry entry, Character character)
     {

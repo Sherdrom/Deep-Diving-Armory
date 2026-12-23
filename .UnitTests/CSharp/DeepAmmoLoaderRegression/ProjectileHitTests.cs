@@ -150,9 +150,8 @@ internal static class ProjectileHitTests
 
     private static void Contract()
     {
-        var marker = new Identifier("deep_contract_no_high_penetration_detect");
         var shooter = new Character { CharacterHealth = new() };
-        shooter.CharacterHealth.Afflictions[marker] = 1;
+        DeepDivingArmory.Quests.ContractRuntime.ActiveTestContracts.Add("no_high_penetration");
         var limb = new Limb(new Character(), LimbType.Torso);
         var item = Item("round");
         var dda = new ContentPackage("Deep-Diving-Armory");
@@ -177,8 +176,10 @@ internal static class ProjectileHitTests
         attack.SourceItem = null; Hit(false);
         attack.SourceItem = item; item.Removed = true; Hit(false);
         item.Removed = false;
-        shooter.CharacterHealth.Afflictions[marker] = 0; Hit(false);
-        shooter.CharacterHealth.Afflictions[marker] = 0.001f; Hit(true);
+        DeepDivingArmory.Quests.ContractRuntime.ActiveTestContracts.Clear(); Hit(false);
+        DeepDivingArmory.Quests.ContractRuntime.ActiveTestContracts.Add("no_high_penetration"); Hit(true);
+        shooter.Team = 1; Hit(false);
+        shooter.Team = 0; Hit(true);
         item.Prefab.ContentPackage = foreign; Hit(false);
         item.Prefab.ContentPackage = new ContentPackage("Deep-Diving-Armory-Supporter-Pack"); Hit(true);
         item.Prefab.ContentPackage = dda;

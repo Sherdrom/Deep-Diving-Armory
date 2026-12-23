@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<contentpackage name="Deep-Diving-Armory" modversion="0.5.209" corepackage="False" steamworkshopid="3159849099" gameversion="1.15.40.0" AccentColor="{R:255 G:255 B:255 A:255}">
+<contentpackage name="Deep-Diving-Armory" modversion="0.5.212" corepackage="False" steamworkshopid="3159849099" gameversion="1.15.40.0" AccentColor="{R:255 G:255 B:255 A:255}">
   <Dependency identifier="vce" names="Vanilla_Components_Expanded" ids="3606054332" SteamAppIds="" isoptional="False" order="Above" />
   <Dependency identifier="GunsmithFramework" names="GunsmithFramework" ids="3827696145" SteamAppIds="" isoptional="False" order="Above" />
   <PluginInfo file="%ModDir%/PluginInfo.xml" />
@@ -211,6 +211,7 @@
   <Missions file="%ModDir%/Missions/Missions.xml" />
   <NPCSets file="%ModDir%/NPC/missionnpc.xml" />
   <NPCSets file="%ModDir%/NPC/DeepNpc.xml" />
+  <NPCSets file="%ModDir%/NPC/QuestNpcs.xml" />
   <NPCSets file="%ModDir%/NPC/Pirate/Pirate.xml" />
   <NPCSets file="%ModDir%/NPC/Pirate/PirateElite.xml" />
   <NPCSets file="%ModDir%/NPC/Separatists/SeparatistsModerate.xml" />
@@ -259,32 +260,15 @@
   <Text file="%ModDir%/text/EnglishGunSmith.xml" />
   <Text file="%ModDir%/text/ConfigChinese.xml" />
   <Text file="%ModDir%/text/ConfigEnglish.xml" />
-  <Talents file="%ModDir%/Talents/PirateTalent/talents_pirate.xml" />
-  <Talents file="%ModDir%/Talents/PirateTalent/talents_pirate_elite.xml" />
-  <Talents file="%ModDir%/Talents/SeparatistsTalent/talents_separatists_moderate.xml" />
-  <Talents file="%ModDir%/Talents/SeparatistsTalent/talents_separatists_hard.xml" />
-  <Talents file="%ModDir%/Talents/SeparatistsTalent/talents_separatists_elite.xml" />
-  <Talents file="%ModDir%/Talents/CoalitionTalent/talents_coalition.xml" />
-  <Talents file="%ModDir%/Talents/CoalitionTalent/talents_coalition_elite.xml" />
-  <Talents file="%ModDir%/Talents/GhostTalent/talents_ghost.xml" />
-  <Talents file="%ModDir%/Talents/GhostTalent/talents_ghost_elite.xml" />
-  <Talents file="%ModDir%/Talents/GrizzliesTalent/talents_grizzlies.xml" />
-  <Talents file="%ModDir%/Talents/GrizzliesTalent/talents_grizzlies_elite.xml" />
-  <Talents file="%ModDir%/Talents/PigCatTalent/talents_pigcat.xml" />
+  <Text file="%ModDir%/text/ChineseQuests.xml" />
+  <Text file="%ModDir%/text/EnglishQuests.xml" />
   <Talents file="%ModDir%/Talents/talents.xml" />
   <TalentTrees file="%ModDir%/Talents/DeepTalenttrees.xml" />
-  <Talents file="%ModDir%/Talents/talent_common_enemy.xml" />
-  <Talents file="%ModDir%/Talents/talent_elite_enemy.xml" />
-  <Item file="%ModDir%/Talents/PirateTalent/talents_pirate_item.xml" />
-  <Item file="%ModDir%/Talents/SeparatistsTalent/talents_separatists_item.xml" />
-  <Item file="%ModDir%/Talents/CoalitionTalent/talents_coalition_item.xml" />
-  <Item file="%ModDir%/Talents/GhostTalent/talents_ghost_item.xml" />
-  <Item file="%ModDir%/Talents/GrizzliesTalent/talents_grizzlies_item.xml" />
-  <Item file="%ModDir%/Talents/PigCatTalent/talents_pigcat_item.xml" />
   <Item file="%ModDir%/Talents/talent_item.xml" />
   <RandomEvents file="%ModDir%/Missions/event.xml" />
   <RandomEvents file="%ModDir%/Missions/deep_contract_event.xml" />
   <RandomEvents file="%ModDir%/Missions/deep_supply_event.xml" />
+  <RandomEvents file="%ModDir%/Missions/quest_npcs_event.xml" />
   <Jobs file="%ModDir%/NPC/Jobs.xml" />
   <Jobs file="%ModDir%/NPC/deep_jobs.xml" />
   <Particles file="%ModDir%/particle/particle.xml" />
@@ -301,7 +285,6 @@
   <OutpostModule file="%ModDir%/sub/xiaohua.sub" />
   <Item file="%ModDir%/testfiles/testDeployables.xml" />
   <Submarine file="%ModDir%/sub/deep_beacon_ship_3.sub" />
-  <Item file="%ModDir%/electricity/balance_contract.xml" />
   <Item file="%ModDir%/electricity/balance_relaycomponent.xml" />
   <Item file="%ModDir%/electricity/map_information.xml" />
   <Item file="%ModDir%/electricity/map_balance_contract.xml" />
@@ -320,10 +303,10 @@
   <OutpostModule file="%ModDir%/sub/deep_farport_shipyard-fl.sub" />
   <BeaconStation file="%ModDir%/sub/deep_close_combat_1.sub" />
   <Wreck file="%ModDir%/sub/deep_meet_on_the_battleground.sub" />
+  <Wreck file="%ModDir%/sub/deep_meet_on_the_battleground1.sub" />
+  <OutpostModule file="%ModDir%/sub/deep_redsun_mining.sub" />
   <OutpostModule file="%ModDir%/sub/deep_103_shipyard.sub" />
   <OutpostModule file="%ModDir%/sub/deep_frozen_armory.sub" />
   <OutpostModule file="%ModDir%/sub/deep_raate_fight.sub" />
-  <OutpostModule file="%ModDir%/sub/deep_redsun_mining.sub" />
   <OutpostModule file="%ModDir%/sub/deep_typhoon_fight.sub" />
-  <Wreck file="%ModDir%/sub/deep_meet_on_the_battleground1.sub" />
 </contentpackage>
