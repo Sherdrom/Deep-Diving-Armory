@@ -27,9 +27,11 @@
   <dda.quest.ui.onaccept_item_once>接取时发放（仅限一次，不可重复刷取）</dda.quest.ui.onaccept_item_once>
   <dda.quest.ui.onaccept_item_claimed>已领取过该任务道具</dda.quest.ui.onaccept_item_claimed>
   <dda.quest.ui.onaccept_granted>任务道具已发放入背包。</dda.quest.ui.onaccept_granted>
-  <dda.quest.ui.cat_main>主线任务</dda.quest.ui.cat_main>
-  <dda.quest.ui.cat_side>支线任务</dda.quest.ui.cat_side>
-  <dda.quest.ui.cat_repeat>重复任务</dda.quest.ui.cat_repeat>
+  <dda.quest.ui.cat_label>分类</dda.quest.ui.cat_label>
+  <dda.quest.ui.cat_all>全部分类</dda.quest.ui.cat_all>
+  <dda.quest.ui.cat_main>主线</dda.quest.ui.cat_main>
+  <dda.quest.ui.cat_side>支线</dda.quest.ui.cat_side>
+  <dda.quest.ui.cat_repeat>重复</dda.quest.ui.cat_repeat>
   <dda.quest.ui.side>支线</dda.quest.ui.side>
   <dda.quest.ui.zone_fallback>第 [value] 图</dda.quest.ui.zone_fallback>
   <dda.quest.zone.1>寒冰洞穴</dda.quest.zone.1>
@@ -451,6 +453,10 @@
   <dda.quest.dda_first_blood.desc>看你这身装备，看来你已经做好了充足准备，正好目前有一桩差事：联盟那边公布了公开悬赏，凡是清理这批海盗并开启信标站的船队将获得丰厚奖赏</dda.quest.dda_first_blood.desc>
   <dda.quest.dda_first_blood.quote>对了，给你这个。这是我多年清理狭小房间的经验，只需轻轻一丢，那些海盗必定会血肉横飞</dda.quest.dda_first_blood.quote>
   <dda.quest.dda_first_blood.obj.mission>完成短兵相接（适中）任务</dda.quest.dda_first_blood.obj.mission>
+
+  <dda.quest.dda_welcome_to_dda.title>欢迎来到深潜武装！</dda.quest.dda_welcome_to_dda.title>
+  <dda.quest.dda_welcome_to_dda.desc>欢迎新人加入深潜武装！你在海盗信标站的出色表现已经证明你具备深潜资质。未来的旅程很长，武装自己，挑战深潜！</dda.quest.dda_welcome_to_dda.desc>
+  <dda.quest.dda_welcome_to_dda.quote>你成功入职深潜了，看来那些海盗在你面前不值一提</dda.quest.dda_welcome_to_dda.quote>
 
   <!-- ==================== 深潜武装猪咪先辈 · 原版航道任务委托 (8) ==================== -->
   <dda.quest.op_mine_saltpeter.title>开采硝石</dda.quest.op_mine_saltpeter.title>

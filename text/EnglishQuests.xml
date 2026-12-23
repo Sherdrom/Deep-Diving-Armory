@@ -27,6 +27,8 @@
   <dda.quest.ui.onaccept_item_once>Granted on accept (once only)</dda.quest.ui.onaccept_item_once>
   <dda.quest.ui.onaccept_item_claimed>Task item already claimed</dda.quest.ui.onaccept_item_claimed>
   <dda.quest.ui.onaccept_granted>Task item added to your inventory.</dda.quest.ui.onaccept_granted>
+  <dda.quest.ui.cat_label>Category</dda.quest.ui.cat_label>
+  <dda.quest.ui.cat_all>All Categories</dda.quest.ui.cat_all>
   <dda.quest.ui.cat_main>Main</dda.quest.ui.cat_main>
   <dda.quest.ui.cat_side>Side</dda.quest.ui.cat_side>
   <dda.quest.ui.cat_repeat>Repeat</dda.quest.ui.cat_repeat>
@@ -451,6 +453,10 @@
   <dda.quest.dda_first_blood.desc>With that gear, it looks like you're fully prepared. Lucky for you, a job just came up: the Coalition posted an open bounty—any crew that wipes out these pirates and reactivates the beacon station earns a hefty payout.</dda.quest.dda_first_blood.desc>
   <dda.quest.dda_first_blood.quote>Oh, take this. Years of clearing tight rooms taught me one thing: toss it gently, and those pirates will be painted across the walls.</dda.quest.dda_first_blood.quote>
   <dda.quest.dda_first_blood.obj.mission>Complete Close Encounter (Moderate)</dda.quest.dda_first_blood.obj.mission>
+
+  <dda.quest.dda_welcome_to_dda.title>Welcome to Deep-Diving Armory!</dda.quest.dda_welcome_to_dda.title>
+  <dda.quest.dda_welcome_to_dda.desc>Welcome aboard, rookie! Your performance at the pirate beacon station proves you have what it takes to dive deep. There is a long road ahead—gear up and take on the abyss!</dda.quest.dda_welcome_to_dda.desc>
+  <dda.quest.dda_welcome_to_dda.quote>You're officially part of Deep-Diving Armory now. Looks like those pirates weren't even worth breaking a sweat over.</dda.quest.dda_welcome_to_dda.quote>
 
   <!-- ==================== PigCat Senpai · Voyage Mission Contracts (8) ==================== -->
   <dda.quest.op_mine_saltpeter.title>Mine Saltpeter</dda.quest.op_mine_saltpeter.title>

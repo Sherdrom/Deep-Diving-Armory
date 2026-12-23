@@ -26,13 +26,26 @@ internal sealed class QuestState
     // Transient snapshot-only state per MissionPrefab.Identifier: 0=missing, 1=available, 2=selected/active, 3=location incompatible.
     internal readonly Dictionary<string, int> Missions = new(StringComparer.OrdinalIgnoreCase);
 
+    internal bool IsUnlocked(QuestRules rules, Quest q)
+    {
+        if (Unlocked.Contains(q.Id)) { return true; }
+        bool gated = false;
+        foreach (var p in rules.Quests.Values)
+        {
+            if (!p.Rewards.Unlock.Contains(q.Id)) { continue; }
+            gated = true;
+            // 旧存档兼容：任意会解锁该任务的前置任务已完成时视作已解锁，避免后续新增任务卡死。
+            if (Completed.Contains(p.Id)) { return true; }
+        }
+        return !gated;
+    }
+
     internal QuestStatus Status(QuestRules rules, Quest q)
     {
         if (Active.ContainsKey(q.Id))
         { return q.Objectives.All(o => Progress(q, o) >= o.Count) ? QuestStatus.Ready : QuestStatus.Active; }
         if (Completed.Contains(q.Id) && !q.Repeatable) { return QuestStatus.Completed; }
-        bool gated = rules.Quests.Values.Any(p => p.Rewards.Unlock.Contains(q.Id));
-        bool available = (!gated || Unlocked.Contains(q.Id)) && q.Requires.All(Completed.Contains) &&
+        bool available = IsUnlocked(rules, q) && q.Requires.All(Completed.Contains) &&
             q.Trust.All(t => Trust.GetValueOrDefault(t.Npc) >= t.Count) &&
             (q.MinDifficulty <= 0 || LevelDifficulty >= q.MinDifficulty) &&
             (q.MinZone <= 0 || MapZone >= q.MinZone);

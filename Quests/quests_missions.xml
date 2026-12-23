@@ -50,8 +50,19 @@
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_beacon_fight_pirate_normal" count="1" dispatch="false" />
     </Objectives>
-    <Rewards marks="500" trust="2" unlock="op_clear_husk_beacon,op_beacon_pirate_hard">
+    <Rewards marks="500" trust="2" unlock="dda_welcome_to_dda,op_clear_husk_beacon,op_beacon_pirate_hard">
       <Item id="6b47" count="1" toship="true" incrate="true" perplayer="true" />
+    </Rewards>
+  </Quest>
+
+  <!-- 深潜武装猪咪先辈 · 主线：欢迎来到深潜武装！ -->
+  <Quest id="dda_welcome_to_dda" npc="liaison" category="main" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_first_blood" />
+    </Prerequisites>
+    <Objectives />
+    <Rewards marks="3000" trust="5">
+      <Item id="deep_ssd" count="1" toship="true" incrate="true" perplayer="true" />
     </Rewards>
   </Quest>
 
