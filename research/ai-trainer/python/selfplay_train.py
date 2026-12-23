@@ -648,12 +648,12 @@ def make_opt(net, lr=4e-4, cmd_head=None):
 
 
 def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_maps, rng, seed, rounds=12, batch=32,
-                 tactics=None, *, combat_net, domain_randomization=False):
+                 tactics=None, *, combat_net, domain_randomization=False, lr=3e-4):
     """Unfreeze and PPO fine-tune G2 4 specialist heads (space/cooperation/state/interaction) on detached G1 latents."""
     g2_net = deepcopy(g2_base).float()
     for p in g2_net.parameters():
         p.requires_grad_(True)
-    opt = torch.optim.Adam(g2_net.parameters(), lr=8e-4, eps=1e-5)
+    opt = torch.optim.Adam(g2_net.parameters(), lr=lr, eps=1e-5)
 
     def _score_g2(gn, maps, b_sz, sd):
         sc_a = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_base, gn, tactics, tactics,
@@ -787,12 +787,12 @@ def fine_tune_g2(g2_base, def_net, def_cmd, atk_net, train_maps, val_maps, gate_
 
 
 def fine_tune_cmd(cmd_base, def_net, atk_net, g2_net, combat_net, train_maps, val_maps, gate_maps,
-                  rng, seed, rounds=10, batch=32, tactics=None, replays=None, *, domain_randomization=False):
+                  rng, seed, rounds=10, batch=32, tactics=None, replays=None, *, domain_randomization=False, lr=3e-4):
     """Standalone PPO fine-tuning for 4-action CommandHead with entropy bonus to prevent Hold/Push collapse."""
     cmd_net = deepcopy(cmd_base).float()
     for p in cmd_net.parameters():
         p.requires_grad_(True)
-    opt = torch.optim.Adam(cmd_net.parameters(), lr=1.5e-3, eps=1e-5)
+    opt = torch.optim.Adam(cmd_net.parameters(), lr=lr, eps=1e-5)
 
     def _score_cmd(cn, maps, b_sz, sd):
         sc_m = eval_5v5(maps, def_net, cn, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
@@ -895,7 +895,7 @@ def combat_score(defense, attack, bait, smoke, siege):
 
 
 def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps, val_maps, gate_maps,
-                     rng, seed, rounds=16, batch=32, tactics=None, replays=None, *, domain_randomization=False):
+                     rng, seed, rounds=16, batch=32, tactics=None, replays=None, *, domain_randomization=False, lr=3e-4):
     """Select by validation and gate against the frozen parent, including v1 parents."""
     def _score_c(cn, maps, b_sz, sd):
         sc_m = eval_5v5(maps, def_net, def_cmd, atk_net, b_sz, sd, "neural", g2_net, g2_net, tactics, tactics,
@@ -911,7 +911,7 @@ def fine_tune_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
         return combat_score(sc_m, sc_atk, sc_a, sc_s, sc_g)
 
     c_net, dist_info, trained = fit_combat(combat_base, def_net, def_cmd, atk_net, g2_net, train_maps,
-                                          rng, seed, rounds, batch, tactics, replays, domain_randomization=domain_randomization,
+                                          rng, seed, rounds, batch, tactics, replays, lr=lr, domain_randomization=domain_randomization,
                                           score=lambda cn: _score_c(cn, val_maps, 16, seed + 68500))
     old_gate = _score_c(combat_base, gate_maps, 24, seed + 76500)
     new_gate = _score_c(c_net, gate_maps, 24, seed + 76500)
@@ -1247,7 +1247,10 @@ def train_generation(args, *, proposal=None, output=None):
     manifest = proposal if proposal is not None else ensure_league(preview=True)
     validation_matchups(manifest)
     gen = manifest["generation"] + 1
-    train_maps, val_maps = library("train"), library("validation")
+    train_maps = library("train")
+    # Deduplicate validation by ship so repeated variants of one large station do not dominate score and runtime.
+    seen_ships = set()
+    val_maps = [m for m in library("validation") if not (m.ship in seen_ships or seen_ships.add(m.ship))]
     gate_maps = val_maps
     eval_seed = args.seed + gen * 100000
     replays, validation_replays = replay_partitions()
