@@ -151,6 +151,15 @@
       <Icon texture="Content/UI/TalentsIcons3.png" sheetindex="0,6" sheetelementsize="128,128" color="10,193,114,255" origin="0,0" />
     </Affliction>
 
+    <Affliction identifier="deep_wuchuan_sata" description="" isbuff="true" type="wuchuan" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="120">
+      <Effect minstrength="0" maxstrength="120" resistancefor="stun" minresistance="0.9" maxresistance="0.9" strengthchange="-2">
+        <StatValue stattype="MovementSpeed" minvalue="0.2" maxvalue="0.7" />
+        <StatValue stattype="FlowResistance" value="1" />
+        <StatValue stattype="MeleeAttackMultiplier" minvalue="0.2" maxvalue="2" />
+        <StatValue stattype="MeleeAttackSpeed" minvalue="0.2" maxvalue="1" />
+      </Effect>
+    </Affliction>
+
     <Affliction identifier="deep_du_buff" description="" isbuff="true" type="du_buff" limbspecific="false" indicatorlimb="Head" showiconthreshold="1000" showicontoothersthreshold="40" showinhealthscannerthreshold="20" maxstrength="3">
       <Effect minstrength="0" maxstrength="3" strengthchange="-2">
         <StatValue stattype="MovementSpeed" value="-0.3" />
