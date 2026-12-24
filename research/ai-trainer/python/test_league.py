@@ -273,7 +273,7 @@ class LearningTests(unittest.TestCase):
     def test_training_domain_is_single_factor_and_symmetric(self):
         parser = argparse.ArgumentParser()
         evolve.gate_options(parser)
-        self.assertEqual(parser.parse_args([]).bptt_window, 64)
+        self.assertEqual(parser.parse_args([]).bptt_window, 128)
         self.assertEqual(parser.parse_args(["--bptt-window", "0"]).bptt_window, 0)
         self.assertFalse(parser.parse_args([]).domain_randomization)
         self.assertTrue(parser.parse_args(["--domain-randomization"]).domain_randomization)
@@ -583,6 +583,12 @@ class GateTests(unittest.TestCase):
                     if r["job"]["arm"] == arm:
                         r["winner"] = loss
                 self.assertIn(reason, evolve.native_verdict(data)["reasons"])
+        # A deadlocked parent-only timeout must not block a decisive challenger.
+        data = native_fixture()
+        for r in data["rows"]:
+            if r["job"]["arm"] == "parent":
+                r["winner"] = "timeout"
+        self.assertTrue(evolve.native_verdict(data)["passed"])
 
     def test_gate_requires_complete_paired_active_and_safe_results(self):
         data = native_fixture()

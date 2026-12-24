@@ -662,7 +662,7 @@ def _policy_chunk(net, x, adj, s, e, mask, h):
 
 
 def ppo_update(net, base, opt, actor_params, critic_params, adj, traj, epochs=3, anchor=0.6, clip=0.2,
-               ent_coef=0.005, cmd_head=None, cmd_ent=0.04, critic_only=False, bptt_window=64):
+               ent_coef=0.005, cmd_head=None, cmd_ent=0.04, critic_only=False, bptt_window=128):
     if bptt_window < 0:
         raise ValueError("bptt_window must be nonnegative")
     lengths, data = traj
@@ -1703,7 +1703,7 @@ def _train_generation(args, proposal, output):
         adj, traj = _collect_g1(collect_defender, mp, b_ep, args.seed + 1000 * gen + r_i, options,
                                 def_net, def_base, def_cmd, opp_a, g2_base, combat_base)
         ppo_update(def_net, def_base, opt_d, act_d, crt_d, adj, traj, anchor=args.anchor, cmd_head=def_cmd,
-                   critic_only=(r_i <= args.warmup), bptt_window=getattr(args, "bptt_window", 64))
+                   critic_only=(r_i <= args.warmup), bptt_window=getattr(args, "bptt_window", 128))
         del traj
         if r_i > args.warmup and (r_i % eval_every == 0 or r_i == args.rounds):
             val_sc, sc_m, hum_w = _val_def()
@@ -1721,7 +1721,8 @@ def _train_generation(args, proposal, output):
             _match(val_maps, None, None, atk_net, 24, eval_seed + 62500, "neural",
                         None, g2_base, tac_base, tac_base, combat_def_net=None, combat_atk_net=combat_base),
         ])
-        return 0.55 * sc_m["atkWinRate"] + 0.45 * sc_r["atkWinRate"], sc_m, sc_r
+        to_rate = 0.55 * sc_m["timeoutRate"] + 0.45 * sc_r["timeoutRate"]
+        return 0.55 * sc_m["atkWinRate"] + 0.45 * sc_r["atkWinRate"] - 0.15 * to_rate, sc_m, sc_r
 
     best_a_score, sc0_a, scr0_a = _val_atk()
     best_a_state = deepcopy(atk_net.state_dict())
@@ -1743,7 +1744,7 @@ def _train_generation(args, proposal, output):
         adj, traj = _collect_g1(collect_attacker, mp, b_ep, args.seed + 2000 * gen + r_i, options,
                                 atk_net, atk_base, opp_d, opp_c, g2_base, combat_base)
         ppo_update(atk_net, atk_base, opt_a, act_a, crt_a, adj, traj, anchor=args.anchor,
-                   critic_only=(r_i <= args.warmup), bptt_window=getattr(args, "bptt_window", 64))
+                   critic_only=(r_i <= args.warmup), bptt_window=getattr(args, "bptt_window", 128))
         del traj
         if r_i > args.warmup and (r_i % eval_every == 0 or r_i == args.rounds):
             val_sc, sc_m, sc_r = _val_atk()
@@ -1809,11 +1810,13 @@ def _train_generation(args, proposal, output):
         raw_def = {did: row for (did, _, _), row in zip(hist_defs, history)}
         per_def = {did: row["atkWinRate"] for did, row in raw_def.items()}
         league_mean = float(np.mean(list(per_def.values())))
+        league_to = float(np.mean([row["timeoutRate"] for row in raw_def.values()]))
+        to_weighted = 0.45 * league_to + 0.25 * vs_defn["timeoutRate"] + 0.30 * vs_rule["timeoutRate"]
         champ_sc = raw_def.get(champ_def["id"], next(iter(raw_def.values())))
         return dict(
             leagueMean=league_mean, perDef=per_def, vsNewDef=vs_defn["atkWinRate"], vsRuleDef=vs_rule["atkWinRate"],
-            avgAlive=champ_sc["atkAlive"], haz=champ_sc["haz1"],
-            composite=0.45 * league_mean + 0.25 * vs_defn["atkWinRate"] + 0.30 * vs_rule["atkWinRate"],
+            timeoutRate=to_weighted, avgAlive=champ_sc["atkAlive"], haz=champ_sc["haz1"],
+            composite=0.45 * league_mean + 0.25 * vs_defn["atkWinRate"] + 0.30 * vs_rule["atkWinRate"] - 0.15 * to_weighted,
         ), raw_def, vs_defn
 
     groups = [defender_jobs(def_base, def_cmd_base), defender_jobs(def_net, def_cmd),

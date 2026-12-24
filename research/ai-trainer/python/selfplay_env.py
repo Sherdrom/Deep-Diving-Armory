@@ -2377,10 +2377,11 @@ class Arena5v5:
             + scale * (0.14 * ow_cross0 + 0.08 * flank0 - 0.10 * haz_team[0] + coop_r[0])
         ) * active
 
+        atk_timeout_cost = timeout_cost + 1.0 * timeout
         atk_team_r = (
             (4.5 + 1.5 * (1.0 - self.t / self.horizon) + 0.4 * alive1_cnt / self.n1) * atk_won
             - 3.5 * def_won
-            - timeout_cost + 0.35 * (alive1_cnt / self.n1 - alive0_cnt / self.n0) * timeout
+            - atk_timeout_cost
             + 0.70 * kills1 / max(1.0, self.n0 / 5.0) - 0.55 * kills0 / max(1.0, self.n1 / 5.0)
             + 0.35 * dmg1 / max(1.0, self.n0 / 5.0) - 0.25 * dmg0 / max(1.0, self.n1 / 5.0)
             + scale * (0.14 * ow_cross1 + 0.08 * flank1 - 0.10 * haz_team[1] + coop_r[1])

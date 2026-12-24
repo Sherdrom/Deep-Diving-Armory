@@ -131,8 +131,8 @@ def native_verdict(data, max_regression=.05, max_timeout_rate=.5):
                 reasons.append(f"{arm}.{side}.inactive")
         stats[arm] = dict(t0=counts["team0"], t1=counts["team1"], to=counts["timeout"],
                           meanSec=round(sum(r["seconds"] for r in rows.values()) / len(rows), 2))
-        if (counts["timeout"] == len(rows) or
-                (arm not in ("parent", "parent-rule") and counts["timeout"] / len(rows) > max_timeout_rate)):
+        if arm not in ("parent", "parent-rule") and (
+                counts["timeout"] == len(rows) or counts["timeout"] / len(rows) > max_timeout_rate):
             reasons.append(f"{arm}.timeouts")
     if faults:
         reasons.append("safetyYield")
@@ -218,7 +218,7 @@ def run_arena(output, label, files, seeds, workers, baseline=None, *, server_dll
 
 
 def run_live_server_gate(gen, before, proposal, args, output):
-    seeds = getattr(args, "server_seeds", None) or [30000 + gen * 4, 30001 + gen * 4]
+    seeds = getattr(args, "server_seeds", None) or [30000 + gen * 4, 30001 + gen * 4, 40000 + gen]
     current = stack_files(proposal, output / "league")
     data, traj = run_arena(output, "paired", current, seeds, args.workers, stack_files(before),
                            server_dll=getattr(args, "server_dll", None),
@@ -402,7 +402,7 @@ def gate_options(parser):
     parser.add_argument("--max-timeout-rate", type=float, default=.5)
     parser.add_argument("--human-results", type=Path, help="paired live playtest JSON matching the evaluated weights")
     parser.add_argument("--require-replays", action="store_true", help="require independent validation raids")
-    parser.add_argument("--bptt-window", type=int, default=64, help="recurrent gradient window in ticks (0 = full)")
+    parser.add_argument("--bptt-window", type=int, default=128, help="recurrent gradient window in ticks (0 = full)")
     parser.add_argument("--eval-workers", type=int, default=DEFAULT_EVAL_WORKERS, help="single-threaded simulation processes (1 = serial)")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--server-dll", type=Path, help="staged server build for both paired and calibration games")
