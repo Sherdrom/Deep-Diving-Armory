@@ -331,6 +331,7 @@ internal sealed class GuardController
         if (previous != GuardSystem.RegisterCombat(this)) ReleaseCombat();
     }
     internal bool DutyDisabled { get; set; }
+    internal GuardCombatPolicy.AlertScope AlertScope { get; }
     private float lastMotion, thermalRange, scannerRange;
     private bool scannedBleeding;
     private Item? surveyWeapon;
@@ -340,6 +341,7 @@ internal sealed class GuardController
         this.guard = guard;
         this.ai = ai;
         Policy = new GuardPolicy(tier);
+        AlertScope = GuardSystem.ResolveAlertScope(guard);
         // Station orders and G1 can query this guard before its first scheduled scan.
         if (tier >= 6) role = GuardCombatTactics.Role(guard);
         this.recording = recording;

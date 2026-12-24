@@ -266,8 +266,11 @@ internal static class GuardSystem
                     }
                     if (role != StationRole.Ordinary || controller.Policy.Tier >= 6)
                     {
+                        int sectorRadius = controller.AlertScope == GuardCombatPolicy.AlertScope.Reinforcement
+                            ? GuardCombatPolicy.ReinforceAlertMaxHops : GuardCombatPolicy.OutpostAlertMaxHops;
                         controller.Duty = new(c, hunter, missionTable, controller.Policy.Tier >= 6 ? missionPatrol : PatrolStyle.Original,
-                            role == StationRole.Ordinary ? null : (controller.Policy.Tier >= 6 ? missionHandoff : null));
+                            role == StationRole.Ordinary ? null : (controller.Policy.Tier >= 6 ? missionHandoff : null),
+                            sectorRadius: sectorRadius);
                     }
                     if (MissionCombat && controller.Policy.Tier >= 6) controller.EnableBreach(true);
                 }
@@ -317,6 +320,52 @@ internal static class GuardSystem
     }
     internal static bool HunterPrefab(Character c) => c.HumanPrefab.Identifier.Value.EndsWith("_hunter_elite", StringComparison.Ordinal) ||
         (c.HumanPrefab.NpcSetIdentifier == "deep_pigcat_team" && c.HumanPrefab.Identifier.Value.EndsWith("_hunter", StringComparison.Ordinal));
+
+    internal static GuardCombatPolicy.AlertScope ResolveAlertScope(Character c)
+    {
+        if (HunterPrefab(c)) return GuardCombatPolicy.AlertScope.FullMap;
+        if (GameMain.GameSession == null) return GuardCombatPolicy.AlertScope.Garrison;
+        bool hasReinforceState = false;
+        foreach (var m in GameMain.GameSession.Missions)
+        {
+            if (!m.Prefab.Identifier.Value.StartsWith("deep_destory_", StringComparison.Ordinal)) continue;
+            if (m.characters.Contains(c)) return GuardCombatPolicy.AlertScope.Garrison;
+            if (m.State >= 1) hasReinforceState = true;
+        }
+        return hasReinforceState ? GuardCombatPolicy.AlertScope.Reinforcement : GuardCombatPolicy.AlertScope.Garrison;
+    }
+
+    internal static bool WithinAlertZone(Character listener, Vector2 targetWorld, Hull? targetHull, Hull? fallbackHull = null)
+    {
+        if (SparringMode) return true;
+        var scope = guards.TryGetValue(listener, out var g) ? g.AlertScope : ResolveAlertScope(listener);
+        return WithinAlertZoneCore(listener.CurrentHull, listener.WorldPosition, scope, targetWorld, targetHull, fallbackHull);
+    }
+
+    internal static bool WithinAlertZone(Character listener, GuardController guard, Vector2 targetWorld, Hull? targetHull, Hull? fallbackHull = null)
+    {
+        if (SparringMode) return true;
+        return WithinAlertZoneCore(listener.CurrentHull, listener.WorldPosition, guard.AlertScope, targetWorld, targetHull, fallbackHull);
+    }
+
+    internal static bool WithinPostAlertZone(Character actor, Hull? postHull, Vector2 postWorld, Vector2 targetWorld, Hull? targetHull)
+    {
+        if (SparringMode) return true;
+        var scope = guards.TryGetValue(actor, out var g) ? g.AlertScope : ResolveAlertScope(actor);
+        return WithinAlertZoneCore(postHull ?? actor.CurrentHull, postWorld, scope, targetWorld, targetHull, null);
+    }
+
+    private static bool WithinAlertZoneCore(Hull? originHull, Vector2 originWorld, GuardCombatPolicy.AlertScope scope,
+        Vector2 targetWorld, Hull? targetHull, Hull? fallbackHull)
+    {
+        if (scope == GuardCombatPolicy.AlertScope.FullMap) return true;
+        float distSq = Vector2.DistanceSquared(originWorld, targetWorld);
+        Hull? anchor = originHull != null && targetHull != null && targetHull.Submarine == originHull.Submarine
+            ? targetHull
+            : (originHull != null && fallbackHull != null && fallbackHull.Submarine == originHull.Submarine ? fallbackHull : null);
+        int hops = originHull != null && anchor != null ? HunterPatrol.Hops(originHull, anchor) : -1;
+        return GuardCombatPolicy.WithinAlertZone(sparring: false, scope, hops, distSq);
+    }
     private static bool? MissionDuty(Character c) => HunterPrefab(c) ? true :
         Tier(c) >= 6 && GuardCombatPolicy.NeuralCombatMission(SpawnMission(c)) ? false : null;
     // Low-tier pirates have no StationDuty. They still receive the mission's intruder objective.
@@ -380,6 +429,7 @@ internal static class GuardSystem
             if (source != null && SameSquad(listener, source) &&
                 (kind == CueKind.Gunshot && guards.TryGetValue(source, out var shooter) && shooter.Visible == null ||
                  GuardSenses.CanSee(listener, source))) { continue; }
+            if (!WithinAlertZone(listener, guard, position, hull, source?.CurrentHull)) { continue; }
             if (GuardSenses.TryHear(listener, position, hull, kind, range, out var place))
             {
                 guard.Hear(kind, place);
@@ -392,10 +442,12 @@ internal static class GuardSystem
         origin?.Duty?.Relay?.Offer(clue);
         WifiComponent? sender = Radio(from);
         if (sender == null) { return; }
+        Hull? clueHull = clue.Sub != null ? Hull.FindHull(clue.World, clue.Sub == from.Submarine ? from.CurrentHull : null) : null;
         bool delivered = false;
         foreach (var (c, guard) in guards)
         {
             if (c == from || c.Removed || c.IsIncapacitated || guard.Policy.Tier < 6 || !SameSquad(from, c)) { continue; }
+            if (!WithinAlertZone(c, guard, clue.World, clueHull, from.CurrentHull)) { continue; }
             var receiver = Radio(c);
             if (receiver != null && receiver.CanReceive(sender))
             {
@@ -438,10 +490,13 @@ internal static class GuardSystem
         double minReadiness = Math.Min(GuardCombatTactics.AmmoRatio(caller.Actor),
             caller.Actor.CharacterHealth != null && caller.Actor.MaxVitality > 0
                 ? Math.Clamp(caller.Actor.Vitality / caller.Actor.MaxVitality, 0, 1) : 1);
+        Hull? callerHull = caller.Actor.CurrentHull;
+        Vector2 callerPos = caller.Actor.WorldPosition;
         foreach (var (c, guard) in guards)
         {
             if (guard.Station is not { Role: StationRole.Ordinary } peer || c == caller.Actor || c.Removed ||
-                c.IsIncapacitated || c.CurrentHull is not { } hull || !peer.LinkedTo(caller)) continue;
+                c.IsIncapacitated || c.CurrentHull is not { } hull || !peer.LinkedTo(caller) ||
+                !WithinAlertZone(c, guard, callerPos, callerHull, null)) continue;
             // A linked guard who is busy fighting still contributes to squad readiness.
             minReadiness = Math.Min(minReadiness, Math.Min(GuardCombatTactics.AmmoRatio(c),
                 c.CharacterHealth != null && c.MaxVitality > 0 ? Math.Clamp(c.Vitality / c.MaxVitality, 0, 1) : 1));
@@ -461,10 +516,13 @@ internal static class GuardSystem
     internal static List<StationDuty> CollectIdleOrdinaries(StationDuty caller)
     {
         idleOrdinaryScratch.Clear();
+        Hull? callerHull = caller.Actor.CurrentHull;
+        Vector2 callerPos = caller.Actor.WorldPosition;
         foreach (var (c, guard) in guards)
         {
             if (guard.Station is { IsIdleOrdinary: true } peer && c != caller.Actor &&
-                guard.Visible == null && !guard.FleeingGrenade && guard.Trial == null && peer.LinkedTo(caller))
+                guard.Visible == null && !guard.FleeingGrenade && guard.Trial == null && peer.LinkedTo(caller) &&
+                WithinAlertZone(c, guard, callerPos, callerHull, null))
                 idleOrdinaryScratch.Add(peer);
         }
         return idleOrdinaryScratch;
@@ -477,7 +535,8 @@ internal static class GuardSystem
         foreach (var (c,guard) in guards)
         {
             if (guard.Station is not { } peer || guard.Visible != null || guard.Trial != null ||
-                !peer.CanAnswer(caller,room,quiet)) continue;
+                !peer.CanAnswer(caller,room,quiet) ||
+                !WithinAlertZone(c, guard, room.WorldPosition, room, caller.Actor.CurrentHull)) continue;
             // Each reachable volunteer bids with the room it currently occupies.
             float distance;
             if (caller.UsesTravelBids && !quiet)
@@ -506,7 +565,8 @@ internal static class GuardSystem
         foreach (var (c, guard) in guards)
         {
             if (guard.Duty?.Relay is not { } peer || c == from || c.Removed || c.IsIncapacitated ||
-                guard.Visible != null || !SameSquad(from,c) || c.CurrentHull?.Submarine != room.Submarine) continue;
+                guard.Visible != null || !SameSquad(from,c) || c.CurrentHull?.Submarine != room.Submarine ||
+                !WithinAlertZone(c, guard, room.WorldPosition, room, from.CurrentHull)) continue;
             if (Radio(c) is { } receiver && receiver.CanReceive(sender) && sender.CanReceive(receiver) &&
                 peer.Receive(from,origin,room,near,number)) return true;
         }
@@ -639,20 +699,25 @@ internal static class GuardSystem
         squadPeakAlive[key] = peakCount;
         if (bloodRush.TryGetValue(key, out var r) && GameMain.GameSession.RoundDuration < r.Until)
         {
-            // Limit blood-rush to the nearest 3 eligible non-sniper guards so large outposts do not dogpile.
-            float selfD2 = Vector2.DistanceSquared(guard.WorldPosition, r.Target.World);
-            int closerRushers = 0;
-            foreach (var (peer, pg) in guards)
+            // Limit blood-rush to the nearest 3 eligible non-sniper guards within local alert range.
+            Hull? rushHull = r.Target.Sub == sub ? Hull.FindHull(r.Target.World, guard.CurrentHull) : null;
+            if (WithinAlertZone(guard, r.Target.World, rushHull, null))
             {
-                if (peer == guard || peer.Removed || peer.IsDead || peer.IsIncapacitated ||
-                    peer.Submarine != sub || !SameSquad(guard, peer) || pg.IsSniper) continue;
-                float d2 = Vector2.DistanceSquared(peer.WorldPosition, r.Target.World);
-                if (d2 < selfD2 || (d2 == selfD2 && peer.ID < guard.ID)) closerRushers++;
-            }
-            if (closerRushers < 3)
-            {
-                rushActive = true;
-                rushTarget = r.Target;
+                float selfD2 = Vector2.DistanceSquared(guard.WorldPosition, r.Target.World);
+                int closerRushers = 0;
+                foreach (var (peer, pg) in guards)
+                {
+                    if (peer == guard || peer.Removed || peer.IsDead || peer.IsIncapacitated ||
+                        peer.Submarine != sub || !SameSquad(guard, peer) || pg.IsSniper ||
+                        !WithinAlertZone(peer, pg, r.Target.World, rushHull, null)) continue;
+                    float d2 = Vector2.DistanceSquared(peer.WorldPosition, r.Target.World);
+                    if (d2 < selfD2 || (d2 == selfD2 && peer.ID < guard.ID)) closerRushers++;
+                }
+                if (closerRushers < 3)
+                {
+                    rushActive = true;
+                    rushTarget = r.Target;
+                }
             }
         }
     }

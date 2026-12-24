@@ -444,6 +444,23 @@ static void CheckP2()
     Require(GuardCombatPolicy.CanTake(true,false,true,false) && GuardCombatPolicy.CanTake(false,true,false,true) &&
         !GuardCombatPolicy.CanTake(false,false,true,true) && !GuardCombatPolicy.CanTake(true,false,false,false),
         "Only usable ground or corpse supplies");
+    // Alert-zone scoping: Wave 1 garrison <=3h & <=1800px, Wave 2/3 reinforcement <=5h & <=3000px,
+    // contract hunters (FullMap) and 5v5 sparring unrestricted.
+    Require(GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Garrison, 0, 0f) &&
+        GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Garrison, 3, 1800f * 1800f) &&
+        !GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Garrison, 4, 900f * 900f) &&
+        !GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Garrison, 1, 1801f * 1801f) &&
+        !GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Garrison, 99, 500f * 500f) &&
+        GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Garrison, -1, 1200f * 1200f) &&
+        !GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Garrison, -1, 1900f * 1900f),
+        "Garrison alert zone bounds");
+    Require(GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Reinforcement, 5, 3000f * 3000f) &&
+        !GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Reinforcement, 6, 1200f * 1200f) &&
+        !GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.Reinforcement, 2, 3001f * 3001f),
+        "Reinforcement alert zone bounds");
+    Require(GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.FullMap, 99, 99999f * 99999f) &&
+        GuardCombatPolicy.WithinAlertZone(true, GuardCombatPolicy.AlertScope.Garrison, 99, 99999f * 99999f),
+        "FullMap contract hunter and SparringMode unrestricted");
 }
 
 CheckP2();

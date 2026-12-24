@@ -256,7 +256,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             foreach (var peer in idle)
             {
                 if (peer.Actor.CurrentHull is not { } room || room == home || room.Submarine != home.Submarine ||
-                    peer.IsRoomBlocked(home)) continue;
+                    peer.IsRoomBlocked(home) ||
+                    !GuardSystem.WithinAlertZone(peer.Actor, home.WorldPosition, home, Actor.CurrentHull)) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, home.WorldPosition);
                 if (d < closest) { closest = d; best = peer; }
             }
@@ -280,6 +281,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             foreach (var peer in idle)
             {
                 if (!peer.IsIdleOrdinary || peer.Actor.CurrentHull is not { } room || room.Submarine != target.Submarine) continue;
+                if (!GuardSystem.WithinAlertZone(peer.Actor, target.WorldPosition, target, Actor.CurrentHull)) continue;
                 if (directive != 3 && room == target) continue;
                 if (directive is 1 or 2 && GuardSystem.IsHotspotSaturated(peer.Actor, target)) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, target.WorldPosition);

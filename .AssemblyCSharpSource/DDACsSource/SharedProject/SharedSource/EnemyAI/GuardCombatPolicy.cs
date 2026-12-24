@@ -146,6 +146,22 @@ internal static class GuardCombatPolicy
 
     internal static double DecisionTemperature(int tier) => tier >= 8 ? 0.0 : tier >= 6 ? 0.35 : 0.90;
     internal static double DecisionCadence(int tier) => tier >= 8 ? 0.20 : tier >= 6 ? 0.55 : 1.20;
+    internal enum AlertScope { Garrison, Reinforcement, FullMap }
+
+    internal const int OutpostAlertMaxHops = 3;
+    internal const float OutpostAlertMaxRange = 1800f;
+    internal const int ReinforceAlertMaxHops = 5;
+    internal const float ReinforceAlertMaxRange = 3000f;
+
+    internal static bool WithinAlertZone(bool sparring, AlertScope scope, int hops, float distanceSq)
+    {
+        if (sparring || scope == AlertScope.FullMap) return true;
+        int maxHops = scope == AlertScope.Reinforcement ? ReinforceAlertMaxHops : OutpostAlertMaxHops;
+        float maxRange = scope == AlertScope.Reinforcement ? ReinforceAlertMaxRange : OutpostAlertMaxRange;
+        if (distanceSq > maxRange * maxRange) return false;
+        return hops < 0 || hops <= maxHops;
+    }
+
     internal static int AdaptiveSectorRadius(int roomCount, int baseRadius = 3) =>
         roomCount > 0 && roomCount < 14 ? Math.Min(baseRadius, 2) : baseRadius;
     internal static bool HotspotCapped(int closerOrEngaging, int squadAlive, int cap = 5) =>

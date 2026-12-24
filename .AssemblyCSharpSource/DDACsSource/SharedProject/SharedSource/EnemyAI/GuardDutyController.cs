@@ -2,11 +2,11 @@ namespace DDA.EnemyAI;
 
 // Per-guard experimental assignment. Navigation uses the boat's authored path nodes.
 internal sealed class GuardDutyController(Character actor, bool hunter, DutyAction[] table, PatrolStyle style = PatrolStyle.Original,
-    HandoffPolicy? handoff = null)
+    HandoffPolicy? handoff = null, int sectorRadius = 3)
 {
     internal readonly GuardHandoff? Relay = handoff == null ? null : new(actor, hunter, handoff);
     internal readonly HunterPatrol? Route = style != PatrolStyle.Original && (hunter || style == PatrolStyle.Learned)
-        ? new(actor, style, sector: !hunter) : null;
+        ? new(actor, style, sector: !hunter, sectorRadius: sectorRadius) : null;
     internal bool IsHunter => hunter;
     private readonly Hull? home = actor.CurrentHull;
     internal readonly GuardPlace Post = GuardPlace.At(actor.Submarine, actor.WorldPosition);
@@ -76,7 +76,9 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         if (!sectorNeural && selected == DutyAction.Anchor && !(hunter && !fresh))
             return current = room == home || station?.IsRoomBlocked(home) == true ? GuardAction.Hold : GuardAction.Return;
         int graphClue = Route?.ClueIndex(clueHull) ?? -1;
-        if (graphClue < 0 && selected == DutyAction.Follow && fresh && (hunter || clue.Sub == home.Submarine))
+        if (graphClue < 0 && selected == DutyAction.Follow && fresh &&
+            (hunter || (clue.Sub == home.Submarine &&
+                GuardSystem.WithinPostAlertZone(actor, home, Post.World, clue.World, clueHull))))
             return current = o.AtCue ? GuardAction.Search : GuardAction.Investigate;
         if (Route is { CanPlan: true })
         {

@@ -8,11 +8,12 @@ internal sealed class HunterPatrol
     private readonly Submarine? assignedBoat;
     private readonly Hull? homeHull;
     private readonly bool survey, learned, sector;
-    private readonly int initialContext;
-    internal HunterPatrol(Character actor, PatrolStyle style, bool sector = false)
+    private readonly int initialContext, sectorRadius;
+    internal HunterPatrol(Character actor, PatrolStyle style, bool sector = false, int sectorRadius = 3)
     {
         this.actor = actor;
         this.sector = sector;
+        this.sectorRadius = sectorRadius;
         homeHull = actor.CurrentHull;
         assignedBoat = homeHull?.Submarine;
         initialContext = Context(actor);
@@ -63,6 +64,15 @@ internal sealed class HunterPatrol
     }
 
     private static readonly ConditionalWeakTable<Submarine,Map> maps = new();
+    internal static int Hops(Hull from, Hull to)
+    {
+        if (from.Removed || to.Removed || from.Submarine == null || from.Submarine != to.Submarine) return -1;
+        if (from == to) return 0;
+        var map = maps.GetValue(from.Submarine, static s => new Map(s));
+        if (!map.Index.TryGetValue(from, out int a) || !map.Index.TryGetValue(to, out int b)) return -1;
+        int d = map.Distance[a, b];
+        return d > 0 ? d : 99;
+    }
     internal static Hull Overwatch(Character actor, Hull target)
     {
         if (actor.CurrentHull is not { } from || from.Submarine == null || target.Submarine != from.Submarine)
@@ -235,7 +245,7 @@ internal sealed class HunterPatrol
             if (model != null)
             {
                 int homeIdx = sector && homeHull != null && map.Index.TryGetValue(homeHull, out int hi) ? hi : (sector ? here : -1);
-                Brain = new(actor, map, model, homeIdx, sectorRadius: 3);
+                Brain = new(actor, map, model, homeIdx, sectorRadius: sectorRadius);
             }
         }
         if (Brain != null && !Brain.Observe(here, destination, now, here != room, station)) destination = -1;
