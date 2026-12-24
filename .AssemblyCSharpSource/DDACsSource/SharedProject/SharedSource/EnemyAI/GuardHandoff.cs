@@ -45,11 +45,23 @@ internal sealed class GuardHandoff(Character actor, bool hunter, HandoffPolicy p
         if (check) waypoint = CheckPoint(room)?.WorldPosition ?? room.WorldPosition;
     }
 
-    internal static WayPoint? CheckPoint(Hull room) =>
-            WayPoint.WayPointList.Where(w => w.CurrentHull == room && w.SpawnType == SpawnType.Path && !w.IsDisabled)
-                .OrderBy(w => w.Ladders != null || w.ConnectedGap != null)
-                .ThenBy(w => Vector2.DistanceSquared(w.WorldPosition,room.WorldPosition))
-                .FirstOrDefault();
+    internal static WayPoint? CheckPoint(Hull room)
+    {
+        WayPoint? best = null;
+        bool bestFlat = false;
+        float closest = float.MaxValue;
+        foreach (var point in HunterPatrol.FloorCandidates(room))
+        {
+            if (point.Removed || point.IsDisabled || point.CurrentHull != room || point.SpawnType != SpawnType.Path) continue;
+            bool flat = point.Ladders == null && point.Stairs == null && point.ConnectedGap == null;
+            float distance = Vector2.DistanceSquared(point.WorldPosition, room.WorldPosition);
+            if (bestFlat && !flat || flat == bestFlat && distance >= closest) continue;
+            best = point;
+            bestFlat = flat;
+            closest = distance;
+        }
+        return best;
+    }
 
     internal void Offer(GuardPlace area)
     {

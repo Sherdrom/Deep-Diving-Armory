@@ -9,6 +9,7 @@ internal sealed class GuardDutyController(Character actor, bool hunter, DutyActi
         ? new(actor, style, sector: !hunter, sectorRadius: sectorRadius) : null;
     internal bool IsHunter => hunter;
     private readonly Hull? home = actor.CurrentHull;
+    internal Hull? Home => home;
     internal readonly GuardPlace Post = GuardPlace.At(actor.Submarine, actor.WorldPosition);
     private readonly Dictionary<Hull, double> visited = new();
     private Hull? destination;

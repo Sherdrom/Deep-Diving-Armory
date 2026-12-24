@@ -164,19 +164,23 @@ internal static class GuardSenses
         return false;
     }
 
-    internal static bool TryGetNearestSmoke(Character guard, out Vector2 smokePos)
+    internal static bool TryGetNearestSmoke(Character guard, out Vector2 smokePos, out float effectRadius,
+        bool forEscape = false)
     {
         smokePos = default;
+        effectRadius = 0;
         float bestD2 = float.MaxValue;
         foreach (var (item, radius) in smokeClouds)
         {
             if (item.Removed || item.ParentInventory != null || item.Submarine != guard.Submarine) continue;
             float d2 = Vector2.DistanceSquared(guard.WorldPosition, item.WorldPosition);
-            float limit = radius + 120f;
+            // The sight blocker covers half the affliction range. Escape needs the full effect radius.
+            float limit = forEscape ? radius * 2f + 120f : radius + 120f;
             if (d2 < limit * limit && d2 < bestD2)
             {
                 bestD2 = d2;
                 smokePos = item.WorldPosition;
+                effectRadius = radius * 2f;
             }
         }
         return bestD2 < float.MaxValue;
@@ -345,7 +349,7 @@ internal static class GuardSenses
         float rangeHere = VisibleRange(guard);
         bool darkHere = rangeHere < 800f;
         bool inSmoke = guard.CharacterHealth.GetAfflictionStrengthByIdentifier("m18_smoke".ToIdentifier()) > 0.05f ||
-            TryGetNearestSmoke(guard, out _) ||
+            TryGetNearestSmoke(guard, out _, out _) ||
             (focusHull != null && LineInSmoke(guard.WorldPosition, focusHull.WorldPosition));
         bool darkContext = darkHere || (investigate && ((focusHull != null && VisibleRangeHull(focusHull) < 800f) || HasDarkAdjacentHull(guard.CurrentHull)));
         float thermal = 0f;

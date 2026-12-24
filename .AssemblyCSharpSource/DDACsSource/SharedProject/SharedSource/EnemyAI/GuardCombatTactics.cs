@@ -398,7 +398,7 @@ internal static class GuardCombatTactics
     internal static bool ShouldCrouchDoubleStack(Character guard, Character enemy, Func<Character,bool> engaging)
     {
         if (guard.CurrentHull is not { } hull) return false;
-        if (guard.AnimController is not HumanoidAnimController { OnGround: true, InWater: false, IsClimbing: false }) return false;
+        if (guard.AnimController is not HumanoidAnimController { OnGround: true, InWater: false, IsClimbing: false, Stairs: null }) return false;
         Vector2 gPos = guard.WorldPosition;
         float enemyX = enemy.WorldPosition.X;
         var list = Character.CharacterList;

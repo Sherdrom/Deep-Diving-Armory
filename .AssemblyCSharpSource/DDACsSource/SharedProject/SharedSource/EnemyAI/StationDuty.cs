@@ -12,6 +12,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         ? GuardSystem.HunterPrefab(actor) : mission?.StartsWith("deep_destory_",StringComparison.Ordinal) == true;
     private readonly string? missionId = mission;
     private readonly Hull home = actor.CurrentHull!;
+    internal Hull Home => home;
+    internal readonly GuardPlace Post = GuardPlace.At(actor.Submarine, actor.WorldPosition);
     private Order? order;
     private TacticalOrder? tactical;
     private Hull? lastReport, lastPatrolRoom, lastPatrolGoal;
@@ -244,7 +246,11 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         local[11] = GuardSystem.CombatHeat(targetRoom, now);
     }
 
-    private void ApplyDirective(int directive, Hull? clueRoom, Hull? eliteGoal, double now)
+    private bool CanReachOrder(Hull goal) => GuardSystem.SparringMode ||
+        GuardSystem.WithinAlertZone(Actor, goal.WorldPosition, goal) &&
+        (GuardHandoff.CheckPoint(goal) is not { } point || GuardSystem.WithinAlertZone(Actor, point.WorldPosition, goal));
+
+    private void ApplyDirective(int directive, Hull? clueRoom, Vector2 clueWorld, Hull? eliteGoal, double now)
     {
         if (Role != StationRole.Outpost || directive is < 0 or > 3) return;
         var idle = GuardSystem.CollectIdleOrdinaries(this);
@@ -256,8 +262,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             foreach (var peer in idle)
             {
                 if (peer.Actor.CurrentHull is not { } room || room == home || room.Submarine != home.Submarine ||
-                    peer.IsRoomBlocked(home) ||
-                    !GuardSystem.WithinAlertZone(peer.Actor, home.WorldPosition, home, Actor.CurrentHull)) continue;
+                    !GuardSystem.WithinAlertZone(peer.Actor, clueWorld, clueRoom) ||
+                    peer.IsRoomBlocked(home) || !peer.CanReachOrder(home)) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, home.WorldPosition);
                 if (d < closest) { closest = d; best = peer; }
             }
@@ -281,7 +287,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             foreach (var peer in idle)
             {
                 if (!peer.IsIdleOrdinary || peer.Actor.CurrentHull is not { } room || room.Submarine != target.Submarine) continue;
-                if (!GuardSystem.WithinAlertZone(peer.Actor, target.WorldPosition, target, Actor.CurrentHull)) continue;
+                if (!GuardSystem.WithinAlertZone(peer.Actor, clueWorld, clueRoom) ||
+                    !GuardSystem.WithinAlertZone(peer.Actor, target.WorldPosition, target, Actor.CurrentHull)) continue;
                 if (directive != 3 && room == target) continue;
                 if (directive is 1 or 2 && GuardSystem.IsHotspotSaturated(peer.Actor, target)) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, target.WorldPosition);
@@ -289,7 +296,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                 if (directive == 3 && GuardSystem.IsSniper(peer.Actor)) d -= 1e10f;
                 if (d >= closest) continue;
                 Hull goal = peer.ResolveGoal(target, directive, out var watch);
-                if (room != goal && peer.IsRoomBlocked(goal)) continue;
+                if (room != goal && peer.IsRoomBlocked(goal) || !peer.CanReachOrder(goal)) continue;
                 closest = d;
                 best = peer;
                 bestGoal = goal;
@@ -405,7 +412,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                     Hull.FindHull(clue.World, here) is { } contactHull)
                 {
                     nextCombatCommand = now + 1.5;
-                    ApplyDirective(2, contactHull, neuralGoal, now);
+                    ApplyDirective(2, contactHull, clue.World, neuralGoal, now);
                 }
                 return null;
             }
@@ -448,7 +455,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                 if (clueHull != null || GuardSystem.SparringMode)
                 {
                     int effective = directive == 0 && clueHull != null && GuardSystem.IsBloodRushActive(Actor) ? 2 : directive;
-                    ApplyDirective(effective, clueHull, neuralGoal, now);
+                    ApplyDirective(effective, clueHull, clue.World, neuralGoal, now);
                 }
             }
             return null;

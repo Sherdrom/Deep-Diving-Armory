@@ -164,6 +164,16 @@ internal static class GuardCombatPolicy
 
     internal static int AdaptiveSectorRadius(int roomCount, int baseRadius = 3) =>
         roomCount > 0 && roomCount < 14 ? Math.Min(baseRadius, 2) : baseRadius;
+
+    internal static bool WithinPatrolSector(bool sparring, AlertScope scope, int radius, int hops,
+        float distanceSq, bool expanded, bool confirmedTarget)
+    {
+        if (sparring) return hops <= radius + (expanded ? 2 : 0) + (confirmedTarget ? 1 : 0);
+        return scope == AlertScope.FullMap || hops <= radius && WithinAlertZone(false, scope, hops, distanceSq);
+    }
+
+    internal static bool UseSectorMask(bool sparring, bool anySectorLegal) => !sparring || anySectorLegal;
+
     internal static bool HotspotCapped(int closerOrEngaging, int squadAlive, int cap = 5) =>
         squadAlive > cap && closerOrEngaging >= cap;
     internal static bool AggressiveDoorBreach(int tier, GuardTacticalRole role, bool pursuing, bool targetRoom,
@@ -327,6 +337,44 @@ internal static class GuardCombatPolicy
         return (false, false);
     }
 
+    // Hold a committed evade/cover waypoint instead of repicking every tick across stairwell hull boundaries.
+    internal static bool ShouldRepickAvoidTarget(bool hasTarget, bool targetHazardous, bool onStairs,
+        double now, double pickedAt, float distToTargetSq, float targetToThreatSq, float minSafeThreatDist = 140f,
+        float actorToGrenadeSq = 0)
+    {
+        if (!hasTarget || targetHazardous) return true;
+        if (actorToGrenadeSq > targetToThreatSq &&
+            MathF.Sqrt(actorToGrenadeSq) > MathF.Sqrt(targetToThreatSq) + 40f) return true;
+        double age = now - pickedAt;
+        if (onStairs && age < 2.2) return false;
+        if (distToTargetSq <= 64f * 64f) return age >= 0.6 && targetToThreatSq < minSafeThreatDist * minSafeThreatDist;
+        return age >= 1.4 && targetToThreatSq < minSafeThreatDist * minSafeThreatDist;
+    }
+
+    internal static bool KeepGrenade(float previousSq, float nearestSq) =>
+        MathF.Sqrt(previousSq) <= MathF.Sqrt(nearestSq) + 40f;
+
+    internal static float NearestThreatSq(float x, float y, ReadOnlySpan<(float X, float Y)> threats)
+    {
+        float nearest = float.MaxValue;
+        foreach (var threat in threats)
+        {
+            float dx = x - threat.X, dy = y - threat.Y;
+            nearest = MathF.Min(nearest, dx * dx + dy * dy);
+        }
+        return nearest;
+    }
+
+    // Prefer a safe floor on this deck. If no exit is safe, maximize worst-case clearance.
+    internal static int AvoidRank(float clearanceSq, float safeDistance, bool local, bool sameDeck)
+    {
+        if (clearanceSq < safeDistance * safeDistance) return 0;
+        return sameDeck ? (local ? 3 : 2) : 1;
+    }
+
+    internal static bool RouteStalled(bool arrived, bool unreachable, double elapsed) =>
+        !arrived && (unreachable && elapsed >= 0.25 || elapsed >= 1.4);
+
     internal static int ComputeHitTurnDir(float guardX, float attackerX, int currentFacing)
     {
         float dx = attackerX - guardX;
@@ -379,6 +427,13 @@ internal struct GuardCombatCover
         coverUntil = now + 1.8;
         nextLowHpCoverAt = now + 5.0;
         return true;
+    }
+
+    internal bool Advance(double now, bool reloadingDry, float healthRatio, bool heavyBleed, bool hasCoverRoute,
+        bool neural, GuardTacticsConfig? cfg = null)
+    {
+        bool active = Update(now, reloadingDry, healthRatio, heavyBleed, hasCoverRoute, cfg);
+        return active || neural && TriggerNeural(now, hasCoverRoute);
     }
 
     internal bool Update(double now, bool reloadingDry, float healthRatio, bool heavyBleed, bool hasCoverRoute,

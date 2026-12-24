@@ -7,6 +7,7 @@ internal sealed class HunterPatrol
     private readonly Character actor;
     private readonly Submarine? assignedBoat;
     private readonly Hull? homeHull;
+    private readonly GuardPlace post;
     private readonly bool survey, learned, sector;
     private readonly int initialContext, sectorRadius;
     internal HunterPatrol(Character actor, PatrolStyle style, bool sector = false, int sectorRadius = 3)
@@ -15,6 +16,7 @@ internal sealed class HunterPatrol
         this.sector = sector;
         this.sectorRadius = sectorRadius;
         homeHull = actor.CurrentHull;
+        post = GuardPlace.At(actor.Submarine, actor.WorldPosition);
         assignedBoat = homeHull?.Submarine;
         initialContext = Context(actor);
         learned = style == PatrolStyle.Learned;
@@ -30,6 +32,7 @@ internal sealed class HunterPatrol
     {
         internal readonly Hull[] Rooms;
         internal readonly WayPoint[] Goals;
+        internal readonly Dictionary<Hull, WayPoint[]> FloorNodes;
         internal readonly Dictionary<Hull, int> Index;
         internal readonly int[][] Links;
         internal readonly int[,] Distance;
@@ -37,13 +40,15 @@ internal sealed class HunterPatrol
 
         internal Map(Submarine sub)
         {
-            var nodes = WayPoint.WayPointList.Where(w => !w.IsDisabled && w.SpawnType == SpawnType.Path &&
+            var paths = WayPoint.WayPointList.Where(w => w.SpawnType == SpawnType.Path &&
                 w.CurrentHull?.Submarine == sub).ToArray();
+            FloorNodes = paths.GroupBy(w => w.CurrentHull!).ToDictionary(g => g.Key, g => g.ToArray());
+            var nodes = paths.Where(w => !w.IsDisabled).ToArray();
             Points = new(() => new GuardNeuralBrain.PointMap(nodes));
             var byRoom = nodes.GroupBy(w => w.CurrentHull!).OrderBy(g => g.Key.ID).ToArray();
             Rooms = byRoom.Select(g => g.Key).ToArray();
             Goals = byRoom.Select(g => g
-                .OrderBy(w => w.Ladders != null || w.ConnectedGap != null)
+                .OrderBy(w => w.Ladders != null || w.Stairs != null || w.ConnectedGap != null)
                 .ThenBy(w => Vector2.DistanceSquared(w.WorldPosition,g.Key.WorldPosition)).First()).ToArray();
             Index = Rooms.Select((h,i) => (h,i)).ToDictionary(p => p.h,p => p.i);
             var edges = Rooms.Select(_ => new HashSet<int>()).ToArray();
@@ -64,6 +69,10 @@ internal sealed class HunterPatrol
     }
 
     private static readonly ConditionalWeakTable<Submarine,Map> maps = new();
+    internal static ReadOnlySpan<WayPoint> FloorCandidates(Hull room) =>
+        room.Submarine is { } sub && maps.GetValue(sub, static s => new Map(s)).FloorNodes.TryGetValue(room, out var nodes)
+            ? nodes : ReadOnlySpan<WayPoint>.Empty;
+
     internal static int Hops(Hull from, Hull to)
     {
         if (from.Removed || to.Removed || from.Submarine == null || from.Submarine != to.Submarine) return -1;
@@ -245,7 +254,7 @@ internal sealed class HunterPatrol
             if (model != null)
             {
                 int homeIdx = sector && homeHull != null && map.Index.TryGetValue(homeHull, out int hi) ? hi : (sector ? here : -1);
-                Brain = new(actor, map, model, homeIdx, sectorRadius: sectorRadius);
+                Brain = new(actor, map, model, post, homeIdx, sectorRadius);
             }
         }
         if (Brain != null && !Brain.Observe(here, destination, now, here != room, station)) destination = -1;

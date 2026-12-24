@@ -35,8 +35,15 @@ internal sealed class GuardController
     private static readonly Identifier SmokeId = "m18_smoke".ToIdentifier();
     private AIObjectiveCombat? combat;
     private bool registered, environmentalEmergency, fleeingGrenade, evadingSensory, doubleStackCrouching;
-    private Vector2 fleePoint, coverPoint;
-    private Submarine? fleeSub, coverSub;
+    private enum MoveReason { None, Landing, Cover, Grenade, Flash, Smoke }
+    private MoveReason moveReason;
+    private GuardPlace moveGoal;
+    private Hull? moveHull;
+    private WayPoint? moveNode, failedNode;
+    private Vector2 progressAnchor;
+    private double pickedAt, progressAt, failedUntil;
+    private Func<PathNode, bool>? startNodeFilter;
+    private Item? fleeThreat;
     private Hull? previousHull;
     private bool yieldedToIdle;
     private Vector2 idleAnchor;
@@ -245,20 +252,28 @@ internal sealed class GuardController
 
     // AbandonedOutpostMission installs FightIntruders independently of AddCombatObjective.
     // On a retry there is also a manual order. Dismiss just that order, not the crew's other work.
-    private void ResumePeace(AIObjectiveManager manager)
+    private void DismissIntruders(AIObjectiveManager manager, bool peaceful)
     {
         // The engine may enqueue job objectives up to half a second after a dismissal.
         // Check the list as well as the selected objective, without re-sorting an unchanged list.
         var order = manager.CurrentOrders.Find(static o => o.Objective is AIObjectiveFightIntruders);
-        if ((order != null || manager.ForcedOrder is AIObjectiveFightIntruders ||
-             manager.Objectives.Exists(static o => o is AIObjectiveFightIntruders or AIObjectiveCombat)) &&
-            (Station != null || GuardSystem.IsOutpostGuard(guard)))
+        bool forced = manager.ForcedOrder is AIObjectiveFightIntruders;
+        bool selected = manager.CurrentObjective is AIObjectiveFightIntruders;
+        if ((order != null || forced || selected || manager.Objectives.Exists(static o => o is AIObjectiveFightIntruders) ||
+             peaceful && manager.Objectives.Exists(static o => o is AIObjectiveCombat)) &&
+            (peaceful && Station != null || GuardSystem.IsOutpostGuard(guard)))
         {
-            if (manager.ForcedOrder is AIObjectiveFightIntruders) manager.ClearForcedOrder();
+            if (forced) manager.ClearForcedOrder();
             if (order != null) guard.SetOrder(order.GetDismissal(), isNewOrder: true, speak: false, force: true);
-            int removed = manager.Objectives.RemoveAll(static o => o is AIObjectiveFightIntruders or AIObjectiveCombat);
-            if (order != null || removed != 0) manager.SortObjectives();
+            int removed = manager.Objectives.RemoveAll(static o => o is AIObjectiveFightIntruders);
+            if (peaceful) removed += manager.Objectives.RemoveAll(static o => o is AIObjectiveCombat);
+            if (selected) ResetManeuverPath();
+            if (selected || forced || order != null || removed != 0) manager.SortObjectives();
         }
+    }
+
+    private void ResumePeace(AIObjectiveManager manager)
+    {
         if (manager.CurrentObjective is not AIObjectiveIdle idle || idle.CurrentSubObjective != null ||
             manager.WaitTimer > 0 || ai.SteeringManager is not IndoorsSteeringManager steering)
         {
@@ -272,8 +287,8 @@ internal sealed class GuardController
             steering.ResetPath();
             idle.Reset();
         }
-        // Passive and StayInHull deliberately stand still. Only watch failed navigation or a stuck climber.
-        if (!guard.IsClimbing && steering.CurrentPath is not { Unreachable: true })
+        // Passive and StayInHull deliberately stand still. Only watch failed navigation or a stuck climber/stairwalker.
+        if (!guard.IsClimbing && guard.AnimController.Stairs == null && steering.CurrentPath is not { Unreachable: true })
         {
             idleStalledSince = -1;
             return;
@@ -505,7 +520,8 @@ internal sealed class GuardController
                     {
                         var downPlace = GuardPlace.At(c.Submarine, c.WorldPosition);
                         Breach?.Heat.Protect(c.ID, downPlace, now);
-                        if (sameSquadDown && GuardSystem.TryMarkDownReported(c.ID))
+                        if (sameSquadDown && GuardSystem.WithinAlertZone(guard, this, c.WorldPosition, c.CurrentHull) &&
+                            GuardSystem.TryMarkDownReported(c.ID))
                         {
                             if (Visible == null)
                             {
@@ -535,6 +551,7 @@ internal sealed class GuardController
                 {
                     if (distance < nearestHeat && c.Enabled && !c.Params.HideInThermalGoggles &&
                         GuardSystem.IsHostile(guard, c) && !ai.IsFriendly(c) &&
+                        GuardSystem.WithinAlertZone(guard, this, c.WorldPosition, c.CurrentHull) &&
                         (distance < helmetRange * helmetRange || scope.Covers(guard,c.WorldPosition - guard.WorldPosition)))
                     {
                         heat = c;
@@ -684,7 +701,23 @@ internal sealed class GuardController
         if (bloodRushActive && Visible == null && Cue == CueKind.None && rushTarget.Sub == guard.Submarine)
             Hear(CueKind.Report, rushTarget);
 
-        bool obstacles = Breach != null && Trial == null && !urgent && !fleeingGrenade && !NeedsSafety();
+        if (Trial == null && !GuardSystem.SparringMode && (urgent || Action == GuardAction.Guard))
+            DismissIntruders(manager, peacefulIdle);
+        if (!urgent && TryFleeGrenade())
+        {
+            CancelMovement(true);
+            FinishWeapon(false);
+            evadingSensory = false;
+            doubleStackCrouching = false;
+            return false;
+        }
+        bool onStairs = guard.AnimController.Stairs != null;
+        if (urgent || moveReason == MoveReason.Grenade ||
+            moveReason == MoveReason.Cover && !IsTakingCover ||
+            moveReason == MoveReason.Landing && (AtMoveGoal || !onStairs && moveNode == null || Action == GuardAction.Guard) ||
+            Visible != null && moveReason is MoveReason.Flash or MoveReason.Smoke)
+            EndManeuver();
+        bool obstacles = Breach != null && Trial == null && !urgent && !onStairs && !fleeingGrenade && !NeedsSafety();
         if (obstacles)
         {
             Hull? focus = Cue != CueKind.None && now - clueTime < 5.5 && clue.Sub == guard.Submarine
@@ -706,14 +739,6 @@ internal sealed class GuardController
             if (!registerCombat) combat = null;
             return true;
         }
-        if (TryFleeGrenade())
-        {
-            CancelMovement(true);
-            FinishWeapon(false);
-            evadingSensory = false;
-            doubleStackCrouching = false;
-            return false;
-        }
         if (TryEvadeSensory())
         {
             CancelMovement(true);
@@ -721,7 +746,10 @@ internal sealed class GuardController
             doubleStackCrouching = false;
             return false;
         }
+        if (moveReason is MoveReason.Flash or MoveReason.Smoke) EndManeuver();
         if (peacefulIdle) ResumePeace(manager);
+        if (Visible == null && !peacefulIdle && (Action is GuardAction.Hold or GuardAction.Search || now < holdUntil) &&
+            TryLeaveStairs()) return false;
         if (Visible == null && !guard.LockHands && !guard.BothHandsDisabled && guard.CurrentHull is { } here)
         {
             if (now >= nextHazardSealAt)
@@ -735,7 +763,7 @@ internal sealed class GuardController
                 }
             }
             if (!peacefulIdle && now < holdUntil) { ai.SteeringManager.Reset(); return false; }
-            if (!peacefulIdle && TrySuppress(here,deltaTime)) return false;
+            if (!peacefulIdle && !onStairs && TrySuppress(here,deltaTime)) return false;
             if (!peacefulIdle && obstacles)
             {
                 EvaluateCombatHead(allowThermal: thermalRange > 0f && Cue != CueKind.None && now - clueTime < 4.0);
@@ -781,9 +809,11 @@ internal sealed class GuardController
                     GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.LastStand);
                 }
                 if (aliveSquad == 2 && nearestBuddy?.CurrentHull is { } buddyHull && buddyHull != here &&
+                    GuardSystem.WithinAlertZone(guard, this, nearestBuddy.WorldPosition, buddyHull) &&
+                    WithinPost(nearestBuddy.WorldPosition, buddyHull) &&
                     Station?.IsRoomBlocked(buddyHull) != true)
                 {
-                    Seek(buddyHull.WorldPosition);
+                    Seek(GuardSystem.SparringMode ? buddyHull.WorldPosition : nearestBuddy.WorldPosition);
                     return false;
                 }
             }
@@ -800,20 +830,21 @@ internal sealed class GuardController
         {
             if (registerCombat)
             {
-                UpdateCombatTactics();
+                PrepareCombatMovement();
                 combat?.TryComplete(deltaTime);
                 ApplyDoubleStackCrouch();
                 return false;
             }
             combat ??= new AIObjectiveCombat(guard, Visible, AIObjectiveCombat.CombatMode.Offensive, manager);
             if (combat.Abandon || combat.IsCompleted) { ReleaseCombat(); doubleStackCrouching = false; return false; }
-            UpdateCombatTactics();
+            PrepareCombatMovement();
             combat.Update(deltaTime);
             combat.TryComplete(deltaTime);
             ApplyDoubleStackCrouch();
             return false;
         }
         cover.Clear();
+        if (moveReason == MoveReason.Cover) EndManeuver();
         doubleStackCrouching = false;
         if (Action == GuardAction.Notice) { ai.SteeringManager.Reset(); return false; }
         Vector2 destination = Action switch
@@ -833,7 +864,8 @@ internal sealed class GuardController
         }
         if (Action is GuardAction.Return or GuardAction.Investigate or GuardAction.Patrol)
         {
-            if (Policy.Tier >= 8 && Action != GuardAction.Return && TryEntry(destination,deltaTime)) return false;
+            if (moveReason == MoveReason.Landing) EndManeuver();
+            if (!onStairs && Policy.Tier >= 8 && Action != GuardAction.Return && TryEntry(destination,deltaTime)) return false;
             bool aggressivePursuit = (Cue == CueKind.LastSeen && now - lostAt < 4.0) || bloodRushActive;
             if (obstacles && Duty != null && Action is GuardAction.Patrol or GuardAction.Investigate &&
                 Breach!.Route(destination,now,deltaTime,aggressivePursuit,role,Duty.Route?.Brain)) return false;
@@ -877,18 +909,25 @@ internal sealed class GuardController
         }
         return false;
     }
+    private bool WithinPost(Vector2 target, Hull room)
+    {
+        var home = Duty?.Post ?? Station?.Post ?? post;
+        return GuardSystem.WithinPostAlertZone(guard, Duty?.Home ?? Station?.Home, home.World, target, room);
+    }
+
     private void Seek(Vector2 point)
     {
         StandUp();
         ai.AutoFaceMovement = true;
         Vector2 sim = Submarine.GetRelativeSimPositionFromWorldPosition(point,guard.Submarine,guard.Submarine);
         if (ai.SteeringManager is IndoorsSteeringManager indoors)
-            indoors.SteeringSeek(sim,1f,startNodeFilter: indoors.IsStartNodeOnCharactersSide,checkVisiblity:false);
+            indoors.SteeringSeek(sim,1f,startNodeFilter: startNodeFilter ??= indoors.IsStartNodeOnCharactersSide,checkVisiblity:false);
         else ai.SteeringManager.SteeringSeek(sim);
     }
 
     private void HoldSight(Vector2 point)
     {
+        if (Visible == null && TryLeaveStairs()) return;
         ai.SteeringManager.Reset();
         ai.AutoFaceMovement = false;
         guard.AnimController.TargetDir = point.X >= guard.WorldPosition.X ? Direction.Right : Direction.Left;
@@ -925,15 +964,23 @@ internal sealed class GuardController
                 if (now - lastApproachProgress > 1.25)
                 {
                     RejectWeapon();
-                    return false;
+                    return TryLeaveStairs();
                 }
                 Seek(Visible.WorldPosition);
             }
             return true;
         }
+        if (Visible != null && guard.AnimController.Stairs != null && ApproachingWithBlade() is { } melee &&
+            (melee.Hitting || GuardCombatPolicy.InMeleeReach(Visible.WorldPosition.X - guard.WorldPosition.X,
+                Visible.WorldPosition.Y - guard.WorldPosition.Y, melee.Range)))
+        {
+            HoldSight(Visible.WorldPosition);
+            return true;
+        }
+        if (TryLeaveStairs()) return true;
         if (Policy.Tier < 6 || Visible == null || environmentalEmergency || fleeingGrenade || evadingSensory ||
             guard.CurrentHull is not { } here || here.FireCount > 0 || here.LethalPressure > 0 ||
-            guard.AnimController is not HumanoidAnimController { OnGround: true, IsClimbing: false, InWater: false } human)
+            guard.AnimController is not HumanoidAnimController { OnGround: true, IsClimbing: false, InWater: false, Stairs: null } human)
             return false;
         float x = guard.WorldPosition.X, y = guard.WorldPosition.Y;
         int dir = Visible.WorldPosition.X >= x ? 1 : -1;
@@ -1368,6 +1415,16 @@ internal sealed class GuardController
         }
     }
 
+    private void PrepareCombatMovement()
+    {
+        UpdateCombatTactics();
+        if (!IsTakingCover && moveReason == MoveReason.Cover ||
+            pending == GuardCombatAction.Melee && moveReason == MoveReason.Landing) EndManeuver();
+        // Concurrent GoTo runs before Combat.Move. Remove only the enemy pursuit, preserving reload and equip work.
+        if (IsTakingCover || guard.AnimController.Stairs != null || moveReason == MoveReason.Landing)
+            combat?.RemoveFollowTarget();
+    }
+
     private void UpdateCombatTactics()
     {
         if (Visible == null) { CancelMovement(false); FinishWeapon(false); cover.Clear(); neuralCombatAction = GuardCombatAction.None; return; }
@@ -1399,9 +1456,8 @@ internal sealed class GuardController
         bool dry = GuardCombatTactics.IsReloadingDry(guard, combat?.Weapon);
         float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
         bool wasCover = cover.Active;
-        bool neuralCover = neuralCombatAction == GuardCombatAction.ShootRetreatCover &&
-            cover.TriggerNeural(now, guard.CurrentHull != null);
-        if (neuralCover || cover.Update(now, dry, hpRatio, guard.Bleeding >= cfg.HeavyBleedThreshold, guard.CurrentHull != null, cfg))
+        if (cover.Advance(now, dry, hpRatio, guard.Bleeding >= cfg.HeavyBleedThreshold, guard.CurrentHull != null,
+            neuralCombatAction == GuardCombatAction.ShootRetreatCover, cfg))
         {
             if (!wasCover)
             {
@@ -1409,8 +1465,7 @@ internal sealed class GuardController
                 if (dry) GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.CoverReload);
             }
             coverActiveUntil = now + 0.8;
-            coverPoint = ChooseAwayPoint(Visible.WorldPosition);
-            coverSub = guard.Submarine;
+            PlanMove(MoveReason.Cover, Visible.WorldPosition, 140f, force: !wasCover);
         }
     }
 
@@ -1458,41 +1513,30 @@ internal sealed class GuardController
             evadingSensory = true;
             GuardSystem.Counters(guard).SensoryEvades++;
         }
-        Vector2 threatPos = inSmoke && !blinded && GuardSenses.TryGetNearestSmoke(guard, out var smokePos)
-            ? smokePos
-            : (Cue != CueKind.None ? clue.World : guard.WorldPosition + new Vector2(guard.AnimController.Dir * 240f, 0f));
-        Vector2 away = ChooseAwayPoint(threatPos);
-        if (crouchFallback && Vector2.DistanceSquared(guard.WorldPosition, away) < 72f * 72f)
+        float safeDistance = 140f;
+        Vector2 threat;
+        if (!blinded && GuardSenses.TryGetNearestSmoke(guard, out var smokePos, out float radius, forEscape: true))
         {
-            ai.SteeringManager.Reset();
+            threat = smokePos;
+            safeDistance = radius + 64f;
+        }
+        else threat = Cue != CueKind.None ? clue.World : guard.WorldPosition + new Vector2(guard.AnimController.Dir * 240f, 0f);
+        PlanMove(blinded ? MoveReason.Flash : MoveReason.Smoke, threat, safeDistance);
+        DriveManeuver();
+        if (crouchFallback && AtMoveGoal)
+        {
             guard.ClearInput(InputType.Run);
             guard.SetInput(InputType.Crouch, hit: false, held: true);
-            return true;
         }
-        StandUp();
-        ai.AutoFaceMovement = true;
-        Vector2 sim = Submarine.GetRelativeSimPositionFromWorldPosition(away, guard.Submarine, guard.Submarine);
-        if (ai.SteeringManager is IndoorsSteeringManager indoors)
-            indoors.SteeringSeek(sim, 1f, startNodeFilter: indoors.IsStartNodeOnCharactersSide, checkVisiblity: false);
-        else
-            ai.SteeringManager.SteeringSeek(sim);
         return true;
     }
 
-    internal void SteerCover()
-    {
-        StandUp();
-        ai.AutoFaceMovement = true;
-        Vector2 sim = Submarine.GetRelativeSimPositionFromWorldPosition(coverPoint, guard.Submarine, coverSub);
-        if (ai.SteeringManager is IndoorsSteeringManager indoors)
-            indoors.SteeringSeek(sim, 1f, startNodeFilter: indoors.IsStartNodeOnCharactersSide, checkVisiblity: false);
-        else
-            ai.SteeringManager.SteeringSeek(sim);
-    }
+    internal void SteerCover() => DriveManeuver();
 
     private bool TryFleeGrenade()
     {
-        if (GuardSystem.FindGrenadeThreat(guard, out var grenade) && grenade != null)
+        var threats = GuardSystem.FindGrenadeThreats(guard, fleeThreat, out var grenade);
+        if (grenade != null)
         {
             if (!fleeingGrenade)
             {
@@ -1500,75 +1544,217 @@ internal sealed class GuardController
                 GuardSystem.TryCallout(guard, GuardCombatTactics.CalloutKind.GrenadeFlee);
                 Record(now, $"flee {grenade.Prefab.Identifier}");
             }
+            PlanMove(MoveReason.Grenade, threats, 220f, force: fleeThreat != grenade);
+            fleeThreat = grenade;
             fleeingGrenade = true;
-            fleePoint = ChooseAwayPoint(grenade.WorldPosition);
-            fleeSub = guard.Submarine;
             fleeUntil = now + 0.6;
         }
-        else if (fleeingGrenade)
+        else if (!fleeingGrenade || now >= fleeUntil || moveGoal.Sub != guard.Submarine ||
+            AtMoveGoal || !ValidMoveGoal())
         {
-            if (now >= fleeUntil || fleeSub != guard.Submarine ||
-                Vector2.DistanceSquared(guard.WorldPosition, fleePoint) <= 64f * 64f)
-            {
-                fleeingGrenade = false;
-                return false;
-            }
+            fleeingGrenade = false;
+            fleeThreat = null;
+            return false;
         }
-        else return false;
 
         ReleaseCombat();
         Breach?.Cancel();
-        StandUp();
         guard.ClearInput(InputType.Shoot);
         guard.ClearInput(InputType.Aim);
-        ai.AutoFaceMovement = true;
-        Vector2 sim = Submarine.GetRelativeSimPositionFromWorldPosition(fleePoint, guard.Submarine, fleeSub);
-        if (ai.SteeringManager is IndoorsSteeringManager indoors)
-            indoors.SteeringSeek(sim, 1f, startNodeFilter: indoors.IsStartNodeOnCharactersSide, checkVisiblity: false);
-        else
-            ai.SteeringManager.SteeringSeek(sim);
+        // The arrival tolerance can straddle the safe boundary while the grenade rolls.
+        DriveManeuver(GuardCombatPolicy.NearestThreatSq(guard.WorldPosition.X, guard.WorldPosition.Y, threats) < 220f * 220f);
         return true;
     }
 
-    private Vector2 ChooseAwayPoint(Vector2 threatPos)
+    private bool AtMoveGoal => guard.AnimController.Stairs == null && guard.CurrentHull == moveHull &&
+        Vector2.DistanceSquared(guard.WorldPosition, moveGoal.World) <= 64f * 64f;
+
+    private bool TryLeaveStairs()
     {
-        if (guard.CurrentHull is { } here)
+        if (guard.AnimController.Stairs == null && moveReason != MoveReason.Landing) return false;
+        PlanMove(MoveReason.Landing, ReadOnlySpan<(float, float)>.Empty, 0f);
+        DriveManeuver();
+        return true;
+    }
+
+    private void ResetManeuverPath()
+    {
+        ai.SteeringManager.Reset();
+        if (ai.SteeringManager is not IndoorsSteeringManager indoors) return;
+        indoors.ResetPath();
+        // ResetPath marks the route dirty but leaves the previous objective's replan delay intact.
+        indoors.findPathTimer = -1f;
+    }
+
+    private void EndManeuver()
+    {
+        if (moveReason == MoveReason.None) return;
+        moveReason = MoveReason.None;
+        moveHull = null;
+        moveNode = null;
+        ResetManeuverPath();
+    }
+
+    private void DriveManeuver(bool stillInDanger = false)
+    {
+        ai.SteeringManager.Reset();
+        if (AtMoveGoal && !stillInDanger) StandUp();
+        else Seek(moveGoal.World);
+    }
+
+    private bool IsAvoidHullHazardous(Hull room) =>
+        room.Removed || room.Submarine != guard.Submarine || room.FireCount > 0 ||
+        room.LethalPressure > 0 && !guard.IsProtectedFromPressure;
+
+    private static bool LiveFloor(WayPoint node, Hull room)
+    {
+        if (node.CurrentHull != room || node.IsDisabled || node.Removed || node.SpawnType != SpawnType.Path ||
+            node.Ladders != null || node.Stairs != null || node.ConnectedGap != null) return false;
+        for (int i = 0; i < node.linkedTo.Count; i++)
+            if (node.linkedTo[i] is WayPoint { Removed: false, IsDisabled: false, SpawnType: SpawnType.Path } link &&
+                link != node) return true;
+        return false;
+    }
+
+    private bool ValidMoveGoal() => moveGoal.Sub == guard.Submarine &&
+        (moveHull == null ? guard.CurrentHull == null :
+            !IsAvoidHullHazardous(moveHull) && (moveNode == null || LiveFloor(moveNode, moveHull)));
+
+    private void PlanMove(MoveReason reason, Vector2 threat, float safeDistance, bool force = false) =>
+        PlanMove(reason, [(threat.X, threat.Y)], safeDistance, force);
+
+    private void PlanMove(MoveReason reason, ReadOnlySpan<(float X, float Y)> threats, float safeDistance, bool force = false)
+    {
+        Vector2 here = guard.WorldPosition;
+        float atFeet = GuardCombatPolicy.NearestThreatSq(here.X, here.Y, threats);
+        bool changed = reason != moveReason || moveGoal.Sub != guard.Submarine;
+        bool stalled = false;
+        if (!changed && !force && ValidMoveGoal())
         {
-            Hull? bestHull = null;
-            float bestScore = Vector2.DistanceSquared(here.WorldPosition, threatPos);
-            var gaps = here.ConnectedGaps;
-            for (int i = 0; i < gaps.Count; i++)
+            if (Vector2.DistanceSquared(guard.Position, progressAnchor) >= 24f * 24f)
             {
-                var gap = gaps[i];
-                if (gap.Removed || !gap.IsRoomToRoom) continue;
-                if (gap.ConnectedDoor is { IsOpen: false, IsBroken: false } door &&
-                    ai.SteeringManager is IndoorsSteeringManager s && !s.CanAccessDoor(door)) continue;
-                var linked = gap.linkedTo;
-                for (int j = 0; j < linked.Count; j++)
-                {
-                    if (linked[j] is not Hull next || next == here || next.Removed || next.Submarine != here.Submarine) continue;
-                    if (next.FireCount > 0 || (next.LethalPressure > 0 && !guard.IsProtectedFromPressure)) continue;
-                    float score = Vector2.DistanceSquared(next.WorldPosition, threatPos);
-                    if (score > bestScore)
-                    {
-                        bestScore = score;
-                        bestHull = next;
-                    }
-                }
+                progressAt = now;
+                progressAnchor = guard.Position;
             }
-            if (bestHull != null) return bestHull.WorldPosition;
-            float margin = Math.Min(48f, here.WorldRect.Width * 0.25f);
-            float minX = here.WorldRect.X + margin;
-            float maxX = here.WorldRect.Right - margin;
-            float targetX = guard.WorldPosition.X >= threatPos.X ? maxX : minX;
-            if (Math.Abs(targetX - guard.WorldPosition.X) < 80f)
-                targetX = Math.Abs(maxX - threatPos.X) >= Math.Abs(minX - threatPos.X) ? maxX : minX;
-            return new Vector2(targetX, guard.WorldPosition.Y);
+            // A failed path stays current while the engine waits to retry it, even when IsPathDirty is true.
+            bool unreachable = ai.SteeringManager is IndoorsSteeringManager { CurrentPath.Unreachable: true };
+            stalled = GuardCombatPolicy.RouteStalled(AtMoveGoal, unreachable, now - progressAt);
+            Vector2 goal = moveGoal.World;
+            if (!stalled && !GuardCombatPolicy.ShouldRepickAvoidTarget(true, false,
+                guard.AnimController.Stairs != null, now, pickedAt, Vector2.DistanceSquared(here, goal),
+                GuardCombatPolicy.NearestThreatSq(goal.X, goal.Y, threats), safeDistance,
+                reason == MoveReason.Grenade ? atFeet : 0f)) return;
+            if (stalled)
+            {
+                failedNode = moveNode;
+                failedUntil = now + 2.5;
+            }
         }
-        Vector2 away = guard.WorldPosition - threatPos;
-        if (away.LengthSquared() < 1f) away = Vector2.UnitX * guard.AnimController.Dir;
-        else away.Normalize();
-        return guard.WorldPosition + away * 500f;
+        var next = ChooseAwayPoint(threats, safeDistance, atFeet);
+        var target = GuardPlace.At(guard.Submarine, next?.WorldPosition ?? FallbackGoal(threats, stalled));
+        if (changed || stalled || next != moveNode || target != moveGoal)
+        {
+            ResetManeuverPath();
+            progressAt = now;
+            progressAnchor = guard.Position;
+        }
+        moveReason = reason;
+        moveNode = next;
+        moveHull = next?.CurrentHull ?? guard.CurrentHull;
+        moveGoal = target;
+        pickedAt = now;
+    }
+
+    private Vector2 FallbackGoal(ReadOnlySpan<(float X, float Y)> threats, bool stalled)
+    {
+        Vector2 here = guard.WorldPosition;
+        if (guard.AnimController.Stairs is { } stairs)
+        {
+            // Some stairwells have only stair nodes. Seek past an end, using the native stair-node heights.
+            var rect = stairs.WorldRect;
+            bool risesRight = stairs.StairDirection == Direction.Right;
+            Vector2 top = new(risesRight ? rect.Right + 32 : rect.X - 32, rect.Y + 32);
+            Vector2 bottom = new(risesRight ? rect.X - 32 : rect.Right + 32, rect.Y - rect.Height + 100);
+            if (stalled) return Vector2.DistanceSquared(moveGoal.World, top) < 1f ? bottom : top;
+            bool goUp = threats.IsEmpty
+                ? Vector2.DistanceSquared(here, top) < Vector2.DistanceSquared(here, bottom)
+                : GuardCombatPolicy.NearestThreatSq(top.X, top.Y, threats) >
+                  GuardCombatPolicy.NearestThreatSq(bottom.X, bottom.Y, threats);
+            return goUp ? top : bottom;
+        }
+        if (threats.IsEmpty) return here;
+        if (guard.CurrentHull is { } room)
+        {
+            var rect = room.WorldRect;
+            float margin = Math.Min(48f, rect.Width * 0.25f);
+            float left = rect.X + margin, right = rect.Right - margin;
+            float a = GuardCombatPolicy.NearestThreatSq(left, here.Y, threats);
+            float b = GuardCombatPolicy.NearestThreatSq(right, here.Y, threats);
+            return Math.Max(a, b) > GuardCombatPolicy.NearestThreatSq(here.X, here.Y, threats)
+                ? new Vector2(a > b ? left : right, here.Y) : here;
+        }
+        Vector2 away = Vector2.Zero;
+        float nearest = float.MaxValue;
+        foreach (var threat in threats)
+        {
+            Vector2 delta = here - new Vector2(threat.X, threat.Y);
+            if (delta.LengthSquared() >= nearest) continue;
+            nearest = delta.LengthSquared();
+            away = delta;
+        }
+        return here + (nearest < 1f ? Vector2.UnitX * guard.AnimController.Dir : Vector2.Normalize(away)) * 500f;
+    }
+
+    private WayPoint? ChooseAwayPoint(ReadOnlySpan<(float X, float Y)> threats, float safeDistance, float atFeet)
+    {
+        if (guard.CurrentHull is not { } here) return null;
+        WayPoint? best = null;
+        int rank = -1;
+        float score = float.NegativeInfinity;
+        ConsiderFloor(here, true, threats, safeDistance, atFeet, ref best, ref rank, ref score);
+        if (threats.IsEmpty && best != null) return best;
+        var gaps = here.ConnectedGaps;
+        for (int i = 0; i < gaps.Count; i++)
+        {
+            var gap = gaps[i];
+            if (gap.Removed || !gap.IsRoomToRoom) continue;
+            if (gap.ConnectedDoor is { IsOpen: false, IsBroken: false } door &&
+                ai.SteeringManager is IndoorsSteeringManager s && !s.CanAccessDoor(door)) continue;
+            var linked = gap.linkedTo;
+            for (int j = 0; j < linked.Count; j++)
+            {
+                if (linked[j] is not Hull next || next == here || next.Submarine != here.Submarine) continue;
+                ConsiderFloor(next, false, threats, safeDistance, atFeet, ref best, ref rank, ref score);
+            }
+        }
+        return best;
+    }
+
+    private void ConsiderFloor(Hull room, bool local, ReadOnlySpan<(float X, float Y)> threats, float safeDistance,
+        float atFeet, ref WayPoint? best, ref int bestRank, ref float bestScore)
+    {
+        if (IsAvoidHullHazardous(room)) return;
+        Vector2 here = guard.WorldPosition;
+        foreach (var node in HunterPatrol.FloorCandidates(room))
+        {
+            if (node == failedNode && now < failedUntil || !LiveFloor(node, room)) continue;
+            Vector2 point = node.WorldPosition;
+            float distance = Vector2.DistanceSquared(point, here);
+            if (guard.AnimController.Stairs != null && distance < 32f * 32f) continue;
+            int rank = 0;
+            float score = -distance;
+            if (!threats.IsEmpty)
+            {
+                score = GuardCombatPolicy.NearestThreatSq(point.X, point.Y, threats);
+                if (score <= atFeet && guard.AnimController.Stairs == null) continue;
+                rank = score < atFeet ? -1 :
+                    GuardCombatPolicy.AvoidRank(score, safeDistance, local, MathF.Abs(point.Y - here.Y) <= 100f);
+            }
+            if (rank < bestRank || rank == bestRank && score <= bestScore) continue;
+            bestRank = rank;
+            bestScore = score;
+            best = node;
+        }
     }
 
     private bool AllowedGrenade(Hull? target)

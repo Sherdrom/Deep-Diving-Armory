@@ -152,6 +152,7 @@ internal static class GuardSystem
     }
     private static readonly List<StationDuty> idleOrdinaryScratch = new();
     private static readonly List<Item> activeGrenades = new();
+    private static (float X, float Y)[] grenadePositions = [];
     private static readonly HashSet<ushort> reportedDown = new();
     private static readonly Dictionary<Door, double> doorOpenedAt = new();
     private static readonly Dictionary<(CharacterTeamType, Hull), double> grenades = new(64);
@@ -335,11 +336,13 @@ internal static class GuardSystem
         return hasReinforceState ? GuardCombatPolicy.AlertScope.Reinforcement : GuardCombatPolicy.AlertScope.Garrison;
     }
 
+    internal static GuardCombatPolicy.AlertScope ScopeOf(Character actor) =>
+        guards.TryGetValue(actor, out var guard) ? guard.AlertScope : ResolveAlertScope(actor);
+
     internal static bool WithinAlertZone(Character listener, Vector2 targetWorld, Hull? targetHull, Hull? fallbackHull = null)
     {
         if (SparringMode) return true;
-        var scope = guards.TryGetValue(listener, out var g) ? g.AlertScope : ResolveAlertScope(listener);
-        return WithinAlertZoneCore(listener.CurrentHull, listener.WorldPosition, scope, targetWorld, targetHull, fallbackHull);
+        return WithinAlertZoneCore(listener.CurrentHull, listener.WorldPosition, ScopeOf(listener), targetWorld, targetHull, fallbackHull);
     }
 
     internal static bool WithinAlertZone(Character listener, GuardController guard, Vector2 targetWorld, Hull? targetHull, Hull? fallbackHull = null)
@@ -351,8 +354,7 @@ internal static class GuardSystem
     internal static bool WithinPostAlertZone(Character actor, Hull? postHull, Vector2 postWorld, Vector2 targetWorld, Hull? targetHull)
     {
         if (SparringMode) return true;
-        var scope = guards.TryGetValue(actor, out var g) ? g.AlertScope : ResolveAlertScope(actor);
-        return WithinAlertZoneCore(postHull ?? actor.CurrentHull, postWorld, scope, targetWorld, targetHull, null);
+        return WithinAlertZoneCore(postHull ?? actor.CurrentHull, postWorld, ScopeOf(actor), targetWorld, targetHull, null);
     }
 
     private static bool WithinAlertZoneCore(Hull? originHull, Vector2 originWorld, GuardCombatPolicy.AlertScope scope,
@@ -816,12 +818,17 @@ internal static class GuardSystem
         {
             if (IsActiveGrenade(item)) activeGrenades.Add(item);
         }
+        if (grenadePositions.Length < activeGrenades.Count)
+            grenadePositions = new (float, float)[activeGrenades.Capacity];
     }
 
-    internal static bool FindGrenadeThreat(Character guard, out Item? threat)
+    // Scratch is consumed synchronously by this guard before the next guard's scan.
+    internal static ReadOnlySpan<(float X, float Y)> FindGrenadeThreats(Character guard, Item? previous, out Item? threat)
     {
         threat = null;
-        if (activeGrenades.Count == 0 || guard.Removed || guard.IsIncapacitated) return false;
+        if (activeGrenades.Count == 0 || guard.Removed || guard.IsIncapacitated) return [];
+        int count = 0;
+        float previousSq = float.MaxValue;
         float bestD2 = 460f * 460f;
         var eye = guard.AnimController.GetLimb(LimbType.Head) ?? guard.AnimController.MainLimb;
         for (int i = 0; i < activeGrenades.Count; i++)
@@ -829,13 +836,17 @@ internal static class GuardSystem
             var item = activeGrenades[i];
             if (item.Removed || item.ParentInventory != null || item.Condition <= 0 || item.Submarine != guard.Submarine) continue;
             float d2 = Vector2.DistanceSquared(guard.WorldPosition, item.WorldPosition);
-            if (d2 >= bestD2) continue;
+            if (d2 >= 460f * 460f) continue;
             if (item.CurrentHull != guard.CurrentHull &&
                 !ISpatialEntity.CheckVisibility(item, eye, seeThroughWindows: false)) continue;
+            grenadePositions[count++] = (item.WorldPosition.X, item.WorldPosition.Y);
+            if (item == previous) previousSq = d2;
+            if (d2 >= bestD2) continue;
             bestD2 = d2;
             threat = item;
         }
-        return threat != null;
+        if (previous != null && GuardCombatPolicy.KeepGrenade(previousSq, bestD2)) threat = previous;
+        return grenadePositions.AsSpan(0, count);
     }
 
     [HarmonyPatch(typeof(AIObjectiveCombat), "UseWeapon")]
@@ -1067,7 +1078,7 @@ internal static class GuardSystem
             if (c.AnimController is not HumanoidAnimController human) return;
             if (!human.Crouching && !c.IsKeyDown(InputType.Crouch)) return;
             bool wantsSprint = guard.WantsSprint;
-            if (GuardCombatPolicy.ShouldStandUpFromCrouch(wantsSprint))
+            if (GuardCombatPolicy.ShouldStandUpFromCrouch(wantsSprint) || human.Stairs != null)
             {
                 c.ClearInput(InputType.Crouch);
                 human.Crouching = false;

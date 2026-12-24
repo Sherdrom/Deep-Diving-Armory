@@ -246,6 +246,7 @@ if (!GuardCombatPolicy.ShouldCrouchForDoubleStack(200, 0, 500, 100, 10) ||
     GuardCombatPolicy.ShouldCrouchForDoubleStack(200, 0, 500, 180, 0))
     throw new Exception("Double-stack front crouch geometry checks failed.");
 if (GuardCombatPolicy.ShouldEvadeSensoryHazard(true, false, 1200) != (true, true) ||
+    GuardCombatPolicy.ShouldEvadeSensoryHazard(true, true, 0) != (true, true) ||
     GuardCombatPolicy.ShouldEvadeSensoryHazard(false, true, 0) != (true, false) ||
     GuardCombatPolicy.ShouldEvadeSensoryHazard(false, true, 1200) != (false, false) ||
     GuardCombatPolicy.ShouldEvadeSensoryHazard(false, false, 0) != (false, false))
@@ -461,6 +462,56 @@ static void CheckP2()
     Require(GuardCombatPolicy.WithinAlertZone(false, GuardCombatPolicy.AlertScope.FullMap, 99, 99999f * 99999f) &&
         GuardCombatPolicy.WithinAlertZone(true, GuardCombatPolicy.AlertScope.Garrison, 99, 99999f * 99999f),
         "FullMap contract hunter and SparringMode unrestricted");
+    const GuardCombatPolicy.AlertScope garrison = GuardCombatPolicy.AlertScope.Garrison;
+    const GuardCombatPolicy.AlertScope reserve = GuardCombatPolicy.AlertScope.Reinforcement;
+    Require(GuardCombatPolicy.WithinPatrolSector(false, garrison, 3, 3, 1800f * 1800f, false, false) &&
+        !GuardCombatPolicy.WithinPatrolSector(false, garrison, 3, 4, 500f * 500f, true, true) &&
+        !GuardCombatPolicy.WithinPatrolSector(false, garrison, 3, 1, 1801f * 1801f, false, false) &&
+        !GuardCombatPolicy.WithinPatrolSector(false, garrison, 2, 3, 100f, true, true) &&
+        GuardCombatPolicy.WithinPatrolSector(false, reserve, 5, 5, 3000f * 3000f, false, false) &&
+        !GuardCombatPolicy.WithinPatrolSector(false, reserve, 5, 6, 1500f * 1500f, true, true) &&
+        !GuardCombatPolicy.WithinPatrolSector(false, reserve, 5, 2, 3001f * 3001f, true, true) &&
+        GuardCombatPolicy.WithinPatrolSector(false, GuardCombatPolicy.AlertScope.FullMap, 3, 99, float.MaxValue, false, false),
+        "Post limits apply to selected and retained waypoints, including sweeps and confirmed clues");
+    Require(GuardCombatPolicy.WithinPatrolSector(true, garrison, 3, 6, float.MaxValue, true, true) &&
+        !GuardCombatPolicy.WithinPatrolSector(true, garrison, 3, 6, 0, true, false) &&
+        !GuardCombatPolicy.UseSectorMask(true, false) && GuardCombatPolicy.UseSectorMask(true, true) &&
+        GuardCombatPolicy.UseSectorMask(false, false) &&
+        PatrolRoute.Select([0.2, 0.9], [false, false], [0.0, 0.0], -1, 10, 0.35) == -1,
+        "Only sparring can fall back to an unrestricted patrol mask");
+    var timed = new GuardCombatCover();
+    Require(timed.Advance(10, false, 1, false, true, true) &&
+        timed.Advance(11.79, false, 1, false, true, true) &&
+        !timed.Advance(11.8, false, 1, false, true, true) && !timed.Active &&
+        !timed.Advance(14.99, false, 1, false, true, true) &&
+        timed.Advance(15, false, 1, false, true, true) &&
+        !timed.Advance(15.1, false, 1, false, false, true),
+        "Repeated neural cover expires at 1.8s, cools down and clears on route loss");
+    // Avoid-target latching prevents up/down stair oscillation across hull boundaries.
+    Require(GuardCombatPolicy.ShouldRepickAvoidTarget(false, false, true, 10, 9.5, 400f * 400f, 300f * 300f) &&
+        GuardCombatPolicy.ShouldRepickAvoidTarget(true, true, true, 10, 9.5, 400f * 400f, 300f * 300f) &&
+        !GuardCombatPolicy.ShouldRepickAvoidTarget(true, false, true, 11.5, 9.5, 200f * 200f, 80f * 80f) &&
+        !GuardCombatPolicy.ShouldRepickAvoidTarget(true, false, false, 10.5, 9.5, 200f * 200f, 80f * 80f) &&
+        GuardCombatPolicy.ShouldRepickAvoidTarget(true, false, false, 11.0, 9.5, 200f * 200f, 80f * 80f) &&
+        !GuardCombatPolicy.ShouldRepickAvoidTarget(true, false, false, 11.0, 9.5, 40f * 40f, 300f * 300f),
+        "Avoid-target commit and stair hysteresis");
+    Require(GuardCombatPolicy.ShouldRepickAvoidTarget(true, false, true, 10, 9.9, 40000, 10000, 220, 141 * 141) &&
+        !GuardCombatPolicy.ShouldRepickAvoidTarget(true, false, true, 10, 9.9, 40000, 10000, 220, 140 * 140) &&
+        GuardCombatPolicy.KeepGrenade(140 * 140, 10000) && !GuardCombatPolicy.KeepGrenade(141 * 141, 10000),
+        "A rolling grenade can break stair commitment without switching for small distance changes");
+    ReadOnlySpan<(float X, float Y)> bombs = [(0, 0), (500, 0)];
+    Require(GuardCombatPolicy.NearestThreatSq(480, 0, bombs) == 400 &&
+        GuardCombatPolicy.NearestThreatSq(250, 0, bombs) == 62500 &&
+        GuardCombatPolicy.AvoidRank(62500, 220, true, true) > GuardCombatPolicy.AvoidRank(90000, 220, false, true) &&
+        GuardCombatPolicy.AvoidRank(90000, 220, false, true) > GuardCombatPolicy.AvoidRank(160000, 220, false, false) &&
+        GuardCombatPolicy.AvoidRank(400, 220, true, true) < GuardCombatPolicy.AvoidRank(62500, 220, false, false),
+        "A safe local floor beats a detour, but a second grenade can invalidate it");
+    Require(!GuardCombatPolicy.ShouldRepickAvoidTarget(true, false, false, 3, 2, 0, 300 * 300, 140) &&
+        GuardCombatPolicy.ShouldRepickAvoidTarget(true, false, false, 3, 2, 0, 300 * 300, 600 + 64) &&
+        !GuardCombatPolicy.RouteStalled(true, true, 4) &&
+        !GuardCombatPolicy.RouteStalled(false, true, .24) && GuardCombatPolicy.RouteStalled(false, true, .25) &&
+        !GuardCombatPolicy.RouteStalled(false, false, 1.39) && GuardCombatPolicy.RouteStalled(false, false, 1.4),
+        "Smoke clearance uses the effect radius, and a completed route cannot stall");
 }
 
 CheckP2();

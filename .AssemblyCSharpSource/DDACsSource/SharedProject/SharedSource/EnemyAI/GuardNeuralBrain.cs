@@ -8,6 +8,8 @@ internal sealed class GuardNeuralBrain
     private readonly GuardNeuralModel model;
     private readonly GuardNeuralModel.Scratch state = new();
     private readonly int sectorHome, sectorRadius;
+    private readonly GuardPlace post;
+    private readonly GuardCombatPolicy.AlertScope scope;
     private readonly bool[] legal, sectorLegal;
     private readonly double[] retryAfter;
     private readonly int[] queue, hops;
@@ -30,12 +32,14 @@ internal sealed class GuardNeuralBrain
     internal bool IsSector => sectorHome >= 0;
 
     internal GuardNeuralBrain(Character actor, HunterPatrol.Map map, GuardNeuralModel model,
-        int sectorHome = -1, int sectorRadius = 3)
+        GuardPlace post, int sectorHome, int sectorRadius)
     {
         this.actor = actor;
         this.map = map;
         this.model = model;
         this.sectorHome = sectorHome;
+        this.post = post;
+        scope = GuardSystem.ScopeOf(actor);
         this.sectorRadius = GuardSystem.SparringMode ? sectorRadius
             : GuardCombatPolicy.AdaptiveSectorRadius(map.Rooms.Length, sectorRadius);
         state.Reserve(map.Rooms.Length);
@@ -65,7 +69,7 @@ internal sealed class GuardNeuralBrain
         if (task < 0) return false;
         var target = map.Rooms[task];
         if (task != destination || retryAfter[task] > now || station?.IsRoomBlocked(target) == true ||
-            !Valid(Point ?? map.Goals[task], target) ||
+            !Valid(Point ?? map.Goals[task], target) || !CanKeepPoint(task, Point ?? map.Goals[task]) ||
             Point != null && (!Interior(Point, target) || !HasLiveLink(Point)) || actor.IsIncapacitated)
         {
             Cancel();
@@ -141,7 +145,7 @@ internal sealed class GuardNeuralBrain
         return false;
     }
 
-    private static bool Interior(WayPoint w, Hull h) => w.Ladders == null && w.ConnectedGap == null &&
+    private static bool Interior(WayPoint w, Hull h) => w.Ladders == null && w.Stairs == null && w.ConnectedGap == null &&
         Math.Abs((double)w.WorldPosition.X - h.WorldPosition.X) * 2 <= h.Rect.Width &&
         Math.Abs((double)w.WorldPosition.Y - h.WorldPosition.Y) * 2 <= h.Rect.Height;
 
@@ -152,12 +156,18 @@ internal sealed class GuardNeuralBrain
         return d > 0 ? d : 99;
     }
 
+    private bool CanKeepPoint(int index, WayPoint point) =>
+        sectorHome < 0 || GuardSystem.SparringMode ||
+        GuardCombatPolicy.WithinPatrolSector(false, scope, sectorRadius, HopsBetween(sectorHome, index),
+            Vector2.DistanceSquared(post.World, point.WorldPosition), false, false);
+
     internal int Choose(int here, int destination, PatrolRoute visits, double now, double deadline,
         int clue, GuardObservation observation, StationDuty? station = null, bool expandedSearch = false)
     {
         Replan = false;
         bool keep = task >= 0 && task == destination && now < deadline &&
-            retryAfter[task] <= now && station?.IsRoomBlocked(map.Rooms[task]) != true;
+            retryAfter[task] <= now && station?.IsRoomBlocked(map.Rooms[task]) != true &&
+            CanKeepPoint(task, Point ?? map.Goals[task]);
         bool confirmedClue = clue >= 0 && (observation.Cue is CueKind.Report or CueKind.LastSeen ||
             observation.CueDuration - observation.CueAge >= 0.15);
         bool hotspotSaturated = clue >= 0 && GuardSystem.IsHotspotSaturated(actor, map.Rooms[clue]);
@@ -176,12 +186,10 @@ internal sealed class GuardNeuralBrain
             legal[i] = ok;
             if (sectorHome >= 0)
             {
-                int homeHops = HopsBetween(sectorHome, i);
-                int radius = expandedSearch ? sectorRadius + 2 : sectorRadius;
-                bool inZone = homeHops <= radius ||
-                    (!hotspotSaturated && i == clue && confirmedClue && homeHops <= radius + 1);
-                if (hotspotSaturated && i == clue) inZone = false;
-                sectorLegal[i] = ok && inZone;
+                sectorLegal[i] = ok && !(hotspotSaturated && i == clue) &&
+                    GuardCombatPolicy.WithinPatrolSector(GuardSystem.SparringMode, scope,
+                        sectorRadius, HopsBetween(sectorHome, i), Vector2.DistanceSquared(post.World, map.Goals[i].WorldPosition),
+                        expandedSearch, i == clue && confirmedClue);
                 if (sectorLegal[i]) anySectorLegal = true;
             }
             var x = state.Node(i);
@@ -245,7 +253,8 @@ internal sealed class GuardNeuralBrain
         model.Forward(state, map.Links);
         GuardSystem.Counters(actor).Inferences++;
         lastTime = now;
-        var activeMask = sectorHome >= 0 && anySectorLegal ? sectorLegal : legal;
+        var activeMask = sectorHome >= 0 && GuardCombatPolicy.UseSectorMask(GuardSystem.SparringMode, anySectorLegal)
+            ? sectorLegal : legal;
         int tier = GuardSystem.TierOf(actor);
         int chosen = PatrolRoute.Select(state.Scores, activeMask, retryAfter, keep ? task : -1, now,
             GuardCombatPolicy.DecisionTemperature(tier), actor.ID, visits, clue < 0 ? 1.0 : 0.0);
@@ -368,7 +377,8 @@ internal sealed class GuardNeuralBrain
         for (int i = 0; i < nodes.Length; i++)
         {
             var w = nodes[i];
-            if (hops[i] < 0 || !Valid(w, target) || !Interior(w, target) || previous?.Position == w.Position) continue;
+            if (hops[i] < 0 || !Valid(w, target) || !Interior(w, target) || previous?.Position == w.Position ||
+                !CanKeepPoint(task, w)) continue;
             int degree = 0;
             foreach (int next in topology.Links[i]) if (hops[next] >= 0) degree++;
             if (degree == 0) continue;
