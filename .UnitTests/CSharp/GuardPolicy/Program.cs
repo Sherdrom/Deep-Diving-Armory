@@ -1,9 +1,31 @@
 using System.Globalization;
+using System.Runtime.Loader;
 using DDA.EnemyAI;
 using CombatWeapon = DDA.EnemyAI.GuardCombatPolicy.CombatWeapon;
 using RangeMove = DDA.EnemyAI.GuardCombatPolicy.RangeMove;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+// Run on the game's .NET 8 in a separate process per target with the game and VCE directories.
+// PluginLoader enumerates the entire assembly before it can initialize any plugin.
+if (args is ["--load-plugin", var dll, .. var dependencies])
+{
+    var context = new AssemblyLoadContext("GuardPolicy.Plugin");
+    context.Resolving += (loader, name) =>
+    {
+        foreach (var dir in dependencies)
+        {
+            var path = Path.GetFullPath(Path.Combine(dir, name.Name + ".dll"));
+            if (File.Exists(path)) return loader.LoadFromAssemblyPath(path);
+        }
+        return null;
+    };
+    var plugin = context.LoadFromAssemblyPath(Path.GetFullPath(dll));
+    var types = plugin.GetTypes();
+    var entry = types.Single(t => t.GetInterface("Barotrauma.Plugins.IBarotraumaPlugin") != null);
+    _ = Activator.CreateInstance(entry);
+    Console.WriteLine($"{dll}: {types.Length} types loaded, {entry.FullName} created on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}.");
+    return;
+}
 if (args.Length > 0)
 {
     if (args.Length != 2) { throw new ArgumentException("Usage: GuardPolicy.Tests [tier samples.csv]"); }
@@ -641,11 +663,15 @@ static void CheckP2()
         !GuardCombatPolicy.WithinPatrolSector(false, reserve, 5, 2, 3001f * 3001f, true, true) &&
         GuardCombatPolicy.WithinPatrolSector(false, GuardCombatPolicy.AlertScope.FullMap, 3, 99, float.MaxValue, false, false),
         "Post limits apply to selected and retained waypoints, including sweeps and confirmed clues");
+    // Keep the test inputs off the heap on .NET 8, even before tiered optimization.
+    ReadOnlySpan<double> scores = stackalloc double[] { 0.2, 0.9 };
+    ReadOnlySpan<bool> legal = stackalloc bool[] { false, false };
+    ReadOnlySpan<double> retryAfter = stackalloc double[] { 0.0, 0.0 };
     Require(GuardCombatPolicy.WithinPatrolSector(true, garrison, 3, 6, float.MaxValue, true, true) &&
         !GuardCombatPolicy.WithinPatrolSector(true, garrison, 3, 6, 0, true, false) &&
         !GuardCombatPolicy.UseSectorMask(true, false) && GuardCombatPolicy.UseSectorMask(true, true) &&
         GuardCombatPolicy.UseSectorMask(false, false) &&
-        PatrolRoute.Select([0.2, 0.9], [false, false], [0.0, 0.0], -1, 10, 0.35) == -1,
+        PatrolRoute.Select(scores, legal, retryAfter, -1, 10, 0.35) == -1,
         "Only sparring can fall back to an unrestricted patrol mask");
     var timed = new GuardCombatCover();
     Require(timed.Advance(10, false, 1, false, true, true) &&

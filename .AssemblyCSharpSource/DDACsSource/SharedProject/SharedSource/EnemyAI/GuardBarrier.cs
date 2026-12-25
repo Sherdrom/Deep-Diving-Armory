@@ -66,8 +66,14 @@ internal readonly record struct GuardBarrier(MapEntity Entity, int Section, Vect
 
     // Farseer's synchronous main-thread ray. Cache the delegate and collect every fixture
     // in one pass. Test door permissions only after the physics callback has returned.
-    private static Line pending;
-    private static Submarine? boat;
+    // Line embeds GuardBarrier. A static Line on GuardBarrier itself creates a
+    // value-type load cycle on the game's .NET 8 runtime, even before the first cast.
+    private static class RaycastState
+    {
+        internal static Line Pending;
+        internal static Submarine? Boat;
+    }
+
     private static readonly Func<Fixture,Vector2,Vector2,float,float> collect = static (fixture,point,_,fraction) =>
     {
         object data = fixture.Body.UserData;
@@ -80,8 +86,8 @@ internal readonly record struct GuardBarrier(MapEntity Entity, int Section, Vect
             section = wall.FindSectionIndex(local,clamp:true);
             if (section >= 0 && wall.SectionBodyDisabled(section)) return -1;
         }
-        pending.Add(data is MapEntity entity && entity.Submarine == boat
-            ? new GuardBarrier(entity,section,local + (boat?.Position ?? Vector2.Zero)) : default, fraction);
+        RaycastState.Pending.Add(data is MapEntity entity && entity.Submarine == RaycastState.Boat
+            ? new GuardBarrier(entity,section,local + (RaycastState.Boat?.Position ?? Vector2.Zero)) : default, fraction);
         return 1f;
     };
 
@@ -95,13 +101,13 @@ internal readonly record struct GuardBarrier(MapEntity Entity, int Section, Vect
                     MathUtils.GetLineWorldRectangleIntersection(ConvertUnits.ToDisplayUnits(from),
                         ConvertUnits.ToDisplayUnits(end),door.Item.Rect,out var intersection))
                     return new Line { Count = 1, First = new(door.Item,-1,intersection + (actor.Submarine?.Position ?? Vector2.Zero)) };
-        boat = actor.Submarine;
+        RaycastState.Boat = actor.Submarine;
         try
         {
             GameMain.World.RayCast(collect,from,end,Physics.CollisionLevel | Physics.CollisionWall | Physics.CollisionRepairableWall);
-            return pending;
+            return RaycastState.Pending;
         }
-        finally { pending = default; boat = null; }
+        finally { RaycastState.Pending = default; RaycastState.Boat = null; }
     }
 
     internal static Line TraceLayers(Character actor, Vector2 point)
