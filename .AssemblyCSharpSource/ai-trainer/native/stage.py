@@ -132,7 +132,7 @@ def prepare(work, dll, jobs):
               'unexpected package '+name)
         roster.append(name)
         clone([f for f in src.iterdir() if (not f.name.startswith('.') or f.name=='.Test') and
-               f.name not in ('research','Source','docs','Docs','CsProjectSource','LocalMods','logs')],game/'LocalMods'/name)
+               f.name not in ('Source','docs','Docs','CsProjectSource','LocalMods','logs')],game/'LocalMods'/name)
         node.set('path','LocalMods/'+name+'/filelist.xml')
     check(roster==['LuaCsForBarotrauma',MOD.name,'GunsmithFramework','Press-R-to-Reload','Vanilla-Components-Expanded'],
           'unexpected content order '+str(roster))

@@ -32,7 +32,7 @@ internal static class GuardReplayRecorder
         get
         {
             string modDir = DeepDivingArmory.Plugin.Package?.Dir ?? ".";
-            return Path.Combine(modDir, "research", "ai-trainer", "data", "player_replays", "raids.jsonl");
+            return Path.Combine(modDir, ".AssemblyCSharpSource", "ai-trainer", "data", "player_replays", "raids.jsonl");
         }
     }
 

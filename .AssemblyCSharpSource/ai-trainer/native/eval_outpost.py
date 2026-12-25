@@ -44,7 +44,7 @@ def prepare_prod(work, dll, jobs):
         name = {'2559634234': 'LuaCsForBarotrauma', '3827696145': 'GunsmithFramework',
                 '3413495302': 'Press-R-to-Reload'}.get(src.name, src.name)
         clone([f for f in src.iterdir() if (not f.name.startswith('.') or f.name == '.Test') and
-               f.name not in ('research', 'Source', 'docs', 'Docs', 'CsProjectSource', 'LocalMods', 'logs')], game / 'LocalMods' / name)
+               f.name not in ('Source', 'docs', 'Docs', 'CsProjectSource', 'LocalMods', 'logs')], game / 'LocalMods' / name)
         node.set('path', 'LocalMods/' + name + '/filelist.xml')
     config.write(game / 'config_player.xml', encoding='utf-8')
     settings = ET.parse(GAME / 'serversettings.xml')

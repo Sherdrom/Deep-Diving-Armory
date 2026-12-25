@@ -90,7 +90,7 @@ dotnet run --project .UnitTests/CSharp/GuardPolicy/GuardPolicy.Tests.csproj -- 8
 
 在 `DDA-guard-radio` 场景，两名 GHOST 狙击手各自在频道 0 上使用装备的无线电。第一名亲眼看见目标时，局部坐标约为 `(-496, -280)`。另一舱的接收者进入 `Listen / Report`，收到的区域为 `(-400, -200)`，视觉接触数为零，未向报点射击。
 
-搜索、守点和返回已接入可单独启用的神经网络实验。训练器使用专服回合的实际结果拟合动作回报，再用独立种子与本页策略对照。首轮实验使用脚本陪练，玩家能否看透精英的选择仍需真人对局检验（历史实验记录见 `archive/guard-learning-20261216`，现役 AI 研究入口见[研究目录](../research/README.md)）。
+搜索、守点和返回已接入可单独启用的神经网络实验。训练器使用专服回合的实际结果拟合动作回报，再用独立种子与本页策略对照。首轮实验使用脚本陪练，玩家能否看透精英的选择仍需真人对局检验（历史实验记录见 `archive/guard-learning-20261216`，现役 AI 研究入口见[研究目录](../.AssemblyCSharpSource/ai-trainer/README.md)）。
 
 战役和合作任务默认启用混编职责。歼灭任务中，N6–N9 哨站的首领和精英会向同阵营的普通驻军或合约追猎者分派守岗和查舱任务。精英使用第五版职责策略，高阶追猎者还会用第七版结合自身足迹和队友报告选择巡查路线。普通驻军继续用分级规则行动，接令后会到指定舱，查完或受阻时交回任务。队员实际到岗并保持通信后，精英才会离岗检查报告舱。查完、线索过期、失去接防或通信中断会触发回防。
 
@@ -112,4 +112,4 @@ dotnet run --project .UnitTests/CSharp/GuardPolicy/GuardPolicy.Tests.csproj -- 8
 
 在 `deep_destory_*` 任务中，标识符以 `_elite` 或 `_leader` 结尾、或包含 `_leader_` 的守备兵担任 Outpost，其余守备兵担任 Ordinary。神经推理由指挥官和追猎者执行。普通兵接令、报告并使用分级战术。P2-A 沿用现有模型、输入维度和权重。
 
-Wave 1 专服对照使用 `python3 research/ai-trainer/native/eval_outpost.py --seeds 27255 27256 27257 --workers 4`。奇数种子使用 N7 联盟队长、狙击手、步枪兵对 N7 分离主义困难步枪兵。偶数种子使用 N7 分离主义困难队长和两名 N6 中等狙击手、突击兵对 N7 联盟步枪兵。两组均使用原配装 0。陪练先以 NPC 身份领取装备，随后切到 Team1。双方等待 180 帧完成虚拟弹匣装填，探针逐人验证实弹后开始计时。同一地图与种子只切换神经开关。Wave 2 仍使用独立桥接探针的 `hunter` 和 `crewkit`。
+Wave 1 专服对照使用 `python3 .AssemblyCSharpSource/ai-trainer/native/eval_outpost.py --seeds 27255 27256 27257 --workers 4`。奇数种子使用 N7 联盟队长、狙击手、步枪兵对 N7 分离主义困难步枪兵。偶数种子使用 N7 分离主义困难队长和两名 N6 中等狙击手、突击兵对 N7 联盟步枪兵。两组均使用原配装 0。陪练先以 NPC 身份领取装备，随后切到 Team1。双方等待 180 帧完成虚拟弹匣装填，探针逐人验证实弹后开始计时。同一地图与种子只切换神经开关。Wave 2 仍使用独立桥接探针的 `hunter` 和 `crewkit`。

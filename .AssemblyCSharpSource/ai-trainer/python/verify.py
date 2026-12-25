@@ -4,6 +4,7 @@ import math
 import os
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import fixture
@@ -36,17 +37,29 @@ def head_score(head, features):
 def verify():
     project = c.ROOT/'csharp'
     subprocess.run(['dotnet','build',project,'--nologo'], check=True)
-    cfg, weights = c.parents()
+    with TemporaryDirectory() as tmp:
+        models = Path(tmp)
+        with fixture.expanded_models(models):
+            _, weights = c.parents()
+            batch = fixture.fixture()
+            raw = c.encode(batch)
+            gradient_error = numerical(raw,c.sha(raw))
+        # The sampling vectors and C# Behavior are pinned to the original contract.
+        compare_inference(project, models, weights, batch)
+    assert gradient_error < 1e-8
+    print(f'65 gradient coordinates: max finite-difference error {gradient_error:.3g}')
+
+
+def compare_inference(project, model_dir, weights, batch):
     c.ref.check_spec(json.loads((c.MODELS/'g1_architecture.json').read_bytes()))
     models = json.loads((c.MODELS/'g2_model.json').read_bytes())['heads']
     order = json.loads((c.MODELS/'g2_architecture.json').read_bytes())['order']
-    batch = fixture.fixture()
     requests, expected = [], []
     for game in batch['games']:
         for seat in c.SEATS:
             hidden = [0.]*64
             for step, row in enumerate(r for r in game['graph'] if r['seat']==seat and r['kind']=='observation'):
-                d = row['data']
+                d = fixture.graph_input(row['data'])
                 out = c.ref.forward(weights, dict(d, goal=d['dest'] if d['canKeep'] else None), hidden)
                 hidden = out['after']
                 local = [math.sin(step+i) for i in range(8)]
@@ -73,17 +86,15 @@ def verify():
             decision = c.behavior(**inputs)
             c.verify_decision(case, decision)
             expected.append(decision)
-    process = subprocess.run(['dotnet',project/'bin/Debug/net8.0/AiTrainer.Core.dll',c.MODELS],
+    process = subprocess.run(['dotnet',project/'bin/Debug/net8.0/AiTrainer.Core.dll',model_dir],
                              input=''.join(json.dumps(r)+'\n' for r in requests), text=True,
                              capture_output=True, env=dict(os.environ, DOTNET_ROLL_FORWARD='Major'))
     if process.returncode:
         raise RuntimeError(process.stderr)
     error = compare([json.loads(line) for line in process.stdout.splitlines()], expected)
-    raw = c.encode(batch)
-    gradient_error = numerical(raw,c.sha(raw))
-    assert gradient_error < 1e-8
     print(f'{steps} recurrent steps, 4 heads, {len(cases)} sampling cases: max error {error:.3g}')
-    print(f'65 gradient coordinates: max finite-difference error {gradient_error:.3g}')
+
+
 def numerical(raw,pin):
     """Hold advantages and action identities fixed. Perturb scalar logits / V, never parameters."""
     calls = []
@@ -94,7 +105,12 @@ def numerical(raw,pin):
         calls.append(features)
         return features
 
-    with patch.object(c,'readouts',observe):
+    rebuild = learner.replay.observation
+
+    def graph_input(*args):
+        return fixture.graph_input(rebuild(*args))
+
+    with patch.object(learner.replay, 'observation', graph_input), patch.object(c,'readouts',observe):
         result = learner.preflight(raw,pin,detail=True)
     assert len(calls)==result['samples']
 

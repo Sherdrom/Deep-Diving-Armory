@@ -1,25 +1,27 @@
 # G1、G2 与 G3 离线管线
 
+本目录包含 DDA 敌人 AI 的离线训练模型、推理实现、游戏桥接源码及自测命令。正式模组使用的权重位于 [EnemyAI/Weights](../DDACsSource/SharedProject/SharedSource/EnemyAI/Weights/)。
+
+历史实验保存在本地标签 `archive/guard-learning-20261216`。用 `git show archive/guard-learning-20261216:research/ARCHIVE.md` 查看归档索引，用 `git show archive/guard-learning-20261216:research/HANDOFF.md` 查看原始交接。完整历史可在干净工作区运行 `git checkout archive/guard-learning-20261216` 查看，或用 `git show archive/guard-learning-20261216:research/guard-learning/README.md` 直接阅读旧入口。
+
 从仓库根目录运行：
 
 ```sh
-dotnet build research/ai-trainer/csharp
-python3 research/ai-trainer/python/verify.py
+dotnet build .AssemblyCSharpSource/ai-trainer/csharp
+.AssemblyCSharpSource/ai-trainer/.venv/bin/python .AssemblyCSharpSource/ai-trainer/python/verify.py
 ```
 
 - `models/` 保存 G1 图网络和 G2 四个决策头的原始权重与架构，以及 G3 行为契约。
 - `csharp/` 是独立的 net8.0 BCL 推理项目。CLI 接受模型目录参数，从标准输入逐行读取 JSON。图输入包含 `x, links, scene, extra, local, reset`，同一进程内连续传递 GRU 状态。传入 `{"sampling": ...}` 可运行 G3 契约采样样例。
 - `csharp/bridge/` 保存原投影的游戏源码和宿主侧 GateHost、Resident 快照。它们依赖游戏或采集宿主，独立推理项目编译时排除此目录。
-- `python/` 包含标准库参考前向、G3 回放与梯度计算。自测使用合成轨迹、16 组行为样例和 65 维中心差分。另有 PyTorch 实现 `graph_torch.py` 和 `module_model.py`，使用这两个模块需要安装 torch。
-
-完整历史可在干净工作区运行 `git checkout archive/guard-learning-20261216` 查看，或用 `git show archive/guard-learning-20261216:research/guard-learning/README.md` 直接阅读旧入口。
+- `python/` 包含标准库参考前向、G3 回放与梯度计算，以及 PyTorch 实现 `graph_torch.py` 和 `module_model.py`。自测使用合成轨迹、16 组行为样例和 65 维中心差分。`verify.py` 使用 PyTorch 将原始 G1 权重扩展到 `patrol-graph/4`，仅在临时目录中写入自测用的模型和契约。
 
 ## 第 1 步　真船地图与百局校准
 
 从仓库根目录进入训练目录，以下命令共用同一个工作目录。离线训练需要 NumPy 和 PyTorch，本次使用 CPython 3.11、NumPy 2.4.6、PyTorch 2.15.0。跨语言校验还需要 .NET SDK 和可运行 net8.0 程序的运行时，允许向较高主版本滚动。
 
 ```sh
-cd research/ai-trainer
+cd .AssemblyCSharpSource/ai-trainer
 PY=.venv/bin/python
 "$PY" python/maps.py
 "$PY" python/calibrate.py
@@ -42,7 +44,7 @@ PY=.venv/bin/python
 "$PY" python/ppo_train.py --mode sector --rounds 18 --eval-every 6
 "$PY" python/eval_sim.py --batch 192
 "$PY" python/eval_sim.py --mode sector --batch 96
-python3 python/verify.py
+"$PY" python/verify.py
 ```
 
 `sim_env.py` 每次决策推进 0.25 秒，每局最多 90 秒。角色沿房间图移动，转向、爬梯和过门会暂停，抵达目标舱后可短暂停留。队友位置和意图变更时立即广播，平时追猎者每秒广播一次，普通守军间隔 1.25 秒。访问和预留分别按 24 秒和 5 秒归一化。
@@ -91,9 +93,9 @@ python3 python/verify.py
 - 可给 `python/evolve.py` 或 `native/eval_arena.py` 传入 `--server-dll` 指向临时构建。热加载需要服务端支持对应的模型格式。训练完成后，如需单独检查候选推理，可在仓库根目录运行以下命令，`CANDIDATE` 指向训练导出的 JSON 文件。
 
 ```sh
-trial=$(mktemp -d "$PWD/research/ai-trainer/runs/weapon-test-XXXXXXXX")
+trial=$(mktemp -d "$PWD/.AssemblyCSharpSource/ai-trainer/runs/weapon-test-XXXXXXXX")
 bash .Tools/build-csharp.sh "$trial"
-python3 research/ai-trainer/native/eval_arena.py --mode mirror \
+python3 .AssemblyCSharpSource/ai-trainer/native/eval_arena.py --mode mirror \
   --server-dll "$trial/bin/Mac/Server/Deep-Diving-ArmoryServer.dll" \
   --team0-combat "$CANDIDATE" --team1-combat "$CANDIDATE" \
   --out "$trial/mirror.json" --no-traj
@@ -103,7 +105,7 @@ python3 research/ai-trainer/native/eval_arena.py --mode mirror \
 
 #### 解冻主战斗头，检查超时率
 
-在 `research/ai-trainer` 下运行。以联赛当前的六动作冠军为起点，默认训练 10 代，每代 16 轮，攻守交替。以下命令在离线选定候选后执行 6 局隔离专服安全检查。仅做离线实验时将 `--server-dll "$SERVER_DLL"` 换为 `--offline-only`。
+在 `.AssemblyCSharpSource/ai-trainer` 下运行。以联赛当前的六动作冠军为起点，默认训练 10 代，每代 16 轮，攻守交替。以下命令在离线选定候选后执行 6 局隔离专服安全检查。仅做离线实验时将 `--server-dll "$SERVER_DLL"` 换为 `--offline-only`。
 
 ```sh
 trial=runs/combat-main-001
@@ -134,7 +136,7 @@ trial=runs/combat-main-001
 
 #### 旧冠军同开局节奏检查
 
-在 `research/ai-trainer` 下运行。第一条命令让当前冠军在三张专服筛选图上各跑 16 局 N7 镜像，再把开局交给模拟器。需要验证模拟器改动时，第二条命令复用同一批开局。两条命令都不训练、不选型、不更新校准。
+在 `.AssemblyCSharpSource/ai-trainer` 下运行。第一条命令让当前冠军在三张专服筛选图上各跑 16 局 N7 镜像，再把开局交给模拟器。需要验证模拟器改动时，第二条命令复用同一批开局。两条命令都不训练、不选型、不更新校准。
 
 ```sh
 trial=runs/pace-check
@@ -148,7 +150,7 @@ trial=runs/pace-check
 
 #### 长期无人值守训练
 
-在 `research/ai-trainer` 下运行。输入使用当前联赛的六动作冠军，`SERVER_DLL` 指向支持 `combat-head/3` 的临时专服构建。脚本先检查服务端格式。以下命令训练共 20 代，分别在第 10、20 代结束后筛选。
+在 `.AssemblyCSharpSource/ai-trainer` 下运行。输入使用当前联赛的六动作冠军，`SERVER_DLL` 指向支持 `combat-head/3` 的临时专服构建。脚本先检查服务端格式。以下命令训练共 20 代，分别在第 10、20 代结束后筛选。
 
 ```sh
 trial=runs/combat-long-001

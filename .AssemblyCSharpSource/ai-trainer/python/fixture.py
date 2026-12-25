@@ -1,8 +1,32 @@
 """Handmade G1-shaped input for a zero-step readiness check. No native sources."""
+from contextlib import contextmanager
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import g3_core as c
+from graph_torch import Policy
+
+
+@contextmanager
+def expanded_models(models):
+    """Check the frozen inputs before expanding the original G1 for both v4 readers."""
+    cfg = c.ref.strict(c.checked(c.MODELS/'g3_contract.json', c.PIN))
+    graph = Policy.load_or_expand(c.checked(c.MODELS/'g1_model.json', cfg['graphModel'])).export()
+    modules = c.checked(c.MODELS/'g2_model.json', cfg['modulesModel'])
+    contract = c.encode(dict(cfg, graphModel=c.sha(graph)))
+    (models/'g1_model.json').write_bytes(graph)
+    (models/'g2_model.json').write_bytes(modules)
+    (models/'g3_contract.json').write_bytes(contract)
+    with patch.object(c, 'MODELS', models), patch.object(c, 'PIN', c.sha(contract)):
+        yield
+
+
+def graph_input(observation):
+    """Keep the G3 record at 14+16+6, supplying v4 defaults only at inference."""
+    return dict(observation, x=[row + [0.]*4 for row in observation['x']],
+                extra=observation['extra'] + [1.,0.,0.,0.,0.,1.,0.])
 
 
 class Script:
@@ -67,7 +91,7 @@ class Script:
                available=None,delivered=None,active=t['seq'] if t and not final else 0,
                issued=t['start'] if t and not final else None)
         self.emit(frame,'observation',d)
-        out=c.ref.forward(self.w,dict(d,goal=dest if t else None),self.h)
+        out=c.ref.forward(self.w,graph_input(dict(d,goal=dest if t else None)),self.h)
         b=c.behavior(tag=self.game['tag'],seat=self.who,nextDraw=self.draws+1,
                      cueUsed=self.missions in self.used,keep=goal,keepScore=out['keepScore'],
                      legal=legal,mask=mask,scores=out['scores'],signal=signal)
@@ -143,4 +167,5 @@ def fixture():
 
 
 if __name__=='__main__':
-    sys.stdout.buffer.write(c.encode(fixture()))
+    with TemporaryDirectory() as tmp, expanded_models(Path(tmp)):
+        sys.stdout.buffer.write(c.encode(fixture()))
