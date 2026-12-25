@@ -174,6 +174,23 @@ internal static class GuardCombatPolicy
 
     internal static bool UseSectorMask(bool sparring, bool anySectorLegal) => !sparring || anySectorLegal;
 
+    internal static bool IsLongRangeSniperAmbush(bool isSniper, bool sameHull, float distSq) =>
+        isSniper && (distSq >= 550f * 550f || !sameHull && distSq >= 360f * 360f);
+
+    internal static int DirectFireCap(bool sparring, int localPlayers) =>
+        sparring ? int.MaxValue : 2 * Math.Max(1, localPlayers);
+
+    internal static float FireSlotPriorityDist(float dist, bool heldRecently) =>
+        heldRecently ? MathF.Max(0f, dist - 120f) : dist;
+
+    internal static int HotspotCap(int localPlayers) => Math.Clamp(DirectFireCap(false, localPlayers), 2, 5);
+    internal static int BloodRushCap(int localPlayers) => Math.Clamp(localPlayers, 1, 3);
+    internal static float EffectiveBloodRushHpRatio(bool sparring, int localPlayers, float baseRatio) =>
+        !sparring && localPlayers <= 1 ? MathF.Min(baseRatio, 0.35f) : baseRatio;
+
+    internal static int DirectiveDispatchLimit(int directive, int localPlayers) =>
+        directive >= 2 && localPlayers > 1 ? 2 : 1;
+
     internal static bool HotspotCapped(int closerOrEngaging, int squadAlive, int cap = 5) =>
         squadAlive > cap && closerOrEngaging >= cap;
     internal static bool AggressiveDoorBreach(int tier, GuardTacticalRole role, bool pursuing, bool targetRoom,
@@ -389,8 +406,9 @@ internal static class GuardCombatPolicy
         selfDry && (neighborWaterPct >= 45f || neighborFireCount > 0 || neighborPressure);
 
     internal static bool ShouldBloodRush(bool targetDown, float targetHpRatio, float targetBleeding, bool scannedBleeding,
-        GuardTacticsConfig? cfg = null) =>
-        targetDown || targetHpRatio < (cfg ?? GuardTacticsConfig.Default).BloodRushHpRatio || targetBleeding >= 20f || scannedBleeding;
+        float? hpThreshold = null) =>
+        targetDown || targetHpRatio < (hpThreshold ?? GuardTacticsConfig.Default.BloodRushHpRatio) ||
+        targetBleeding >= 20f || scannedBleeding;
 
     internal static bool CanParticipateBloodRush(bool isSniper, float selfHpRatio, float ammoRatio, bool fleeing, bool takingCover,
         GuardTacticsConfig? cfg = null) =>

@@ -165,12 +165,12 @@ internal sealed class GuardNeuralBrain
         int clue, GuardObservation observation, StationDuty? station = null, bool expandedSearch = false)
     {
         Replan = false;
-        bool keep = task >= 0 && task == destination && now < deadline &&
+        bool hotspotSaturated = clue >= 0 && GuardSystem.IsHotspotSaturated(actor, map.Rooms[clue]);
+        bool keep = task >= 0 && task == destination && now < deadline && !(hotspotSaturated && task == clue) &&
             retryAfter[task] <= now && station?.IsRoomBlocked(map.Rooms[task]) != true &&
             CanKeepPoint(task, Point ?? map.Goals[task]);
         bool confirmedClue = clue >= 0 && (observation.Cue is CueKind.Report or CueKind.LastSeen ||
             observation.CueDuration - observation.CueAge >= 0.15);
-        bool hotspotSaturated = clue >= 0 && GuardSystem.IsHotspotSaturated(actor, map.Rooms[clue]);
         int count = 0;
         bool anySectorLegal = false;
         double gap = 0;
@@ -181,12 +181,12 @@ internal sealed class GuardNeuralBrain
             int distance = map.Distance[here, i];
             bool candidate = distance is >= 1 and <= 6 && map.Links[i].Length > 0;
             if (candidate) count++;
-            bool ok = candidate && !(keep && (Final || i == task)) && Valid(map.Goals[i], room) &&
+            bool ok = candidate && !(hotspotSaturated && i == clue) && !(keep && (Final || i == task)) && Valid(map.Goals[i], room) &&
                 retryAfter[i] <= now && station?.IsRoomBlocked(room) != true;
             legal[i] = ok;
             if (sectorHome >= 0)
             {
-                sectorLegal[i] = ok && !(hotspotSaturated && i == clue) &&
+                sectorLegal[i] = ok &&
                     GuardCombatPolicy.WithinPatrolSector(GuardSystem.SparringMode, scope,
                         sectorRadius, HopsBetween(sectorHome, i), Vector2.DistanceSquared(post.World, map.Goals[i].WorldPosition),
                         expandedSearch, i == clue && confirmedClue);

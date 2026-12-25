@@ -25,6 +25,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
         Now >= retryAt && !Actor.LockHands && Actor.CurrentHull != null && !Actor.Removed && !Actor.IsIncapacitated;
     internal bool LinkedTo(StationDuty other) => Linked(Actor, other.Actor);
     private readonly record struct TacticalOrder(StationDuty Owner, Hull Goal, int Directive, double Until, Hull? Watch);
+    internal Hull? WatchTarget => tactical?.Watch;
     internal Hull? Overwatch => tactical is { Watch: { } target } tac && Actor.CurrentHull == tac.Goal ? target : null;
     private int accepted, covered, checkedRooms, failures;
     private string lastResult = "none";
@@ -277,7 +278,8 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             target = HunterPatrol.NextRoundRoom(home, eliteGoal ?? home, probeHistory) ?? eliteGoal;
         else target ??= eliteGoal;
         if (target == null || target.Removed || target.Submarine != home.Submarine) return;
-        int limit = directive >= 2 ? 2 : 1;
+        int limit = GuardSystem.SparringMode ? (directive >= 2 ? 2 : 1) :
+            GuardCombatPolicy.DirectiveDispatchLimit(directive, GuardSystem.CountLocalPlayers(target.Submarine, target.WorldPosition));
         int sent = 0;
         for (int pass = 0; pass < limit; pass++)
         {
@@ -290,12 +292,12 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
                 if (!GuardSystem.WithinAlertZone(peer.Actor, clueWorld, clueRoom) ||
                     !GuardSystem.WithinAlertZone(peer.Actor, target.WorldPosition, target, Actor.CurrentHull)) continue;
                 if (directive != 3 && room == target) continue;
-                if (directive is 1 or 2 && GuardSystem.IsHotspotSaturated(peer.Actor, target)) continue;
                 float d = Vector2.DistanceSquared(room.WorldPosition, target.WorldPosition);
                 if (directive == 1 && GuardSystem.IsSniper(peer.Actor)) d += 1e10f;
                 if (directive == 3 && GuardSystem.IsSniper(peer.Actor)) d -= 1e10f;
                 if (d >= closest) continue;
                 Hull goal = peer.ResolveGoal(target, directive, out var watch);
+                if (goal == target && GuardSystem.IsHotspotSaturated(peer.Actor, target)) continue;
                 if (room != goal && peer.IsRoomBlocked(goal) || !peer.CanReachOrder(goal)) continue;
                 closest = d;
                 best = peer;

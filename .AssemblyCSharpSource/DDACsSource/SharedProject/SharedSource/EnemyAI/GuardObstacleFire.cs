@@ -188,6 +188,7 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
                 !GuardHeatContacts.NearLine(other.WorldPosition,gun.WorldPosition,far,80)) continue;
             if (GuardSenses.CanSee(actor,other,includeIncapacitated:true)) return true;
         }
+        if (seen != null && !GuardSystem.HasDirectFireSlot(actor, seen, gun)) return true;
         // This permit exists only while the native held item executes this shot.
         FiringWeapon = gun;
         try { gun.Use(dt,actor); }

@@ -628,6 +628,62 @@ internal static class GuardSystem
     internal static bool IsSniper(Character c) => guards.TryGetValue(c, out var g) && g.IsSniper;
     internal static bool IsHeavy(Character c) => guards.TryGetValue(c, out var g) && g.IsHeavy;
 
+    internal static int CountLocalPlayers(Submarine? sub, Vector2 anchorWorld, Character? focusTarget = null)
+    {
+        int count = 0;
+        foreach (var c in Character.CharacterList)
+        {
+            if (!c.IsOnPlayerTeam || c.Removed || c.IsDead || c.IsIncapacitated || c.Submarine != sub) continue;
+            if (Vector2.DistanceSquared(c.WorldPosition, anchorWorld) <= 1600f * 1600f) count++;
+        }
+        // The one-player floor also covers a live focusTarget absent from this scan.
+        return Math.Max(1, count);
+    }
+
+    private static bool ExemptFromFireCap(Character actor, GuardController controller, Character target, out float distSq)
+    {
+        distSq = Vector2.DistanceSquared(actor.WorldPosition, target.WorldPosition);
+        return distSq < 140f * 140f ||
+            GuardCombatPolicy.IsLongRangeSniperAmbush(controller.IsSniper, actor.CurrentHull == target.CurrentHull, distSq);
+    }
+
+    internal static bool HasDirectFireSlot(Character guard, Character target, Item? weapon)
+    {
+        if (SparringMode || weapon?.GetComponent<MeleeWeapon>() != null || GuardCombatTactics.IsSmokeGrenade(weapon) ||
+            !guards.TryGetValue(guard, out var self) || ExemptFromFireCap(guard, self, target, out float selfDistSq)) return true;
+        if (!self.ReadyForDirectFire) return false;
+        double now = GameMain.GameSession.RoundDuration;
+        int cap = GuardCombatPolicy.DirectFireCap(false, self.LocalPlayers);
+        float priority = GuardCombatPolicy.FireSlotPriorityDist(MathF.Sqrt(selfDistSq), self.HeldDirectFireSlot(now));
+        int higherPriority = 0;
+        foreach (var (peer, pg) in guards)
+        {
+            if (peer == guard || pg.Visible != target || peer.Submarine != guard.Submarine ||
+                peer.Removed || peer.IsDead || peer.IsIncapacitated || !SameSquad(guard, peer) ||
+                ExemptFromFireCap(peer, pg, target, out float distSq) || !pg.ReadyForDirectFire) continue;
+            float other = GuardCombatPolicy.FireSlotPriorityDist(MathF.Sqrt(distSq), pg.HeldDirectFireSlot(now));
+            if ((other < priority || other == priority && peer.ID < guard.ID) && ++higherPriority >= cap) return false;
+        }
+        self.MarkDirectFireSlot(now);
+        return true;
+    }
+
+    // Direct contacts take precedence. Blind fire uses only the remembered ID and position.
+    internal static bool HasSuppressionSlot(Character guard, ushort targetId, Vector2 lastSeen)
+    {
+        if (SparringMode) return true;
+        int remaining = GuardCombatPolicy.DirectFireCap(false, CountLocalPlayers(guard.Submarine, lastSeen));
+        foreach (var (peer, pg) in guards)
+        {
+            if (peer == guard || peer.Removed || peer.IsDead || peer.IsIncapacitated ||
+                peer.Submarine != guard.Submarine || !SameSquad(guard, peer)) continue;
+            if (pg.SuppressingTarget != targetId && !(pg.Visible is { } target && target.ID == targetId &&
+                !ExemptFromFireCap(peer, pg, target, out _) && pg.ReadyForDirectFire)) continue;
+            if (--remaining == 0) return false;
+        }
+        return true;
+    }
+
     internal static bool IsSniperWatchingRoom(Character guard, Hull room)
     {
         foreach (var (peer, g) in guards)
@@ -701,7 +757,7 @@ internal static class GuardSystem
         squadPeakAlive[key] = peakCount;
         if (bloodRush.TryGetValue(key, out var r) && GameMain.GameSession.RoundDuration < r.Until)
         {
-            // Limit blood-rush to the nearest 3 eligible non-sniper guards within local alert range.
+            // Keep the original three-rusher arena limit.
             Hull? rushHull = r.Target.Sub == sub ? Hull.FindHull(r.Target.World, guard.CurrentHull) : null;
             if (WithinAlertZone(guard, r.Target.World, rushHull, null))
             {
@@ -715,7 +771,8 @@ internal static class GuardSystem
                     float d2 = Vector2.DistanceSquared(peer.WorldPosition, r.Target.World);
                     if (d2 < selfD2 || (d2 == selfD2 && peer.ID < guard.ID)) closerRushers++;
                 }
-                if (closerRushers < 3)
+                int cap = SparringMode ? 3 : GuardCombatPolicy.BloodRushCap(CountLocalPlayers(sub, r.Target.World));
+                if (closerRushers < cap)
                 {
                     rushActive = true;
                     rushTarget = r.Target;
@@ -724,16 +781,29 @@ internal static class GuardSystem
         }
     }
 
-    internal static bool IsHotspotSaturated(Character guard, Hull? hotspot, int cap = 5)
+    private static bool IsPerimeterSniper(Character actor, GuardController controller, Hull hotspot)
+    {
+        if (!controller.IsSniper) return false;
+        if (controller.Visible is { } target)
+            return GuardCombatPolicy.IsLongRangeSniperAmbush(true, actor.CurrentHull == target.CurrentHull,
+                Vector2.DistanceSquared(actor.WorldPosition, target.WorldPosition));
+        return actor.CurrentHull != hotspot && (controller.Station?.WatchTarget == hotspot || controller.Perch != null ||
+            GuardCombatPolicy.IsLongRangeSniperAmbush(true, false,
+                Vector2.DistanceSquared(actor.WorldPosition, hotspot.WorldPosition)));
+    }
+
+    internal static bool IsHotspotSaturated(Character guard, Hull? hotspot)
     {
         if (SparringMode || hotspot == null || guard.CurrentHull == hotspot || guard.Submarine is not { } sub ||
             hotspot.Submarine != sub) return false;
-        if (guards.TryGetValue(guard, out var self) && self.Visible != null) return false;
+        if (guards.TryGetValue(guard, out var self) && (self.Visible != null || IsPerimeterSniper(guard, self, hotspot))) return false;
         float selfD2 = Vector2.DistanceSquared(guard.WorldPosition, hotspot.WorldPosition);
+        int cap = GuardCombatPolicy.HotspotCap(CountLocalPlayers(sub, hotspot.WorldPosition));
         int squadAlive = 0, closerOrEngaging = 0;
         foreach (var (peer, pg) in guards)
         {
             if (peer.Removed || peer.IsDead || peer.IsIncapacitated || peer.Submarine != sub || !SameSquad(guard, peer)) continue;
+            if (IsPerimeterSniper(peer, pg, hotspot)) continue;
             squadAlive++;
             if (peer == guard) continue;
             bool inHotspot = peer.CurrentHull == hotspot || pg.CurrentGoalHull == hotspot ||

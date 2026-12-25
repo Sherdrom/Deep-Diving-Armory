@@ -19,7 +19,7 @@ internal sealed class GuardPolicy(int tier)
     private int previousContact;
     private bool alertedContact;
 
-    internal GuardAction Decide(GuardObservation observation)
+    internal GuardAction Decide(GuardObservation observation, double alertShotBonus = 0.0)
     {
         double now = observation.Time;
         if (observation.Contact != 0)
@@ -39,7 +39,7 @@ internal sealed class GuardPolicy(int tier)
             if (alertedContact)
             {
                 double alertShot = Tier < 6 ? 0.45 : Tier < 8 ? 0.34 : 0.26;
-                return elapsed < alertShot ? GuardAction.Aim : GuardAction.Engage;
+                return elapsed < alertShot + alertShotBonus ? GuardAction.Aim : GuardAction.Engage;
             }
             double notice = Tier < 6 ? 0.32 : 0.23;
             double firstShot = Tier < 6 ? 0.85 : Tier < 8 ? 0.72 : 0.61;

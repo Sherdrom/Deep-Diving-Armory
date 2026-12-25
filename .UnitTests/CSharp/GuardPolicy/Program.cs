@@ -10,10 +10,11 @@ if (args.Length > 0)
     foreach (string row in File.ReadLines(args[1]))
     {
         string[] f = row.Split(',');
-        if (f.Length != 11 || f[0] != "DDA1") { throw new InvalidDataException($"Invalid sample at line {count + 1}"); }
+        if (f.Length is not (11 or 12) || f[0] != "DDA1") { throw new InvalidDataException($"Invalid sample at line {count + 1}"); }
         var input = new GuardObservation(double.Parse(f[1]), int.Parse(f[2]), Enum.Parse<CueKind>(f[3]),
             double.Parse(f[4]), bool.Parse(f[5]), bool.Parse(f[6]), bool.Parse(f[7]), bool.Parse(f[8]), double.Parse(f[9]));
-        Equal(Enum.Parse<GuardAction>(f[10]), replay.Decide(input), $"replay line {count + 1}");
+        Equal(Enum.Parse<GuardAction>(f[10]), replay.Decide(input, f.Length == 12 ? double.Parse(f[11]) : 0),
+            $"replay line {count + 1}");
         count++;
     }
     if (count == 0) { throw new InvalidDataException("Empty recording"); }
@@ -57,6 +58,13 @@ foreach (int tier in Enumerable.Range(3, 7))
     Equal(GuardAction.Aim, alerted.Decide(See(2.0 + alertShot - 0.02)), $"N{tier} alerted sighting still waits before firing");
     Equal(GuardAction.Engage, alerted.Decide(See(2.0 + alertShot + 0.01)), $"N{tier} alerted sighting engages after pre-aim");
 
+    var solo = new GuardPolicy(tier);
+    Equal(GuardAction.Notice, solo.Decide(See(0), 0.12), "Solo bonus keeps cold Notice");
+    Equal(GuardAction.Engage, solo.Decide(See(reaction + 0.001), 0.12), "Solo bonus leaves cold reaction unchanged");
+    Equal(GuardAction.Aim, solo.Decide(See(2, 2), 0.12), "Solo target switch starts aimed");
+    Equal(GuardAction.Aim, solo.Decide(See(2 + alertShot + 0.119, 2), 0.12), "Solo alert waits the extra 120 ms");
+    Equal(GuardAction.Engage, solo.Decide(See(2 + alertShot + 0.121, 2), 0.12), "Solo alert opens fire after bonus");
+
     foreach (CueKind cue in new[] { CueKind.Footstep, CueKind.Thermal, CueKind.Gunshot, CueKind.Report })
     {
         var heard = Lost(10) with { Cue = cue };
@@ -80,12 +88,14 @@ foreach (int tier in Enumerable.Range(3, 7))
 var recording = new GuardRecording(10, 8);
 for (int frame = 0; frame < GuardRecording.Limit + 3; frame++)
 {
-    recording.Add(See(frame / 60d), GuardAction.Aim);
+    recording.Add(See(frame / 60d), GuardAction.Aim, frame == 1 ? 0.12 : 0);
 }
 if (recording.Samples.Count != GuardRecording.Limit || recording.Samples[0].Input.Time != 0)
 {
     throw new Exception("A full recording must preserve the beginning of the episode");
 }
+Require(recording.Samples[0].ToCsv().EndsWith(",Aim") && recording.Samples[1].ToCsv().EndsWith(",Aim,0.12"),
+    "Record the optional solo delay while retaining old rows");
 Console.WriteLine("N3–N9 passed reaction, reacquisition, hearing, thermal, radio, coordination, repeated lure and expiry scenarios.");
 
 // A known float32 network chooses hold unless distance to the clue exceeds half the input range.
@@ -311,6 +321,50 @@ static void Require(bool ok, string scenario)
     if (!ok) throw new Exception(scenario);
 }
 
+static void CheckLocalPressure(GuardPolicy n6, GuardPolicy n9, double time)
+{
+    Require(GuardCombatPolicy.DirectFireCap(false, 0) == 2 && GuardCombatPolicy.DirectFireCap(false, 1) == 2 &&
+        GuardCombatPolicy.DirectFireCap(false, 2) == 4 && GuardCombatPolicy.DirectFireCap(false, 4) == 8 &&
+        GuardCombatPolicy.DirectFireCap(true, 1) == int.MaxValue, "Two direct shooters per local player outside sparring");
+    Require(!GuardCombatPolicy.IsLongRangeSniperAmbush(false, false, 900f * 900f) &&
+        !GuardCombatPolicy.IsLongRangeSniperAmbush(true, true, 549f * 549f) &&
+        GuardCombatPolicy.IsLongRangeSniperAmbush(true, true, 550f * 550f) &&
+        !GuardCombatPolicy.IsLongRangeSniperAmbush(true, false, 359f * 359f) &&
+        GuardCombatPolicy.IsLongRangeSniperAmbush(true, false, 360f * 360f),
+        "Only distant snipers bypass the cap, with a shorter threshold across hulls");
+    Require(GuardCombatPolicy.FireSlotPriorityDist(450, false) == 450 &&
+        GuardCombatPolicy.FireSlotPriorityDist(450, true) == 330 &&
+        GuardCombatPolicy.FireSlotPriorityDist(100, true) == 0, "Recent slot holders keep a bounded 120 px lead");
+    Require(GuardCombatPolicy.HotspotCap(0) == 2 && GuardCombatPolicy.HotspotCap(1) == 2 &&
+        GuardCombatPolicy.HotspotCap(2) == 4 && GuardCombatPolicy.HotspotCap(3) == 5 &&
+        GuardCombatPolicy.HotspotCapped(2, 3, GuardCombatPolicy.HotspotCap(1)) &&
+        !GuardCombatPolicy.HotspotCapped(2, 5, GuardCombatPolicy.HotspotCap(2)), "Local hotspot capacity");
+    Require(GuardCombatPolicy.BloodRushCap(0) == 1 && GuardCombatPolicy.BloodRushCap(1) == 1 &&
+        GuardCombatPolicy.BloodRushCap(2) == 2 && GuardCombatPolicy.BloodRushCap(5) == 3, "Local rush capacity");
+    float soloHp = GuardCombatPolicy.EffectiveBloodRushHpRatio(false, 1, 0.45f);
+    Require(soloHp == 0.35f && GuardCombatPolicy.EffectiveBloodRushHpRatio(false, 1, 0.3f) == 0.3f &&
+        GuardCombatPolicy.EffectiveBloodRushHpRatio(false, 2, 0.45f) == 0.45f &&
+        GuardCombatPolicy.EffectiveBloodRushHpRatio(true, 1, 0.45f) == 0.45f &&
+        !GuardCombatPolicy.ShouldBloodRush(false, 0.35f, 0, false, soloHp) &&
+        GuardCombatPolicy.ShouldBloodRush(false, 0.349f, 0, false, soloHp) &&
+        GuardCombatPolicy.ShouldBloodRush(false, 0.5f, 20, false, soloHp), "Solo HP threshold preserves bleeding triggers");
+    Require(GuardCombatPolicy.DirectiveDispatchLimit(0, 3) == 1 && GuardCombatPolicy.DirectiveDispatchLimit(1, 2) == 1 &&
+        GuardCombatPolicy.DirectiveDispatchLimit(2, 1) == 1 && GuardCombatPolicy.DirectiveDispatchLimit(3, 1) == 1 &&
+        GuardCombatPolicy.DirectiveDispatchLimit(2, 2) == 2 && GuardCombatPolicy.DirectiveDispatchLimit(3, 2) == 2,
+        "Converge and Overwatch send one guard against a solo player");
+
+    // Reuse both controllers across passes. Wait long enough to avoid quick-peek credit.
+    var cue = Lost(time) with { Cue = CueKind.Footstep };
+    n6.Decide(cue);
+    n9.Decide(cue);
+    n6.Decide(See(time + 1), 0.12);
+    n9.Decide(See(time + 1), 0.12);
+    Equal(GuardAction.Aim, n9.Decide(See(time + 1.379), 0.12), "N9 solo waits for 0.38 s");
+    Equal(GuardAction.Engage, n9.Decide(See(time + 1.381), 0.12), "N9 solo opens after 0.38 s");
+    Equal(GuardAction.Aim, n6.Decide(See(time + 1.459), 0.12), "N6 solo waits for 0.46 s");
+    Equal(GuardAction.Engage, n6.Decide(See(time + 1.461), 0.12), "N6 solo opens after 0.46 s");
+}
+
 static void CheckP2()
 {
     var push = GuardCombatAction.ShootPush;
@@ -515,11 +569,18 @@ static void CheckP2()
 }
 
 CheckP2();
+var pressureN6 = new GuardPolicy(6);
+var pressureN9 = new GuardPolicy(9);
+CheckLocalPressure(pressureN6, pressureN9, 0);
 long beforeP2 = GC.GetAllocatedBytesForCurrentThread();
-for (int i = 0; i < 10000; i++) CheckP2();
+for (int i = 1; i <= 10000; i++)
+{
+    CheckP2();
+    CheckLocalPressure(pressureN6, pressureN9, 2 * i);
+}
 long bytesP2 = GC.GetAllocatedBytesForCurrentThread() - beforeP2;
 Require(bytesP2 == 0, "P2-A pure rules allocated on hot path");
-Console.WriteLine($"P2-A roles, overwatch, suppression, spacing, stagger, entry, treatment and rearm passed, {bytesP2/10000d:F3} B/pass.");
+Console.WriteLine($"P2-A roles, overwatch, suppression, spacing, stagger, entry, treatment, rearm and local pressure passed, {bytesP2/10000d:F3} B/pass.");
 
 // Verify blindspot exploration tie-breaker breaks 24s saturation without affecting clue-active scoring or allocating.
 var expRoute = new PatrolRoute(4);
