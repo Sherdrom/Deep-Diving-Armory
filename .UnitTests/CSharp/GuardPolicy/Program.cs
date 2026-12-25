@@ -1,5 +1,7 @@
 using System.Globalization;
 using DDA.EnemyAI;
+using CombatWeapon = DDA.EnemyAI.GuardCombatPolicy.CombatWeapon;
+using RangeMove = DDA.EnemyAI.GuardCombatPolicy.RangeMove;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args.Length > 0)
@@ -403,6 +405,40 @@ static void CheckLocalPressure(GuardPolicy n6, GuardPolicy n9, double time)
     Equal(GuardAction.Engage, n6.Decide(See(time + 1.341)), "N6 opens after 0.34 s");
 }
 
+static void CheckCombatRange(GuardTacticsConfig cfg)
+{
+    RangeMove Move(CombatWeapon weapon, float dx, float dy = 0, bool sameHull = true, float behind = 100) =>
+        GuardCombatPolicy.CombatRangeMove(weapon, sameHull, dx, dy, behind, cfg, reach: 90);
+    Require(Move(CombatWeapon.Gun, -149) == RangeMove.BackStep &&
+        Move(CombatWeapon.Gun, 149, behind: 45) == RangeMove.Hold &&
+        Move(CombatWeapon.Gun, 150) == RangeMove.Hold && Move(CombatWeapon.Gun, -650) == RangeMove.Hold &&
+        Move(CombatWeapon.Gun, 651) == RangeMove.Seek && Move(CombatWeapon.Gun, 350, 80) == RangeMove.Hold &&
+        Move(CombatWeapon.Gun, 350, -81) == RangeMove.Seek && Move(CombatWeapon.Gun, 120, sameHull: false) == RangeMove.Seek,
+        "Rifle fallback respects walls, range, room and deck");
+    Require(Move(CombatWeapon.Sniper, 219) == RangeMove.BackStep &&
+        Move(CombatWeapon.Sniper, -190, behind: 0) == RangeMove.Hold &&
+        Move(CombatWeapon.Sniper, 220) == RangeMove.Hold && Move(CombatWeapon.Sniper, 359, sameHull: false) == RangeMove.Seek &&
+        Move(CombatWeapon.Sniper, 360, sameHull: false) == RangeMove.Hold && Move(CombatWeapon.Sniper, 1100) == RangeMove.Hold,
+        "Sniper keeps an open long sight line even across rooms");
+    Require(Move(CombatWeapon.Grenade, cfg.GrenadeMinSafeDist - 1) == RangeMove.BackStep &&
+        Move(CombatWeapon.Grenade, 100, behind: 45) == RangeMove.Hold &&
+        Move(CombatWeapon.Grenade, cfg.GrenadeMinSafeDist) == RangeMove.Hold &&
+        Move(CombatWeapon.Grenade, -cfg.GrenadeMaxThrowDist) == RangeMove.Hold &&
+        Move(CombatWeapon.Grenade, cfg.GrenadeMaxThrowDist + 1) == RangeMove.Seek,
+        "Grenade movement uses the team's safe and maximum throw distances");
+    Require(Move(CombatWeapon.Empty, -170) == RangeMove.BackStep &&
+        Move(CombatWeapon.Empty, 100, behind: 40) == RangeMove.Hold &&
+        Move(CombatWeapon.Empty, 900, 120, false) == RangeMove.Hold &&
+        Move(CombatWeapon.Melee, 90) == RangeMove.Hold && Move(CombatWeapon.Melee, -90, 10) == RangeMove.Advance &&
+        Move(CombatWeapon.Melee, 160, sameHull: false) == RangeMove.Seek && Move(CombatWeapon.Melee, 100, 91) == RangeMove.Seek,
+        "No dry pursuit or knife backpedaling, use paths for a nonlocal melee approach");
+    Require(GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, 0, 360, 90, cfg, swimming: true) == RangeMove.Hold &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, 0, -100, 90, cfg, swimming: true) == RangeMove.BackStep &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, 500, 500, 90, cfg, swimming: true) == RangeMove.Seek &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Melee, true, 160, 0, 90, cfg, 90, swimming: true) == RangeMove.Seek,
+        "Swim by full distance without treating depth as a deck or walking on the spot");
+}
+
 static void CheckP2()
 {
     var push = GuardCombatAction.ShootPush;
@@ -646,6 +682,7 @@ static void CheckP2()
         "Smoke clearance uses the effect radius, and a completed route cannot stall");
 }
 
+CheckCombatRange(new GuardTacticsConfig { GrenadeMinSafeDist = 310f, GrenadeMaxThrowDist = 805f });
 CheckP2();
 var pressureN6 = new GuardPolicy(6);
 var pressureN9 = new GuardPolicy(9);
@@ -653,12 +690,13 @@ CheckLocalPressure(pressureN6, pressureN9, 0);
 long beforeP2 = GC.GetAllocatedBytesForCurrentThread();
 for (int i = 1; i <= 10000; i++)
 {
+    CheckCombatRange(tac);
     CheckP2();
     CheckLocalPressure(pressureN6, pressureN9, 2 * i);
 }
 long bytesP2 = GC.GetAllocatedBytesForCurrentThread() - beforeP2;
 Require(bytesP2 == 0, "P2-A pure rules allocated on hot path");
-Console.WriteLine($"P2-A roles, overwatch, suppression, spacing, stagger, entry, treatment, rearm and local pressure passed, {bytesP2/10000d:F3} B/pass.");
+Console.WriteLine($"P2-A combat range, roles, overwatch, suppression, spacing, stagger, entry, treatment, rearm and local pressure passed, {bytesP2/10000d:F3} B/pass.");
 
 // Verify blindspot exploration tie-breaker breaks 24s saturation without affecting clue-active scoring or allocating.
 var expRoute = new PatrolRoute(4);

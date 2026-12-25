@@ -117,6 +117,26 @@ internal readonly record struct GuardBarrier(MapEntity Entity, int Section, Vect
         return line.Count != 0;
     }
 
+    // Confirm support at the next step, including platforms but never stair treads.
+    // Like Cast, the synchronous physics callback must not capture a per-frame local.
+    private static bool flatFloor;
+    internal static bool CanStepBack(Character actor, int enemyDir)
+    {
+        var step = new Vector2(-enemyDir * 40f, 0);
+        if (Trace(actor, actor.WorldPosition + step, out _)) return false;
+        var foot = new Vector2(actor.SimPosition.X + ConvertUnits.ToSimUnits(step.X), actor.AnimController.FloorY);
+        var margin = new Vector2(0, ConvertUnits.ToSimUnits(16f));
+        flatFloor = false;
+        GameMain.World.RayCast(static (fixture, _, normal, fraction) =>
+        {
+            if (fixture.IsSensor || fixture.Body.UserData is Submarine ||
+                (fixture.CollidesWith & Physics.CollisionCharacter) == 0) return -1;
+            flatFloor = fixture.CollisionCategories != Physics.CollisionStairs && normal.Y > .9f;
+            return fraction;
+        }, foot + margin, foot - margin, Physics.CollisionWall | Physics.CollisionPlatform | Physics.CollisionStairs);
+        return flatFloor;
+    }
+
     // The launcher falls back to the shoulder when the barrel extends through a wall.
     // Check the current bore direction, not just the cursor or the guard's sight line.
     internal static Line ShotLine(Character actor, Item gun, Vector2 point, float extraReach = 0)

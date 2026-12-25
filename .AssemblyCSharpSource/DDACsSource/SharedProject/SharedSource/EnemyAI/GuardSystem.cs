@@ -795,12 +795,12 @@ internal static class GuardSystem
                 Vector2.DistanceSquared(actor.WorldPosition, hotspot.WorldPosition)));
     }
 
-    internal static bool IsHotspotSaturated(Character guard, Hull? hotspot)
+    internal static bool IsHotspotSaturated(Character guard, Hull? hotspot, bool pursuing = false)
     {
         if (SparringMode || hotspot == null || guard.CurrentHull == hotspot || guard.Submarine is not { } sub ||
             hotspot.Submarine != sub) return false;
         if (guards.TryGetValue(guard, out var self) &&
-            (self.PressureExempt || self.Visible != null || IsPerimeterSniper(guard, self, hotspot))) return false;
+            (self.PressureExempt || !pursuing && self.Visible != null || IsPerimeterSniper(guard, self, hotspot))) return false;
         float selfD2 = Vector2.DistanceSquared(guard.WorldPosition, hotspot.WorldPosition);
         int cap = GuardCombatPolicy.HotspotCap(CountLocalPlayers(sub, hotspot.WorldPosition));
         int squadAlive = 0, closerOrEngaging = 0;
@@ -810,8 +810,10 @@ internal static class GuardSystem
             if (pg.PressureExempt || IsPerimeterSniper(peer, pg, hotspot)) continue;
             squadAlive++;
             if (peer == guard) continue;
-            bool inHotspot = peer.CurrentHull == hotspot || pg.CurrentGoalHull == hotspot ||
-                (pg.Visible != null && pg.Visible.CurrentHull == hotspot);
+            // Several guards can see the same room from outside. Rank them by distance
+            // below instead of having them all count one another as already inside.
+            bool inHotspot = peer.CurrentHull == hotspot || !pursuing &&
+                (pg.CurrentGoalHull == hotspot || pg.Visible?.CurrentHull == hotspot);
             if (inHotspot) { closerOrEngaging++; continue; }
             if (pg.Cue != CueKind.None && pg.Action is GuardAction.Aim or GuardAction.Engage or GuardAction.Investigate or GuardAction.Patrol)
             {
@@ -1082,15 +1084,75 @@ internal static class GuardSystem
         }
     }
 
+    private static GuardController? CombatDriver(Character actor) =>
+        Authority && guards.TryGetValue(actor, out var guard) && !guard.EnvironmentalEmergency ? guard : null;
+
+    // TryComplete runs concurrent children before Act. Detach only routes inherited on
+    // takeover, never a GetItem / ContainItem or its own navigation children.
+    [HarmonyPatch(typeof(AIObjective), nameof(AIObjective.TryComplete))]
+    private static class CombatRoutes
+    {
+        private static void Prefix(AIObjective __instance)
+        {
+            if (__instance is not AIObjectiveCombat c ||
+                c.followTargetObjective == null && c.retreatObjective == null || CombatDriver(c.character) == null) return;
+            c.RemoveFollowTarget();
+            c.RemoveSubObjective(ref c.retreatObjective);
+            c.retreatTarget = null;
+        }
+    }
+
     [HarmonyPatch(typeof(AIObjectiveCombat), "Move")]
-    private static class CombatCoverMove
+    private static class CombatMovement
     {
         private static bool Prefix(AIObjectiveCombat __instance, float deltaTime)
         {
-            if (!Authority || !guards.TryGetValue(__instance.character, out var guard)) return true;
-            if (!guard.IsTakingCover) return !guard.PositionCombatant(deltaTime);
-            guard.SteerCover();
+            if (CombatDriver(__instance.character) is not { } guard) return true;
+            guard.SteerCombat(__instance, deltaTime);
+            // OperateWeapon reads the previous move before equipping on a ladder.
+            __instance.isMoving = __instance.character.IsClimbing;
             return false;
+        }
+    }
+
+    // Only these two combat methods test for a humanoid in order to crouch.
+    // Skip the entire melee crouch branch, including its 0.25 s wait before swinging.
+    [HarmonyPatch]
+    private static class CombatPosture
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(AIObjectiveCombat), "Attack");
+            yield return AccessTools.DeclaredMethod(typeof(AIObjectiveCombat), "UseWeapon");
+        }
+
+        private static HumanoidAnimController? NativeCroucher(AnimController animation) =>
+            animation is HumanoidAnimController human && CombatDriver(human.Character) == null ? human : null;
+
+        private static void ResetAfterStrike(SteeringManager steering)
+        {
+            if (steering.host is not HumanAIController ai || CombatDriver(ai.Character) == null) steering.Reset();
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var croucher = AccessTools.Method(typeof(CombatPosture), nameof(NativeCroucher));
+            var reset = AccessTools.Method(typeof(SteeringManager), nameof(SteeringManager.Reset));
+            var strike = AccessTools.Method(typeof(CombatPosture), nameof(ResetAfterStrike));
+            foreach (var op in instructions)
+            {
+                if (op.opcode == OpCodes.Isinst && Equals(op.operand, typeof(HumanoidAnimController)))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = croucher;
+                }
+                else if (op.Calls(reset))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = strike;
+                }
+                yield return op;
+            }
         }
     }
 

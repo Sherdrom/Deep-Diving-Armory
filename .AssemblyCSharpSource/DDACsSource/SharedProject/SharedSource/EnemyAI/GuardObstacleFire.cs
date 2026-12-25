@@ -252,7 +252,7 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
             if (brain != null) GuardSystem.Counters(actor).NeuralBreaches++;
         }
         surface = hit;
-        ai.SteeringManager.Reset();
+        if (next != AimKind.Window) ai.SteeringManager.Reset();
         ai.AutoFaceMovement = false;
         actor.AnimController.TargetDir = point.X >= actor.WorldPosition.X ? Direction.Right : Direction.Left;
         var phase = GuardPolicy.InitialAim(tier,elapsed);

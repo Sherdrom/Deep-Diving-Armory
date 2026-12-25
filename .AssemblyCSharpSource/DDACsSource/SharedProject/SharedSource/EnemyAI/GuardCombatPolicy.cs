@@ -344,7 +344,7 @@ internal static class GuardCombatPolicy
 
     internal static bool FreshHeatAnchor(bool sameSub, double age) => sameSub && age is >= 0 and <= 1.8;
 
-    // A push is local steering only. Let native navigation handle other decks and rooms.
+    // A push is local steering only. Other decks and rooms need pathfinding.
     internal static GuardCombatAction ShootingMove(GuardCombatAction action, bool sameHull,
         float dx, float dy, float spaceAhead)
     {
@@ -352,6 +352,35 @@ internal static class GuardCombatPolicy
         if (action != GuardCombatAction.ShootPush || !sameHull || Math.Abs(dy) > 80)
             return GuardCombatAction.None;
         return Math.Abs(dx) > 140 && spaceAhead > 45 ? action : GuardCombatAction.ShootHold;
+    }
+
+    internal enum CombatWeapon { Empty, Gun, Sniper, Grenade, Melee }
+    internal enum RangeMove { Hold, Seek, BackStep, Advance }
+
+    internal static RangeMove CombatRangeMove(CombatWeapon weapon, bool sameHull, float dx, float dy,
+        float spaceBehind, GuardTacticsConfig cfg, float reach = 0f, bool swimming = false)
+    {
+        bool local = sameHull && (swimming || MathF.Abs(dy) <= 80f);
+        if (weapon == CombatWeapon.Melee)
+        {
+            if (InMeleeReach(dx, dy, reach)) return RangeMove.Hold;
+            return !swimming && local && MathF.Abs(dy) <= reach ? RangeMove.Advance : RangeMove.Seek;
+        }
+        if (weapon == CombatWeapon.Gun && !local) return RangeMove.Seek;
+        float d2 = dx * dx + dy * dy;
+        float minimum = weapon switch
+        {
+            CombatWeapon.Grenade => cfg.GrenadeMinSafeDist,
+            CombatWeapon.Sniper or CombatWeapon.Empty => 220f,
+            _ => 150f
+        };
+        if (d2 < minimum * minimum)
+            return spaceBehind > 45f ? RangeMove.BackStep : RangeMove.Hold;
+        if (weapon == CombatWeapon.Empty || weapon == CombatWeapon.Sniper && d2 >= 360f * 360f)
+            return RangeMove.Hold;
+        if (weapon == CombatWeapon.Grenade)
+            return d2 > cfg.GrenadeMaxThrowDist * cfg.GrenadeMaxThrowDist ? RangeMove.Seek : RangeMove.Hold;
+        return !local || d2 > 650f * 650f ? RangeMove.Seek : RangeMove.Hold;
     }
 
     internal static bool AllowLethalGrenadeFire(float dist) => dist >= GrenadeAbortFireDist;
