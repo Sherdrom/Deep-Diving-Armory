@@ -212,13 +212,28 @@ internal static class GuardCombatPolicy
 
     internal static bool HotspotCapped(int closerOrEngaging, int squadAlive, int cap = 5) =>
         squadAlive > cap && closerOrEngaging >= cap;
-    internal static bool AggressiveDoorBreach(int tier, GuardTacticalRole role, bool pursuing, bool targetRoom,
-        bool hazardBeyond, float ammoRatio, float stuck)
+    // CanAccessDoor already accounts for the door's latched IsStuck/IsJammed state.
+    // Partial welding alone doesn't prevent the native controller from opening it.
+    internal static bool AggressiveDoorBreach(bool fullyClosed, bool broken, bool canAccess) =>
+        fullyClosed && !broken && !canAccess;
+
+    // HunterPatrol.Hops returns 99 for disconnected rooms and -1 for missing map data.
+    internal static bool CanBreachRouteWall(bool failedHere, int hops, bool hasPassage, bool separatesGoal) =>
+        failedHere && hops == 99 && !hasPassage && separatesGoal;
+
+    internal const double BreachTimeout = 5;
+
+    // ReloadTimer runs during aim. VCE's bot trigger timer advances only on Use.
+    internal static double BreachSeconds(int tier, double elapsed, float reloadLeft, float triggerLeft, float chargeLeft) =>
+        BreachTimeout - Math.Max(elapsed + reloadLeft, Math.Max(GuardPolicy.FirstShotDelay(tier),elapsed) + triggerLeft) - chargeLeft;
+
+    internal static bool CanBreakSurface(float remaining, float damage, int rounds, int capacity,
+        bool wall, float reload, double seconds)
     {
-        if (hazardBeyond || ammoRatio <= 0.25f) return false;
-        if (stuck > 1f) return true;
-        return pursuing && targetRoom && ammoRatio > 0.35f &&
-            (tier >= 8 || role is GuardTacticalRole.Heavy or GuardTacticalRole.Grenadier);
+        if (!(remaining > 0 && damage > 0 && seconds >= 0 && rounds > 0 && capacity > 0 && reload >= 0)) return false;
+        int reserve = wall ? Math.Min(3, capacity / 4) : 0;
+        float needed = MathF.Ceiling(remaining / damage);
+        return needed <= rounds - reserve && (needed - 1) * reload <= seconds;
     }
 
     internal static bool Suppress(int tier, bool visible, CueKind cue, double lossAge, double burstAge,
@@ -319,15 +334,15 @@ internal static class GuardCombatPolicy
     // Exact DDA wall-piercing physics check: requires deep_high_penetration hitscan round and respects 1..3 layer cap.
     internal static bool CanWallPierce(bool hitscan, bool hasHighPenTag, int maxTargetsToHit, int maxStructuresToHit, int wallLayers)
     {
-        if (!hitscan || !hasHighPenTag || wallLayers < 1 || wallLayers > 3) return false;
-        if (maxTargetsToHit <= 1 || maxStructuresToHit == 1) return false;
-        int maxByTargets = maxTargetsToHit - 1;
-        int maxByStructures = maxStructuresToHit > 0 ? maxStructuresToHit : 3;
-        return wallLayers <= Math.Min(3, Math.Min(maxByTargets, maxByStructures));
+        // Reaching either positive cap stops the projectile on that hit, before the enemy.
+        return hitscan && hasHighPenTag && wallLayers is >= 1 and <= 3 &&
+            maxTargetsToHit > wallLayers && (maxStructuresToHit <= 0 || maxStructuresToHit > wallLayers);
     }
 
     internal static bool ShouldNeuralWallbang(GuardCombatAction action) =>
         action is GuardCombatAction.None or GuardCombatAction.Suppress;
+
+    internal static bool FreshHeatAnchor(bool sameSub, double age) => sameSub && age is >= 0 and <= 1.8;
 
     // A push is local steering only. Let native navigation handle other decks and rooms.
     internal static GuardCombatAction ShootingMove(GuardCombatAction action, bool sameHull,

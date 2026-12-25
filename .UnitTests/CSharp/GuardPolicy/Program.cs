@@ -474,12 +474,52 @@ static void CheckP2()
         !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,9,30,true) &&
         !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,0,0,true) &&
         !GuardCombatPolicy.Suppress(9,false,CueKind.LastSeen,.1,.1,20,30,false), "Suppression cutoffs, smoke blind-fire, ammo and visibility");
-    Require(GuardCombatPolicy.AggressiveDoorBreach(8,GuardTacticalRole.Assault,true,true,false,0.6f,0f) &&
-        GuardCombatPolicy.AggressiveDoorBreach(7,GuardTacticalRole.Heavy,true,true,false,0.6f,0f) &&
-        !GuardCombatPolicy.AggressiveDoorBreach(7,GuardTacticalRole.Assault,true,true,false,0.6f,0f) &&
-        !GuardCombatPolicy.AggressiveDoorBreach(9,GuardTacticalRole.Assault,false,true,false,0.6f,0f) &&
-        !GuardCombatPolicy.AggressiveDoorBreach(9,GuardTacticalRole.Assault,true,true,true,0.6f,0f) &&
-        GuardCombatPolicy.AggressiveDoorBreach(6,GuardTacticalRole.Assault,false,false,false,0.5f,10f), "Aggressive pursuit door breach & welded door");
+    Require(!GuardCombatPolicy.AggressiveDoorBreach(true,false,canAccess:true) &&
+        !GuardCombatPolicy.AggressiveDoorBreach(false,false,canAccess:false) &&
+        !GuardCombatPolicy.AggressiveDoorBreach(true,true,canAccess:false) &&
+        GuardCombatPolicy.AggressiveDoorBreach(true,false,canAccess:false),
+        "Only a fully closed, intact, inaccessible door can be breached regardless of role or pursuit");
+    Require(!GuardCombatPolicy.CanBreachRouteWall(false,99,false,true) &&
+        !GuardCombatPolicy.CanBreachRouteWall(true,-1,false,true) &&
+        !GuardCombatPolicy.CanBreachRouteWall(true,1,false,true) &&
+        !GuardCombatPolicy.CanBreachRouteWall(true,4,false,true) &&
+        !GuardCombatPolicy.CanBreachRouteWall(true,99,true,true) &&
+        !GuardCombatPolicy.CanBreachRouteWall(true,99,false,false) &&
+        GuardCombatPolicy.CanBreachRouteWall(true,99,false,true),
+        "Require a matching failed seek, disconnected rooms, no passage and a shared wall");
+    Require(!GuardCombatPolicy.CanBreakSurface(100,0,30,30,false,.1f,4) &&
+        !GuardCombatPolicy.CanBreakSurface(10,10,0,30,false,.1f,4) &&
+        !GuardCombatPolicy.CanBreakSurface(10,10,1,30,false,.1f,-.01) &&
+        !GuardCombatPolicy.CanBreakSurface(100,3,30,30,false,.1f,4) &&
+        !GuardCombatPolicy.CanBreakSurface(100,.5f,60,60,true,.05f,4) &&
+        !GuardCombatPolicy.CanBreakSurface(100,50,1,30,false,.1f,4) &&
+        !GuardCombatPolicy.CanBreakSurface(100,50,4,30,true,.1f,4) &&
+        !GuardCombatPolicy.CanBreakSurface(100,50,5,30,true,1,.99) &&
+        GuardCombatPolicy.CanBreakSurface(100,50,5,30,true,1,1) &&
+        GuardCombatPolicy.CanBreakSurface(50,50,4,30,true,1,0) &&
+        GuardCombatPolicy.CanBreakSurface(100,50,2,30,false,1,1) &&
+        GuardCombatPolicy.CanBreakSurface(3,3,1,30,false,1,0),
+        "Effective damage must finish the remaining section or door with current rounds, reserve and time");
+    Require(GuardCombatPolicy.BreachSeconds(8,0,.5f,0,0) == 5 - .61 &&
+        GuardCombatPolicy.BreachSeconds(8,0,.5f,1,.25f) == 5 - (.61 + 1) - .25 &&
+        GuardCombatPolicy.BreachSeconds(8,3,1,.5f,.25f) == .75 &&
+        !GuardCombatPolicy.CanBreakSurface(70,10,8,8,false,.8f,GuardCombatPolicy.BreachSeconds(8,0,0,0,0)),
+        "Aiming can absorb reload time, but bot trigger delay, charging and follow-up shots must fit");
+    Require(!GuardCombatPolicy.CanWallPierce(true,true,4,2,2) &&
+        !GuardCombatPolicy.CanWallPierce(true,true,4,3,3) &&
+        GuardCombatPolicy.CanWallPierce(true,true,4,3,2) &&
+        GuardCombatPolicy.CanWallPierce(true,true,4,-1,3) &&
+        !GuardCombatPolicy.CanWallPierce(true,true,3,-1,3) &&
+        !GuardCombatPolicy.CanWallPierce(true,true,3,0,0),
+        "The last penetrated surface must leave another hit for the target");
+    Require(GuardCombatPolicy.FreshHeatAnchor(true,1.8) && !GuardCombatPolicy.FreshHeatAnchor(true,1.81) &&
+        !GuardCombatPolicy.FreshHeatAnchor(false,0) && !GuardCombatPolicy.FreshHeatAnchor(true,-.1),
+        "Visual and radio anchors must be current and local to the observer's submarine");
+    Require(GuardPolicy.InitialAim(8,.22) == GuardAction.Notice &&
+        GuardPolicy.InitialAim(8,.23) == GuardAction.Aim &&
+        GuardPolicy.InitialAim(8,.61) == GuardAction.Engage &&
+        GuardPolicy.InitialAim(6,.61) == GuardAction.Aim &&
+        GuardPolicy.InitialAim(6,.72) == GuardAction.Engage, "Breach aim keeps the unalerted reaction delay");
     Require(GuardCombatPolicy.AdaptiveSectorRadius(10) == 2 &&
         GuardCombatPolicy.AdaptiveSectorRadius(14) == 3 &&
         GuardCombatPolicy.HotspotCapped(5,12) &&

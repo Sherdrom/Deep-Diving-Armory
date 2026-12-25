@@ -15,8 +15,9 @@ internal sealed class GuardHeatContacts
     internal void Prune(double now)
     {
         if (bystanders.Count == 0) return;
-        foreach (var id in bystanders.Where(p => now - p.Value.Time > 3).Select(p => p.Key).ToArray())
-            bystanders.Remove(id);
+        // Dictionary.Remove preserves active enumerators on this runtime.
+        foreach (var pair in bystanders)
+            if (now - pair.Value.Time > 3) bystanders.Remove(pair.Key);
     }
 
     internal static bool NearLine(Vector2 point, Vector2 start, Vector2 end, float radius)
@@ -32,12 +33,10 @@ internal sealed class GuardHeatContacts
     internal bool TryLocate(Character observer, double now, float helmet, GuardOptics.Scope scope, out Vector2 aim)
     {
         aim = default;
-        if (helmet <= 0 && scope.Range <= 0) return false;
-        bool personal = now - seenAt <= 1.8 && seen.Sub == observer.Submarine;
-        if (!personal && (now - reportedAt > 1.8 || reported.Sub != observer.Submarine)) return false;
+        if (helmet <= 0 && scope.Range <= 0 || observer.Submarine is not { } sub) return false;
+        bool personal = GuardCombatPolicy.FreshHeatAnchor(seen.Sub == sub,now - seenAt);
+        if (!personal && !GuardCombatPolicy.FreshHeatAnchor(reported.Sub == sub,now - reportedAt)) return false;
         var anchor = personal ? seen : reported;
-        var sub = observer.Submarine;
-        if (sub == null) return false;
         float radius = personal ? 96 : 150;
         Read(observer,helmet,scope);
         int matches = 0, match = -1;

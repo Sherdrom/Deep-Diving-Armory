@@ -1,87 +1,131 @@
 using Barotrauma.Items.Components;
 using FarseerPhysics;
+using FarseerPhysics.Dynamics;
 
 namespace DDA.EnemyAI;
 
 // Trace the game's solid fixtures after the separate visual or thermal observation.
 internal readonly record struct GuardBarrier(MapEntity Entity, int Section, Vector2 Point)
 {
-    internal bool Breakable => Entity switch
-    {
-        Item item => item.GetComponent<Door>() is { IsOpen: false, IsBroken: false } && !item.Indestructible &&
-            !item.InvulnerableToDamage,
-        Structure wall => wall.HasBody && !wall.IsPlatform && !wall.Indestructible && wall.MaxHealth > 0 &&
-            wall.Prefab.MinHealth <= 0 && Section >= 0 && !wall.SectionBodyDisabled(Section),
-        _ => false
-    };
+    internal bool SameSection(GuardBarrier other) => Entity == other.Entity && Section == other.Section;
 
-    internal static bool Trace(Character actor, Vector2 point, out GuardBarrier barrier, MapEntity? ignore = null)
+    internal bool Separates(Hull room, Hull goal)
     {
-        var eye = actor.AnimController.GetLimb(LimbType.Head) ?? actor.AnimController.MainLimb;
-        var end = eye.SimPosition + ConvertUnits.ToSimUnits(point - eye.WorldPosition);
-        var body = ignore == null ? Submarine.CheckVisibility(eye.SimPosition,end) : TraceIgnoring(eye.SimPosition,end,ignore);
-        barrier = default;
-        if (body == null) return false;
-        if (body.UserData is MapEntity entity && entity.Submarine == actor.Submarine)
-        {
-            var local = ConvertUnits.ToDisplayUnits(Submarine.LastPickedPosition);
-            barrier = new(entity,entity is Structure wall ? wall.FindSectionIndex(local,clamp:true) : -1,
-                local + (actor.Submarine?.Position ?? Vector2.Zero));
-        }
-        return true;
-    }
-
-    private static MapEntity? ignore0, ignore1, ignore2;
-    private static readonly Predicate<FarseerPhysics.Dynamics.Fixture> ignorePredicate = static f =>
-    {
-        object? b = f.Body.UserData, u = f.UserData;
-        return b != ignore0 && u != ignore0 && b != ignore1 && u != ignore1 && b != ignore2 && u != ignore2;
-    };
-
-    private static FarseerPhysics.Dynamics.Body? TraceIgnoring(Vector2 from, Vector2 to, MapEntity? a, MapEntity? b = null, MapEntity? c = null)
-    {
-        ignore0 = a; ignore1 = b; ignore2 = c;
-        try { return Submarine.CheckVisibility(from, to, blocksVisibilityPredicate: ignorePredicate); }
-        finally { ignore0 = ignore1 = ignore2 = null; }
-    }
-
-    // Zero-alloc sequential trace counting 1..maxLayers breakable barriers between eye and point.
-    // Returns false if 0 barriers, any non-breakable barrier (e.g. outer hull), or > maxLayers barriers block the line.
-    internal static bool TraceLayers(Character actor, Vector2 point, out GuardBarrier first, out int layers, int maxLayers = 3)
-    {
-        first = default;
-        layers = 0;
-        var eye = actor.AnimController.GetLimb(LimbType.Head) ?? actor.AnimController.MainLimb;
-        var end = eye.SimPosition + ConvertUnits.ToSimUnits(point - eye.WorldPosition);
-        MapEntity? ig0 = null, ig1 = null, ig2 = null;
-        int cap = Math.Clamp(maxLayers, 1, 3);
-        for (int step = 0; step <= cap; step++)
-        {
-            var body = step == 0 ? Submarine.CheckVisibility(eye.SimPosition, end) : TraceIgnoring(eye.SimPosition, end, ig0, ig1, ig2);
-            if (body == null) return layers >= 1;
-            if (step == cap) return false; // More than maxLayers barriers in the way.
-            if (body.UserData is not MapEntity entity || entity.Submarine != actor.Submarine) return false;
-            var local = ConvertUnits.ToDisplayUnits(Submarine.LastPickedPosition);
-            var hit = new GuardBarrier(entity, entity is Structure wall ? wall.FindSectionIndex(local, clamp: true) : -1,
-                local + (actor.Submarine?.Position ?? Vector2.Zero));
-            if (!hit.Breakable) return false;
-            if (layers == 0) { first = hit; ig0 = entity; }
-            else if (layers == 1) ig1 = entity;
-            else ig2 = entity;
-            layers++;
-        }
-        return false;
-    }
-
-    internal bool Interior(Character actor)
-    {
-        if (Entity is not Structure wall || actor.CurrentHull is not { } room) return false;
+        if (Entity is not Structure wall) return false;
         var axis = wall.IsHorizontal ? Vector2.UnitY : Vector2.UnitX;
         var center = wall.SectionPosition(Section,world:true);
         float reach = (wall.IsHorizontal ? wall.Rect.Height : wall.Rect.Width) / 2f + 24;
         var a = Hull.FindHull(center - reach * axis,room);
         var b = Hull.FindHull(center + reach * axis,room);
-        return a != null && b != null && a != b && a.Submarine == room.Submarine && b.Submarine == room.Submarine &&
-            (a == room || b == room);
+        return a == room && b == goal || b == room && a == goal;
+    }
+
+    internal struct Line
+    {
+        internal GuardBarrier First;
+        internal int Count;
+        private GuardBarrier second, third;
+        private float nearest;
+
+        internal void Add(GuardBarrier hit, float fraction)
+        {
+            if (Count == 0 || fraction < nearest)
+            {
+                (hit, First) = (First, hit);
+                nearest = fraction;
+            }
+            if (Count == 1) second = hit;
+            if (Count == 2) third = hit;
+            Count++;
+        }
+
+        internal readonly bool CanBreach(IndoorsSteeringManager steering, out bool needsDoorDamage)
+        {
+            needsDoorDamage = false;
+            if (Count is < 1 or > 3) return false;
+            for (int i = 0; i < Count; i++)
+            {
+                var hit = i == 0 ? First : i == 1 ? second : third;
+                if (hit.Entity is Structure wall)
+                {
+                    if (wall.Removed || !wall.HasBody || wall.Indestructible || wall.Submarine is { GodMode: true } ||
+                        wall.MaxHealth <= 0 || wall.Prefab.MinHealth > 0 || hit.Section < 0 ||
+                        wall.SectionBodyDisabled(hit.Section)) return false;
+                    continue;
+                }
+                if (hit.Entity is not Item item || item.Removed || item.Condition <= 0 || item.Indestructible ||
+                    item.InvulnerableToDamage || item.Prefab.ItemDamageMultiplier <= 0 ||
+                    item.GetComponent<Door>() is not { Body.Enabled: true } door ||
+                    !GuardCombatPolicy.AggressiveDoorBreach(door.IsFullyClosed,door.IsBroken,steering.CanAccessDoor(door)))
+                    return false;
+                needsDoorDamage |= !item.Prefab.DamagedByProjectiles;
+            }
+            return true;
+        }
+    }
+
+    // Farseer's synchronous main-thread ray. Cache the delegate and collect every fixture
+    // in one pass. Test door permissions only after the physics callback has returned.
+    private static Line pending;
+    private static Submarine? boat;
+    private static readonly Func<Fixture,Vector2,Vector2,float,float> collect = static (fixture,point,_,fraction) =>
+    {
+        object data = fixture.Body.UserData;
+        if (fixture.IsSensor || fixture.UserData is Hull || data is VineTile or "ruinroom") return -1;
+        var local = ConvertUnits.ToDisplayUnits(point);
+        int section = -1;
+        if (data is Structure wall)
+        {
+            if (wall.IsPlatform || wall.StairDirection != Direction.None) return -1;
+            section = wall.FindSectionIndex(local,clamp:true);
+            if (section >= 0 && wall.SectionBodyDisabled(section)) return -1;
+        }
+        pending.Add(data is MapEntity entity && entity.Submarine == boat
+            ? new GuardBarrier(entity,section,local + (boat?.Position ?? Vector2.Zero)) : default, fraction);
+        return 1f;
+    };
+
+    private static Line Cast(Character actor, Vector2 from, Vector2 end)
+    {
+        if (Vector2.DistanceSquared(from,end) < 0.000001f) return default;
+        // A closing door's body can remain disabled until the animation finishes.
+        if (actor.CurrentHull is { } room)
+            foreach (var gap in room.ConnectedGaps)
+                if (!gap.Removed && gap.ConnectedDoor is { IsOpen: false, IsBroken: false, Body.Enabled: false } door &&
+                    MathUtils.GetLineWorldRectangleIntersection(ConvertUnits.ToDisplayUnits(from),
+                        ConvertUnits.ToDisplayUnits(end),door.Item.Rect,out var intersection))
+                    return new Line { Count = 1, First = new(door.Item,-1,intersection + (actor.Submarine?.Position ?? Vector2.Zero)) };
+        boat = actor.Submarine;
+        try
+        {
+            GameMain.World.RayCast(collect,from,end,Physics.CollisionLevel | Physics.CollisionWall | Physics.CollisionRepairableWall);
+            return pending;
+        }
+        finally { pending = default; boat = null; }
+    }
+
+    internal static Line TraceLayers(Character actor, Vector2 point)
+    {
+        var eye = actor.AnimController.GetLimb(LimbType.Head) ?? actor.AnimController.MainLimb;
+        return Cast(actor,eye.SimPosition,eye.SimPosition + ConvertUnits.ToSimUnits(point - eye.WorldPosition));
+    }
+
+    internal static bool Trace(Character actor, Vector2 point, out GuardBarrier barrier)
+    {
+        var line = TraceLayers(actor,point);
+        barrier = line.First;
+        return line.Count != 0;
+    }
+
+    // The launcher falls back to the shoulder when the barrel extends through a wall.
+    // Check the current bore direction, not just the cursor or the guard's sight line.
+    internal static Line ShotLine(Character actor, Item gun, Vector2 point, float extraReach = 0)
+    {
+        var start = actor.AnimController.AimSourceSimPos;
+        var muzzle = gun.body.SimPosition + gun.GetComponent<RangedWeapon>().TransformedBarrelPos;
+        if (Cast(actor,start,muzzle).Count == 0) start = muzzle;
+        var target = ConvertUnits.ToSimUnits(point - (actor.Submarine?.Position ?? Vector2.Zero));
+        float distance = Vector2.Distance(start,target) + ConvertUnits.ToSimUnits(extraReach);
+        return Cast(actor,start,start + VectorExtensions.Forward(gun.body.TransformedRotation) * distance);
     }
 }

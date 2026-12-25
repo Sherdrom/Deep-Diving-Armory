@@ -625,6 +625,9 @@ internal static class GuardSystem
     internal static bool IsGuardEngaging(Character c) =>
         guards.TryGetValue(c, out var g) && g.Visible != null && g.Action is GuardAction.Aim or GuardAction.Engage;
 
+    internal static bool BreachingTo(Character c, Hull goal) =>
+        guards.TryGetValue(c, out var g) && g.Breach?.BreachingTo(goal,g.Clock) == true;
+
     internal static bool IsSniper(Character c) => guards.TryGetValue(c, out var g) && g.IsSniper;
     internal static bool IsHeavy(Character c) => guards.TryGetValue(c, out var g) && g.IsHeavy;
 
@@ -1232,7 +1235,7 @@ internal static class GuardSystem
     {
         private static bool Prefix(Item __instance, ItemComponent ic, Character? user) =>
             ic is not RangedWeapon || user == null || Get(user) is not { } guard || guard.SpecialUse == __instance ||
-            guard.CanFireWeapon(__instance) || guard.Breach?.FiringWeapon == __instance;
+            guard.Breach?.FiringWeapon == __instance || guard.CanFireWeapon(__instance);
 
         private static void Postfix(Item __instance, ItemComponent ic, Character? user, bool __result)
         {

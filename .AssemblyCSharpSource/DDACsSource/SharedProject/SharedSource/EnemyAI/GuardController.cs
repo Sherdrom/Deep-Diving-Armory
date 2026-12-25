@@ -762,9 +762,16 @@ internal sealed class GuardController
                 ? Hull.FindHull(clue.World, guard.CurrentHull) : null;
             Breach!.HelmetRange = GuardSenses.PrepareOptics(guard, Cue != CueKind.None && now - clueTime < 5.5, focus);
             Breach.Scope = GuardOptics.HeldScope(guard,powered:true,previousAim);
-            if (Visible != null && Action is GuardAction.Aim or GuardAction.Engage &&
-                Breach!.Window(Visible,now,deltaTime,Duty?.Route?.Brain))
-                return false;
+            if (Visible != null && Action is GuardAction.Aim or GuardAction.Engage)
+            {
+                if (Breach.Window(Visible,now,deltaTime,Duty?.Route?.Brain,out bool approachDoor)) return false;
+                if (approachDoor)
+                {
+                    Breach.Cancel();
+                    Seek(Visible.WorldPosition);
+                    return false;
+                }
+            }
         }
         if (!obstacles || Visible != null || Duty == null || Action is not (GuardAction.Investigate or GuardAction.Patrol))
             Breach?.Cancel();
@@ -904,10 +911,6 @@ internal sealed class GuardController
         {
             if (moveReason == MoveReason.Landing) EndManeuver();
             if (!onStairs && Policy.Tier >= 8 && Action != GuardAction.Return && TryEntry(destination,deltaTime)) return false;
-            bool aggressivePursuit = (Cue == CueKind.LastSeen && now - lostAt < 4.0) || bloodRushActive;
-            if (obstacles && Duty != null && Action is GuardAction.Patrol or GuardAction.Investigate &&
-                Breach!.Route(destination,now,deltaTime,aggressivePursuit,role,Duty.Route?.Brain)) return false;
-            Breach?.Cancel();
             if (Duty != null || Station?.Destination != null) { ai.AutoFaceMovement = true; }
             Submarine? targetSub = Action switch
             {
@@ -919,12 +922,18 @@ internal sealed class GuardController
             if (ai.SteeringManager is IndoorsSteeringManager indoors)
             {
                 var previousPath = indoors.CurrentPath;
-                indoors.SteeringSeek(sim, 1f, startNodeFilter: indoors.IsStartNodeOnCharactersSide,
+                indoors.SteeringSeek(sim, 1f, startNodeFilter: startNodeFilter ??= indoors.IsStartNodeOnCharactersSide,
                     checkVisiblity: false);
+                bool newPath = !ReferenceEquals(previousPath, indoors.CurrentPath);
+                if (obstacles && Duty != null && targetSub == guard.Submarine &&
+                    Action is GuardAction.Patrol or GuardAction.Investigate &&
+                    Breach!.Route(destination,indoors,newPath,now,deltaTime,
+                        (Cue == CueKind.LastSeen && now - lostAt < 4.0) || bloodRushActive,Duty.Route?.Brain)) return false;
                 if (Action == GuardAction.Patrol && Trial == null)
-                    Duty?.Route?.Brain?.AfterSeek(indoors, !ReferenceEquals(previousPath, indoors.CurrentPath), Station);
+                    Duty?.Route?.Brain?.AfterSeek(indoors, newPath, Station);
             }
             else { ai.SteeringManager.SteeringSeek(sim); }
+            Breach?.Cancel();
             return false;
         }
         ai.SteeringManager.Reset();
@@ -1114,7 +1123,8 @@ internal sealed class GuardController
     {
         ai.SteeringManager.Reset();
         ai.AutoFaceMovement = false;
-        if (!GuardCombatTactics.Aligned(guard,item,point,dt)) return;
+        if (!GuardCombatTactics.Aligned(guard,item,point,dt) ||
+            room == null && GuardBarrier.ShotLine(guard,item,point).Count != 0) return;
         SpecialUse = item;
         throwingAt = room;
         try { item.Use(dt,guard); }
@@ -1149,6 +1159,8 @@ internal sealed class GuardController
                 if (pulse % 2 != 0) { HoldSight(aimPoint); return true; }
                 float jitter = ((guard.ID * 31 + pulse * 17) % 7 - 3) * 12f;
                 aimPoint += new Vector2(jitter, jitter * 0.5f);
+                if (jitter != 0 && (Hull.FindHull(aimPoint,room) != room ||
+                    !GuardCombatTactics.ClearLine(guard,aimPoint,room,false))) return false;
             }
             UseAt(gun,aimPoint,dt);
             return true;
@@ -1197,6 +1209,7 @@ internal sealed class GuardController
             {
                 if (waitingAt != target) GuardSystem.Counters(guard).SyncBreaches++;
                 waitingAt = target;
+                Breach?.Cancel();
                 ai.SteeringManager.Reset();
                 return true;
             }
@@ -1860,8 +1873,13 @@ internal sealed class GuardController
         {
             return false;
         }
-        if (Breach != null && Visible.Submarine == guard.Submarine &&
-            GuardBarrier.Trace(guard, Visible.AnimController.MainLimb.WorldPosition, out _)) return false;
+        bool ranged = weapon?.GetComponent<RangedWeapon>() != null;
+        if (ranged || Breach != null && Visible.Submarine == guard.Submarine)
+        {
+            var point = Visible.AnimController.MainLimb.WorldPosition;
+            if (GuardBarrier.Trace(guard,point,out _) ||
+                ranged && weapon?.body != null && GuardBarrier.ShotLine(guard,weapon,point).Count != 0) return false;
+        }
         return GuardSystem.HasDirectFireSlot(guard, Visible, weapon);
     }
     private void Record(double now, string message)

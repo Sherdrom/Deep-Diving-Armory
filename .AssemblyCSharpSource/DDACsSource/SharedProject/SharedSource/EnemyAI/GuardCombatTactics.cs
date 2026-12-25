@@ -63,7 +63,7 @@ internal static class GuardCombatTactics
 
     internal static bool HasLoadedRound(Item gun) => LoadedRound(gun) != null;
 
-    private static Projectile? LoadedRound(Item gun)
+    internal static Projectile? LoadedRound(Item gun)
     {
         if (gun.Removed || gun.Condition <= 0) return null;
         var weapon = gun.GetComponent<RangedWeapon>();

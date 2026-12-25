@@ -96,7 +96,8 @@ internal sealed class GuardNeuralBrain
         {
             if (Issued)
             {
-                if (stuckSince < 0 || Vector2.DistanceSquared(actor.Position, stuckAnchor) >= 30f * 30f)
+                if (stuckSince < 0 || Vector2.DistanceSquared(actor.Position, stuckAnchor) >= 30f * 30f ||
+                    GuardSystem.BreachingTo(actor,target))
                 {
                     stuckAnchor = actor.Position;
                     stuckSince = now;

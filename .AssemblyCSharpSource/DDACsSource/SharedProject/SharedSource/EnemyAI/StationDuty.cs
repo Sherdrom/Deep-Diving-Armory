@@ -71,7 +71,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             progressPosition = Actor.Position;
             progressAt = Now;
         }
-        else if (Vector2.DistanceSquared(Actor.Position,progressPosition) >= 35 * 35)
+        else if (Vector2.DistanceSquared(Actor.Position,progressPosition) >= 35 * 35 || GuardSystem.BreachingTo(Actor,room))
         {
             progressPosition = Actor.Position;
             progressAt = Now;
