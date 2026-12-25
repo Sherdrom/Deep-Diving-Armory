@@ -58,12 +58,13 @@ foreach (int tier in Enumerable.Range(3, 7))
     Equal(GuardAction.Aim, alerted.Decide(See(2.0 + alertShot - 0.02)), $"N{tier} alerted sighting still waits before firing");
     Equal(GuardAction.Engage, alerted.Decide(See(2.0 + alertShot + 0.01)), $"N{tier} alerted sighting engages after pre-aim");
 
-    var solo = new GuardPolicy(tier);
-    Equal(GuardAction.Notice, solo.Decide(See(0), 0.12), "Solo bonus keeps cold Notice");
-    Equal(GuardAction.Engage, solo.Decide(See(reaction + 0.001), 0.12), "Solo bonus leaves cold reaction unchanged");
-    Equal(GuardAction.Aim, solo.Decide(See(2, 2), 0.12), "Solo target switch starts aimed");
-    Equal(GuardAction.Aim, solo.Decide(See(2 + alertShot + 0.119, 2), 0.12), "Solo alert waits the extra 120 ms");
-    Equal(GuardAction.Engage, solo.Decide(See(2 + alertShot + 0.121, 2), 0.12), "Solo alert opens fire after bonus");
+    // Old recordings may explicitly request the former solo delay.
+    var legacy = new GuardPolicy(tier);
+    Equal(GuardAction.Notice, legacy.Decide(See(0), 0.12), "Recorded bonus keeps cold Notice");
+    Equal(GuardAction.Engage, legacy.Decide(See(reaction + 0.001), 0.12), "Recorded bonus leaves cold reaction unchanged");
+    Equal(GuardAction.Aim, legacy.Decide(See(2, 2), 0.12), "Recorded target switch starts aimed");
+    Equal(GuardAction.Aim, legacy.Decide(See(2 + alertShot + 0.119, 2), 0.12), "Recorded alert waits the extra 120 ms");
+    Equal(GuardAction.Engage, legacy.Decide(See(2 + alertShot + 0.121, 2), 0.12), "Recorded alert opens fire after bonus");
 
     foreach (CueKind cue in new[] { CueKind.Footstep, CueKind.Thermal, CueKind.Gunshot, CueKind.Report })
     {
@@ -321,8 +322,44 @@ static void Require(bool ok, string scenario)
     if (!ok) throw new Exception(scenario);
 }
 
+static void CheckStaggeredBurst(double time, int actorId, double delay, double cooldown)
+{
+    double burstUntil = 0, cooldownUntil = 0;
+    Require(!GuardCombatPolicy.AllowStaggeredBurst(time, ref burstUntil, ref cooldownUntil, actorId) &&
+        !GuardCombatPolicy.AllowStaggeredBurst(time, ref burstUntil, ref cooldownUntil, actorId) &&
+        Math.Abs(cooldownUntil - time - delay) < 1e-9, "Overflow waits on both same-frame fire checks");
+    double first = cooldownUntil;
+    Require(!GuardCombatPolicy.AllowStaggeredBurst(first - 0.001, ref burstUntil, ref cooldownUntil, actorId) &&
+        GuardCombatPolicy.AllowStaggeredBurst(first, ref burstUntil, ref cooldownUntil, actorId) &&
+        GuardCombatPolicy.AllowStaggeredBurst(first + 0.199, ref burstUntil, ref cooldownUntil, actorId) &&
+        Math.Abs(burstUntil - first - 0.20) < 1e-9, "Burst has a fixed 200 ms window");
+    double end = burstUntil, next = cooldownUntil;
+    Require(Math.Abs(next - end - cooldown) < 1e-9 &&
+        !GuardCombatPolicy.AllowStaggeredBurst(end, ref burstUntil, ref cooldownUntil, actorId) &&
+        !GuardCombatPolicy.AllowStaggeredBurst(next - 0.001, ref burstUntil, ref cooldownUntil, actorId) &&
+        GuardCombatPolicy.AllowStaggeredBurst(next, ref burstUntil, ref cooldownUntil, actorId) &&
+        Math.Abs(burstUntil - next - 0.20) < 1e-9, "Cooldown begins after the burst, then reopens without another lead-in");
+    burstUntil = cooldownUntil = 0;
+    Require(!GuardCombatPolicy.AllowStaggeredBurst(next, ref burstUntil, ref cooldownUntil, actorId) &&
+        Math.Abs(cooldownUntil - next - delay) < 1e-9, "Returning to overflow starts a fresh stagger");
+}
+
 static void CheckLocalPressure(GuardPolicy n6, GuardPolicy n9, double time)
 {
+    Require(GuardCombatPolicy.EffectiveLocalPlayers(0, false, 0) == 1 &&
+        GuardCombatPolicy.EffectiveLocalPlayers(1, false, 2) == 1 &&
+        GuardCombatPolicy.EffectiveLocalPlayers(1, true, 1) == 1 &&
+        GuardCombatPolicy.EffectiveLocalPlayers(1, true, 2) == 2 &&
+        GuardCombatPolicy.EffectiveLocalPlayers(0, true, 4) == 2 &&
+        GuardCombatPolicy.EffectiveLocalPlayers(3, true, 2) == 3, "Only two living humans on a server raise the local floor");
+    Require(GuardCombatPolicy.IsPressureExempt(GuardCombatPolicy.AlertScope.FullMap) &&
+        !GuardCombatPolicy.IsPressureExempt(GuardCombatPolicy.AlertScope.Garrison) &&
+        !GuardCombatPolicy.IsPressureExempt(GuardCombatPolicy.AlertScope.Reinforcement),
+        "Full-map hunters bypass pressure limits and consume no garrison slots");
+    CheckStaggeredBurst(time, 4, 0.35, 0.97);
+    CheckStaggeredBurst(time, 5, 0.45, 0.65);
+    CheckStaggeredBurst(time, 6, 0.55, 0.73);
+    CheckStaggeredBurst(time, 7, 0.65, 0.81);
     Require(GuardCombatPolicy.DirectFireCap(false, 0) == 2 && GuardCombatPolicy.DirectFireCap(false, 1) == 2 &&
         GuardCombatPolicy.DirectFireCap(false, 2) == 4 && GuardCombatPolicy.DirectFireCap(false, 4) == 8 &&
         GuardCombatPolicy.DirectFireCap(true, 1) == int.MaxValue, "Two direct shooters per local player outside sparring");
@@ -335,34 +372,35 @@ static void CheckLocalPressure(GuardPolicy n6, GuardPolicy n9, double time)
     Require(GuardCombatPolicy.FireSlotPriorityDist(450, false) == 450 &&
         GuardCombatPolicy.FireSlotPriorityDist(450, true) == 330 &&
         GuardCombatPolicy.FireSlotPriorityDist(100, true) == 0, "Recent slot holders keep a bounded 120 px lead");
-    Require(GuardCombatPolicy.HotspotCap(0) == 2 && GuardCombatPolicy.HotspotCap(1) == 2 &&
-        GuardCombatPolicy.HotspotCap(2) == 4 && GuardCombatPolicy.HotspotCap(3) == 5 &&
-        GuardCombatPolicy.HotspotCapped(2, 3, GuardCombatPolicy.HotspotCap(1)) &&
-        !GuardCombatPolicy.HotspotCapped(2, 5, GuardCombatPolicy.HotspotCap(2)), "Local hotspot capacity");
-    Require(GuardCombatPolicy.BloodRushCap(0) == 1 && GuardCombatPolicy.BloodRushCap(1) == 1 &&
-        GuardCombatPolicy.BloodRushCap(2) == 2 && GuardCombatPolicy.BloodRushCap(5) == 3, "Local rush capacity");
-    float soloHp = GuardCombatPolicy.EffectiveBloodRushHpRatio(false, 1, 0.45f);
-    Require(soloHp == 0.35f && GuardCombatPolicy.EffectiveBloodRushHpRatio(false, 1, 0.3f) == 0.3f &&
-        GuardCombatPolicy.EffectiveBloodRushHpRatio(false, 2, 0.45f) == 0.45f &&
-        GuardCombatPolicy.EffectiveBloodRushHpRatio(true, 1, 0.45f) == 0.45f &&
-        !GuardCombatPolicy.ShouldBloodRush(false, 0.35f, 0, false, soloHp) &&
-        GuardCombatPolicy.ShouldBloodRush(false, 0.349f, 0, false, soloHp) &&
+    Require(GuardCombatPolicy.HotspotCap(0) == 3 && GuardCombatPolicy.HotspotCap(1) == 3 &&
+        GuardCombatPolicy.HotspotCap(2) == 4 && GuardCombatPolicy.HotspotCap(3) == 5 && GuardCombatPolicy.HotspotCap(6) == 5 &&
+        !GuardCombatPolicy.HotspotCapped(2, 4, GuardCombatPolicy.HotspotCap(1)) &&
+        GuardCombatPolicy.HotspotCapped(3, 4, GuardCombatPolicy.HotspotCap(1)) &&
+        !GuardCombatPolicy.HotspotCapped(3, 5, GuardCombatPolicy.HotspotCap(2)), "Local hotspot capacity");
+    Require(GuardCombatPolicy.BloodRushCap(0) == 2 && GuardCombatPolicy.BloodRushCap(1) == 2 &&
+        GuardCombatPolicy.BloodRushCap(2) == 3 && GuardCombatPolicy.BloodRushCap(5) == 3, "Local rush capacity");
+    float soloHp = GuardCombatPolicy.EffectiveBloodRushHpRatio(false, 1, 0.55f);
+    Require(soloHp == 0.45f && GuardCombatPolicy.EffectiveBloodRushHpRatio(false, 1, 0.4f) == 0.4f &&
+        GuardCombatPolicy.EffectiveBloodRushHpRatio(false, 2, 0.55f) == 0.55f &&
+        GuardCombatPolicy.EffectiveBloodRushHpRatio(true, 1, 0.55f) == 0.55f &&
+        !GuardCombatPolicy.ShouldBloodRush(false, 0.45f, 0, false, soloHp) &&
+        GuardCombatPolicy.ShouldBloodRush(false, 0.449f, 0, false, soloHp) &&
         GuardCombatPolicy.ShouldBloodRush(false, 0.5f, 20, false, soloHp), "Solo HP threshold preserves bleeding triggers");
     Require(GuardCombatPolicy.DirectiveDispatchLimit(0, 3) == 1 && GuardCombatPolicy.DirectiveDispatchLimit(1, 2) == 1 &&
-        GuardCombatPolicy.DirectiveDispatchLimit(2, 1) == 1 && GuardCombatPolicy.DirectiveDispatchLimit(3, 1) == 1 &&
+        GuardCombatPolicy.DirectiveDispatchLimit(2, 1) == 2 && GuardCombatPolicy.DirectiveDispatchLimit(3, 1) == 2 &&
         GuardCombatPolicy.DirectiveDispatchLimit(2, 2) == 2 && GuardCombatPolicy.DirectiveDispatchLimit(3, 2) == 2,
-        "Converge and Overwatch send one guard against a solo player");
+        "Converge and Overwatch dispatch pairs even against a solo player");
 
     // Reuse both controllers across passes. Wait long enough to avoid quick-peek credit.
     var cue = Lost(time) with { Cue = CueKind.Footstep };
     n6.Decide(cue);
     n9.Decide(cue);
-    n6.Decide(See(time + 1), 0.12);
-    n9.Decide(See(time + 1), 0.12);
-    Equal(GuardAction.Aim, n9.Decide(See(time + 1.379), 0.12), "N9 solo waits for 0.38 s");
-    Equal(GuardAction.Engage, n9.Decide(See(time + 1.381), 0.12), "N9 solo opens after 0.38 s");
-    Equal(GuardAction.Aim, n6.Decide(See(time + 1.459), 0.12), "N6 solo waits for 0.46 s");
-    Equal(GuardAction.Engage, n6.Decide(See(time + 1.461), 0.12), "N6 solo opens after 0.46 s");
+    n6.Decide(See(time + 1));
+    n9.Decide(See(time + 1));
+    Equal(GuardAction.Aim, n9.Decide(See(time + 1.259)), "N9 waits for 0.26 s");
+    Equal(GuardAction.Engage, n9.Decide(See(time + 1.261)), "N9 opens after 0.26 s");
+    Equal(GuardAction.Aim, n6.Decide(See(time + 1.339)), "N6 waits for 0.34 s");
+    Equal(GuardAction.Engage, n6.Decide(See(time + 1.341)), "N6 opens after 0.34 s");
 }
 
 static void CheckP2()

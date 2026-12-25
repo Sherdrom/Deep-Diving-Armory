@@ -29,11 +29,17 @@ internal sealed class GuardController
     private double now, clueTime = double.NegativeInfinity, clueSince, scanAt, reportAt, actionSince;
     private float searchFacing;
     private ushort lastSeenId;
-    internal ushort SuppressingTarget { get; private set; }
     internal int LocalPlayers { get; private set; } = 1;
-    private bool waitingForFireSlot;
+    private double burstUntil, cooldownUntil;
     private double lastDirectFireSlot = double.NegativeInfinity;
-    internal void MarkDirectFireSlot(double time) => lastDirectFireSlot = time;
+    internal void ResetStaggeredBurst() => burstUntil = cooldownUntil = 0;
+    internal bool AllowStaggeredBurst(double time) =>
+        GuardCombatPolicy.AllowStaggeredBurst(time, ref burstUntil, ref cooldownUntil, guard.ID);
+    internal void MarkDirectFireSlot(double time)
+    {
+        lastDirectFireSlot = time;
+        ResetStaggeredBurst();
+    }
     internal bool HeldDirectFireSlot(double time) => time - lastDirectFireSlot < 0.9;
     private int contactNumber;
     private bool hasLoss, sameDoorway, anotherResponding;
@@ -243,6 +249,7 @@ internal sealed class GuardController
 
     internal void ReleaseCombat()
     {
+        ResetStaggeredBurst();
         FinishWeapon(false);
         environmentalEmergency = false;
         cover.Clear();
@@ -370,6 +377,7 @@ internal sealed class GuardController
     }
     internal bool DutyDisabled { get; set; }
     internal GuardCombatPolicy.AlertScope AlertScope { get; }
+    internal bool PressureExempt => GuardCombatPolicy.IsPressureExempt(AlertScope);
     private float lastMotion, thermalRange, scannerRange;
     private bool scannedBleeding;
     private Item? surveyWeapon;
@@ -437,8 +445,6 @@ internal sealed class GuardController
     internal bool Tick(AIObjectiveManager manager, float deltaTime)
     {
         now += deltaTime;
-        SuppressingTarget = 0;
-        waitingForFireSlot = false;
         CombatSteering = null;
         PatrolEntry = null;
         hit = guard.Vitality < lastVitality;
@@ -620,7 +626,6 @@ internal sealed class GuardController
                 Hear(CueKind.Thermal, new GuardPlace(place.Sub, cell * 280f));
             }
         }
-        double alertShotBonus = 0;
         if (Visible != null)
         {
             lastCombatAt = now;
@@ -634,14 +639,14 @@ internal sealed class GuardController
             Cue = CueKind.LastSeen;
             Breach?.Heat.SeeHostile(clue,now);
             GuardSystem.MarkCombatHeat(Visible.CurrentHull, GameMain.GameSession.RoundDuration);
-            bool sparring = GuardSystem.SparringMode;
-            if (!sparring) LocalPlayers = GuardSystem.CountLocalPlayers(Visible.Submarine, Visible.WorldPosition, Visible);
-            if (!sparring && LocalPlayers <= 1 && !GuardCombatPolicy.IsLongRangeSniperAmbush(IsSniper,
-                guard.CurrentHull == Visible.CurrentHull, Vector2.DistanceSquared(guard.WorldPosition, Visible.WorldPosition)))
-                alertShotBonus = 0.12;
+            float rushHp = GuardSystem.Tactics(guard).BloodRushHpRatio;
+            if (!GuardSystem.SparringMode && !PressureExempt)
+            {
+                LocalPlayers = GuardSystem.CountLocalPlayers(Visible.Submarine, Visible.WorldPosition, Visible);
+                rushHp = GuardCombatPolicy.EffectiveBloodRushHpRatio(false, LocalPlayers, rushHp);
+            }
             if (GuardCombatPolicy.ShouldBloodRush(Visible.IsIncapacitated,
-                Visible.Vitality / MathF.Max(1f, Visible.MaxVitality), Visible.Bleeding, scannedBleeding,
-                GuardCombatPolicy.EffectiveBloodRushHpRatio(sparring, LocalPlayers, GuardSystem.Tactics(guard).BloodRushHpRatio)))
+                Visible.Vitality / MathF.Max(1f, Visible.MaxVitality), Visible.Bleeding, scannedBleeding, rushHp))
                 GuardSystem.MarkBloodRush(guard, clue);
             clueTime = now;
             if (Trial != null)
@@ -655,8 +660,8 @@ internal sealed class GuardController
         bool atCue = Vector2.DistanceSquared(guard.WorldPosition, clue.World) < 110 * 110;
         var observation = new GuardObservation(now, Visible == null ? 0 : contactNumber, Cue, Math.Min(60, now - clueTime),
             atCue, away, anotherResponding, sameDoorway, Math.Min(60, now - clueSince));
-        GuardAction next = Policy.Decide(observation, alertShotBonus);
-        recording?.Add(observation, next, alertShotBonus);
+        GuardAction next = Policy.Decide(observation);
+        recording?.Add(observation, next);
         bool Emergency() => environmentalEmergency || manager.CurrentObjective is AIObjectiveFindSafety safety &&
             safety.Priority >= AIObjectiveManager.EmergencyObjectivePriority;
         bool preUrgent = Trial == null && Duty != null && Emergency();
@@ -708,6 +713,7 @@ internal sealed class GuardController
         if (Trial == null)
             Duty?.Route?.Broadcast(!urgent && next == GuardAction.Patrol && Duty.Relay?.Inspecting != true &&
                 Station?.Busy != true && Station?.Destination == null, GameMain.GameSession.RoundDuration);
+        if (next != GuardAction.Engage || urgent) ResetStaggeredBurst();
         if (next != Action)
         {
             Action = next;
@@ -1010,7 +1016,7 @@ internal sealed class GuardController
             return true;
         }
         if (TryLeaveStairs()) return true;
-        if (Policy.Tier < 6 && !waitingForFireSlot || Visible == null || environmentalEmergency || fleeingGrenade || evadingSensory ||
+        if (Policy.Tier < 6 || Visible == null || environmentalEmergency || fleeingGrenade || evadingSensory ||
             guard.CurrentHull is not { } here || here.FireCount > 0 || here.LethalPressure > 0 ||
             guard.AnimController is not HumanoidAnimController { OnGround: true, IsClimbing: false, InWater: false, Stairs: null } human)
             return false;
@@ -1081,15 +1087,13 @@ internal sealed class GuardController
             }
             spacingRoom = null;
         }
-        if (!waitingForFireSlot && (combat?.Weapon is not { } gun || gun.GetComponent<RangedWeapon>() == null ||
-            GuardCombatTactics.IsGrenadeWeapon(gun) || !GuardCombatTactics.HasLoadedRound(gun))) return false;
-        var move = waitingForFireSlot ? GuardCombatAction.ShootHold :
-            GuardCombatPolicy.ShootingMove(neuralCombatAction, Visible.CurrentHull == here,
+        if (combat?.Weapon is not { } gun || gun.GetComponent<RangedWeapon>() == null ||
+            GuardCombatTactics.IsGrenadeWeapon(gun) || !GuardCombatTactics.HasLoadedRound(gun)) return false;
+        var move = GuardCombatPolicy.ShootingMove(neuralCombatAction, Visible.CurrentHull == here,
             Visible.WorldPosition.X - x, Visible.WorldPosition.Y - y,
             dir > 0 ? here.WorldRect.Right - x : x - here.WorldRect.X);
         if (move == GuardCombatAction.None && (!IsSniper || neuralCombatAction == GuardCombatAction.ShootPush)) return false;
-        if (waitingForFireSlot) HoldSight(Visible.WorldPosition);
-        else ai.SteeringManager.Reset();
+        ai.SteeringManager.Reset();
         if (move == GuardCombatAction.ShootPush)
         {
             StandUp();
@@ -1135,12 +1139,6 @@ internal sealed class GuardController
             int rounds = GuardCombatTactics.Ammunition(gun,out int capacity);
             if (!GuardCombatPolicy.Suppress(Policy.Tier,Visible != null,Cue,now-lostAt,now-burstAt,rounds,capacity,
                 rounds > 0 && GuardCombatTactics.ClearLine(guard,lastLoss.World,room,false), cfg, throughSmoke)) continue;
-            if (!GuardSystem.HasSuppressionSlot(guard, lastSeenId, lastLoss.World))
-            {
-                HoldSight(lastLoss.World);
-                return true;
-            }
-            SuppressingTarget = lastSeenId;
             burstAt = Math.Min(burstAt,now);
             Breach?.Cancel();
             Vector2 aimPoint = lastLoss.World;
@@ -1460,11 +1458,8 @@ internal sealed class GuardController
         UpdateCombatTactics();
         if (!IsTakingCover && moveReason == MoveReason.Cover ||
             pending == GuardCombatAction.Melee && moveReason == MoveReason.Landing) EndManeuver();
-        waitingForFireSlot = !GuardSystem.SparringMode && Visible != null && moveReason != MoveReason.Landing &&
-            guard.AnimController is HumanoidAnimController { OnGround: true, IsClimbing: false, InWater: false, Stairs: null } &&
-            ReadyForDirectFire && !GuardSystem.HasDirectFireSlot(guard, Visible, combat?.Weapon);
         // Concurrent GoTo runs before Combat.Move. Remove only the enemy pursuit, preserving reload and equip work.
-        if (waitingForFireSlot || IsTakingCover || guard.AnimController.Stairs != null || moveReason == MoveReason.Landing)
+        if (IsTakingCover || guard.AnimController.Stairs != null || moveReason == MoveReason.Landing)
             combat?.RemoveFollowTarget();
     }
 

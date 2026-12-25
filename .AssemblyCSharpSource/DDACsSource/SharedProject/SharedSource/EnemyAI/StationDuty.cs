@@ -278,8 +278,7 @@ internal sealed class StationDuty(Character actor, StationRole role, string? mis
             target = HunterPatrol.NextRoundRoom(home, eliteGoal ?? home, probeHistory) ?? eliteGoal;
         else target ??= eliteGoal;
         if (target == null || target.Removed || target.Submarine != home.Submarine) return;
-        int limit = GuardSystem.SparringMode ? (directive >= 2 ? 2 : 1) :
-            GuardCombatPolicy.DirectiveDispatchLimit(directive, GuardSystem.CountLocalPlayers(target.Submarine, target.WorldPosition));
+        int limit = GuardCombatPolicy.DirectiveDispatchLimit(directive);
         int sent = 0;
         for (int pass = 0; pass < limit; pass++)
         {

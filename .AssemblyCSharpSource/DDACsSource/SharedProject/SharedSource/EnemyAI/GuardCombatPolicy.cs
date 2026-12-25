@@ -174,6 +174,11 @@ internal static class GuardCombatPolicy
 
     internal static bool UseSectorMask(bool sparring, bool anySectorLegal) => !sparring || anySectorLegal;
 
+    internal static bool IsPressureExempt(AlertScope scope) => scope == AlertScope.FullMap;
+
+    internal static int EffectiveLocalPlayers(int localCount, bool isServer, int aliveHumans) =>
+        Math.Max(localCount, isServer && aliveHumans >= 2 ? 2 : 1);
+
     internal static bool IsLongRangeSniperAmbush(bool isSniper, bool sameHull, float distSq) =>
         isSniper && (distSq >= 550f * 550f || !sameHull && distSq >= 360f * 360f);
 
@@ -183,13 +188,27 @@ internal static class GuardCombatPolicy
     internal static float FireSlotPriorityDist(float dist, bool heldRecently) =>
         heldRecently ? MathF.Max(0f, dist - 120f) : dist;
 
-    internal static int HotspotCap(int localPlayers) => Math.Clamp(DirectFireCap(false, localPlayers), 2, 5);
-    internal static int BloodRushCap(int localPlayers) => Math.Clamp(localPlayers, 1, 3);
-    internal static float EffectiveBloodRushHpRatio(bool sparring, int localPlayers, float baseRatio) =>
-        !sparring && localPlayers <= 1 ? MathF.Min(baseRatio, 0.35f) : baseRatio;
+    internal static bool AllowStaggeredBurst(double now, ref double burstUntil, ref double cooldownUntil, int actorId)
+    {
+        if (now < burstUntil) return true;
+        if (now < cooldownUntil) return false;
+        // A fresh overflow shooter waits even if both fire hooks run in the same frame.
+        if (cooldownUntil <= 0)
+        {
+            cooldownUntil = now + (0.35 + (actorId & 3) * 0.10);
+            return false;
+        }
+        burstUntil = now + 0.20;
+        cooldownUntil = burstUntil + (0.65 + actorId % 5 * 0.08);
+        return true;
+    }
 
-    internal static int DirectiveDispatchLimit(int directive, int localPlayers) =>
-        directive >= 2 && localPlayers > 1 ? 2 : 1;
+    internal static int HotspotCap(int localPlayers) => Math.Clamp(Math.Max(1, localPlayers) + 2, 3, 5);
+    internal static int BloodRushCap(int localPlayers) => Math.Clamp(Math.Max(1, localPlayers) + 1, 2, 3);
+    internal static float EffectiveBloodRushHpRatio(bool sparring, int localPlayers, float baseRatio) =>
+        !sparring && localPlayers <= 1 ? MathF.Min(baseRatio, 0.45f) : baseRatio;
+
+    internal static int DirectiveDispatchLimit(int directive, int localPlayers = 1) => directive >= 2 ? 2 : 1;
 
     internal static bool HotspotCapped(int closerOrEngaging, int squadAlive, int cap = 5) =>
         squadAlive > cap && closerOrEngaging >= cap;
