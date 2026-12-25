@@ -25,4 +25,32 @@ public static partial class QuestRuntime
     }
 
     static partial void Publish() => Plugin.Network.Broadcast(NetworkHeader.QuestState, Snapshot());
+
+    static partial void NotifyUi(string key, QuestNoticeTone tone, Client? target)
+    {
+        if (string.IsNullOrEmpty(key)) { return; }
+        var notice = new QuestNotice(key, (byte)tone, string.Empty);
+        if (target != null)
+        {
+            Plugin.Network.SendToClient(target, NetworkHeader.QuestNotice, notice);
+        }
+        else
+        {
+            Plugin.Network.Broadcast(NetworkHeader.QuestNotice, notice);
+        }
+    }
+
+    static partial void PlayQuestSound(string soundTag, Client? target)
+    {
+        if (string.IsNullOrEmpty(soundTag)) { return; }
+        var notice = new QuestNotice(string.Empty, 0, soundTag);
+        if (target != null)
+        {
+            Plugin.Network.SendToClient(target, NetworkHeader.QuestNotice, notice);
+        }
+        else
+        {
+            Plugin.Network.Broadcast(NetworkHeader.QuestNotice, notice);
+        }
+    }
 }

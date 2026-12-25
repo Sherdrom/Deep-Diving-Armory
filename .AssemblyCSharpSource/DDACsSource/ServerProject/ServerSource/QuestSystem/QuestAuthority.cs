@@ -238,16 +238,15 @@ public static partial class QuestRuntime
         }
         if (deliveredToShip)
         {
-#if CLIENT
-            GUI.AddMessage(QuestPanel.Text.Ui("reward_toship_delivered"), GUIStyle.Green);
-#else
+            NotifyUi("reward_toship_delivered", QuestNoticeTone.Green, target: null);
+#if SERVER
             GameServer.Log($"[DDA] Quest '{q.Id}' rewards delivered to main sub cargo spawn.", ServerLog.MessageType.ServerMessage);
 #endif
         }
         return true;
     }
 
-    private static void GrantOnAcceptItems(Quest q, ItemAmount[] items, Character actor)
+    private static void GrantOnAcceptItems(Quest q, ItemAmount[] items, Character actor, Client? client = null)
     {
         var spawner = Entity.Spawner;
         if (spawner == null || actor.Inventory == null) { return; }
@@ -290,9 +289,7 @@ public static partial class QuestRuntime
                 for (int i = 0; i < entry.Count; i++) { spawner.AddItemToSpawnQueue(prefab, actor.Inventory); }
             }
         }
-#if CLIENT
-        GUI.AddMessage(QuestPanel.Text.Ui("onaccept_granted"), QuestStyle.Cyan);
-#endif
+        NotifyUi("onaccept_granted", QuestNoticeTone.Cyan, client);
     }
 
     internal static long GetAvailableMarks(CampaignMode mode, Character? actor)
@@ -352,15 +349,18 @@ public static partial class QuestRuntime
             {
                 changed = State.Deliver(q, req.ObjectiveId, atPublisher, (target, remaining) => TakeItems(target, remaining, actor));
             }
+            if (changed)
+            {
+                PlayQuestSound("deep_submit", client);
+            }
             if (changed && !priorMetBefore && State.ArePriorObjectivesMet(q) &&
                 q.Objectives.Any(o => o.Type == ObjectiveType.CompleteMission && o.Dispatch && o.DispatchAfterObjectives))
             {
                 bool dispatched = QuestMissionBridge.DispatchQuestMissions(mode, q, State, onlyUnfinished: true);
                 if (dispatched)
                 {
-#if CLIENT
-                    GUI.AddMessage(QuestPanel.Text.Ui("mission.unlocked_dispatched"), GUIStyle.Green);
-#else
+                    NotifyUi("mission.unlocked_dispatched", QuestNoticeTone.Green, target: null);
+#if SERVER
                     GameServer.Log($"[DDA] Quest '{q.Id}' prerequisites met; voyage mission unlocked and dispatched.", ServerLog.MessageType.ServerMessage);
 #endif
                 }
@@ -385,11 +385,16 @@ public static partial class QuestRuntime
             changed = State.Apply(Rules, q, action, atPublisher, quest => Settle(quest, actor));
             if (changed && action == QuestAction.Accept)
             {
+                PlayQuestSound("deep_accept_quest", client);
                 if (q.OnAcceptItems is { Length: > 0 } acceptItems && State.GrantedOnAccept.Add(q.Id))
                 {
-                    GrantOnAcceptItems(q, acceptItems, actor);
+                    GrantOnAcceptItems(q, acceptItems, actor, client);
                 }
                 QuestMissionBridge.DispatchQuestMissions(mode, q, State, onlyUnfinished: true);
+            }
+            else if (changed && action == QuestAction.Submit)
+            {
+                PlayQuestSound("deep_mission_completed", target: null);
             }
         }
         if (changed && debug && action is QuestAction.Submit or QuestAction.Accept) { ReadyAvailable(); }

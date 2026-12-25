@@ -293,6 +293,15 @@
   <BeaconStation file="%ModDir%/sub/deep_close_combat_4.sub" />
   <Other file="%ModDir%/Sound/deep_player_death.ogg" />
   <Other file="%ModDir%/Sound/deep_player_kill.ogg" />
+  <Other file="%ModDir%/Sound/deep_player_kill_head.Ogg" />
+  <Other file="%ModDir%/Sound/deep_accept_quest.Ogg" />
+  <Other file="%ModDir%/Sound/deep_submit.Ogg" />
+  <Other file="%ModDir%/Sound/deep_mission_completed1.Ogg" />
+  <Other file="%ModDir%/Sound/deep_mission_completed2.Ogg" />
+  <Other file="%ModDir%/Sound/deep_operation_completed.Ogg" />
+  <Other file="%ModDir%/Sound/deep_Insurance_takes_effect.Ogg" />
+  <Other file="%ModDir%/Sound/deep_allplayerkilled.Ogg" />
+  <Other file="%ModDir%/Sound/deep_lastone_player.Ogg" />
   <Other file="%ModDir%/Sound/BRUH.ogg" />
   <OutpostModule file="%ModDir%/sub/'Typhoon'.sub" />
   <UIStyle file="%ModDir%/UI/SlotIcon/style_slot.xml" />

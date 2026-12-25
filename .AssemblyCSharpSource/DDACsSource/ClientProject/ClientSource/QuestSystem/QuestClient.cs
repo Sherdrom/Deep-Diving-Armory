@@ -46,6 +46,7 @@ public static partial class QuestRuntime
     {
         hooks.RegisterHook<PluginHandleEscapeKeyDelegate>(HandleEscape);
         Plugin.Network.RegisterHandler<NetworkHeader, QuestSnapshot>(NetworkHeader.QuestState, Receive);
+        Plugin.Network.RegisterHandler<NetworkHeader, QuestNotice>(NetworkHeader.QuestNotice, ReceiveNotice);
         console = PluginServiceProvider.GetService<IDebugConsole>();
         console.RegisterCommand("dda_quest_ui", "dda_quest_ui", CommandFlags.DoNotRelayToServer, _ => OpenGlobal());
         console.RegisterCommand("dda_quest_npc", "dda_quest_npc <npcId>", CommandFlags.DoNotRelayToServer, args =>
@@ -125,6 +126,37 @@ public static partial class QuestRuntime
     }
 
     private static void Declined() => GUI.AddMessage(QuestPanel.Text.Ui("denied"), GUIStyle.Orange);
+
+    private static void ReceiveNotice(QuestNotice notice)
+    {
+        if (GameMain.GameSession?.Campaign == null) { return; }
+        if (!string.IsNullOrEmpty(notice.Key))
+        {
+            Color color = (QuestNoticeTone)notice.Tone switch
+            {
+                QuestNoticeTone.Cyan => QuestStyle.Cyan,
+                QuestNoticeTone.Orange => GUIStyle.Orange,
+                _ => GUIStyle.Green
+            };
+            GUI.AddMessage(QuestPanel.Text.Ui(notice.Key), color);
+        }
+        if (!string.IsNullOrEmpty(notice.SoundTag))
+        {
+            SoundPlayer.GetSound(notice.SoundTag)?.Play();
+        }
+    }
+
+    static partial void NotifyUi(string key, QuestNoticeTone tone, Client? target)
+    {
+        if (string.IsNullOrEmpty(key)) { return; }
+        ReceiveNotice(new QuestNotice(key, (byte)tone, string.Empty));
+    }
+
+    static partial void PlayQuestSound(string soundTag, Client? target)
+    {
+        if (string.IsNullOrEmpty(soundTag)) { return; }
+        ReceiveNotice(new QuestNotice(string.Empty, 0, soundTag));
+    }
 
     static partial void StartSide()
     {

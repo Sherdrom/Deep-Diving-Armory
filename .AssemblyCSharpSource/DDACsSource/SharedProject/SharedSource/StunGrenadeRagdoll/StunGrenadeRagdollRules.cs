@@ -6,24 +6,30 @@ namespace StunGrenadeRagdoll;
 /// <summary>
 /// Per-explosion ragdoll + flash rule parsed from a <c>&lt;Explosion&gt;</c> element:
 /// <c>deep_ragdollseconds</c> (how long creatures in range are knocked into ragdoll state),
+/// <c>deep_ragdollseconds_ragdolled</c> (optional forced stun seconds applied to creatures already in ragdoll state,
+/// overriding <c>deep_blockbyragdoll</c> for stun without disabling flash immunity),
 /// <c>deep_flashseconds</c> (how long the local screen white flash lasts) and
-/// <c>deep_blockbyragdoll</c> (when true, creatures already ragdolled are left untouched by both).
+/// <c>deep_blockbyragdoll</c> (when true, creatures already ragdolled are skipped by flash and, unless
+/// <c>deep_ragdollseconds_ragdolled</c> is set, by stun as well).
 /// All attributes live on the &lt;Explosion&gt; element inside an item's status effects,
 /// so the rule is keyed by the owning ItemPrefab's UintIdentifier.
 /// </summary>
 internal readonly struct StunGrenadeRagdollRule
 {
     internal const string RagdollSecondsAttribute = "deep_ragdollseconds";
+    internal const string RagdollSecondsWhenRagdolledAttribute = "deep_ragdollseconds_ragdolled";
     internal const string FlashSecondsAttribute = "deep_flashseconds";
     internal const string BlockByRagdollAttribute = "deep_blockbyragdoll";
 
     internal readonly float RagdollSeconds;
+    internal readonly float RagdollSecondsWhenRagdolled;
     internal readonly float FlashSeconds;
     internal readonly bool BlockByRagdoll;
 
-    internal StunGrenadeRagdollRule(float ragdollSeconds, float flashSeconds, bool blockByRagdoll)
+    internal StunGrenadeRagdollRule(float ragdollSeconds, float ragdollSecondsWhenRagdolled, float flashSeconds, bool blockByRagdoll)
     {
         RagdollSeconds = ragdollSeconds;
+        RagdollSecondsWhenRagdolled = ragdollSecondsWhenRagdolled;
         FlashSeconds = flashSeconds;
         BlockByRagdoll = blockByRagdoll;
     }
@@ -32,15 +38,17 @@ internal readonly struct StunGrenadeRagdollRule
     {
         rule = default;
         XAttribute? ragdoll = element.GetAttribute(RagdollSecondsAttribute);
+        XAttribute? ragdollWhenRagdolled = element.GetAttribute(RagdollSecondsWhenRagdolledAttribute);
         XAttribute? flash = element.GetAttribute(FlashSecondsAttribute);
-        if (ragdoll is null && flash is null) { return false; }
+        if (ragdoll is null && ragdollWhenRagdolled is null && flash is null) { return false; }
 
         float ragdollSeconds = ParseSeconds(ragdoll, element, RagdollSecondsAttribute);
+        float ragdollSecondsWhenRagdolled = ParseSeconds(ragdollWhenRagdolled, element, RagdollSecondsWhenRagdolledAttribute);
         float flashSeconds = ParseSeconds(flash, element, FlashSecondsAttribute);
-        if (ragdollSeconds <= 0.0f && flashSeconds <= 0.0f) { return false; }
+        if (ragdollSeconds <= 0.0f && ragdollSecondsWhenRagdolled <= 0.0f && flashSeconds <= 0.0f) { return false; }
 
         bool blockByRagdoll = ParseBool(element.GetAttribute(BlockByRagdollAttribute), element, BlockByRagdollAttribute);
-        rule = new StunGrenadeRagdollRule(ragdollSeconds, flashSeconds, blockByRagdoll);
+        rule = new StunGrenadeRagdollRule(ragdollSeconds, ragdollSecondsWhenRagdolled, flashSeconds, blockByRagdoll);
         return true;
     }
 

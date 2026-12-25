@@ -2337,7 +2337,8 @@ This claymore only detects creatures of the player faction and ignores dead crea
 ‖color:gui.red‖Hold Left Click to throw‖end‖</entitydescription.deep_m24_weapon>
 <entityname.deep_stun_grenade_weapon>EMP Stun Grenade (Enemy Exclusive)</entityname.deep_stun_grenade_weapon>
 <entitydescription.deep_stun_grenade_weapon>A hand grenade that can be thrown at enemies.
-‖color:gui.green‖Prone: hold Space to go prone and gain 90% Shrapnel Residue resistance‖end‖
+‖color:gui.red‖Explosion forces a 5s stun and flash on creatures (does not affect stun-immune creatures)‖end‖
+‖color:gui.green‖Prone: hold Space to go prone to become immune to this grenade's flash, but still suffer a forced 2s stun‖end‖
 ‖color:gui.orange‖(Can be picked up before it explodes and thrown back at the enemy)‖end‖
 ‖color:gui.green‖(Self-sacrifice: when this grenade explodes on you, its explosion radius is smaller)‖end‖
 ‖color:gui.red‖Hold Left Click to throw‖end‖</entitydescription.deep_stun_grenade_weapon>
@@ -2354,7 +2355,8 @@ This claymore only detects creatures of the player faction and ignores dead crea
 ‖color:gui.red‖Hold Left Click to throw‖end‖</entitydescription.deep_m18_weapon>
 <entityname.deep_stun_grenade>EMP Stun Grenade</entityname.deep_stun_grenade>
 <entitydescription.deep_stun_grenade>A non-lethal grenade with better control effects than conventional stun grenades. It is laced with graphite powder and has an EMP effect, making it highly suitable for arresting enemies.
-‖color:gui.green‖Prone: hold Space to go prone to become immune to this grenade's blast stun and flash‖end‖
+‖color:gui.red‖Explosion forces a 5s stun and flash on creatures (does not affect stun-immune creatures)‖end‖
+‖color:gui.green‖Prone: hold Space to go prone to become immune to this grenade's flash, but still suffer a forced 2s stun‖end‖
 (Press E to cook)
 (2s fuse, medium throw distance, medium explosion radius)</entitydescription.deep_stun_grenade>
 <eventtext.deep_reinforce_end.c1>"Don't let your guard down, more enemies are about to enter the outpost. Prepare to engage!"</eventtext.deep_reinforce_end.c1>

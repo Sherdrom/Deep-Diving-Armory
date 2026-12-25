@@ -1,9 +1,18 @@
 ﻿namespace DeepDivingArmory.Quests;
 
+internal enum QuestNoticeTone : byte
+{
+    Green = 0,
+    Cyan = 1,
+    Orange = 2
+}
+
 [NetworkSerialize]
 internal readonly record struct QuestRequest(byte Action, string Quest, ushort Speaker, string Round, int Revision, string ObjectiveId) : INetSerializableStruct;
 [NetworkSerialize]
 internal readonly record struct QuestSnapshot(string Round, int Revision, string State, bool Declined) : INetSerializableStruct;
+[NetworkSerialize]
+internal readonly record struct QuestNotice(string Key, byte Tone, string SoundTag) : INetSerializableStruct;
 
 public static partial class QuestRuntime
 {
@@ -286,6 +295,8 @@ public static partial class QuestRuntime
     static partial void ClearSide();
     static partial void DisposeSide();
     static partial void Publish();
+    static partial void NotifyUi(string key, QuestNoticeTone tone, Client? target);
+    static partial void PlayQuestSound(string soundTag, Client? target);
 }
 
 [HarmonyPatch(typeof(Character), nameof(Character.RecordKill))]

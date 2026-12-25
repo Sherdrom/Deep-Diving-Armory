@@ -1,6 +1,10 @@
+using DeepDivingArmory;
 using DeepDivingArmory.Quests;
 
 namespace TalentsTeam1;
+
+[NetworkSerialize]
+internal readonly record struct Team1SoundPacket(string SoundTag) : INetSerializableStruct;
 
 /// <summary>
 /// Direct replacements for Team1 talent XML blocks in Talents/talents_all.xml.
@@ -21,6 +25,11 @@ internal static class TalentsTeam1Patch
     private const string LastStandTriggeredKey = "dda.contract.no_dealth.triggered";
     private const float LastStandRestartDelay = 10f;
     private const string LastStandRestartDelayText = "10";
+    private const string AllPlayersKilledSound = "deep_allplayerkilled";
+    private const string LastOnePlayerSound = "deep_lastone_player";
+    private const float SoundResetCheckInterval = 1.0f;
+
+    private static readonly Identifier CombatZoneId = "deep_outpost_fight".ToIdentifier();
 
     private static readonly Identifier ShrapnelResidueId = "Shrapnel_residue".ToIdentifier();
     private static readonly Identifier ExplosionDamageId = "explosiondamage".ToIdentifier();
@@ -59,6 +68,10 @@ internal static class TalentsTeam1Patch
     private static int activeGeneration;
     private static bool lastStandTriggered;
     private static float lastStandRestartTimer;
+    private static bool pendingCombatDeathCheck;
+    private static bool lastOneSoundPlayed;
+    private static bool allKilledSoundPlayed;
+    private static float soundResetCheckTimer;
 
     internal static void Install(Harmony harmony)
     {
@@ -98,11 +111,30 @@ internal static class TalentsTeam1Patch
         }
 
         DebugConsole.NewMessage(LogPrefix + "direct ragdoll resistance, surrender and Last Stand round restart are active.");
+#if CLIENT
+        Plugin.Network.RegisterHandler<NetworkHeader, Team1SoundPacket>(NetworkHeader.Team1Sound, OnSoundPacket);
+#endif
     }
 
     internal static void Update(float deltaTime)
     {
         if (deltaTime <= 0f || !IsAuthoritySide() || GameMain.GameSession is not { IsRunning: true }) { return; }
+
+        if (pendingCombatDeathCheck)
+        {
+            pendingCombatDeathCheck = false;
+            soundResetCheckTimer = 0f;
+            EvaluateCombatZoneDeathSounds(allowPlay: true);
+        }
+        else if (lastOneSoundPlayed || allKilledSoundPlayed)
+        {
+            soundResetCheckTimer += deltaTime;
+            if (soundResetCheckTimer >= SoundResetCheckInterval)
+            {
+                soundResetCheckTimer = 0f;
+                EvaluateCombatZoneDeathSounds(allowPlay: false);
+            }
+        }
 
         if (lastStandTriggered)
         {
@@ -148,6 +180,10 @@ internal static class TalentsTeam1Patch
     {
         lastStandTriggered = false;
         lastStandRestartTimer = 0f;
+        pendingCombatDeathCheck = false;
+        lastOneSoundPlayed = false;
+        allKilledSoundPlayed = false;
+        soundResetCheckTimer = 0f;
     }
 
     internal static void ClearRound()
@@ -155,6 +191,10 @@ internal static class TalentsTeam1Patch
         activeGeneration++;
         lastStandTriggered = false;
         lastStandRestartTimer = 0f;
+        pendingCombatDeathCheck = false;
+        lastOneSoundPlayed = false;
+        allKilledSoundPlayed = false;
+        soundResetCheckTimer = 0f;
         for (int i = 0; i < activeSurrenderEntries.Count; i++)
         {
             ReleaseEntry(activeSurrenderEntries[i]);
@@ -192,7 +232,14 @@ internal static class TalentsTeam1Patch
     {
         if (!__state || __instance is null || !__instance.IsDead || __instance.Removed) { return; }
         if (causeOfDeath == CauseOfDeathType.Disconnected) { return; }
-        if (lastStandTriggered || !IsAuthoritySide()) { return; }
+        if (!IsAuthoritySide()) { return; }
+
+        if (ShouldCheckCombatZoneDeath(__instance))
+        {
+            pendingCombatDeathCheck = true;
+        }
+
+        if (lastStandTriggered) { return; }
         if (!ContractRuntime.IsContractActive(LastStandContractId)) { return; }
         if (!IsLastStandAlly(__instance)) { return; }
 
@@ -200,6 +247,135 @@ internal static class TalentsTeam1Patch
         lastStandRestartTimer = LastStandRestartDelay;
         BroadcastLastStandTriggered(__instance);
     }
+
+    private static bool ShouldCheckCombatZoneDeath(Character deadCharacter)
+    {
+        if (deadCharacter.TeamID != CharacterTeamType.Team1 || deadCharacter.IsPet) { return false; }
+#if SERVER
+        if (GameMain.Server is not { } server) { return false; }
+        foreach (Client c in server.ConnectedClients)
+        {
+            if (c.InGame && c.Character == deadCharacter) { return true; }
+        }
+        return false;
+#else
+        return !GameMain.IsMultiplayer && deadCharacter.Info is not null;
+#endif
+    }
+
+    private static void EvaluateCombatZoneDeathSounds(bool allowPlay)
+    {
+        if (!IsInCombatZone()) { return; }
+        CountPlayers(out int totalPlayers, out int alivePlayers);
+        if (totalPlayers <= 0) { return; }
+
+        if (alivePlayers >= 2)
+        {
+            lastOneSoundPlayed = false;
+            allKilledSoundPlayed = false;
+            return;
+        }
+        if (alivePlayers == 1)
+        {
+            allKilledSoundPlayed = false;
+            // 单人游戏不播放 deep_lastone_player；多人模式至少 2 名玩家参与且刚跌至 1 人存活时播放。
+            if (allowPlay && GameMain.IsMultiplayer && totalPlayers >= 2 && !lastOneSoundPlayed)
+            {
+                lastOneSoundPlayed = true;
+                BroadcastSound(LastOnePlayerSound);
+            }
+            return;
+        }
+
+        // alivePlayers == 0
+        if (allowPlay && !allKilledSoundPlayed)
+        {
+            allKilledSoundPlayed = true;
+            BroadcastSound(AllPlayersKilledSound);
+        }
+    }
+
+    private static void CountPlayers(out int totalPlayers, out int alivePlayers)
+    {
+        totalPlayers = 0;
+        alivePlayers = 0;
+#if SERVER
+        if (GameMain.Server is not { } server) { return; }
+        foreach (Client c in server.ConnectedClients)
+        {
+            if (!c.InGame) { continue; }
+            if (c.Character is { Removed: false } ch)
+            {
+                if (ch.TeamID != CharacterTeamType.Team1) { continue; }
+                totalPlayers++;
+                if (!ch.IsDead) { alivePlayers++; }
+            }
+            else if (!c.Spectating || (c.CharacterInfo is not null && c.CharacterInfo.TeamID != CharacterTeamType.Team2))
+            {
+                // 阵亡玩家尸体被清除后仍计入总人数，避免最后一人死亡时误判为无人参与。
+                totalPlayers++;
+            }
+        }
+#else
+        if (GameMain.IsMultiplayer) { return; }
+        foreach (Character ch in GameSession.GetSessionCrewCharacters(CharacterType.Player))
+        {
+            if (ch is null || ch.TeamID != CharacterTeamType.Team1 || ch.IsPet) { continue; }
+            totalPlayers++;
+            if (!ch.Removed && !ch.IsDead) { alivePlayers++; }
+        }
+#endif
+    }
+
+    private static bool IsInCombatZone()
+    {
+        if (Level.Loaded is not { } level || level.Type != LevelData.LevelType.Outpost)
+        {
+            return false;
+        }
+
+        if (GameMain.GameSession?.Campaign is { } campaign)
+        {
+            return campaign.Map?.CurrentLocation?.Type?.Identifier == CombatZoneId ||
+                   level.StartLocation?.Type?.Identifier == CombatZoneId;
+        }
+
+        if (level.StartLocation?.Type?.Identifier == CombatZoneId)
+        {
+            return true;
+        }
+
+        if (GameMain.GameSession?.Missions is { } missions)
+        {
+            foreach (Mission mission in missions)
+            {
+                if (mission?.Prefab?.Tags.Contains(CombatZoneId) == true)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static void BroadcastSound(string soundTag)
+    {
+        if (string.IsNullOrEmpty(soundTag)) { return; }
+#if SERVER
+        Plugin.Network.Broadcast(NetworkHeader.Team1Sound, new Team1SoundPacket(soundTag));
+#else
+        SoundPlayer.GetSound(soundTag)?.Play();
+#endif
+    }
+
+#if CLIENT
+    private static void OnSoundPacket(Team1SoundPacket packet)
+    {
+        if (string.IsNullOrEmpty(packet.SoundTag)) { return; }
+        SoundPlayer.GetSound(packet.SoundTag)?.Play();
+    }
+#endif
 
     private static bool IsLastStandAlly(Character character)
         => character.Info is not null && !character.IsPet && character.TeamID == CharacterTeamType.Team1 &&

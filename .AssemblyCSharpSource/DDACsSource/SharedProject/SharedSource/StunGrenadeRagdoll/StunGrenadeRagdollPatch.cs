@@ -9,9 +9,12 @@ namespace StunGrenadeRagdoll;
 /// character is caught in the blast, Screen.ColorFade fills the screen with white and fades it
 /// out over the configured seconds — the same mechanism the vanilla explosion screenColor
 /// attribute uses, no affliction involved.
-/// When <c>deep_blockbyragdoll="true"</c> is set, creatures already in ragdoll state are skipped by both
-/// effects. The stun only runs on the authority side (single player or server); clients get it
-/// through vanilla health synchronization.
+/// When <c>deep_blockbyragdoll="true"</c> is set, creatures already in ragdoll state are skipped by flash
+/// and, unless <c>deep_ragdollseconds_ragdolled</c> is set, by stun as well. When
+/// <c>deep_ragdollseconds_ragdolled</c> is positive, creatures already in ragdoll state receive at least
+/// that many seconds of forced stun (allowStunDecrease: false, so longer existing stuns are preserved).
+/// The stun only runs on the authority side (single player or server); clients get it through vanilla
+/// health synchronization.
 /// </summary>
 internal static class StunGrenadeRagdollPatch
 {
@@ -40,14 +43,16 @@ internal static class StunGrenadeRagdollPatch
         float rangeSqr = range * range;
         if (range <= 0.0f) { return; }
 
+        bool hasRagdollEffect = rule.RagdollSeconds > 0.0f || rule.RagdollSecondsWhenRagdolled > 0.0f;
+
 #if SERVER
-        if (rule.RagdollSeconds > 0.0f)
+        if (hasRagdollEffect)
         {
             ApplyRagdolls(worldPosition, rangeSqr, rule);
         }
 #else
         // Multiplayer client: the server applies the stun, only the local flash below runs.
-        if (!GameMain.IsMultiplayer && rule.RagdollSeconds > 0.0f)
+        if (!GameMain.IsMultiplayer && hasRagdollEffect)
         {
             ApplyRagdolls(worldPosition, rangeSqr, rule);
         }
@@ -71,14 +76,27 @@ internal static class StunGrenadeRagdollPatch
 
     private static void ApplyRagdolls(Vector2 worldPosition, float rangeSqr, StunGrenadeRagdollRule rule)
     {
-        float ragdollSeconds = rule.RagdollSeconds;
         foreach (Character c in Character.CharacterList)
         {
             if (c.IsDead || c.Removed) { continue; }
-            if (rule.BlockByRagdoll && c.IsRagdolled) { continue; }
             if (Vector2.DistanceSquared(c.WorldPosition, worldPosition) > rangeSqr) { continue; }
 
-            c.SetStun(ragdollSeconds, allowStunDecrease: true, isNetworkMessage: true);
+            if (c.IsRagdolled)
+            {
+                if (rule.RagdollSecondsWhenRagdolled > 0.0f)
+                {
+                    // 卧倒目标不缩短已有更长眩晕，确保主动卧倒或短眩晕目标被强制眩晕至配置时长。
+                    c.SetStun(rule.RagdollSecondsWhenRagdolled, allowStunDecrease: false, isNetworkMessage: true);
+                }
+                else if (!rule.BlockByRagdoll && rule.RagdollSeconds > 0.0f)
+                {
+                    c.SetStun(rule.RagdollSeconds, allowStunDecrease: true, isNetworkMessage: true);
+                }
+            }
+            else if (rule.RagdollSeconds > 0.0f)
+            {
+                c.SetStun(rule.RagdollSeconds, allowStunDecrease: true, isNetworkMessage: true);
+            }
         }
     }
 }

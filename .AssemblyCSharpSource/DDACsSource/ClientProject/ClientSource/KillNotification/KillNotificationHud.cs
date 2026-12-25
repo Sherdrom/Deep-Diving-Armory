@@ -18,6 +18,7 @@ internal static class KillNotificationHud
     private const float SlideInDuration = 0.22f;
     private const float FadeOutDuration = 0.55f;
     private const float StreakWindowSeconds = 8.0f;
+    private const double TeamDeathSoundCooldownSeconds = 1.0;
     private const int MaxVisibleEntries = 7;
     private const int MaxTextCacheSize = 256;
     private const int MaxWeaponIconCacheSize = 128;
@@ -108,6 +109,7 @@ internal static class KillNotificationHud
     private static GameSession? _lastSession;
     private static int _selfStreak;
     private static double _lastSelfKillTime;
+    private static double _lastTeamDeathSoundTime = -TeamDeathSoundCooldownSeconds;
 
     // Cached settings & dynamic top-right button offset to keep Update/Draw hot paths near-zero cost.
     internal static bool IsEnabledCached { get; private set; } = true;
@@ -125,6 +127,7 @@ internal static class KillNotificationHud
         SmallTextSizeCache.Clear();
         _selfStreak = 0;
         _lastSelfKillTime = 0.0;
+        _lastTeamDeathSoundTime = -TeamDeathSoundCooldownSeconds;
         _lastTopStartScanTime = 0.0;
     }
 
@@ -219,7 +222,7 @@ internal static class KillNotificationHud
                     existing.Category = category;
                     if (!existing.SoundPlayed || (prevCat != KillFeedCategory.SelfKill && category == KillFeedCategory.SelfKill))
                     {
-                        PlayCategorySound(category);
+                        PlayCategorySound(category, existing.IsHeadshot);
                         existing.SoundPlayed = true;
                     }
                     if (category == KillFeedCategory.SelfKill && existing.StreakCount == 0)
@@ -259,7 +262,7 @@ internal static class KillNotificationHud
 
         // Insert newest at the top of the feed and enforce visible cap immediately (no hidden overflow entries).
         Entries.Insert(0, entry);
-        PlayCategorySound(category);
+        PlayCategorySound(category, entry.IsHeadshot);
 
         if (Entries.Count > MaxVisibleEntries)
         {
@@ -287,15 +290,29 @@ internal static class KillNotificationHud
         return _selfStreak >= 2 ? _selfStreak : 0;
     }
 
-    private static void PlayCategorySound(KillFeedCategory category)
+    private static void PlayCategorySound(KillFeedCategory category, bool isHeadshot)
     {
         if (category == KillFeedCategory.TeamDeath)
         {
-            SoundPlayer.PlaySound("deep_player_death", 0.5f);
+            double now = Timing.TotalTime;
+            // 冷却时间 + IsPlaying 双重保护：防止多名玩家同时死亡时叠加播放，且不持有 SoundChannel 静态引用。
+            if (now - _lastTeamDeathSoundTime < TeamDeathSoundCooldownSeconds) { return; }
+            if (SoundPlayer.GetSound("deep_player_death") is { } deathSound && !deathSound.IsPlaying())
+            {
+                deathSound.Play();
+                _lastTeamDeathSoundTime = now;
+            }
         }
         else if (category == KillFeedCategory.SelfKill)
         {
-            SoundPlayer.PlaySound("deep_player_kill", 1.0f);
+            if (isHeadshot && SoundPlayer.GetSound("deep_player_kill_head") is { } headSound)
+            {
+                headSound.Play();
+            }
+            else
+            {
+                SoundPlayer.GetSound("deep_player_kill")?.Play();
+            }
         }
     }
 

@@ -23,11 +23,22 @@
   <damagesound file="%ModDir%/jobgear/sound/gear_damage3.ogg" damagesoundtype="gear_damage" volume="0.1" />
 
   <impact_grenade file="%ModDir%/weapon/explosive/sound/jiechu.ogg" range="2000" />
-  <deep_player_death file="%ModDir%/Sound/deep_player_death.ogg" />
-  <deep_player_kill file="%ModDir%/Sound/deep_player_kill.ogg" />
+  <deep_player_death file="%ModDir%/Sound/deep_player_death.ogg" volume="1.0" />
+  <deep_player_kill file="%ModDir%/Sound/deep_player_kill.ogg" volume="1.2" />
+  <deep_player_kill_head file="%ModDir%/Sound/deep_player_kill_head.Ogg" volume="1.2" />
   <!-- 回收专员解锁音效：SSD 解锁 / 2000 马克解锁玩家装备。 -->
   <deep_recycler_ssd file="%ModDir%/jobgear/supplycrate/open.Ogg" />
-  <deep_recycler_player_unlock file="%ModDir%/electricity/sound/contract_start.Ogg" />
+  <deep_recycler_player_unlock file="%ModDir%/Sound/deep_Insurance_takes_effect.Ogg" />
+  <!-- NPC 委托系统音效：接取 / 上交 / 提交完成（随机二选一）。 -->
+  <deep_accept_quest file="%ModDir%/Sound/deep_accept_quest.Ogg" volume="1.0" />
+  <deep_submit file="%ModDir%/Sound/deep_submit.Ogg" volume="1.0" />
+  <deep_mission_completed file="%ModDir%/Sound/deep_mission_completed1.Ogg" volume="1.0" />
+  <deep_mission_completed file="%ModDir%/Sound/deep_mission_completed2.Ogg" volume="1.0" />
+  <deep_operation_completed file="%ModDir%/Sound/deep_operation_completed.Ogg" volume="1.0" />
+  <deep_Insurance_takes_effect file="%ModDir%/Sound/deep_Insurance_takes_effect.Ogg" volume="1.0" />
+  <!-- TalentsTeam1 交战区音效：全员阵亡 / 仅剩一人（多人）。 -->
+  <deep_allplayerkilled file="%ModDir%/Sound/deep_allplayerkilled.Ogg" volume="2.0" />
+  <deep_lastone_player file="%ModDir%/Sound/deep_lastone_player.Ogg" volume="2.0" />
   <!-- Single-round presses from loganzsound, Freesound 873154 (CC0). -->
   <dda_manual_press file="%ModDir%/Sound/Weapons/ManualLoading/press-A.ogg" />
   <dda_manual_press file="%ModDir%/Sound/Weapons/ManualLoading/press-B.ogg" />

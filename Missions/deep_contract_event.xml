@@ -53,9 +53,11 @@
                <StatusEffectAction targettag="player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" forceplaysounds="true" disabledeltatime="true" comparison="and" stackable="false" setvalue="true">
                          <Affliction identifier="deep_hunting_icon" strength="100" />
-                         <Sound file="%ModDir%/electricity/sound/track1.ogg" range="300" selectionmode="Random" />
-                         <Sound file="%ModDir%/electricity/sound/track2.ogg" range="300" />
-                         <Sound file="%ModDir%/electricity/sound/track3.ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification1.Ogg" range="300" selectionmode="Random" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification2.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification3.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification4.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification5.Ogg" range="300" />
                     </StatusEffect>
                </StatusEffectAction>
                <WaitAction time="3" />
@@ -83,9 +85,11 @@
                <StatusEffectAction targettag="player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" forceplaysounds="true" disabledeltatime="true" comparison="and" stackable="false" setvalue="true">
                          <Affliction identifier="deep_hunting_icon" strength="100" />
-                         <Sound file="%ModDir%/electricity/sound/track1.ogg" range="300" selectionmode="Random" />
-                         <Sound file="%ModDir%/electricity/sound/track2.ogg" range="300" />
-                         <Sound file="%ModDir%/electricity/sound/track3.ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification1.Ogg" range="300" selectionmode="Random" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification2.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification3.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification4.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification5.Ogg" range="300" />
                     </StatusEffect>
                </StatusEffectAction>
                <WaitAction time="3" />
@@ -113,9 +117,11 @@
                <StatusEffectAction targettag="player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" forceplaysounds="true" disabledeltatime="true" comparison="and" stackable="false" setvalue="true">
                          <Affliction identifier="deep_hunting_icon" strength="100" />
-                         <Sound file="%ModDir%/electricity/sound/track1.ogg" range="300" selectionmode="Random" />
-                         <Sound file="%ModDir%/electricity/sound/track2.ogg" range="300" />
-                         <Sound file="%ModDir%/electricity/sound/track3.ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification1.Ogg" range="300" selectionmode="Random" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification2.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification3.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification4.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification5.Ogg" range="300" />
                     </StatusEffect>
                </StatusEffectAction>
                <WaitAction time="3" />
@@ -143,9 +149,11 @@
                <StatusEffectAction targettag="player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" forceplaysounds="true" disabledeltatime="true" comparison="and" stackable="false" setvalue="true">
                          <Affliction identifier="deep_hunting_icon" strength="100" />
-                         <Sound file="%ModDir%/electricity/sound/track1.ogg" range="300" selectionmode="Random" />
-                         <Sound file="%ModDir%/electricity/sound/track2.ogg" range="300" />
-                         <Sound file="%ModDir%/electricity/sound/track3.ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification1.Ogg" range="300" selectionmode="Random" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification2.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification3.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification4.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification5.Ogg" range="300" />
                     </StatusEffect>
                </StatusEffectAction>
                <WaitAction time="3" />
@@ -173,9 +181,11 @@
                <StatusEffectAction targettag="player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" forceplaysounds="true" disabledeltatime="true" comparison="and" stackable="false" setvalue="true">
                          <Affliction identifier="deep_hunting_icon" strength="100" />
-                         <Sound file="%ModDir%/electricity/sound/track1.ogg" range="300" selectionmode="Random" />
-                         <Sound file="%ModDir%/electricity/sound/track2.ogg" range="300" />
-                         <Sound file="%ModDir%/electricity/sound/track3.ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification1.Ogg" range="300" selectionmode="Random" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification2.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification3.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification4.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification5.Ogg" range="300" />
                     </StatusEffect>
                </StatusEffectAction>
                <WaitAction time="3" />
@@ -203,9 +213,11 @@
                <StatusEffectAction targettag="player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" forceplaysounds="true" disabledeltatime="true" comparison="and" stackable="false" setvalue="true">
                          <Affliction identifier="deep_hunting_icon" strength="100" />
-                         <Sound file="%ModDir%/electricity/sound/track1.ogg" range="300" selectionmode="Random" />
-                         <Sound file="%ModDir%/electricity/sound/track2.ogg" range="300" />
-                         <Sound file="%ModDir%/electricity/sound/track3.ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification1.Ogg" range="300" selectionmode="Random" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification2.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification3.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification4.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification5.Ogg" range="300" />
                     </StatusEffect>
                </StatusEffectAction>
                <WaitAction time="3" />
@@ -231,9 +243,11 @@
                <StatusEffectAction targettag="player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" forceplaysounds="true" disabledeltatime="true" comparison="and" stackable="false" setvalue="true">
                          <Affliction identifier="deep_hunting_icon" strength="100" />
-                         <Sound file="%ModDir%/electricity/sound/track1.ogg" range="300" selectionmode="Random" />
-                         <Sound file="%ModDir%/electricity/sound/track2.ogg" range="300" />
-                         <Sound file="%ModDir%/electricity/sound/track3.ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification1.Ogg" range="300" selectionmode="Random" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification2.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification3.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification4.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification5.Ogg" range="300" />
                     </StatusEffect>
                </StatusEffectAction>
                <WaitAction time="3" />
@@ -259,9 +273,11 @@
                <StatusEffectAction targettag="player">
                     <StatusEffect target="This" multiplyafflictionsbymaxvitality="true" forceplaysounds="true" disabledeltatime="true" comparison="and" stackable="false" setvalue="true">
                          <Affliction identifier="deep_hunting_icon" strength="100" />
-                         <Sound file="%ModDir%/electricity/sound/track1.ogg" range="300" selectionmode="Random" />
-                         <Sound file="%ModDir%/electricity/sound/track2.ogg" range="300" />
-                         <Sound file="%ModDir%/electricity/sound/track3.ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification1.Ogg" range="300" selectionmode="Random" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification2.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification3.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification4.Ogg" range="300" />
+                         <Sound file="%ModDir%/Sound/deep_hunter_notification5.Ogg" range="300" />
                     </StatusEffect>
                </StatusEffectAction>
                <WaitAction time="3" />

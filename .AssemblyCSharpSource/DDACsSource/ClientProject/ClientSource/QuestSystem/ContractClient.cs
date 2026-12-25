@@ -18,9 +18,6 @@ public static partial class ContractRuntime
     private static ushort activeTerminalId;
     private static bool lastSyncedHostAdminOnly = true;
     private static bool hasSyncedSetting;
-    private static Sound? claimSound, confirmSound;
-    private static bool soundsLoaded;
-    private static bool? pendingSoundIsConfirm;
     private static readonly Dictionary<string, Sprite?> tierSprites = new(StringComparer.OrdinalIgnoreCase);
     private static IDebugConsole? contractConsole;
 
@@ -255,7 +252,6 @@ public static partial class ContractRuntime
 
     internal static void OpenContractDialog(string initialGroup, ushort terminalId)
     {
-        EnsureSoundsLoaded();
         CloseContractDialog();
         var windowSize = new Vector2(.86f, .82f);
         contractDialog = new GUIMessageBox("", "", Array.Empty<LocalizedString>(), relativeSize: windowSize);
@@ -328,7 +324,6 @@ public static partial class ContractRuntime
     {
         hasSyncedSetting = false;
         DraftSelection.Clear();
-        EnsureSoundsLoaded();
         if (GameMain.IsMultiplayer)
         {
             RequestSync();
@@ -338,15 +333,6 @@ public static partial class ContractRuntime
 
     static partial void UpdateSide()
     {
-        if (pendingSoundIsConfirm is { } pending)
-        {
-            var pendingSound = pending ? confirmSound : claimSound;
-            if (pendingSound is null || !pendingSound.Loading)
-            {
-                pendingSoundIsConfirm = null;
-                PlayContractSound(pending);
-            }
-        }
         if (contractDialog != null)
         {
             bool invalid = contractDialog.Closed || !GUIMessageBox.MessageBoxes.Contains(contractDialog);
@@ -392,58 +378,14 @@ public static partial class ContractRuntime
         }
     }
 
-    private static string? ResolveSoundPath(string dir, string fileName)
-    {
-        string exact = Path.Combine(dir, fileName);
-        if (File.Exists(exact)) { return exact; }
-        if (!Directory.Exists(dir)) { return null; }
-        foreach (string path in Directory.EnumerateFiles(dir))
-        {
-            if (Path.GetFileName(path).Equals(fileName, StringComparison.OrdinalIgnoreCase))
-            {
-                return path;
-            }
-        }
-        return null;
-    }
-
-    private static void EnsureSoundsLoaded()
-    {
-        try
-        {
-            if (soundsLoaded || GameMain.SoundManager == null) { return; }
-            soundsLoaded = true;
-            string claimDir = Path.Combine(Plugin.Package.Dir, "jobgear", "supplycrate");
-            string confirmDir = Path.Combine(Plugin.Package.Dir, "electricity", "sound");
-            if (ResolveSoundPath(claimDir, "open.ogg") is { } claimPath)
-            {
-                claimSound = GameMain.SoundManager.LoadSound(claimPath);
-            }
-            if (ResolveSoundPath(confirmDir, "contract_confirm.ogg") is { } confirmPath)
-            {
-                confirmSound = GameMain.SoundManager.LoadSound(confirmPath);
-            }
-        }
-        catch
-        {
-            // Ignore audio loading errors in headless or muted environments.
-        }
-    }
-
     private static void PlayContractSound(bool isConfirm)
     {
         try
         {
-            EnsureSoundsLoaded();
-            var sound = isConfirm ? confirmSound : claimSound;
-            if (sound != null)
+            string tag = isConfirm ? "deep_Insurance_takes_effect" : "deep_operation_completed";
+            if (SoundPlayer.GetSound(tag) is { } sound)
             {
-                if (sound.Loading)
-                {
-                    pendingSoundIsConfirm = isConfirm;
-                    return;
-                }
-                sound.Play(null, 0.75f, 1.0f);
+                sound.Play();
             }
             else
             {
@@ -477,7 +419,6 @@ public static partial class ContractRuntime
         CloseContractDialog();
         DraftSelection.Clear();
         hasSyncedSetting = false;
-        pendingSoundIsConfirm = null;
     }
 
     static partial void DisposeSide()
@@ -486,11 +427,6 @@ public static partial class ContractRuntime
         BlitzkriegClockHud.DisposeGraphics();
         contractConsole?.DeregisterCommand("dda_contract_ui");
         contractConsole = null;
-        claimSound?.Dispose();
-        confirmSound?.Dispose();
-        claimSound = null;
-        confirmSound = null;
-        soundsLoaded = false;
         foreach (var sprite in tierSprites.Values) { sprite?.Remove(); }
         tierSprites.Clear();
     }

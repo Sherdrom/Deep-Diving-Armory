@@ -2,7 +2,7 @@ using ModuleHealth;
 
 namespace DeepDivingArmory;
 
-internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet, CorpseRemovalSetting, MagazineReload, QuestRequest, QuestState, ContractRequest, ContractState, ContractSetting }
+internal enum NetworkHeader { Thermal, WeaponUse, DLCMobileBase, RecyclerRequest, RecyclerState, RecyclerNotice, LegacyEquipEffect, KillFeed, Hitmarker, DeepArmorRicochet, CorpseRemovalSetting, MagazineReload, QuestRequest, QuestState, ContractRequest, ContractState, ContractSetting, QuestNotice, Team1Sound }
 
 public sealed class Plugin : IBarotraumaPlugin
 {
