@@ -26,10 +26,10 @@ public static partial class QuestRuntime
 
     static partial void Publish() => Plugin.Network.Broadcast(NetworkHeader.QuestState, Snapshot());
 
-    static partial void NotifyUi(string key, QuestNoticeTone tone, Client? target)
+    static partial void NotifyUi(string key, QuestNoticeTone tone, Client? target, string arg)
     {
         if (string.IsNullOrEmpty(key)) { return; }
-        var notice = new QuestNotice(key, (byte)tone, string.Empty);
+        var notice = new QuestNotice(key, (byte)tone, string.Empty, arg);
         if (target != null)
         {
             Plugin.Network.SendToClient(target, NetworkHeader.QuestNotice, notice);

@@ -1,4 +1,4 @@
-﻿namespace DeepDivingArmory.Quests;
+namespace DeepDivingArmory.Quests;
 
 internal enum QuestNoticeTone : byte
 {
@@ -12,7 +12,7 @@ internal readonly record struct QuestRequest(byte Action, string Quest, ushort S
 [NetworkSerialize]
 internal readonly record struct QuestSnapshot(string Round, int Revision, string State, bool Declined) : INetSerializableStruct;
 [NetworkSerialize]
-internal readonly record struct QuestNotice(string Key, byte Tone, string SoundTag) : INetSerializableStruct;
+internal readonly record struct QuestNotice(string Key, byte Tone, string SoundTag, string Arg = "") : INetSerializableStruct;
 
 public static partial class QuestRuntime
 {
@@ -25,6 +25,7 @@ public static partial class QuestRuntime
     private static bool readable;
     private static float stockTimer;
     private static readonly Identifier MetadataKey = "dda.quest.state".ToIdentifier();
+    private static readonly Identifier CombatZoneId = "deep_outpost_fight".ToIdentifier();
 #if CLIENT
     private static bool Authority => GameMain.IsSingleplayer;
 #else
@@ -131,16 +132,47 @@ public static partial class QuestRuntime
     internal static Publisher? Match(Character? npc)
     {
         if (npc?.HumanPrefab is not { } prefab || npc.IsDead || npc.Removed || npc.IsOnPlayerTeam) { return null; }
-        return Rules.Npcs.Values.FirstOrDefault(n => prefab.Identifier == n.Identifier || n.Tags.Any(tag => prefab.GetTags().Contains(tag.ToIdentifier())));
+        return Rules.Npcs.Values.FirstOrDefault(n => !n.RemoteOnly && (prefab.Identifier == n.Identifier || n.Tags.Any(tag => prefab.GetTags().Contains(tag.ToIdentifier()))));
     }
 
     /// <summary>Credits active custom objectives with this target on the authoritative game thread.</summary>
     public static void ReportCustom(string target, int amount = 1) => Advance(ObjectiveType.Custom, id => id == target, amount);
 
-    internal static void Advance(ObjectiveType type, Func<string, bool> matches, int amount = 1)
+    internal static bool IsInCombatZone()
+    {
+        if (Level.Loaded is not { } level || level.Type != LevelData.LevelType.Outpost)
+        {
+            return false;
+        }
+        if (GameMain.GameSession?.Campaign is { } mode)
+        {
+            if (mode.Map?.CurrentLocation?.Type?.Identifier == CombatZoneId ||
+                level.StartLocation?.Type?.Identifier == CombatZoneId)
+            {
+                return true;
+            }
+        }
+        else if (level.StartLocation?.Type?.Identifier == CombatZoneId)
+        {
+            return true;
+        }
+        if (GameMain.GameSession?.Missions is { } missions)
+        {
+            foreach (Mission mission in missions)
+            {
+                if (mission?.Prefab?.Tags.Contains(CombatZoneId) == true)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    internal static void Advance(ObjectiveType type, Func<string, bool> matches, int amount = 1, bool inCombatZone = false)
     {
         if (Authority && GameMain.GameSession?.Campaign is { } mode && EnsureCampaign(mode) &&
-            State.Advance(Rules, type, matches, amount)) { Changed(true); }
+            State.Advance(Rules, type, matches, amount, inCombatZone)) { Changed(true); }
     }
 
     internal static void FailMissionQuests(string missionId)
@@ -295,7 +327,7 @@ public static partial class QuestRuntime
     static partial void ClearSide();
     static partial void DisposeSide();
     static partial void Publish();
-    static partial void NotifyUi(string key, QuestNoticeTone tone, Client? target);
+    static partial void NotifyUi(string key, QuestNoticeTone tone, Client? target, string arg = "");
     static partial void PlayQuestSound(string soundTag, Client? target);
 }
 
@@ -307,7 +339,8 @@ internal static class QuestKill
         if (__instance.IsOnPlayerTeam && !target.IsOnPlayerTeam)
         {
             QuestRuntime.Advance(ObjectiveType.KillTag, id => target.MatchesSpeciesNameOrGroup(id.ToIdentifier()) ||
-            target.Params.HasTag(id.ToIdentifier()) || target.HumanPrefab?.GetTags().Contains(id.ToIdentifier()) == true);
+            target.Params.HasTag(id.ToIdentifier()) || target.HumanPrefab?.GetTags().Contains(id.ToIdentifier()) == true,
+            inCombatZone: QuestRuntime.IsInCombatZone());
         }
     }
 }

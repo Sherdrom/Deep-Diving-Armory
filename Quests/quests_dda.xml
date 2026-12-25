@@ -1,4 +1,164 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Quests>
-  <!-- 原 7 个 DDA 委托任务已移除，待重新制作 -->
+  <!-- “老舰长” 阿格里希 · 剧情任务链 -->
+  <Quest id="dda_01_old_compass" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
+    <Objectives>
+      <Objective id="kills" type="KillTag" target="dda_pirate" count="8" inCombatZone="true"/>
+    </Objectives>
+    <Rewards marks="3000" trust="3" unlock="dda_02_steel_trail">
+      <Item id="deep_normal_supply_crate" count="1" toship="true" incrate="true" perplayer="true"/>
+      <Item id="deep_ammobox_lead" count="1" toship="true" incrate="true"/>
+      <Item id="deep_ssd" count="1" toship="true" incrate="true"/>
+    </Rewards>
+  </Quest>
+
+  <Quest id="dda_02_steel_trail" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_01_old_compass"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="mission" type="CompleteMission" target="deep_destory_pirate_base_normal" count="1"/>
+      <Objective id="kills" type="KillTag" target="dda_pirate" count="8"/>
+    </Objectives>
+    <Rewards marks="2200" trust="4" unlock="dda_03_Confiscate_tools">
+      <Item id="titaniumaluminiumalloy_part" count="1" toship="true" incrate="true"/>
+      <Reputation faction="coalition" amount="10"/>
+      <Reputation faction="separatists" amount="10"/>
+    </Rewards>
+  </Quest>
+
+  <Quest id="dda_03_Confiscate_tools" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_02_steel_trail"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="mission" type="CompleteMission" target="deep_destory_pirate_base_hard" count="1" dispatch="false"/>
+    </Objectives>
+    <Rewards marks="3200" trust="5" unlock="dda_04_Remove_door">
+      <Item id="deep_rare_supply_crate" count="1" toship="true" incrate="true"/>
+      <Item id="deep_plate_repair_tool_ceramic" count="1" toship="true"/>
+    </Rewards>
+  </Quest>
+
+  <Quest id="dda_04_Remove_door" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_03_Confiscate_tools"/>
+      <RequireZone min="2"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="mission" type="CompleteMission" target="deep_destory_coalition_base_hard" count="1" dispatch="false"/>
+    </Objectives>
+    <Rewards marks="3500" trust="8" unlock="dda_05_beixun_convoy">
+      <Item id="deep_ssd" count="2" toship="true" incrate="true"/>
+    </Rewards>
+  </Quest>
+
+  <Quest id="dda_05_beixun_convoy" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_04_Remove_door"/>
+      <RequireZone min="3"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="mission" type="CompleteMission" target="deep_meet_on_the_battleground_coalition" count="1"/>
+      <Objective id="ssd" type="DeliverItem" target="deep_ssd" count="1"/>
+    </Objectives>
+    <Rewards marks="5000" trust="10" unlock="dda_06_ghost_tomsdale">
+      <Item id="deep_exotic_supply_crate" count="2" toship="true"/>
+      <Reputation faction="coalition" amount="-10" amountforopposingfaction="15"/>
+      <Item id="deep_ammobox_titanium" count="1" toship="true"/>
+    </Rewards>
+  </Quest>
+
+  <Quest id="dda_06_ghost_tomsdale" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_05_beixun_convoy"/>
+      <RequireZone min="3"/>
+      <RequireTrust npc="agrix" count="70"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="mission" type="CompleteMission" target="deep_destory_ghost_base_hard" count="1"/>
+    </Objectives>
+    <Rewards marks="6500" trust="20" unlock="dda_07_flood_preparedness">
+      <Item id="deep_exotic_supply_crate" count="1" toship="true" incrate="true"/>
+      <Reputation faction="coalition" amount="-20" amountforopposingfaction="25"/>
+    </Rewards>
+  </Quest>
+
+  <Quest id="dda_07_flood_preparedness" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_06_ghost_tomsdale"/>
+      <RequireZone min="3"/>
+      <RequireTrust npc="agrix" count="80"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="mission" type="CompleteMission" target="deep_destory_ghost_base_hard" count="1" dispatch="false"/>
+      <Objective id="parts" type="DeliverItem" target="deep_ssd" count="2"/>
+    </Objectives>
+    <Rewards marks="8500" trust="10">
+      <Item id="deep_legend_supply_crate" count="2" toship="true" incrate="true"/>
+      <Reputation faction="coalition" amount="-20" amountforopposingfaction="30"/>
+      <Item id="deep_plate_composite_9" count="2" toship="true" incrate="true"/>
+      <Item id="skillbooksubmarinewarfare" count="10" toship="true"/>
+    </Rewards>
+  </Quest>
+
+  <Quest id="dda_repeat_patrol" npc="agrix" category="repeat" repeatable="true" allowRemoteTurnIn="true">
+    <Objectives>
+      <Objective id="mission" type="CompleteMission" target="deep_beacon_fight_pirate_normal" count="1"/>
+    </Objectives>
+    <Rewards marks="2000" trust="5">
+      <Item id="deep_normal_supply_crate" count="1" toship="true"/>
+      <Reputation faction="coalition" amount="10"/>
+      <Reputation faction="separatists" amount="10"/>
+    </Rewards>
+  </Quest>
+  <Quest id="dda_agrix_range_maintenance" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_01_old_compass"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="goal_1" type="DeliverItem" target="engineeringplastic" count="2"/>
+      <Objective id="goal_2" type="DeliverItem" target="steel" count="10"/>
+    </Objectives>
+    <Rewards marks="1000" trust="15"/>
+  </Quest>
+
+  <Quest id="dda_agrix_hard_currency" npc="agrix" category="chain" repeatable="true" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_agrix_range_maintenance"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="goal_1" type="DeliverItem" target="deep_high_hardness_ceramics" count="4"/>
+      <Objective id="goal_2" type="DeliverItem" target="engineeringplastic" count="2"/>
+    </Objectives>
+    <Rewards marks="3000" trust="3">
+      <Item id="deep_ssd" count="1" toship="true"/>
+    </Rewards>
+  </Quest>
+
+  <Quest id="dda_agrix_ssd_recycling" npc="agrix" category="chain" repeatable="true" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_agrix_range_maintenance"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="goal_1" type="DeliverItem" target="deep_ssd" count="5"/>
+    </Objectives>
+    <Rewards marks="5000" trust="5">
+      <Item id="deep_dudog_supply_crate" count="2"/>
+    </Rewards>
+  </Quest>
+
+  <Quest id="dda_agrix_tungsten" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireQuest id="dda_agrix_range_maintenance"/>
+      <RequireZone min="3"/>
+    </Prerequisites>
+    <Objectives>
+      <Objective id="goal_1" type="DeliverItem" target="deep_tungsten" count="10"/>
+    </Objectives>
+    <Rewards marks="8000">
+      <Item id="deep_ssd" count="3" toship="true"/>
+      <Item id="engineeringplastic" count="3" toship="true"/>
+    </Rewards>
+  </Quest>
 </Quests>

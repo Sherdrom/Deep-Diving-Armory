@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Xml.Linq;
 
 namespace DeepDivingArmory.Quests;
@@ -6,8 +6,8 @@ namespace DeepDivingArmory.Quests;
 internal enum ObjectiveType { DeliverItem, KillTag, ReachLocation, Custom, CompleteMission, DeliverMarks }
 internal enum QuestStatus { Locked, Available, Active, Ready, Completed }
 internal enum QuestAction : byte { Sync, Accept, Abandon, Submit, Deliver, Dispatch }
-internal sealed record Publisher(string Id, string Identifier, string[] Tags, string Texture, string SourceRect, string Color, string Faction);
-internal sealed record Objective(string Id, ObjectiveType Type, string Target, int Count, bool Dispatch = true, bool DispatchAfterObjectives = false, bool FailQuestOnMissionFail = false);
+internal sealed record Publisher(string Id, string Identifier, string[] Tags, string Texture, string SourceRect, string Color, string Faction, bool RemoteOnly = false, string UnlockQuest = "");
+internal sealed record Objective(string Id, ObjectiveType Type, string Target, int Count, bool Dispatch = true, bool DispatchAfterObjectives = false, bool FailQuestOnMissionFail = false, bool InCombatZone = false);
 internal sealed record TrustRequirement(string Npc, int Count);
 internal sealed record ItemAmount(string Id, int Count, float Condition = 1f, bool ToShip = false, bool InCrate = false, bool PerPlayer = false);
 internal sealed record Rewards(int Marks, int Trust, IReadOnlyDictionary<string, int> Reputation, ItemAmount[] Items, string[] Unlock,
@@ -20,6 +20,12 @@ internal sealed class QuestRules
 {
     internal readonly Dictionary<string, Publisher> Npcs = new();
     internal readonly Dictionary<string, Quest> Quests = new();
+
+    internal bool IsRemoteOnly(string npcId)
+        => Npcs.TryGetValue(npcId, out var npc) && npc.RemoteOnly;
+
+    internal IEnumerable<Publisher> NpcsUnlockedBy(string questId)
+        => Npcs.Values.Where(n => n.UnlockQuest == questId);
 
     internal static QuestRules Load(string directory)
     {
@@ -53,8 +59,9 @@ internal sealed class QuestRules
         foreach (var n in npcs.Elements("Npc"))
         {
             var npc = new Publisher(Required(n, "id"), Attr(n, "npcIdentifier"), Split(Attr(n, "tags")),
-                Attr(n, "texture"), Attr(n, "sourcerect"), Attr(n, "color"), Required(n, "faction"));
-            if (npc.Identifier == "" && npc.Tags.Length == 0) { throw new FormatException($"No NPC match on {npc.Id}"); }
+                Attr(n, "texture"), Attr(n, "sourcerect"), Attr(n, "color"), Required(n, "faction"),
+                (bool?)n.Attribute("remoteOnly") ?? false, Attr(n, "unlockQuest"));
+            if (!npc.RemoteOnly && npc.Identifier == "" && npc.Tags.Length == 0) { throw new FormatException($"No NPC match on {npc.Id}"); }
             rules.Npcs.Add(npc.Id, npc);
         }
         var sources = new Dictionary<string, string>();
@@ -86,9 +93,10 @@ internal sealed class QuestRules
                 bool dispatch = (bool?)o.Attribute("dispatch") ?? true;
                 bool dispatchAfterObjectives = (bool?)o.Attribute("dispatchAfterObjectives") ?? false;
                 bool failQuestOnMissionFail = (bool?)o.Attribute("failQuestOnMissionFail") ?? false;
+                bool inCombatZone = (bool?)o.Attribute("inCombatZone") ?? false;
                 string target = type == ObjectiveType.DeliverMarks ? Attr(o, "target") is { Length: > 0 } t ? t : "marks" : Required(o, "target");
                 int maxCount = type == ObjectiveType.DeliverMarks ? int.MaxValue : 65535;
-                return new Objective(Required(o, "id"), type, target, Number(o, "count", 1, 1, maxCount), dispatch, dispatchAfterObjectives, failQuestOnMissionFail);
+                return new Objective(Required(o, "id"), type, target, Number(o, "count", 1, 1, maxCount), dispatch, dispatchAfterObjectives, failQuestOnMissionFail, inCombatZone);
             }).ToArray() ?? [];
             if (!rules.Npcs.ContainsKey(npc) || category is not ("chain" or "side" or "main" or "repeat" or "bounty") ||
                 objectives.Select(o => o.Id).Distinct().Count() != objectives.Length)
@@ -127,6 +135,11 @@ internal sealed class QuestRules
                 if (!rules.Quests.ContainsKey(id)) { throw new FormatException($"{sources[q.Id]}: unknown quest '{id}' referenced by '{q.Id}'"); }
             }
             if (q.Trust.Any(t => !rules.Npcs.ContainsKey(t.Npc))) { throw new FormatException($"Unknown trust prerequisite on {q.Id}"); }
+        }
+        foreach (var npc in rules.Npcs.Values)
+        {
+            if (npc.UnlockQuest.Length > 0 && !rules.Quests.ContainsKey(npc.UnlockQuest))
+            { throw new FormatException($"npcs.xml: unknown unlockQuest '{npc.UnlockQuest}' on '{npc.Id}'"); }
         }
         return rules;
     }

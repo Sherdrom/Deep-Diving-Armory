@@ -1,3 +1,5 @@
+using Microsoft.Xna.Framework.Graphics;
+
 namespace DeepDivingArmory.Quests;
 
 internal static class QuestStyle
@@ -64,14 +66,36 @@ internal static class QuestStyle
         var bg = Surface(parent, box, Tint(accent), Color.Lerp(Edge, accent, .55f));
         return Label(bg, new(1, 0, box.Width - 2, box.Height), value, accent, align: Alignment.Center);
     }
-    internal static void Portrait(GUIComponent parent, Box box, Publisher npc)
+    internal static void Portrait(GUIComponent parent, Box box, Publisher npc, bool locked = false)
     {
-        var frame = Surface(parent, box, Deep, Edge);
+        var frame = Surface(parent, box, Deep, locked ? Color.Lerp(Edge, Dim, .35f) : Edge);
         if (QuestRuntime.Portrait(npc) is { } sprite)
         {
             new GUIImage(new RectTransform(new Vector2(.92f), frame.RectTransform, Anchor.Center), sprite, scaleToFit: true)
-                { CanBeFocused = false };
+                { CanBeFocused = false, Color = locked ? new Color(105, 105, 110, 150) : Color.White };
         }
+    }
+    internal static void DrawLock(SpriteBatch sb, Rectangle rect, Color color)
+    {
+        int s = Math.Max(8, Math.Min(rect.Width, rect.Height));
+        int bodyW = Math.Max(6, s * 62 / 100);
+        int bodyH = Math.Max(5, s * 46 / 100);
+        int bodyX = rect.Center.X - bodyW / 2;
+        int bodyY = rect.Center.Y + s * 2 / 100;
+        int bar = Math.Max(1, s / 8);
+        int shackleW = Math.Max(4, bodyW * 64 / 100);
+        int shackleH = Math.Max(3, s * 34 / 100);
+        int shackleX = rect.Center.X - shackleW / 2;
+        int shackleY = bodyY - shackleH;
+        // 锁梁
+        GUI.DrawRectangle(sb, new Rectangle(shackleX, shackleY, shackleW, bar), color, isFilled: true);
+        GUI.DrawRectangle(sb, new Rectangle(shackleX, shackleY, bar, shackleH + 1), color, isFilled: true);
+        GUI.DrawRectangle(sb, new Rectangle(shackleX + shackleW - bar, shackleY, bar, shackleH + 1), color, isFilled: true);
+        // 锁体
+        GUI.DrawRectangle(sb, new Rectangle(bodyX, bodyY, bodyW, bodyH), color, isFilled: true);
+        // 钥匙孔
+        int hole = Math.Max(1, bodyW / 4);
+        GUI.DrawRectangle(sb, new Rectangle(rect.Center.X - hole / 2, bodyY + Math.Max(1, (bodyH - hole) / 2), hole, hole), Deep, isFilled: true);
     }
     internal static void Meter(GUIComponent parent, Box box, float fraction, Color color)
     {

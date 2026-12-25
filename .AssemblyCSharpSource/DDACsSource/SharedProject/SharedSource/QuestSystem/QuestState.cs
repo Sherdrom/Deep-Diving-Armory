@@ -1,4 +1,4 @@
-﻿using System.Xml.Linq;
+using System.Xml.Linq;
 
 namespace DeepDivingArmory.Quests;
 
@@ -25,6 +25,12 @@ internal sealed class QuestState
     internal readonly Dictionary<string, int> Stock = new(StringComparer.OrdinalIgnoreCase);
     // Transient snapshot-only state per MissionPrefab.Identifier: 0=missing, 1=available, 2=selected/active, 3=location incompatible.
     internal readonly Dictionary<string, int> Missions = new(StringComparer.OrdinalIgnoreCase);
+
+    internal bool IsNpcUnlocked(Publisher npc)
+        => npc.UnlockQuest.Length == 0 || Completed.Contains(npc.UnlockQuest);
+
+    internal bool IsNpcUnlocked(QuestRules rules, string npcId)
+        => rules.Npcs.TryGetValue(npcId, out var npc) && IsNpcUnlocked(npc);
 
     internal bool IsUnlocked(QuestRules rules, Quest q)
     {
@@ -105,14 +111,14 @@ internal sealed class QuestState
         return true;
     }
 
-    internal bool Advance(QuestRules rules, ObjectiveType type, Func<string, bool> matches, int amount = 1)
+    internal bool Advance(QuestRules rules, ObjectiveType type, Func<string, bool> matches, int amount = 1, bool inCombatZone = false)
     {
         if (type is ObjectiveType.DeliverItem or ObjectiveType.DeliverMarks || amount <= 0) { return false; }
         bool changed = false;
         foreach (var (id, counts) in Active)
         {
             if (!rules.Quests.TryGetValue(id, out var q)) { continue; }
-            foreach (var o in q.Objectives.Where(o => o.Type == type && matches(o.Target)))
+            foreach (var o in q.Objectives.Where(o => o.Type == type && (!o.InCombatZone || inCombatZone) && matches(o.Target)))
             {
                 int previous = counts.GetValueOrDefault(o.Id);
                 if (previous >= o.Count) { continue; }

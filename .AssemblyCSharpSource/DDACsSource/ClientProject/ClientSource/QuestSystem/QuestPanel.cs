@@ -197,12 +197,15 @@ internal sealed partial class QuestPanel : GUIFrame
     private void RefreshList()
     {
         var rules = QuestRuntime.Rules;
-        var entries = rules.Quests.Values.Select(q => (Quest: q, Status: Status(q))).ToArray();
+        var entries = rules.Quests.Values
+            .Where(q => QuestRuntime.State.IsNpcUnlocked(rules, q.Npc))
+            .Select(q => (Quest: q, Status: Status(q))).ToArray();
         Publishers(entries.Where(e => e.Status == QuestStatus.Ready).Select(e => e.Quest.Npc).ToHashSet());
         string? owner = publisher?.Id ?? npcFilter;
-        var scoped = entries.Where(e => owner == null || e.Quest.Npc == owner).ToArray();
+        bool viewingLockedNpc = owner != null && !QuestRuntime.State.IsNpcUnlocked(rules, owner);
+        var scoped = viewingLockedNpc ? [] : entries.Where(e => owner == null || e.Quest.Npc == owner).ToArray();
         bool InAll(Quest q, QuestStatus status) => status is QuestStatus.Active or QuestStatus.Ready ||
-            (publisher != null && (status == QuestStatus.Available || IsVisibleLocked(q, status)));
+            ((publisher != null || rules.IsRemoteOnly(q.Npc)) && (status == QuestStatus.Available || IsVisibleLocked(q, status)));
         bool MatchesStatus(Quest q, QuestStatus status, int s) => s switch
         {
             0 => InAll(q, status),
@@ -220,6 +223,16 @@ internal sealed partial class QuestPanel : GUIFrame
         int[] statusCounts = Enumerable.Range(0, 3).Select(s => scoped.Count(e => MatchesStatus(e.Quest, e.Status, s) && MatchesCat(e.Quest, catFilter))).ToArray();
         int[] catCounts = Enumerable.Range(0, 4).Select(c => scoped.Count(e => MatchesStatus(e.Quest, e.Status, statusFilter) && MatchesCat(e.Quest, c))).ToArray();
         UpdateFilters(statusCounts, catCounts);
+        if (viewingLockedNpc && rules.Npcs.TryGetValue(owner!, out var lockedNpc))
+        {
+            selected = null;
+            body.BarScroll = 0;
+            FillScroll(list, () => AddLockedNpcCard(lockedNpc));
+            summary.Text = Text.Ui("accepted") + "  0";
+            readySummary.Text = Text.Ui("ready") + "  0";
+            readySummary.TextColor = Dim;
+            return;
+        }
         var visible = scoped
             .Where(e => MatchesStatus(e.Quest, e.Status, statusFilter) && MatchesCat(e.Quest, catFilter))
             .OrderBy(e => e.Status == QuestStatus.Locked ? 1 : 0)
@@ -234,6 +247,41 @@ internal sealed partial class QuestPanel : GUIFrame
         summary.Text = Text.Ui("accepted") + "  " + (activeTotal + readyTotal);
         readySummary.Text = Text.Ui("ready") + "  " + readyTotal;
         readySummary.TextColor = readyTotal > 0 ? Green : Dim;
+    }
+
+    private static string LockedNpcHint(Publisher npc)
+    {
+        if (npc.UnlockQuest.Length > 0 && QuestRuntime.Rules.Quests.TryGetValue(npc.UnlockQuest, out var reqQuest))
+        {
+            return Text.Ui("npc_locked_tip")
+                .Replace("[owner]", Text.Npc(reqQuest.Npc, "name"))
+                .Replace("[quest]", Text.Title(reqQuest.Id));
+        }
+        return Text.Ui("locked");
+    }
+
+    private bool CanJumpToQuest(Quest q)
+    {
+        var status = Status(q);
+        return status is QuestStatus.Active or QuestStatus.Ready or QuestStatus.Completed ||
+            ((publisher != null || QuestRuntime.Rules.IsRemoteOnly(q.Npc)) && (status == QuestStatus.Available || IsVisibleLocked(q, status)));
+    }
+
+    private void JumpToQuest(Quest q)
+    {
+        var status = Status(q);
+        statusFilter = status switch
+        {
+            QuestStatus.Ready => 1,
+            QuestStatus.Completed => 2,
+            _ => 0
+        };
+        catFilter = 0;
+        SetCatOpen(false);
+        npcFilter = q.Npc;
+        selected = q.Id;
+        body.BarScroll = 0;
+        listDirty = true;
     }
 
     private void BuildFilters()
@@ -504,7 +552,9 @@ internal sealed partial class QuestPanel : GUIFrame
             Label(publisherRow, new(h + p, 0, width - h - p, h), Text.Npc(publisher.Id, "name") + " · " + Text.Ui("tab"), Sub);
             return;
         }
-        var npcs = QuestRuntime.Rules.Npcs.Values.ToArray();
+        var npcs = QuestRuntime.Rules.Npcs.Values
+            .OrderBy(n => QuestRuntime.State.IsNpcUnlocked(n) ? 0 : 1)
+            .ToArray();
         int allWidth = Math.Min(width / 3, Math.Max(h, Measure(Text.Ui("all")) + p * 4));
         var all = Button(publisherRow, new(0, 0, allWidth, h), Text.Ui("all"), () => { npcFilter = null; SetCatOpen(false); listDirty = true; });
         Paint(all, npcFilter == null, Cyan);
@@ -518,12 +568,24 @@ internal sealed partial class QuestPanel : GUIFrame
         int x = allWidth + p;
         foreach (var npc in npcs.Skip(publisherPage * capacity).Take(capacity))
         {
+            bool unlocked = QuestRuntime.State.IsNpcUnlocked(npc);
             var b = Button(publisherRow, new(x, top, thumb, thumb), "", () => { npcFilter = npc.Id; SetCatOpen(false); listDirty = true; });
-            b.ToolTip = Text.Npc(npc.Id, "name");
-            Paint(b, npcFilter == npc.Id, Amber);
+            b.ToolTip = unlocked
+                ? Text.Npc(npc.Id, "name")
+                : $"{Text.Npc(npc.Id, "name")} ({Text.Ui("locked")})\n{LockedNpcHint(npc)}";
+            Paint(b, npcFilter == npc.Id, unlocked ? Amber : Red);
             int inset = Math.Max(2, p / 2);
-            QuestStyle.Portrait(b, new(inset, inset, thumb - inset * 2, thumb - inset * 2), npc);
-            if (ready.Contains(npc.Id)) { Label(b, new(thumb / 2, 0, thumb / 2, thumb / 2), "●", Green, align: Alignment.TopRight); }
+            QuestStyle.Portrait(b, new(inset, inset, thumb - inset * 2, thumb - inset * 2), npc, locked: !unlocked);
+            if (!unlocked)
+            {
+                int badgeSize = Math.Max(11, Math.Min(16, thumb * 42 / 100));
+                var lockBg = Surface(b, new(thumb - badgeSize - 1, thumb - badgeSize - 1, badgeSize, badgeSize), Deep, Color.Lerp(Edge, Red, .55f));
+                new GUICustomComponent(new RectTransform(Vector2.One, lockBg.RectTransform), (sb, comp) =>
+                {
+                    DrawLock(sb, comp.Rect, Color.Lerp(Red, Ink, .25f));
+                }) { CanBeFocused = false };
+            }
+            else if (ready.Contains(npc.Id)) { Label(b, new(thumb / 2, 0, thumb / 2, thumb / 2), "●", Green, align: Alignment.TopRight); }
             x += step;
         }
         if (paged)
@@ -531,6 +593,31 @@ internal sealed partial class QuestPanel : GUIFrame
             var next = Button(publisherRow, new(width - thumb, top, thumb, thumb), "›", () => { publisherPage = (publisherPage + 1) % pages; listDirty = true; });
             next.ToolTip = Text.Ui("morepublishers");
         }
+    }
+
+    private void AddLockedNpcCard(Publisher npc)
+    {
+        int w = list.Content.Rect.Width, h = 2 * layout.Row, p = layout.Padding;
+        string name = Text.Npc(npc.Id, "name"), hint = LockedNpcHint(npc);
+        var card = Surface(list.Content, new(0, 0, w, h), Color.Lerp(Tile, Deep, .25f), Color.Lerp(Edge, Red, .45f));
+        card.CanBeFocused = true;
+        card.ToolTip = $"{name} ({Text.Ui("locked")})\n{hint}";
+        int stripe = Math.Max(2, GUI.IntScale(4)), side = Math.Min(h - 2 * p, GUI.IntScale(30));
+        Surface(card, new(1, 1, stripe, h - 2), Red);
+        var iconRect = new Box(stripe + p, (h - side) / 2, side, side);
+        QuestStyle.Portrait(card, iconRect, npc, locked: true);
+        int lockSize = Math.Max(11, Math.Min(16, side / 2));
+        var lockBg = Surface(card, new(iconRect.X + side - lockSize, iconRect.Y + side - lockSize, lockSize, lockSize), Deep, Color.Lerp(Edge, Red, .55f));
+        new GUICustomComponent(new RectTransform(Vector2.One, lockBg.RectTransform), (sb, comp) =>
+        {
+            DrawLock(sb, comp.Rect, Color.Lerp(Red, Ink, .25f));
+        }) { CanBeFocused = false };
+        int x = stripe + side + 2 * p, end = w - p, line = (h - 2 * p) / 2;
+        string state = Text.Ui("locked");
+        int badgeW = Math.Min((end - x) / 3, Measure(state) + 2 * p);
+        Label(card, new(x, p, Math.Max(1, end - x - badgeW - p), line), Fit(name, GUIStyle.Font, Math.Max(1, end - x - badgeW - p)), Dim, GUIStyle.Font);
+        Chip(card, new(end - badgeW, p, badgeW, line), state, Red);
+        Label(card, new(x, p + line, Math.Max(1, end - x), line), Fit(hint, GUIStyle.SmallFont, Math.Max(1, end - x)), Sub);
     }
 
     private void AddCard(Quest q, QuestStatus status)

@@ -138,7 +138,12 @@ public static partial class QuestRuntime
                 QuestNoticeTone.Orange => GUIStyle.Orange,
                 _ => GUIStyle.Green
             };
-            GUI.AddMessage(QuestPanel.Text.Ui(notice.Key), color);
+            string message = QuestPanel.Text.Ui(notice.Key);
+            if (!string.IsNullOrEmpty(notice.Arg))
+            {
+                message = message.Replace("[npc]", QuestPanel.Text.Npc(notice.Arg, "name"));
+            }
+            GUI.AddMessage(message, color);
         }
         if (!string.IsNullOrEmpty(notice.SoundTag))
         {
@@ -146,10 +151,10 @@ public static partial class QuestRuntime
         }
     }
 
-    static partial void NotifyUi(string key, QuestNoticeTone tone, Client? target)
+    static partial void NotifyUi(string key, QuestNoticeTone tone, Client? target, string arg)
     {
         if (string.IsNullOrEmpty(key)) { return; }
-        ReceiveNotice(new QuestNotice(key, (byte)tone, string.Empty));
+        ReceiveNotice(new QuestNotice(key, (byte)tone, string.Empty, arg));
     }
 
     static partial void PlayQuestSound(string soundTag, Client? target)

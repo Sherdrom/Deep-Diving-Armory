@@ -1,4 +1,4 @@
-﻿using Barotrauma.Items.Components;
+using Barotrauma.Items.Components;
 
 namespace DeepDivingArmory.Quests;
 
@@ -334,7 +334,9 @@ public static partial class QuestRuntime
             req.Quest == null || !Rules.Quests.TryGetValue(req.Quest, out var q)) { return false; }
         var speaker = Entity.FindEntityByID(req.Speaker) as Character;
         bool debug = DebugBypass && GameMain.IsSingleplayer;
-        bool atPublisher = debug || (preview && GameMain.IsSingleplayer) || (Match(speaker)?.Id == q.Npc && InReach(actor, speaker!));
+        var targetPublisher = Rules.Npcs.GetValueOrDefault(q.Npc);
+        if (!debug && (targetPublisher == null || !State.IsNpcUnlocked(targetPublisher))) { return false; }
+        bool atPublisher = debug || targetPublisher?.RemoteOnly == true || (preview && GameMain.IsSingleplayer) || (Match(speaker)?.Id == q.Npc && InReach(actor, speaker!));
         var action = (QuestAction)req.Action;
         bool changed;
         if (action == QuestAction.Deliver)
@@ -382,6 +384,7 @@ public static partial class QuestRuntime
         }
         else
         {
+            bool wasCompleted = State.Completed.Contains(q.Id);
             changed = State.Apply(Rules, q, action, atPublisher, quest => Settle(quest, actor));
             if (changed && action == QuestAction.Accept)
             {
@@ -395,6 +398,17 @@ public static partial class QuestRuntime
             else if (changed && action == QuestAction.Submit)
             {
                 PlayQuestSound("deep_mission_completed", target: null);
+                if (!wasCompleted)
+                {
+                    foreach (var unlockedNpc in Rules.NpcsUnlockedBy(q.Id))
+                    {
+                        NotifyUi(unlockedNpc.RemoteOnly ? "unlocknpc_notice_remote" : "unlocknpc_notice",
+                            QuestNoticeTone.Cyan, target: null, arg: unlockedNpc.Id);
+#if SERVER
+                        GameServer.Log($"[DDA] Completing quest '{q.Id}' unlocked NPC '{unlockedNpc.Id}'.", ServerLog.MessageType.ServerMessage);
+#endif
+                    }
+                }
             }
         }
         if (changed && debug && action is QuestAction.Submit or QuestAction.Accept) { ReadyAvailable(); }

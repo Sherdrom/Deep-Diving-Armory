@@ -57,6 +57,16 @@
   <dda.quest.ui.unlock>解锁</dda.quest.ui.unlock>
   <dda.quest.ui.unlockchain>解锁后续委托</dda.quest.ui.unlockchain>
   <dda.quest.ui.unlockdesc>完成后开启下一阶段任务链</dda.quest.ui.unlockdesc>
+  <dda.quest.ui.unlocknpc>解锁联络人</dda.quest.ui.unlocknpc>
+  <dda.quest.ui.unlocknpcdesc>完成后可与该 NPC 交互接取委托</dda.quest.ui.unlocknpcdesc>
+  <dda.quest.ui.unlocknpcdesc_remote>完成后可在委托面板直接联络</dda.quest.ui.unlocknpcdesc_remote>
+  <dda.quest.ui.unlocknpc_notice>已解锁新联络人：[npc]！</dda.quest.ui.unlocknpc_notice>
+  <dda.quest.ui.unlocknpc_notice_remote>已解锁无线电联络人：[npc]！可在委托面板直接查看委托。</dda.quest.ui.unlocknpc_notice_remote>
+  <dda.quest.ui.npc_locked_tip>完成 [owner] 的「[quest]」后解锁</dda.quest.ui.npc_locked_tip>
+  <dda.quest.ui.npc_locked_section>解锁条件</dda.quest.ui.npc_locked_section>
+  <dda.quest.ui.npc_locked_desc>该联络人当前处于锁定状态。请先完成 [owner] 的委托「[quest]」以解锁。</dda.quest.ui.npc_locked_desc>
+  <dda.quest.ui.npc_locked_desc_remote>该无线电联络人当前处于锁定状态。请先完成 [owner] 的委托「[quest]」以解锁远程联络。</dda.quest.ui.npc_locked_desc_remote>
+  <dda.quest.ui.npc_locked_goto>前往查看</dda.quest.ui.npc_locked_goto>
   <dda.quest.ui.accept>接受</dda.quest.ui.accept>
   <dda.quest.ui.handin>上交</dda.quest.ui.handin>
   <dda.quest.ui.handedin>已上交</dda.quest.ui.handedin>
@@ -456,7 +466,7 @@
 
   <dda.quest.dda_welcome_to_dda.title>欢迎来到深潜武装！</dda.quest.dda_welcome_to_dda.title>
   <dda.quest.dda_welcome_to_dda.desc>欢迎新人加入深潜武装！你在海盗信标站的出色表现已经证明你具备深潜资质。未来的旅程很长，武装自己，挑战深潜！</dda.quest.dda_welcome_to_dda.desc>
-  <dda.quest.dda_welcome_to_dda.quote>你成功入职深潜了，看来那些海盗在你面前不值一提</dda.quest.dda_welcome_to_dda.quote>
+  <dda.quest.dda_welcome_to_dda.quote>你成功入职深潜了，看来那些海盗在你面前不值一提，我把你介绍给阿格里希，未来的深潜路还很长</dda.quest.dda_welcome_to_dda.quote>
 
   <!-- ==================== 深潜武装猪咪先辈 · 原版航道任务委托 (8) ==================== -->
   <dda.quest.op_mine_saltpeter.title>开采硝石</dda.quest.op_mine_saltpeter.title>
@@ -718,4 +728,67 @@
   <dda.contract.harsh_training.quote>"严苛的训练和任务几乎要了我的老命，但至少我的记忆可以喘息片刻"</dda.contract.harsh_training.quote>
   <dda.contract.map_night.quote>"狡猾的敌人破坏了哨站的灯光系统，队友们准备好你们的手电！"</dda.contract.map_night.quote>
   <itemmsginteractcontract>[[use]]打开合约终端</itemmsginteractcontract>
+
+  <!-- ==================== “老舰长” 阿格里希 ==================== -->
+  <dda.quest.npc.agrix.name>“铁砧” 阿格里希</dda.quest.npc.agrix.name>
+  <dda.quest.npc.agrix.role>战术顾问</dda.quest.npc.agrix.role>
+  <dda.quest.npc.agrix.faction>深潜武装</dda.quest.npc.agrix.faction>
+  <dda.quest.npc.agrix.location>无线电通讯</dda.quest.npc.agrix.location>
+  <charactername.dda_npc_agrix>“铁砧” 阿格里希</charactername.dda_npc_agrix>
+  <dda.quest.dialog.agrix.greet>哟，来了？坐吧，别客气，桌上咖啡刚泡的，虽然苦得像海水。今天是来找我唠两句，还是打算接点活出去活动活动？</dda.quest.dialog.agrix.greet>
+  <dda.quest.dialog.agrix.ask>听说你以前开过潜艇，还从联盟封锁线里杀出去过？</dda.quest.dialog.agrix.ask>
+  <dda.quest.dialog.agrix.info>害，托姆斯戴尔那都是陈年旧账了，现在我就是个在深潜武装混口饭吃的老兵。什么“变革”号、击沉拦截舰，外面传得玄乎，其实那天我手心全是汗，就想着把船上的兄弟们带出去。你想听细节的话，等咱们把眼下这几摊事摸清楚，我慢慢讲给你听。</dda.quest.dialog.agrix.info>
+  <dda.quest.dda_01_old_compass.title>熟悉的声音</dda.quest.dda_01_old_compass.title>
+  <dda.quest.dda_01_old_compass.desc>嘿兄弟，刚听先辈夸你手脚利索，我这边正好有件小事想托你。最近浅层航道里几伙海盗的电台频道有点不对劲，他们用的呼号和加密手法像极了木星人民运动时期舰队的那一套，可那批老兵当年基本都交代在托姆斯戴尔了。你去交战区清一处海盗据点，顺手把他们留下的旧信号核实一下。别勉强，安全回来就行。</dda.quest.dda_01_old_compass.desc>
+  <dda.quest.dda_01_old_compass.quote>“希望只是群捡了旧电台的倒霉匪徒……但愿如此。”</dda.quest.dda_01_old_compass.quote>
+  <dda.quest.dda_01_old_compass.obj.kills>击杀任意交战区中的海盗敌人</dda.quest.dda_01_old_compass.obj.kills>
+  <dda.quest.dda_02_steel_trail.title>103 船厂的钢印</dda.quest.dda_02_steel_trail.title>
+  <dda.quest.dda_02_steel_trail.desc>回来啦？先喘口气。刚核对完你带回来的情报，海盗手里确实不是老舰队的制式货，不过他们的武器我眼熟，貌似和六年前“沉海报废”的 103 号重工船厂一个批次。听说氧化苯最近也在查三号精密车床的下落。你帮我进交战区推平一处武装据点，看看那批失踪的机床到底流向了谁手里。</dda.quest.dda_02_steel_trail.desc>
+  <dda.quest.dda_02_steel_trail.quote>“绍伊古！格拉西莫夫！我的机床在哪里！”</dda.quest.dda_02_steel_trail.quote>
+  <dda.quest.dda_02_steel_trail.obj.mission>完成交战区任务：清剿武装据点</dda.quest.dda_02_steel_trail.obj.mission>
+  <dda.quest.dda_02_steel_trail.obj.kills>击败交战区武装人员</dda.quest.dda_02_steel_trail.obj.kills>
+  <dda.quest.dda_03_Confiscate_tools.title>没收作案工具</dda.quest.dda_03_Confiscate_tools.title>
+  <dda.quest.dda_03_Confiscate_tools.desc>干得不错嘛兄弟，上回的任务还挺利索。不过上头看了你的战斗记录，觉得海盗那点破烂还没让你热开身，非要我给你上点强度。这回进门前记得去合约终端顺手选几条合约。别问为什么，就当挑战一下你自己。</dda.quest.dda_03_Confiscate_tools.desc>
+  <dda.quest.dda_03_Confiscate_tools.quote>“别说我没提醒你，上强度之前先检查好弹药和绷带。挑几条合约练练手，真扛下来这趟肯定值。”</dda.quest.dda_03_Confiscate_tools.quote>
+  <dda.quest.dda_03_Confiscate_tools.obj.mission>完成海盗要塞交战区任务（困难）</dda.quest.dda_03_Confiscate_tools.obj.mission>
+  <dda.quest.dda_04_Remove_door.title>交税还是拆门</dda.quest.dda_04_Remove_door.title>
+  <dda.quest.dda_04_Remove_door.desc>海盗这种软柿子捏够了吧？今天给你派点敏感的活。最近联盟那边查得紧，一批穿蓝制服的联盟正规军不知哪根筋搭错了，占领了我们的一处隐秘据点。去把哨站里的联盟驻军清理干净，顺便把他们的布防数据带回来，我向你保证绝对不会记在你的联盟档案上。</dda.quest.dda_04_Remove_door.desc>
+  <dda.quest.dda_04_Remove_door.quote>“放心，斯特林上校真问起来，你就说是航道信号不好，按错了开火键。这招我上个月刚用过，好使得很。”</dda.quest.dda_04_Remove_door.quote>
+  <dda.quest.dda_04_Remove_door.obj.mission>完成联盟军交战区任务</dda.quest.dda_04_Remove_door.obj.mission>
+  <dda.quest.dda_05_beixun_convoy.title>折戟蓝潮</dda.quest.dda_05_beixun_convoy.title>
+  <dda.quest.dda_05_beixun_convoy.desc>是时候让联盟大出血了。木卫二联盟在军事哨站里锁了一批绝密调度情报，分离主义开出了跟上次一样硬的价码！谁能把哨站里的联盟驻军清理干净、把情报带出来，马克和补给照样往死里给。记住，不准说俄语！</dda.quest.dda_05_beixun_convoy.desc>
+  <dda.quest.dda_05_beixun_convoy.quote>“Let's show them what we can do！”</dda.quest.dda_05_beixun_convoy.quote>
+  <dda.quest.dda_05_beixun_convoy.obj.mission>完成航道任务：兵戎相见（联盟军—困难）</dda.quest.dda_05_beixun_convoy.obj.mission>
+  <dda.quest.dda_05_beixun_convoy.obj.ssd>交付联盟调度记录硬盘（SSD）</dda.quest.dda_05_beixun_convoy.obj.ssd>
+  <dda.quest.dda_06_ghost_tomsdale.title>托姆斯戴尔的刽子手</dda.quest.dda_06_ghost_tomsdale.title>
+  <dda.quest.dda_06_ghost_tomsdale.desc>这单活我本不想拉你下水，但有些账拖得太久，连我自己都快咽不下去了。托姆斯戴尔事件那晚，联盟所谓的救援舰队根本就他妈没进核心区！真正导致核事故，把木星人民运动主要人物无声抹掉的，是一支连编制都不入档的黑手套：GHOST 幽灵小队。外面都以为联盟只是赢了一场镇压，其实他们把脏活全交给了这群藏在暗处的疯子。如今他们又露头了。备好你的手电和夜视仪，替我把这伙执行者清干净，顺便讨回当年欠下的那笔血债。</dda.quest.dda_06_ghost_tomsdale.desc>
+  <dda.quest.dda_06_ghost_tomsdale.quote>“过去的经验告诉我，想要救死扶伤就该亲临现场，而不是坐在办公室里。而有时候，拯救生命的唯一手段，是夺走另外一个生命。”</dda.quest.dda_06_ghost_tomsdale.quote>
+  <dda.quest.dda_06_ghost_tomsdale.obj.mission>完成 "幽灵行动"，消灭所有幽灵小队成员</dda.quest.dda_06_ghost_tomsdale.obj.mission>
+  <dda.quest.dda_07_flood_preparedness.title>藏哪门子的剑</dda.quest.dda_07_flood_preparedness.title>
+  <dda.quest.dda_07_flood_preparedness.desc>一路走到这儿真得谢谢你，兄弟。时间紧急，我就不多说客套话了。据可靠情报，木卫二大断连前的部分潜艇技术文件备份就在热液废土最深处那座封锁站里，自断联后就被联盟的幽灵2队驻守，联盟那边管它叫藏剑谷。分离和联盟的舰队都在向那边调动，谁都不敢先动手。你不需要替任何人打赢这场仗，只需要在全面开打之前，把封锁站里面备份的数据带出来。干完这票，你就是深潜武装真正的老人了。</dda.quest.dda_07_flood_preparedness.desc>
+  <dda.quest.dda_07_flood_preparedness.quote>“水底六千米藏哪门子的剑？那只是个代号，等你自己潜到那底下就明白了。……记得写报告，字数不限，但一定要安全回来，到时候我请你喝桃帽的私酿！”</dda.quest.dda_07_flood_preparedness.quote>
+  <dda.quest.dda_07_flood_preparedness.obj.mission>消灭幽灵2队</dda.quest.dda_07_flood_preparedness.obj.mission>
+  <dda.quest.dda_07_flood_preparedness.obj.parts>交付数据备份</dda.quest.dda_07_flood_preparedness.obj.parts>
+  <dda.quest.dda_repeat_patrol.title>航道暗哨</dda.quest.dda_repeat_patrol.title>
+  <dda.quest.dda_repeat_patrol.desc>最近封锁线外的动静越来越密了，各派系的人都在往交战区里钻。有空的话帮我去顺手清掉拦路的哨点，马克按规矩现结，长期有效。</dda.quest.dda_repeat_patrol.desc>
+  <dda.quest.dda_repeat_patrol.quote>“俗话说狡兔三窟，多摸清一条航道，真到变天那天，咱们就多一条退路。”</dda.quest.dda_repeat_patrol.quote>
+  <dda.quest.dda_repeat_patrol.obj.mission>完成短兵相接（适中）</dda.quest.dda_repeat_patrol.obj.mission>
+  <dda.quest.dda_agrix_range_maintenance.title>靶场维修</dda.quest.dda_agrix_range_maintenance.title>
+  <dda.quest.dda_agrix_range_maintenance.desc>兄弟，有空帮我留意点钢材和工程塑料。靶场后面那几面掩体板被新来的试枪打成筛子了。也不用急着专程跑一趟，下回出海顺路多带几块回来就行。</dda.quest.dda_agrix_range_maintenance.desc>
+  <dda.quest.dda_agrix_range_maintenance.quote>“手艺是老了点，但焊一块钢板还难不倒我。省下来的维修费刚好够我们凑一顿———欸欸欸别和桃帽说啊！”</dda.quest.dda_agrix_range_maintenance.quote>
+  <dda.quest.dda_agrix_range_maintenance.obj.goal_1>交付工程塑料</dda.quest.dda_agrix_range_maintenance.obj.goal_1>
+  <dda.quest.dda_agrix_range_maintenance.obj.goal_2>交付钢条</dda.quest.dda_agrix_range_maintenance.obj.goal_2>
+  <dda.quest.dda_agrix_hard_currency.title>硬通货</dda.quest.dda_agrix_hard_currency.title>
+  <dda.quest.dda_agrix_hard_currency.desc>前阵子封锁线那边打得越来越凶，咱们这儿连备用的防弹插板都开始紧俏了。你手里要是有富余的高硬度陶瓷和工程塑料，给我匀一点存仓库里。真到了全线戒严那天，这些可比马克实在多了。</dda.quest.dda_agrix_hard_currency.desc>
+  <dda.quest.dda_agrix_hard_currency.quote>“别老是嫌插板沉，等到挨枪子的时候你才知道插板有多轻。”</dda.quest.dda_agrix_hard_currency.quote>
+  <dda.quest.dda_agrix_hard_currency.obj.goal_1>交付高硬度陶瓷</dda.quest.dda_agrix_hard_currency.obj.goal_1>
+  <dda.quest.dda_agrix_hard_currency.obj.goal_2>交付工程塑料</dda.quest.dda_agrix_hard_currency.obj.goal_2>
+  <dda.quest.dda_agrix_ssd_recycling.title>硬盘回收补贴</dda.quest.dda_agrix_ssd_recycling.title>
+  <dda.quest.dda_agrix_ssd_recycling.desc>公司最近在翻新交战区的合约终端，急需一批固态硬盘（SSD）替换老掉牙的存储模块。你在外面顺手摸回来的 SSD 要是自己暂时用不上，可以全丢给我换马克，保证比黑市收购价公道！</dda.quest.dda_agrix_ssd_recycling.desc>
+  <dda.quest.dda_agrix_ssd_recycling.quote>“放心，里面的学习资料……咳，我是说旧战斗数据，我绝对不会乱翻的。”</dda.quest.dda_agrix_ssd_recycling.quote>
+  <dda.quest.dda_agrix_ssd_recycling.obj.goal_1>交付固态硬盘（SSD）</dda.quest.dda_agrix_ssd_recycling.obj.goal_1>
+  <dda.quest.dda_agrix_tungsten.title>加急收购</dda.quest.dda_agrix_tungsten.title>
+  <dda.quest.dda_agrix_tungsten.desc>兄弟，混到深处了吧？上头刚批下来一笔专项预算，高价收购深渊钨矿和精炼钨。你也知道联盟卡着钨矿矿点卡得有多死。挖回来直接交我这儿，重赏之下必有好货！</dda.quest.dda_agrix_tungsten.desc>
+  <dda.quest.dda_agrix_tungsten.quote>“能从深渊里顶着巨兽把钨矿扛回来，你这胆量已经够写进公司宣传手册了——虽然我们还没印出来。”</dda.quest.dda_agrix_tungsten.quote>
+  <dda.quest.dda_agrix_tungsten.obj.goal_1>交付钨矿</dda.quest.dda_agrix_tungsten.obj.goal_1>
 </infotexts>

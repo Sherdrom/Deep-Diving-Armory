@@ -8,4 +8,5 @@
   <Npc id="harland" npcIdentifier="dda_npc_harland" texture="%ModDir%/Missions/icon/destory.png" sourcerect="230,5,186,219" color="#9CB87A" faction="coalition" />
   -->
   <Npc id="liaison" npcIdentifier="dda_npc_liaison" texture="%ModDir%/Missions/icon/pigcat.png" sourcerect="576,3,322,308" color="#D2B682" faction="location" />
+  <Npc id="agrix" npcIdentifier="dda_npc_agrix" texture="%ModDir%/Quests/NPCIcon/NPCIcon.png" sourcerect="296,14,303,346" color="#7AB2D3" faction="location" remoteOnly="true" unlockQuest="dda_welcome_to_dda" />
 </Npcs>

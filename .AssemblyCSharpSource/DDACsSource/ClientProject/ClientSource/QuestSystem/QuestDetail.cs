@@ -10,6 +10,13 @@ internal sealed partial class QuestPanel
         actions.ClearChildren();
         if (selected == null || !QuestRuntime.Rules.Quests.TryGetValue(selected, out var q))
         {
+            string? owner = publisher?.Id ?? npcFilter;
+            if (owner != null && !QuestRuntime.State.IsNpcUnlocked(QuestRuntime.Rules, owner) &&
+                QuestRuntime.Rules.Npcs.TryGetValue(owner, out var lockedNpc))
+            {
+                LockedNpcDetail(lockedNpc);
+                return;
+            }
             body.Content.ClearChildren();
             Label(header, new(layout.Padding, 0, header.Rect.Width - 2 * layout.Padding, header.Rect.Height), Text.Ui("empty"), Sub);
             return;
@@ -24,6 +31,93 @@ internal sealed partial class QuestPanel
             RewardsBlock(q);
         });
         BuildActions(q, status);
+    }
+
+    private void LockedNpcDetail(Publisher npc)
+    {
+        int p = layout.Padding, w = header.Rect.Width, h = header.Rect.Height;
+        Surface(header, new(0, 0, w, h), Tile, Edge);
+        var (avatar, meta) = QuestLayout.Sender(w - 2 * p, h - 2 * p, p * 2);
+        var icon = avatar with { X = p, Y = p };
+        QuestStyle.Portrait(header, icon, npc, locked: true);
+        int lockSize = Math.Max(14, Math.Min(24, icon.Width / 3));
+        var lockBadge = Surface(header, new(icon.Right - lockSize - 2, icon.Bottom - lockSize - 2, lockSize, lockSize), Deep, Color.Lerp(Edge, Red, .55f));
+        new GUICustomComponent(new RectTransform(Vector2.One, lockBadge.RectTransform), (sb, comp) =>
+        {
+            DrawLock(sb, comp.Rect, Color.Lerp(Red, Ink, .25f));
+        }) { CanBeFocused = false };
+        int tick = Math.Max(2, GUI.IntScale(3));
+        Surface(header, new(p, p, icon.Width / 4, tick), Dim);
+        Surface(header, new(p, p, tick, icon.Height / 4), Dim);
+        Surface(header, new(icon.Right - icon.Width / 4, icon.Bottom - tick, icon.Width / 4, tick), Dim);
+        Surface(header, new(icon.Right - tick, icon.Bottom - icon.Height / 4, tick, icon.Height / 4), Dim);
+
+        int left = meta.X + p, end = w - p, line = meta.Height / 3;
+        string name = Text.Npc(npc.Id, "name"), state = Text.Ui("locked");
+        int badge = Math.Min(meta.Width / 4, Measure(state) + p * 3);
+        int titleRoom = Math.Max(1, meta.Width - badge - p * 2);
+        int titleWidth = Math.Min(titleRoom, Measure(name, GUIStyle.SubHeadingFont) + p);
+        Label(header, new(left, p, titleWidth, line), Fit(name, GUIStyle.SubHeadingFont, titleWidth), Dim, GUIStyle.SubHeadingFont);
+        Chip(header, new(end - badge, p, badge, line), state, Red);
+        string role = Text.Npc(npc.Id, "role");
+        Label(header, new(left, p + line, meta.Width, line), role.Length > 0 ? role : "", Sub, GUIStyle.Font);
+        string faction = Text.Npc(npc.Id, "faction"), location = Text.Npc(npc.Id, "location");
+        int y = p + 2 * line, tagH = meta.Height - 2 * line;
+        int factionWidth = Math.Min(meta.Width / 2, Measure(faction) + p * 2);
+        if (faction.Length > 0) { Chip(header, new(left, y, factionWidth, tagH), faction, Dim); left += factionWidth + p; }
+        if (location.Length > 0) { Chip(header, new(left, y, Math.Min(end - left, Measure(location) + 2 * p), tagH), location, Sub); }
+
+        Quest? reqQuest = npc.UnlockQuest.Length > 0 && QuestRuntime.Rules.Quests.TryGetValue(npc.UnlockQuest, out var rq) ? rq : null;
+        FillScroll(body, () =>
+        {
+            var block = Section("npc_locked_section", Red, out int by);
+            int bw = block.Rect.Width - 2 * p;
+            if (reqQuest != null && QuestRuntime.Rules.Npcs.TryGetValue(reqQuest.Npc, out var ownerNpc))
+            {
+                string ownerName = Text.Npc(ownerNpc.Id, "name");
+                string questTitle = Text.Title(reqQuest.Id);
+                string desc = Text.Ui(npc.RemoteOnly ? "npc_locked_desc_remote" : "npc_locked_desc")
+                    .Replace("[owner]", ownerName)
+                    .Replace("[quest]", questTitle);
+                by += Paragraph(block, p, by, bw, desc, Ink, GUIStyle.Font) + p;
+
+                var reqStatus = Status(reqQuest);
+                Color statusTone = Tone(reqStatus);
+                bool canJump = CanJumpToQuest(reqQuest);
+                string jumpLabel = Text.Ui("npc_locked_goto");
+                int btnW = canJump ? Math.Min(bw / 4, Math.Max(GUI.IntScale(92), Measure(jumpLabel, GUIStyle.Font) + 4 * p)) : 0;
+                int slot = Math.Max(1, Math.Min(bw / 6, GUI.IntScale(48)));
+                int cardH = slot + 2 * p;
+                var row = Surface(block, new(p, by, bw, cardH), Tile, Color.Lerp(Edge, statusTone, .45f));
+                Surface(row, new(0, 0, Math.Max(2, GUI.IntScale(3)), cardH), statusTone);
+                QuestStyle.Portrait(row, new(p, p, slot, slot), ownerNpc);
+
+                int infoX = p + slot + p;
+                int infoW = Math.Max(1, bw - infoX - p - (canJump ? btnW + p : 0));
+                int halfLine = Math.Max(12, slot / 2);
+                string statusText = StatusText(reqStatus);
+                int tagW = Math.Min(infoW / 3, Measure(statusText) + 2 * p);
+                Label(row, new(infoX, p, Math.Max(1, infoW - tagW - p), halfLine),
+                    Fit(questTitle, GUIStyle.Font, Math.Max(1, infoW - tagW - p)), Ink, GUIStyle.Font);
+                Chip(row, new(infoX + infoW - tagW, p, tagW, halfLine), statusText, statusTone);
+                Label(row, new(infoX, p + halfLine, infoW, halfLine),
+                    Fit(ownerName + " · " + Text.Npc(ownerNpc.Id, "role"), GUIStyle.SmallFont, infoW), Sub);
+                if (canJump)
+                {
+                    var btn = Button(row, new(bw - p - btnW, p, btnW, slot), jumpLabel, () => JumpToQuest(reqQuest));
+                    Paint(btn, false, Amber, true);
+                }
+                by += cardH + p;
+            }
+            else
+            {
+                by += Paragraph(block, p, by, bw, Text.Ui("locked"), Sub, GUIStyle.Font) + p;
+            }
+            Finish(block, by);
+        });
+
+        string hint = LockedNpcHint(npc);
+        Label(actions, new(0, 0, actions.Rect.Width, actions.Rect.Height), hint, Red);
     }
 
     private void Sender(Quest q, Publisher npc, QuestStatus status)
@@ -261,7 +355,7 @@ internal sealed partial class QuestPanel
                 {
                     var button = Button(row, new(width - p - buttonW, itemY, buttonW, itemH), caption,
                         () => QuestRuntime.Request(QuestAction.Deliver, q.Id, speaker, preview, o.Id));
-                    bool inPlace = q.Remote || publisher?.Id == q.Npc;
+                    bool inPlace = q.Remote || publisher?.Id == q.Npc || QuestRuntime.Rules.IsRemoteOnly(q.Npc);
                     button.Enabled = !complete && inPlace && canAfford && canAct;
                     Paint(button, false, button.Enabled ? Green : Dim, button.Enabled);
                     if (!complete)
@@ -322,7 +416,7 @@ internal sealed partial class QuestPanel
                 {
                     var button = Button(row, new(width - p - buttonW, itemY, buttonW, itemH), caption,
                         () => QuestRuntime.Request(QuestAction.Deliver, q.Id, speaker, preview, o.Id));
-                    bool inPlace = q.Remote || publisher?.Id == q.Npc;
+                    bool inPlace = q.Remote || publisher?.Id == q.Npc || QuestRuntime.Rules.IsRemoteOnly(q.Npc);
                     button.Enabled = !complete && inPlace && stock > 0 && canAct;
                     Paint(button, false, button.Enabled ? Green : Dim, button.Enabled);
                     if (!complete)
@@ -522,6 +616,19 @@ internal sealed partial class QuestPanel
             string title = Text.Title(id), tag = Text.Ui("unlockchain"), sub = Text.Ui("unlockdesc");
             cards.Add(new("rewardunlock", title, tag, sub, "››", Copper, Color.Lerp(Tile, Copper, .06f), null, tag + " · " + title + "\n" + sub));
         }
+        foreach (var unlockedNpc in QuestRuntime.Rules.NpcsUnlockedBy(q.Id))
+        {
+            string title = Text.Npc(unlockedNpc.Id, "name");
+            string tag = Text.Ui("unlocknpc");
+            string sub = Text.Ui(unlockedNpc.RemoteOnly ? "unlocknpcdesc_remote" : "unlocknpcdesc");
+            string role = Text.Npc(unlockedNpc.Id, "role");
+            string loc = Text.Npc(unlockedNpc.Id, "location");
+            string meta = string.Join(" · ", new[] { role, loc }.Where(s => s.Length > 0));
+            string tip = $"{tag} · {title}" + (meta.Length > 0 ? "\n" + meta : "") + "\n" + sub;
+            Color npcAccent = Faction(unlockedNpc);
+            var portrait = QuestRuntime.Portrait(unlockedNpc);
+            cards.Add(new("rewardunlocknpc", title, tag, sub, "★", npcAccent, Color.Lerp(Tile, npcAccent, .08f), null, tip, portrait, portrait != null ? Color.White : null));
+        }
         int iconBox = Math.Max(1, Math.Min(width / 8, GUI.IntScale(38)));
         int line = Math.Max(12, layout.Row * 2 / 3);
         int textPad = Math.Max(3, p / 2);
@@ -555,8 +662,13 @@ internal sealed partial class QuestPanel
                 else if (card.Badge == "flag") { DrawFlag(box, iconBox, card.Accent); }
                 else if (card.Badge.Length > 0) { Label(box, new(0, 0, iconBox, iconBox), card.Badge, card.Accent, GUIStyle.Font, Alignment.Center); }
                 int metaX = mark + p + iconBox + p, metaW = Math.Max(1, cell.Width - metaX - p);
-                bool unlock = card.Kind == "rewardunlock";
-                Color titleColor = unlock ? Color.Lerp(Copper, Ink, .45f) : Ink;
+                bool unlock = card.Kind is "rewardunlock" or "rewardunlocknpc";
+                Color titleColor = card.Kind switch
+                {
+                    "rewardunlock" => Color.Lerp(Copper, Ink, .45f),
+                    "rewardunlocknpc" => Color.Lerp(card.Accent, Ink, .45f),
+                    _ => Ink
+                };
                 if (card.Value.Length > 0)
                 {
                     var valFont = unlock ? GUIStyle.SmallFont : GUIStyle.Font;
@@ -585,7 +697,7 @@ internal sealed partial class QuestPanel
     private void BuildActions(Quest q, QuestStatus status)
     {
         bool active = status is QuestStatus.Active or QuestStatus.Ready;
-        bool atNpc = publisher != null || (QuestRuntime.DebugBypass && GameMain.IsSingleplayer);
+        bool atNpc = publisher != null || QuestRuntime.Rules.IsRemoteOnly(q.Npc) || (QuestRuntime.DebugBypass && GameMain.IsSingleplayer);
         var buttons = new List<(string Label, Action Run, Color Accent, bool Primary, bool Enabled)>();
         void Command(string key, QuestAction op, Color color, bool primary, bool enabled = true) =>
             buttons.Add((Text.Ui(key), () => QuestRuntime.Request(op, q.Id, speaker, preview), color, primary, enabled && canAct));

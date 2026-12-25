@@ -84,12 +84,26 @@
     -->
 
     <!-- 深潜武装猪咪先辈（深潜武装） -->
-    <npc identifier="dda_npc_liaison" job="securityofficer" tags="dda_quest_npc,dda_npc_liaison" healthmultiplier="5" behavior="StayInHull">
-      <ItemSet commonness="1">
+    <npc identifier="dda_npc_liaison" job="securityofficer" tags="dda_quest_npc,dda_npc_liaison" healthmultiplier="2" behavior="StayInHull">
+      <ItemSet>
+        <Item identifier="deep_6b34_visor" equip="true" />
+        <Item identifier="deep_tac_mask" equip="true" />
         <Item identifier="idcard" equip="true" />
         <Item identifier="headset" equip="true" />
         <Item identifier="green_combat_suit" equip="true" />
-        <Item identifier="deep_half_face_towel" equip="true" />
+        <Item identifier="deep_6b13" equip="true"/>
+        <Item identifier="6b47" equip="true" />
+        <Item identifier="tanzan_m22" equip="true" />
+        <Item identifier="stungun">
+          <Item identifier="stungundart" amount="1" />
+        </Item>
+        <Item identifier="stungundart" amount="2" />
+        <Item identifier="handcuffs"/>
+        <Item identifier="deep_AK74M">
+          <Item identifier="deep_545x39_virtual_30_6l23" deep_loadoutammo="545x39round" />
+        </Item>
+        <Item identifier="deep_545x39_virtual_30_6l23" amount="4" deep_loadoutammo="545x39round" />
+        <Item identifier="deep_knife" />
         <Item identifier="divingmask">
           <Item identifier="oxygentank" />
         </Item>
