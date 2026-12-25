@@ -1,4 +1,5 @@
 using Barotrauma.Items.Components;
+using FarseerPhysics;
 using CombatWeapon = DDA.EnemyAI.GuardCombatPolicy.CombatWeapon;
 using RangeMove = DDA.EnemyAI.GuardCombatPolicy.RangeMove;
 
@@ -48,6 +49,11 @@ internal sealed class GuardController
     private static readonly Identifier BlindHardId = "blind_hard".ToIdentifier();
     private static readonly Identifier SmokeId = "m18_smoke".ToIdentifier();
     private AIObjectiveCombat? combat;
+    private Character? aimedAt;
+    private Vector2 aimCursor;
+    private Item? loadedGun, blockedGun;
+    private bool firstCombatAct = true;
+    private GuardCombatPolicy.FireLane fireLane;
     private bool registered, environmentalEmergency, fleeingGrenade, evadingSensory, doubleStackCrouching;
     private enum MoveReason { None, Landing, Cover, Grenade, Flash, Smoke, Pursuit, Hold, Step, SwimAway, Collect }
     private MoveReason moveReason;
@@ -56,7 +62,7 @@ internal sealed class GuardController
     private WayPoint? moveNode, failedNode;
     private Vector2 progressAnchor;
     private double pickedAt, progressAt, failedUntil;
-    private Func<PathNode, bool>? startNodeFilter;
+    private Func<PathNode, bool>? startNodeFilter, landingFilter;
     private Item? fleeThreat;
     private Hull? previousHull;
     private bool yieldedToIdle;
@@ -207,7 +213,7 @@ internal sealed class GuardController
     internal bool IsHeavy => Policy.Tier >= 6 && role is GuardTacticalRole.Heavy or GuardTacticalRole.Grenadier;
     internal string RoleName => role.ToString();
     private bool PostCombatSweep => now - lastCombatAt < 45.0;
-    private bool IsAlert => GuardSystem.SparringMode || Visible != null || bloodRushActive ||
+    internal bool IsAlert => GuardSystem.SparringMode || Visible != null || bloodRushActive ||
         fleeingGrenade || evadingSensory || Duty?.IsHunter == true || Station?.Busy == true ||
         PostCombatSweep ||
         (Cue != CueKind.None && now - clueTime < 15.0) ||
@@ -252,6 +258,9 @@ internal sealed class GuardController
 
     internal void ReleaseCombat()
     {
+        aimedAt = null;
+        firstCombatAct = true;
+        fireLane = default;
         ResetStaggeredBurst();
         FinishWeapon(false);
         cover.Clear();
@@ -426,6 +435,7 @@ internal sealed class GuardController
 
     internal void Fired()
     {
+        loadedGun = null;
         Breach?.Fired();
         if (SpecialUse == null) Released(combat?.Weapon);
         if (SpecialUse != null && throwingAt == null) GuardSystem.Counters(guard).SuppressShots++;
@@ -445,9 +455,19 @@ internal sealed class GuardController
     }
     private double lastLoggedShot = double.NegativeInfinity;
 
+    private void RememberCombatAim(Character target)
+    {
+        var aim = guard.CursorWorldPosition - guard.WorldPosition;
+        var delta = target.WorldPosition - guard.WorldPosition;
+        if (!GuardCombatPolicy.TrackingAim(guard.IsKeyDown(InputType.Aim), aim.X, aim.Y, delta.X, delta.Y)) return;
+        aimedAt = target;
+        aimCursor = guard.CursorPosition;
+    }
+
     internal bool Tick(AIObjectiveManager manager, float deltaTime)
     {
         now += deltaTime;
+        loadedGun = blockedGun = null;
         CombatSteering = null;
         PatrolEntry = null;
         hit = guard.Vitality < lastVitality;
@@ -465,7 +485,11 @@ internal sealed class GuardController
         if (Visible == null && Cue != CueKind.None && now - clueTime >= 15.0) Cue = CueKind.None;
         if (Duty == null && Station?.Busy != true && Cue == CueKind.None && Visible == null) { post = GuardPlace.At(guard.Submarine, guard.WorldPosition); }
         // Check the tracked contact every tick, including ticks between wider scans.
-        if (Visible != null && (!GuardSystem.IsHostile(guard, Visible) || ai.IsFriendly(Visible) || !GuardSenses.CanSee(guard, Visible)))
+        // Consume exactly one frame of actual combat input. Survey and search cannot acquire a contact this way.
+        bool trackingAim = aimedAt != null && aimedAt == Visible && guard.CursorPosition == aimCursor;
+        aimedAt = null;
+        if (Visible != null && (!GuardSystem.IsHostile(guard, Visible) || ai.IsFriendly(Visible) ||
+            !GuardSenses.CanSee(guard, Visible, aiming: trackingAim)))
         {
             sameDoorway = hasLoss && Vector2.DistanceSquared(lastLoss.World, clue.World) < 220 * 220;
             hasLoss = true;
@@ -757,7 +781,7 @@ internal sealed class GuardController
         bool onStairs = guard.AnimController.Stairs != null;
         if (urgent || moveReason == MoveReason.Grenade ||
             moveReason == MoveReason.Cover && !IsTakingCover ||
-            moveReason == MoveReason.Landing && (AtMoveGoal || !onStairs && moveNode == null || Action == GuardAction.Guard) ||
+            moveReason == MoveReason.Landing && (AtMoveGoal || !onStairs && !guard.IsClimbing && moveNode == null || Action == GuardAction.Guard) ||
             Visible != null && moveReason is MoveReason.Flash or MoveReason.Smoke)
             EndManeuver();
         if (urgent)
@@ -874,18 +898,25 @@ internal sealed class GuardController
             if (combat == null || combat.Abandon || combat.IsCompleted) { ReleaseCombat(); return false; }
             UpdateCombatTactics();
             approachDoor = false;
+            var motion = guard.AnimController.TargetMovement;
             if (obstacles && (Action is GuardAction.Aim or GuardAction.Engage) && !IsTakingCover &&
-                moveReason != MoveReason.Landing && !guard.IsClimbing && !guard.InWater &&
+                moveReason != MoveReason.Landing && !guard.InWater && !fireLane.Repositioning(now) &&
+                GuardCombatPolicy.CanAimAtWindow(guard.IsClimbing, motion.X, motion.Y,
+                    combat.Mode == AIObjectiveCombat.CombatMode.Retreat) &&
                 pending != GuardCombatAction.Melee && ApproachingWithBlade() == null &&
                 combat.seekWeaponObjective == null && combat.seekAmmunitionObjective == null &&
                 Breach!.Window(Visible, now, deltaTime, Duty?.Route?.Brain, out approachDoor))
             {
-                SteerCombat(combat, deltaTime, firingAtBarrier: true);
+                combat.isMoving = SteerCombat(combat, deltaTime, firingAtBarrier: true);
+                RememberCombatAim(Visible);
                 return false;
             }
             Breach?.Cancel();
             if (!registerCombat) combat.Update(deltaTime);
             combat.TryComplete(deltaTime);
+            firstCombatAct = false;
+            if (combat.Enemy == Visible && combat.seekWeaponObjective == null && combat.seekAmmunitionObjective == null)
+                RememberCombatAim(Visible);
             // Act omits Move while the weapon/ammunition objective owns navigation.
             if (moveReason != MoveReason.Collect &&
                 (combat.seekWeaponObjective != null || combat.seekAmmunitionObjective != null))
@@ -975,7 +1006,9 @@ internal sealed class GuardController
         ai.AutoFaceMovement = true;
         Vector2 sim = Submarine.GetRelativeSimPositionFromWorldPosition(point,guard.Submarine,guard.Submarine);
         if (ai.SteeringManager is IndoorsSteeringManager indoors)
-            indoors.SteeringSeek(sim,1f,startNodeFilter: startNodeFilter ??= indoors.IsStartNodeOnCharactersSide,checkVisiblity:false);
+            indoors.SteeringSeek(sim,1f,startNodeFilter: startNodeFilter ??= indoors.IsStartNodeOnCharactersSide,
+                nodeFilter: moveReason == MoveReason.Landing && guard.IsClimbing ? landingFilter ??= SafeLadderNode : null,
+                checkVisiblity:false);
         else ai.SteeringManager.SteeringSeek(sim);
     }
 
@@ -994,21 +1027,23 @@ internal sealed class GuardController
         guard.CurrentHull != null && guard.CurrentHull == Visible.CurrentHull &&
         Math.Abs(Visible.WorldPosition.Y - guard.WorldPosition.Y) <= knife.Range ? knife : null;
 
-    internal void SteerCombat(AIObjectiveCombat objective, float dt, bool firingAtBarrier = false)
+    internal bool SteerCombat(AIObjectiveCombat objective, float dt, bool firingAtBarrier = false)
     {
         // P0 has already driven this tick. Never let a second objective overwrite it.
-        if (environmentalEmergency || fleeingGrenade || evadingSensory) return;
+        if (environmentalEmergency || fleeingGrenade || evadingSensory) return true;
         if (Visible is not { } target)
         {
             BeginCombatMove(MoveReason.Hold);
             StandUp();
-            return;
+            return false;
         }
+        bool retreating = objective.Mode == AIObjectiveCombat.CombatMode.Retreat;
+        if (guard.IsClimbing && retreating) return SeekLadderLanding(dt);
         if (IsTakingCover)
         {
             PlanMove(MoveReason.Cover, target.WorldPosition, 140f);
             DriveManeuver();
-            return;
+            return !AtMoveGoal;
         }
 
         var here = guard.CurrentHull;
@@ -1019,6 +1054,12 @@ internal sealed class GuardController
         var blade = firingAtBarrier ? null : pending == GuardCombatAction.Melee ?
             requestedWeapon?.GetComponent<MeleeWeapon>() : objective.WeaponComponent as MeleeWeapon;
         var anim = guard.AnimController;
+        bool local = sameHull && (anim.InWater || MathF.Abs(delta.Y) <= 80f);
+        // Count only failed shot checks, never wind-up, reload, burst spacing or waiting for a firing slot.
+        bool reposition = fireLane.Update(now, dt, moveReason == MoveReason.Hold && (guard.IsClimbing || !local) &&
+            (firingAtBarrier ? Breach?.ShotBlocked == true :
+                objective.Weapon is { } gun && !GuardCombatTactics.IsGrenadeWeapon(gun) &&
+                (blockedGun == gun || objective.isAimBlocked && objective.WeaponComponent is RangedWeapon)));
         RangeMove move = RangeMove.Hold;
         if (blade != null && !guard.IsClimbing)
         {
@@ -1032,17 +1073,40 @@ internal sealed class GuardController
                 BeginCombatMove(MoveReason.Hold);
                 StandUp();
                 HoldSight(target.WorldPosition);
-                return;
+                return false;
             }
         }
         // A locked landing can outlive the last frame of stair contact.
-        if ((anim.Stairs != null || !guard.IsClimbing && !anim.InWater) && TryLeaveStairs()) return;
+        if (!guard.IsClimbing && (anim.Stairs != null || !anim.InWater) && TryLeaveStairs()) return true;
         if (guard.IsClimbing)
         {
+            var ladderWeapon = objective.Weapon;
+            bool hold = firingAtBarrier && !reposition;
+            if (!firingAtBarrier && !reposition && blade == null && !guard.LockHands && !guard.BothHandsDisabled &&
+                GuardCombatPolicy.ShouldHoldLadder(IsSniper ? CombatWeapon.Sniper : CombatWeapon.Gun,
+                    delta.X, delta.Y, !approachDoor, retreating) &&
+                !GuardBarrier.Trace(guard, target.AnimController.MainLimb.WorldPosition, out _))
+            {
+                // TryArm precedes Move, but the previous isMoving can still have deferred Equip by one frame.
+                hold = ladderWeapon != null
+                    ? ladderWeapon == loadedGun || !GuardCombatTactics.IsGrenadeWeapon(ladderWeapon) &&
+                      ladderWeapon.GetComponent<RangedWeapon>() != null && GuardCombatTactics.HasLoadedRound(ladderWeapon)
+                    : GuardCombatPolicy.WaitingForFirstArm(firstCombatAct, objective.checkWeaponsTimer) &&
+                      GuardCombatTactics.HasOtherLoadedFirearm(guard, null);
+            }
+            if (hold)
+            {
+                BeginCombatMove(MoveReason.Hold);
+                StandUp();
+                ai.AutoFaceMovement = false;
+                guard.AnimController.TargetDir = dir >= 0 ? Direction.Right : Direction.Left;
+                return false;
+            }
+            if (!CanPursue(target)) return SeekLadderLanding(dt);
             // Keep the indoor path's ladder nodes until the engine steps off the ladder.
             BeginCombatMove(MoveReason.Pursuit);
             Seek(target.WorldPosition);
-            return;
+            return true;
         }
 
         bool flat = here != null && anim.OnGround && !anim.InWater;
@@ -1063,23 +1127,23 @@ internal sealed class GuardController
                     RejectWeapon();
                     BeginCombatMove(MoveReason.Hold);
                     StandUp();
-                    return;
+                    return false;
                 }
             }
         }
         else if (flat && Policy.Tier >= 6 && anim is HumanoidAnimController human && TrySpace(here!, human, dir))
             move = RangeMove.BackStep;
         else if (firingAtBarrier)
-            move = RangeMove.Hold;
+            move = reposition && !local ? RangeMove.Seek : RangeMove.Hold;
         else
         {
             var weapon = objective.Weapon;
             bool grenade = GuardCombatTactics.IsGrenadeWeapon(weapon);
             bool loaded = !grenade && weapon != null && GuardCombatTactics.InHand(guard, weapon) &&
-                weapon.GetComponent<RangedWeapon>() != null && GuardCombatTactics.HasLoadedRound(weapon);
+                (weapon == loadedGun || weapon.GetComponent<RangedWeapon>() != null && GuardCombatTactics.HasLoadedRound(weapon));
             var kind = grenade ? CombatWeapon.Grenade : !loaded ? CombatWeapon.Empty :
                 IsSniper ? CombatWeapon.Sniper : CombatWeapon.Gun;
-            if (approachDoor && loaded)
+            if (loaded && (approachDoor || reposition && !local))
                 move = RangeMove.Seek;
             else if (flat && Policy.Tier >= 6 && loaded && TryShootingMove(here!, sameHull, delta, dir, out var shot))
                 move = shot;
@@ -1087,13 +1151,18 @@ internal sealed class GuardController
             {
                 float behind = here == null ? float.PositiveInfinity :
                     dir > 0 ? guard.WorldPosition.X - here.WorldRect.X : here.WorldRect.Right - guard.WorldPosition.X;
-                move = GuardCombatPolicy.CombatRangeMove(kind, sameHull, delta.X, delta.Y, behind, cfg, swimming: anim.InWater);
+                bool clearShot = !local && !approachDoor && kind is CombatWeapon.Gun or CombatWeapon.Sniper &&
+                    !GuardBarrier.Trace(guard, target.AnimController.MainLimb.WorldPosition, out _);
+                move = GuardCombatPolicy.CombatRangeMove(kind, sameHull, delta.X, delta.Y, behind, cfg,
+                    swimming: anim.InWater, clearShot: clearShot);
             }
         }
 
-        if (move == RangeMove.Seek && !CanPursue(target)) move = RangeMove.Hold;
+        if (move == RangeMove.Seek && !CanPursue(target))
+            move = reposition && flat && blade == null ? RangeMove.BackStep : RangeMove.Hold;
         if (move == RangeMove.BackStep && !anim.InWater && (!flat || !GuardBarrier.CanStepBack(guard, dir)))
             move = RangeMove.Hold;
+        bool moving = true;
         switch (move)
         {
             case RangeMove.Seek:
@@ -1112,20 +1181,64 @@ internal sealed class GuardController
                 break;
             default:
                 BeginCombatMove(MoveReason.Hold);
+                ai.AutoFaceMovement = false;
+                moving = false;
                 break;
         }
         if (blade == null && move != RangeMove.Seek) ApplyDoubleStackCrouch();
         else if (doubleStackCrouching) StandUp();
+        return moving;
     }
 
-    private bool CanPursue(Character target)
+    private bool CanPursue(Character target) => CanPursue(target.WorldPosition, target.CurrentHull);
+
+    // Landing goals are revalidated each tick and are always in this room or a connected neighbor.
+    private bool SafeLadderNode(PathNode node) => node.Waypoint.CurrentHull is { } room &&
+        (room == guard.CurrentHull || room == moveHull);
+
+    private bool SeekLadderLanding(float dt)
     {
-        var room = target.CurrentHull;
+        PlanMove(MoveReason.Landing, ReadOnlySpan<(float, float)>.Empty, 0f);
+        var anim = guard.AnimController;
+        if (moveNode == null || moveHull == guard.CurrentHull &&
+            Vector2.DistanceSquared(guard.WorldPosition, moveGoal.World) <= 64f * 64f)
+        {
+            // A ladder-only shaft can lack a walkable waypoint. Check the hull below before descending.
+            float height = anim.GetHeightFromFloor();
+            var floor = guard.WorldPosition - Vector2.UnitY * ConvertUnits.ToDisplayUnits(MathF.Max(0, height));
+            bool safeFloor = Hull.FindHull(floor, guard.CurrentHull) is { } room &&
+                !IsAvoidHullHazardous(room) && CanPursue(floor, room);
+            if (GuardCombatPolicy.CanLeaveLadder(safeFloor, anim.IsAboveFloor, height, anim.ImpactTolerance))
+            {
+                EndManeuver();
+                guard.StopClimbing();
+                return false;
+            }
+            if (moveNode == null)
+            {
+                ai.SteeringManager.Reset();
+                if (safeFloor && height > 0) ai.SteeringManager.SteeringManual(dt, -Vector2.UnitY);
+                else if (guard.SelectedSecondaryItem is { } ladder)
+                {
+                    var top = new Vector2(guard.WorldPosition.X, ladder.WorldRect.Y - 8f);
+                    if (top.Y > guard.WorldPosition.Y && Hull.FindHull(top, guard.CurrentHull) is { } upper &&
+                        !IsAvoidHullHazardous(upper) && CanPursue(top, upper))
+                        ai.SteeringManager.SteeringManual(dt, Vector2.UnitY);
+                }
+                return true;
+            }
+        }
+        DriveManeuver();
+        return true;
+    }
+
+    private bool CanPursue(Vector2 point, Hull? room)
+    {
         if (room != null && room != guard.CurrentHull && (room.FireCount > 0 ||
             room.LethalPressure > 0 && !guard.IsProtectedFromPressure || Station?.IsRoomBlocked(room) == true))
             return false;
-        return GuardSystem.WithinAlertZone(guard, this, target.WorldPosition, room) &&
-            WithinPost(target.WorldPosition, room) && !GuardSystem.IsHotspotSaturated(guard, room, pursuing: true);
+        return GuardSystem.WithinAlertZone(guard, this, point, room) &&
+            WithinPost(point, room) && !GuardSystem.IsHotspotSaturated(guard, room, pursuing: true);
     }
 
     private void BeginCombatMove(MoveReason reason)
@@ -1587,7 +1700,7 @@ internal sealed class GuardController
             return;
         }
         var cfg = GuardSystem.Tactics(guard);
-        bool dry = GuardCombatTactics.IsReloadingDry(guard, combat?.Weapon);
+        bool dry = GuardCombatTactics.IsReloadingDry(guard, combat?.Weapon, out loadedGun);
         float hpRatio = guard.Vitality / MathF.Max(1f, guard.MaxVitality);
         bool wasCover = cover.Active;
         if (cover.Advance(now, dry, hpRatio, guard.Bleeding >= cfg.HeavyBleedThreshold, guard.CurrentHull != null,
@@ -1698,7 +1811,8 @@ internal sealed class GuardController
         return true;
     }
 
-    private bool AtMoveGoal => guard.AnimController.Stairs == null && guard.CurrentHull == moveHull &&
+    private bool AtMoveGoal => guard.AnimController.Stairs == null && !(moveReason == MoveReason.Landing && guard.IsClimbing) &&
+        guard.CurrentHull == moveHull &&
         Vector2.DistanceSquared(guard.WorldPosition, moveGoal.World) <= 64f * 64f;
 
     private bool TryLeaveStairs()
@@ -1749,6 +1863,7 @@ internal sealed class GuardController
     }
 
     private bool ValidMoveGoal() => moveGoal.Sub == guard.Submarine &&
+        (moveReason != MoveReason.Landing || !guard.IsClimbing || CanPursue(moveGoal.World, moveHull)) &&
         (moveHull == null ? guard.CurrentHull == null :
             !IsAvoidHullHazardous(moveHull) && (moveNode == null || LiveFloor(moveNode, moveHull)));
 
@@ -1871,6 +1986,7 @@ internal sealed class GuardController
         {
             if (node == failedNode && now < failedUntil || !LiveFloor(node, room)) continue;
             Vector2 point = node.WorldPosition;
+            if (threats.IsEmpty && guard.IsClimbing && !CanPursue(point, room)) continue;
             float distance = Vector2.DistanceSquared(point, here);
             if (guard.AnimController.Stairs != null && distance < 32f * 32f) continue;
             int rank = 0;
@@ -1902,6 +2018,7 @@ internal sealed class GuardController
     internal bool CanFireWeapon(Item? weapon)
     {
         if (environmentalEmergency || fleeingGrenade) return false;
+        if (guard.IsClimbing && weapon?.GetComponent<MeleeWeapon>() != null) return false;
         if (Action != GuardAction.Engage &&
             !(Action is GuardAction.Notice or GuardAction.Aim && GuardSystem.IsInstantWeapon(weapon)))
             return false;
@@ -1952,6 +2069,7 @@ internal sealed class GuardController
         else if (weapon?.GetComponent<RangedWeapon>() != null &&
                  GuardCombatTactics.HasBlockingAllyInLineOfFire(guard, Visible))
         {
+            blockedGun = weapon;
             return false;
         }
         bool ranged = weapon?.GetComponent<RangedWeapon>() != null;
@@ -1959,7 +2077,11 @@ internal sealed class GuardController
         {
             var point = Visible.AnimController.MainLimb.WorldPosition;
             if (GuardBarrier.Trace(guard,point,out _) ||
-                ranged && weapon?.body != null && GuardBarrier.ShotLine(guard,weapon,point).Count != 0) return false;
+                ranged && weapon?.body != null && GuardBarrier.ShotLine(guard,weapon,point).Count != 0)
+            {
+                if (ranged) blockedGun = weapon;
+                return false;
+            }
         }
         return GuardSystem.HasDirectFireSlot(guard, Visible, weapon);
     }

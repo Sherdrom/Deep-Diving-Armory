@@ -55,7 +55,7 @@ internal static class GuardSenses
         return false;
     }
 
-    internal static bool CanSee(Character guard, Character target, bool includeIncapacitated = false)
+    internal static bool CanSee(Character guard, Character target, bool includeIncapacitated = false, bool aiming = false)
     {
         if (target.Removed || !target.Enabled || (!includeIncapacitated && target.IsIncapacitated) || guard.IsIncapacitated) { return false; }
         Vector2 delta = target.WorldPosition - guard.WorldPosition;
@@ -71,7 +71,7 @@ internal static class GuardSenses
         float range = thermalPierces ? 2100f : smoke ? 140f : HasActiveNightVision(head) ? 2100f : VisibleRange(target);
         if (!smoke && !thermalPierces && d2 > range * range) range = Math.Max(range,GuardOptics.FlashlightRangeAt(target));
         if (d2 > range * range) { return false; }
-        if (!InView(guard,head,delta,d2)) { return false; }
+        if (!InView(guard,head,delta,d2,aiming)) { return false; }
         if (crossesSmoke && !thermalPierces) { return false; }
         // Use the current sight ray. Character.CanSeeTarget caches answers across a closing door.
         return ISpatialEntity.CheckVisibility(target.AnimController.MainLimb,
@@ -98,7 +98,7 @@ internal static class GuardSenses
         return scope.Range > 0f && d2 <= scope.Range * scope.Range && scope.Covers(guard, delta);
     }
 
-    private static bool InView(Character guard, Item? head, Vector2 delta, float d2)
+    private static bool InView(Character guard, Item? head, Vector2 delta, float d2, bool aiming = false)
     {
         if (d2 <= 80 * 80) return true;
         float cosHalfAngle = 0.174f;
@@ -106,7 +106,7 @@ internal static class GuardSenses
         else if (HasObstruction(guard,head,"ObstructVision_45".ToIdentifier())) cosHalfAngle = 0.924f;
         Vector2 facing = new(guard.AnimController.Dir,0);
         Vector2 aim = guard.CursorWorldPosition - guard.WorldPosition;
-        if (guard.IsKeyDown(InputType.Aim) && aim.LengthSquared() > 16) facing = Vector2.Normalize(aim);
+        if ((aiming || guard.IsKeyDown(InputType.Aim)) && aim.LengthSquared() > 16) facing = Vector2.Normalize(aim);
         return Vector2.Dot(delta,facing) >= MathF.Sqrt(d2) * cosHalfAngle;
     }
 

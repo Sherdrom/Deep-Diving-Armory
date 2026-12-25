@@ -25,6 +25,7 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
     internal GuardOptics.Scope Scope { private get; set; }
     internal Item? FiringWeapon { get; private set; }
     internal Item? AimedWeapon { get; private set; }
+    internal bool ShotBlocked { get; private set; }
     internal bool BreachingTo(Hull goal, double now) =>
         blockedGoal == goal && blockedFrom == actor.CurrentHull && now - since <= GuardCombatPolicy.BreachTimeout;
     internal void Fired()
@@ -51,6 +52,7 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
 
     internal bool Window(Character enemy, double now, float dt, GuardNeuralBrain? brain, out bool approachDoor)
     {
+        ShotBlocked = false;
         approachDoor = false;
         if (enemy.Submarine != actor.Submarine || ai.SteeringManager is not IndoorsSteeringManager steering) return false;
         Vector2 point = enemy.AnimController.MainLimb.WorldPosition;
@@ -277,17 +279,29 @@ internal sealed class GuardObstacleFire(Character actor, HumanAIController ai, i
             next != AimKind.Route && MathF.Abs(line.X * forward.Y - line.Y * forward.X) > 48f) return true;
         var shot = GuardBarrier.ShotLine(actor,gun,point,next == AimKind.Route ? 30 : 0);
         if (!shot.First.SameSection(hit) || shot.Count != sight.Count ||
-            !shot.CanBreach(steering,out bool requiresDoorDamage) ||
-            !CanUse(gun,shot,requiresDoorDamage,next,point,elapsed)) return true;
+            !shot.CanBreach(steering,out bool requiresDoorDamage))
+        {
+            ShotBlocked = shot.Count != 0;
+            return true;
+        }
+        if (!CanUse(gun,shot,requiresDoorDamage,next,point,elapsed)) return true;
         var far = seen?.WorldPosition ?? point;
         if (GuardCombatTactics.LoadedRound(gun) is { MaxTargetsToHit: > 1 } && Math.Max(HelmetRange,Scope.Range) > length)
             far = gun.WorldPosition + line / length * Math.Max(HelmetRange,Scope.Range);
-        if (next != AimKind.Heat && Heat.SurfaceOccupied(actor,gun.WorldPosition,far,seen,HelmetRange,Scope)) return true;
+        if (next != AimKind.Heat && Heat.SurfaceOccupied(actor,gun.WorldPosition,far,seen,HelmetRange,Scope))
+        {
+            ShotBlocked = true;
+            return true;
+        }
         foreach (var other in Character.CharacterList)
         {
             if (other == actor || other == seen || other.Removed || other.IsDead ||
                 !GuardHeatContacts.NearLine(other.WorldPosition,gun.WorldPosition,far,80)) continue;
-            if (GuardSenses.CanSee(actor,other,includeIncapacitated:true)) return true;
+            if (GuardSenses.CanSee(actor,other,includeIncapacitated:true))
+            {
+                ShotBlocked = true;
+                return true;
+            }
         }
         if (seen != null && !GuardSystem.HasDirectFireSlot(actor, seen, gun)) return true;
         // This permit exists only while the native held item executes this shot.

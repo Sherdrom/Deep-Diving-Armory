@@ -459,6 +459,56 @@ static void CheckCombatRange(GuardTacticsConfig cfg)
         GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, 500, 500, 90, cfg, swimming: true) == RangeMove.Seek &&
         GuardCombatPolicy.CombatRangeMove(CombatWeapon.Melee, true, 160, 0, 90, cfg, 90, swimming: true) == RangeMove.Seek,
         "Swim by full distance without treating depth as a deck or walking on the spot");
+    Require(GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, -40, -200, 100, cfg, clearShot: true) == RangeMove.Hold &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, false, -40, -200, 100, cfg, clearShot: true) == RangeMove.Hold &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, 0, -120, 100, cfg, clearShot: true) == RangeMove.Hold &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, 700, -200, 100, cfg, clearShot: true) == RangeMove.Seek &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Sniper, false, -40, -200, 100, cfg, clearShot: true) == RangeMove.Hold &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Grenade, true, 0, -120, 100, cfg, clearShot: true) == RangeMove.BackStep &&
+        GuardCombatPolicy.ShouldHoldLadder(CombatWeapon.Gun, 120, -200, true) &&
+        !GuardCombatPolicy.ShouldHoldLadder(CombatWeapon.Gun, 120, -200, false) &&
+        !GuardCombatPolicy.ShouldHoldLadder(CombatWeapon.Gun, 700, -200, true) &&
+        GuardCombatPolicy.ShouldHoldLadder(CombatWeapon.Sniper, 900, -200, true) &&
+        !GuardCombatPolicy.ShouldHoldLadder(CombatWeapon.Melee, 50, -50, true) &&
+        !GuardCombatPolicy.ShouldHoldLadder(CombatWeapon.Empty, 100, -100, true),
+        "Hold and fire across platforms and ladders when sight is clear, keep climbing when blocked or melee");
+    Require(GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, 0, 80, 100, cfg, clearShot: true) == RangeMove.BackStep &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, 0, 81, 100, cfg, clearShot: true) == RangeMove.Hold &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Sniper, false, 0, -81, 100, cfg, clearShot: true) == RangeMove.Hold &&
+        Move(CombatWeapon.Sniper, 0, -81, false) == RangeMove.BackStep &&
+        Move(CombatWeapon.Empty, 0, 120, false) == RangeMove.BackStep &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Empty, true, 0, -120, 100, cfg, clearShot: true) == RangeMove.BackStep &&
+        GuardCombatPolicy.CombatRangeMove(CombatWeapon.Gun, true, 0, -120, 100, cfg, swimming: true, clearShot: true) == RangeMove.BackStep,
+        "Only a clear cross-deck firearm shot suppresses close-range spacing");
+    Require(GuardCombatPolicy.TrackingAim(true, 0, -160, 0, -155) &&
+        !GuardCombatPolicy.TrackingAim(false, -160, 0, -160, 0) &&
+        !GuardCombatPolicy.TrackingAim(true, 0, 4, 0, 150) &&
+        !GuardCombatPolicy.TrackingAim(true, 100, 0, -100, 0) &&
+        !GuardCombatPolicy.TrackingAim(true, float.PositiveInfinity, 0, 100, 0),
+        "Only real aim with a valid cursor towards the contact can carry across the input reset");
+    Require(GuardCombatPolicy.ShouldHoldLadder(CombatWeapon.Gun, 0, 650, true) &&
+        !GuardCombatPolicy.ShouldHoldLadder(CombatWeapon.Gun, 0, 651, true) &&
+        !GuardCombatPolicy.ShouldHoldLadder(CombatWeapon.Sniper, 0, 300, true, retreating: true) &&
+        GuardCombatPolicy.WaitingForFirstArm(true, 0) && !GuardCombatPolicy.WaitingForFirstArm(false, 0) &&
+        !GuardCombatPolicy.WaitingForFirstArm(true, 1) && !GuardCombatPolicy.WaitingForFirstArm(true, -1),
+        "Only the first deferred selection may use the inventory fallback, never a failed selection or retreat");
+    Require(GuardCombatPolicy.CanAimAtWindow(true, 0, -.01f, false) &&
+        !GuardCombatPolicy.CanAimAtWindow(true, 0, .011f, false) &&
+        !GuardCombatPolicy.CanAimAtWindow(true, -1, 0, false) &&
+        !GuardCombatPolicy.CanAimAtWindow(true, 0, 0, true) &&
+        GuardCombatPolicy.CanAimAtWindow(false, 1, 0, false),
+        "Ladder breach waits for a stationary climber and never interrupts retreat");
+    Require(GuardCombatPolicy.CanLeaveLadder(true, true, .99f, 2) &&
+        !GuardCombatPolicy.CanLeaveLadder(true, true, 1, 2) &&
+        !GuardCombatPolicy.CanLeaveLadder(false, true, .1f, 2) &&
+        !GuardCombatPolicy.CanLeaveLadder(true, false, -.2f, 2),
+        "Dismount only above an allowed landing within the native safe drop height");
+    var lane = new GuardCombatPolicy.FireLane();
+    Require(!lane.Update(.5, .5f, true) && !lane.Update(.6, .1f, false) &&
+        !lane.Update(1.1, .5f, true) && lane.Update(1.2, .1f, true) &&
+        lane.Update(1.99, .01f, false) && !lane.Update(2, .01f, false) &&
+        !lane.Update(2.5, .5f, true) && lane.Update(2.6, .1f, true),
+        "Transient blocks reset, sustained blocks seek for a bounded interval and can recover again");
 }
 
 static void CheckP2()

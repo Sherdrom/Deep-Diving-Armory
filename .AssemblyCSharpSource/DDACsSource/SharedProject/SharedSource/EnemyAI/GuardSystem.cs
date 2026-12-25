@@ -1108,10 +1108,39 @@ internal static class GuardSystem
         private static bool Prefix(AIObjectiveCombat __instance, float deltaTime)
         {
             if (CombatDriver(__instance.character) is not { } guard) return true;
-            guard.SteerCombat(__instance, deltaTime);
-            // OperateWeapon reads the previous move before equipping on a ladder.
-            __instance.isMoving = __instance.character.IsClimbing;
+            __instance.isMoving = guard.SteerCombat(__instance, deltaTime);
             return false;
+        }
+    }
+
+    // Only the held-item cleanup loop reads this flag. Leave gear management and explicit swaps alone.
+    [HarmonyPatch(typeof(HumanAIController), "UnequipUnnecessaryItems")]
+    private static class AlertWeaponCleanup
+    {
+        private static bool ShouldUnequip(Item item)
+        {
+            if (!item.UnequipAutomatically) return false;
+            return !Authority || item.ParentInventory?.Owner is not Character actor ||
+                !guards.TryGetValue(actor, out var guard) || !guard.IsAlert ||
+                item.Removed || item.Condition <= 0 || !item.HasTag(Tags.Weapon) ||
+                item.GetComponent<RangedWeapon>() is not { CombatPriority: > 0 } ||
+                GuardCombatTactics.IsGrenadeWeapon(item) || item.GetComponent<MeleeWeapon>() != null;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var flag = AccessTools.Field(typeof(Item), nameof(Item.UnequipAutomatically));
+            var check = AccessTools.Method(typeof(AlertWeaponCleanup), nameof(ShouldUnequip));
+            foreach (var op in instructions)
+            {
+                // Same Item -> bool stack effect on all targets, preserving labels and exception blocks.
+                if (op.opcode == OpCodes.Ldfld && Equals(op.operand, flag))
+                {
+                    op.opcode = OpCodes.Call;
+                    op.operand = check;
+                }
+                yield return op;
+            }
         }
     }
 

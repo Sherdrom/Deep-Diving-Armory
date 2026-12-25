@@ -167,7 +167,14 @@ internal static class GuardCombatTactics
     {
         if (item == null || item.Removed || item.Condition <= 0 || actor.Inventory == null ||
             item.ParentInventory != actor.Inventory || !item.IsInteractable(actor) || !actor.CanInteract ||
-            actor.IsClimbing || actor.IsKnockedDownOrRagdolled) return false;
+            actor.IsKnockedDownOrRagdolled) return false;
+        if (actor.IsClimbing)
+        {
+            var movement = actor.AnimController.TargetMovement;
+            if (!GuardCombatPolicy.StationaryOnLadder(movement.X, movement.Y) ||
+                item.GetComponent<RangedWeapon>() is not { CombatPriority: > 0 } ||
+                item.GetComponent<MeleeWeapon>() != null || IsGrenadeWeapon(item)) return false;
+        }
         if (InHand(actor, item)) return true;
         bool left = actor.AnimController.GetLimb(LimbType.LeftHand) != null &&
             Hand(actor, 1) is not { IsStuckInHandSlot: true };
@@ -195,10 +202,15 @@ internal static class GuardCombatTactics
             !GuardBarrier.Trace(actor, target.WorldPosition, out _);
     }
 
-    internal static bool IsReloadingDry(Character guard, Item? activeWeapon) =>
-        activeWeapon != null && !IsGrenadeWeapon(activeWeapon) &&
-        activeWeapon.GetComponent<RangedWeapon>() != null &&
-        !HasLoadedRound(activeWeapon) && !HasOtherLoadedFirearm(guard, activeWeapon);
+    internal static bool IsReloadingDry(Character guard, Item? activeWeapon, out Item? loadedGun)
+    {
+        loadedGun = null;
+        if (activeWeapon == null || IsGrenadeWeapon(activeWeapon) ||
+            activeWeapon.GetComponent<RangedWeapon>() == null) return false;
+        if (!HasLoadedRound(activeWeapon)) return !HasOtherLoadedFirearm(guard, activeWeapon);
+        loadedGun = activeWeapon;
+        return false;
+    }
 
     internal static bool HasFragGrenade(Character guard)
     {

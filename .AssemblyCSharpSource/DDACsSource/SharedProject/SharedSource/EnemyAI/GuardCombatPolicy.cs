@@ -357,8 +357,50 @@ internal static class GuardCombatPolicy
     internal enum CombatWeapon { Empty, Gun, Sniper, Grenade, Melee }
     internal enum RangeMove { Hold, Seek, BackStep, Advance }
 
+    internal static bool TrackingAim(bool held, float aimX, float aimY, float dx, float dy) =>
+        held && aimX * aimX + aimY * aimY > 16f && float.IsFinite(aimX) && float.IsFinite(aimY) &&
+        aimX * dx + aimY * dy > 0f;
+
+    internal static bool StationaryOnLadder(float x, float y) => MathF.Abs(x) <= .01f && MathF.Abs(y) <= .01f;
+
+    internal static bool CanLeaveLadder(bool safeFloor, bool aboveFloor, float height, float impactTolerance) =>
+        safeFloor && aboveFloor && height < impactTolerance / 2f;
+
+    internal static bool CanAimAtWindow(bool climbing, float x, float y, bool retreating) =>
+        !climbing || !retreating && StationaryOnLadder(x, y);
+
+    // A newly registered objective can run Act once before its first Update decrements the timer.
+    internal static bool WaitingForFirstArm(bool firstAct, float checkTimer) => firstAct && checkTimer == 0f;
+
+    internal static bool ShouldHoldLadder(CombatWeapon weapon, float dx, float dy, bool clearShot, bool retreating = false) =>
+        !retreating && clearShot && weapon switch
+        {
+            CombatWeapon.Sniper => true,
+            CombatWeapon.Gun => dx * dx + dy * dy <= 650f * 650f,
+            _ => false
+        };
+
+    internal struct FireLane
+    {
+        private float blockedFor;
+        private double seekUntil;
+
+        internal readonly bool Repositioning(double now) => now < seekUntil;
+
+        // Keep seeking long enough to leave the obstruction even after the first moving frame clears aim.
+        internal bool Update(double now, float dt, bool blocked)
+        {
+            if (Repositioning(now)) return true;
+            blockedFor = blocked ? blockedFor + dt : 0f;
+            if (blockedFor < .6f) return false;
+            blockedFor = 0;
+            seekUntil = now + .8;
+            return true;
+        }
+    }
+
     internal static RangeMove CombatRangeMove(CombatWeapon weapon, bool sameHull, float dx, float dy,
-        float spaceBehind, GuardTacticsConfig cfg, float reach = 0f, bool swimming = false)
+        float spaceBehind, GuardTacticsConfig cfg, float reach = 0f, bool swimming = false, bool clearShot = false)
     {
         bool local = sameHull && (swimming || MathF.Abs(dy) <= 80f);
         if (weapon == CombatWeapon.Melee)
@@ -366,7 +408,7 @@ internal static class GuardCombatPolicy
             if (InMeleeReach(dx, dy, reach)) return RangeMove.Hold;
             return !swimming && local && MathF.Abs(dy) <= reach ? RangeMove.Advance : RangeMove.Seek;
         }
-        if (weapon == CombatWeapon.Gun && !local) return RangeMove.Seek;
+        if (weapon == CombatWeapon.Gun && !local && !clearShot) return RangeMove.Seek;
         float d2 = dx * dx + dy * dy;
         float minimum = weapon switch
         {
@@ -375,12 +417,14 @@ internal static class GuardCombatPolicy
             _ => 150f
         };
         if (d2 < minimum * minimum)
-            return spaceBehind > 45f ? RangeMove.BackStep : RangeMove.Hold;
-        if (weapon == CombatWeapon.Empty || weapon == CombatWeapon.Sniper && d2 >= 360f * 360f)
+            return (clearShot && weapon is (CombatWeapon.Gun or CombatWeapon.Sniper) &&
+                    !swimming && MathF.Abs(dy) > 80f) || spaceBehind <= 45f
+                ? RangeMove.Hold : RangeMove.BackStep;
+        if (weapon == CombatWeapon.Empty || weapon == CombatWeapon.Sniper && (clearShot || d2 >= 360f * 360f))
             return RangeMove.Hold;
         if (weapon == CombatWeapon.Grenade)
             return d2 > cfg.GrenadeMaxThrowDist * cfg.GrenadeMaxThrowDist ? RangeMove.Seek : RangeMove.Hold;
-        return !local || d2 > 650f * 650f ? RangeMove.Seek : RangeMove.Hold;
+        return (!local && !clearShot) || d2 > 650f * 650f ? RangeMove.Seek : RangeMove.Hold;
     }
 
     internal static bool AllowLethalGrenadeFire(float dist) => dist >= GrenadeAbortFireDist;
