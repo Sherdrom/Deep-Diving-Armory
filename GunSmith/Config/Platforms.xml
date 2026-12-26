@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
+  <Platform id="AR" requiredSlots="upper_receiver/barrel,upper_receiver,stock_mount,upper_receiver/barrel/gas_block">
+    <Canvas w="700" h="260" />
+    <RootSlot path="receiver" hidden="true" />
+    <PathName path="barrel" nameKey="deep.gunsmith.path.barrel" />
+    <PathName path="bottom_rail" nameKey="deep.gunsmith.path.bottom_rail" />
+    <PathName path="buffer_tube" nameKey="deep.gunsmith.path.buffer_tube" />
+    <PathName path="front_sight_mount" nameKey="deep.gunsmith.path.front_sight_mount" />
+    <PathName path="gas_block" nameKey="deep.gunsmith.path.gas_block" />
+    <PathName path="handguard" nameKey="deep.gunsmith.path.handguard" />
+    <PathName path="left_rail" nameKey="deep.gunsmith.path.left_rail" />
+    <PathName path="muzzle_device" nameKey="deep.gunsmith.path.muzzle_device" />
+    <PathName path="optic_mount" nameKey="deep.gunsmith.path.optic_mount" />
+    <PathName path="pistol_grip" nameKey="deep.gunsmith.path.pistol_grip" />
+    <PathName path="rear_sight_mount" nameKey="deep.gunsmith.path.rear_sight_mount" />
+    <PathName path="receiver" nameKey="deep.gunsmith.path.receiver" />
+    <PathName path="receiver_top_rail" nameKey="deep.gunsmith.path.receiver_top_rail" />
+    <PathName path="right_rail" nameKey="deep.gunsmith.path.right_rail" />
+    <PathName path="stock" nameKey="deep.gunsmith.path.stock" />
+    <PathName path="stock_mount" nameKey="deep.gunsmith.path.stock_mount" />
+    <PathName path="top_rail" nameKey="deep.gunsmith.path.top_rail" />
+    <PathName path="upgrade_rifle" nameKey="deep.gunsmith.path.upgrade_rifle" />
+    <PathName path="upper_receiver" nameKey="deep.gunsmith.path.upper_receiver" />
+    <PathName path="weapon_upgrade_a" nameKey="deep.gunsmith.path.weapon_upgrade_a" />
+    <PathName path="weapon_upgrade_b" nameKey="deep.gunsmith.path.weapon_upgrade_b" />
+  </Platform>
+
+  <Platform id="AK">
+    <Canvas w="640" h="260" />
+    <RootSlot path="receiver" hidden="true" />
+    <PathName path="barrel" nameKey="deep.gunsmith.path.barrel" />
+    <PathName path="bottom_rail" nameKey="deep.gunsmith.path.bottom_rail" />
+    <PathName path="buffer_tube" nameKey="deep.gunsmith.path.buffer_tube" />
+    <PathName path="dovetail_groove" nameKey="deep.gunsmith.path.dovetail_groove" />
+    <PathName path="handguard" nameKey="deep.gunsmith.path.handguard" />
+    <PathName path="left_rail" nameKey="deep.gunsmith.path.left_rail" />
+    <PathName path="muzzle_device" nameKey="deep.gunsmith.path.muzzle_device" />
+    <PathName path="optic_mount" nameKey="deep.gunsmith.path.optic_mount" />
+    <PathName path="pistol_grip" nameKey="deep.gunsmith.path.pistol_grip" />
+    <PathName path="receiver" nameKey="deep.gunsmith.path.receiver" />
+    <PathName path="receiver_top_rail" nameKey="deep.gunsmith.path.receiver_top_rail" />
+    <PathName path="right_rail" nameKey="deep.gunsmith.path.right_rail" />
+    <PathName path="stock" nameKey="deep.gunsmith.path.stock" />
+    <PathName path="stock_mount" nameKey="deep.gunsmith.path.stock_mount" />
+    <PathName path="top_rail" nameKey="deep.gunsmith.path.top_rail" />
+  </Platform>
+</GunsmithConfig>

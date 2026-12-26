@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
+  <Part id="deep_muzzle_brake" type="muzzle_mount" nameKey="deep.gunsmith.part.deep_muzzle_brake" provides="muzzle_mount">
+    <Item identifier="deep_muzzle_brake" />
+    <Stats Ergonomics="-10" RangedSpreadReduction="0.3" WeaponsSkillBonus="20" />
+    <Visual texture="%ModDir%/weapon/sight/accessory_new.png" order="35" scale="0.5">
+      <Source x="22" y="214" w="78" h="43" />
+      <AttachPoint x="3" y="22" />
+    </Visual>
+    <QuickAttachmentTransform>
+      <MuzzleOutletOffset x="30" y="0" />
+    </QuickAttachmentTransform>
+  </Part>
+
+  <Part id="deep_compensator" type="muzzle_mount" nameKey="deep.gunsmith.part.deep_compensator" provides="muzzle_mount">
+    <Item identifier="deep_compensator" />
+    <Stats Ergonomics="-10" RangedAttackMultiplier="0.1" RangedSpreadReduction="0.1" WeaponsSkillBonus="10" />
+    <Visual texture="%ModDir%/weapon/sight/accessory_new.png" order="35" scale="0.5">
+      <Source x="25" y="263" w="89" h="37" />
+      <AttachPoint x="3" y="19" />
+    </Visual>
+    <QuickAttachmentTransform>
+      <MuzzleOutletOffset x="30" y="0" />
+    </QuickAttachmentTransform>
+  </Part>
+
+  <Part id="deep_flash_hider" type="muzzle_mount" nameKey="deep.gunsmith.part.deep_flash_hider" provides="muzzle_mount">
+    <Item identifier="deep_flash_hider" />
+    <Stats Ergonomics="-10" RangedAttackMultiplier="0.2" RangedSpreadReduction="-0.15" />
+    <Visual texture="%ModDir%/weapon/sight/accessory_new.png" order="35" scale="0.5">
+      <Source x="19" y="170" w="85" h="41" />
+      <AttachPoint x="5" y="21" />
+    </Visual>
+    <QuickAttachmentTransform>
+      <MuzzleOutletOffset x="30" y="0" />
+    </QuickAttachmentTransform>
+  </Part>
+
+  <Part id="deep_muffler" type="muzzle_mount" nameKey="deep.gunsmith.part.deep_muffler" provides="muzzle_mount">
+    <Item identifier="deep_muffler" />
+    <Stats Ergonomics="-25" RangedSpreadReduction="0.2" SoundRangeMultiplier="-0.8" WeaponsSkillBonus="-20" />
+    <Visual texture="%ModDir%/weapon/sight/accessory_new.png" order="35" scale="0.5">
+      <Source x="129" y="260" w="201" h="46" />
+      <AttachPoint x="1" y="23" />
+    </Visual>
+    <QuickAttachmentTransform>
+      <MuzzleOutletOffset x="90" y="0" />
+    </QuickAttachmentTransform>
+  </Part>
+</GunsmithConfig>

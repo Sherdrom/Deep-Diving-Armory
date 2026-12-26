@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
+  <Part id="deep_hk416_four_rail_handguard" type="handguard" nameKey="deep.gunsmith.part.deep_hk416_four_rail_handguard"
+        provides="AR_handguard">
+    <Item identifier="deep_hk416_four_rail_handguard" />
+    <Stats Ergonomics="20" />
+    <Visual texture="%ModDir%/GunSmith/AR/HandGuard/HK416.png" order="40" scale="1.0">
+      <Source x="7" y="8" w="152" h="43" />
+      <AttachPoint x="1" y="22" />
+    </Visual>
+    <Mount path="Left_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Left_rail_mount"
+           accepts="accessory" visualOrder="5">
+      <Anchor x="72" y="0" />
+      <Quick key="left_rail" />
+    </Mount>
+    <Mount path="Right_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Right_rail_mount"
+           accepts="accessory">
+      <Anchor x="72" y="0" />
+      <Quick key="right_rail" />
+    </Mount>
+    <Mount path="Lower_rail_mount" nameKey="deep.gunsmith.mount.handguard_mount.Lower_rail_mount"
+           accepts="small_grip,medium_grip,AR_sub_hanging_gl,sub_hanging_shotgun">
+      <Anchor x="74" y="18" />
+      <Quick key="lower_rail" showWhenContained="deep_sub_hanging_m203,deep_sub_hanging_master_key" />
+    </Mount>
+    <Mount path="front_sight_mount" nameKey="deep.gunsmith.mount.front_sight_mount"
+           accepts="AR_front_sight" defaultPart="deep_ar15_front_sight">
+      <Anchor x="132" y="-19" />
+    </Mount>
+  </Part>
+
+  <Part id="deep_hk416_9mlok_handguard" type="handguard" nameKey="deep.gunsmith.part.deep_hk416_9mlok_handguard"
+        provides="AR_handguard">
+    <Item identifier="deep_hk416_9mlok_handguard" />
+    <Stats Ergonomics="30" />
+    <Visual texture="%ModDir%/GunSmith/AR/HandGuard/HK416.png" order="40" scale="1.0">
+      <Source x="8" y="61" w="155" h="44" />
+      <AttachPoint x="-1" y="23" />
+    </Visual>
+    <Mount path="Left_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Left_rail_mount"
+           accepts="accessory" visualOrder="5">
+      <Anchor x="72" y="0" />
+      <Quick key="left_rail" />
+    </Mount>
+    <Mount path="Right_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Right_rail_mount"
+           accepts="accessory">
+      <Anchor x="72" y="0" />
+      <Quick key="right_rail" />
+    </Mount>
+    <Mount path="Lower_rail_mount" nameKey="deep.gunsmith.mount.handguard_mount.Lower_rail_mount"
+           accepts="small_grip,medium_grip,AR_sub_hanging_gl,sub_hanging_shotgun">
+      <Anchor x="74" y="18" />
+      <Quick key="lower_rail" showWhenContained="deep_sub_hanging_m203,deep_sub_hanging_master_key" />
+    </Mount>
+    <Mount path="front_sight_mount" nameKey="deep.gunsmith.mount.front_sight_mount"
+           accepts="AR_front_sight" defaultPart="deep_ar15_front_sight">
+      <Anchor x="141" y="-19" />
+    </Mount>
+  </Part>
+
+  <Part id="deep_hk416_13mlok_handguard" type="handguard" nameKey="deep.gunsmith.part.deep_hk416_13mlok_handguard"
+        provides="AR_handguard">
+    <Item identifier="deep_hk416_13mlok_handguard" />
+    <Stats Ergonomics="15" WeaponsSkillBonus="10" />
+    <Visual texture="%ModDir%/GunSmith/AR/HandGuard/HK416.png" order="40" scale="1.0">
+      <Source x="8" y="115" w="220" h="43" />
+      <AttachPoint x="2" y="22" />
+    </Visual>
+    <Mount path="Left_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Left_rail_mount"
+           accepts="accessory" visualOrder="5">
+      <Anchor x="72" y="0" />
+      <Quick key="left_rail" />
+    </Mount>
+    <Mount path="Right_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Right_rail_mount"
+           accepts="accessory">
+      <Anchor x="72" y="0" />
+      <Quick key="right_rail" />
+    </Mount>
+    <Mount path="Lower_rail_mount" nameKey="deep.gunsmith.mount.handguard_mount.Lower_rail_mount"
+           accepts="small_grip,medium_grip,AR_sub_hanging_gl,sub_hanging_shotgun">
+      <Anchor x="74" y="18" />
+      <Quick key="lower_rail" showWhenContained="deep_sub_hanging_m203,deep_sub_hanging_master_key" />
+    </Mount>
+    <Mount path="front_sight_mount" nameKey="deep.gunsmith.mount.front_sight_mount"
+           accepts="AR_front_sight" defaultPart="deep_ar15_front_sight">
+      <Anchor x="203" y="-19" />
+    </Mount>
+  </Part>
+
+  <Part id="deep_hk416_14mrs_handguard" type="handguard" nameKey="deep.gunsmith.part.deep_hk416_14mrs_handguard"
+        provides="AR_handguard">
+    <Item identifier="deep_hk416_14mrs_handguard" />
+    <Stats Ergonomics="10" WeaponsSkillBonus="20" />
+    <Visual texture="%ModDir%/GunSmith/AR/HandGuard/HK416.png" order="40" scale="1.0">
+      <Source x="8" y="169" w="234" h="42" />
+      <AttachPoint x="1" y="22" />
+    </Visual>
+    <Mount path="Left_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Left_rail_mount"
+           accepts="accessory" visualOrder="5">
+      <Anchor x="72" y="0" />
+      <Quick key="left_rail" />
+    </Mount>
+    <Mount path="Right_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Right_rail_mount"
+           accepts="accessory">
+      <Anchor x="72" y="0" />
+      <Quick key="right_rail" />
+    </Mount>
+    <Mount path="Lower_rail_mount" nameKey="deep.gunsmith.mount.handguard_mount.Lower_rail_mount"
+           accepts="small_grip,medium_grip,AR_sub_hanging_gl,sub_hanging_shotgun">
+      <Anchor x="74" y="18" />
+      <Quick key="lower_rail" showWhenContained="deep_sub_hanging_m203,deep_sub_hanging_master_key" />
+    </Mount>
+    <Mount path="front_sight_mount" nameKey="deep.gunsmith.mount.front_sight_mount"
+           accepts="AR_front_sight" defaultPart="deep_ar15_front_sight">
+      <Anchor x="216" y="-19" />
+    </Mount>
+  </Part>
+
+  <Part id="deep_hk416_15mlok_handguard" type="handguard" nameKey="deep.gunsmith.part.deep_hk416_15mlok_handguard"
+        provides="AR_handguard">
+    <Item identifier="deep_hk416_15mlok_handguard" />
+    <Stats Ergonomics="5" WeaponsSkillBonus="30" />
+    <Visual texture="%ModDir%/GunSmith/AR/HandGuard/HK416.png" order="40" scale="1.0">
+      <Source x="8" y="221" w="250" h="42" />
+      <AttachPoint x="2" y="22" />
+    </Visual>
+    <Mount path="Left_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Left_rail_mount"
+           accepts="accessory" visualOrder="5">
+      <Anchor x="72" y="0" />
+      <Quick key="left_rail" />
+    </Mount>
+    <Mount path="Right_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Right_rail_mount"
+           accepts="accessory">
+      <Anchor x="72" y="0" />
+      <Quick key="right_rail" />
+    </Mount>
+    <Mount path="Lower_rail_mount" nameKey="deep.gunsmith.mount.handguard_mount.Lower_rail_mount"
+           accepts="small_grip,medium_grip,AR_sub_hanging_gl,sub_hanging_shotgun">
+      <Anchor x="74" y="18" />
+      <Quick key="lower_rail" showWhenContained="deep_sub_hanging_m203,deep_sub_hanging_master_key" />
+    </Mount>
+    <Mount path="front_sight_mount" nameKey="deep.gunsmith.mount.front_sight_mount"
+           accepts="AR_front_sight" defaultPart="deep_ar15_front_sight">
+      <Anchor x="231" y="-19" />
+    </Mount>
+  </Part>
+
+  <Part id="deep_nl545_10_5mlok_fde_handguard" type="handguard" nameKey="deep.gunsmith.part.deep_nl545_10_5mlok_fde_handguard"
+        provides="AR_handguard">
+    <Item identifier="deep_nl545_10_5mlok_fde_handguard" />
+    <Stats Ergonomics="15" WeaponsSkillBonus="10" />
+    <Visual texture="%ModDir%/GunSmith/AR/HandGuard/HK416.png" order="40" scale="1.0">
+      <Source x="8" y="277" w="198" h="48" />
+      <AttachPoint x="2" y="22" />
+    </Visual>
+    <Mount path="Left_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Left_rail_mount"
+           accepts="accessory" visualOrder="5">
+      <Anchor x="72" y="0" />
+      <Quick key="left_rail" />
+    </Mount>
+    <Mount path="Right_rail_mount" partType="accessory_mount" nameKey="deep.gunsmith.mount.handguard_mount.Right_rail_mount"
+           accepts="accessory">
+      <Anchor x="72" y="0" />
+      <Quick key="right_rail" />
+    </Mount>
+    <Mount path="Lower_rail_mount" nameKey="deep.gunsmith.mount.handguard_mount.Lower_rail_mount"
+           accepts="small_grip,medium_grip,AR_sub_hanging_gl,sub_hanging_shotgun">
+      <Anchor x="74" y="18" />
+      <Quick key="lower_rail" showWhenContained="deep_sub_hanging_m203,deep_sub_hanging_master_key" />
+    </Mount>
+    <Mount path="front_sight_mount" nameKey="deep.gunsmith.mount.front_sight_mount"
+           accepts="AR_front_sight" defaultPart="deep_ar15_front_sight">
+      <Anchor x="159" y="-19" />
+    </Mount>
+  </Part>
+</GunsmithConfig>

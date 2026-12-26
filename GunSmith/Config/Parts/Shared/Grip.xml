@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
+  <Part id="deep_vertical_grip" type="Lower_rail_mount" nameKey="deep.gunsmith.part.deep_vertical_grip"
+        provides="small_grip">
+    <Item identifier="vertical_grip" />
+    <Stats Ergonomics="-8" FlowResistance="1.0" RangedSpreadReduction="0.15" WeaponsSkillBonus="5" />
+    <Visual texture="%ModDir%/weapon/sight/grip.png" order="70" scale="0.5">
+      <Source x="27" y="13" w="64" h="123" />
+      <AttachPoint x="32" y="3" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_vertical_grips_short" type="Lower_rail_mount" nameKey="deep.gunsmith.part.deep_vertical_grips_short"
+        provides="small_grip">
+    <Item identifier="vertical_grips_short" />
+    <Stats Ergonomics="-5" FlowResistance="0.5" WeaponsSkillBonus="20" />
+    <Visual texture="%ModDir%/weapon/sight/grip.png" order="70" scale="0.5">
+      <Source x="126" y="15" w="59" h="99" />
+      <AttachPoint x="26" y="3" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_vertical_grips_hollow_out" type="Lower_rail_mount" nameKey="deep.gunsmith.part.deep_vertical_grips_hollow_out"
+        provides="small_grip">
+    <Item identifier="vertical_grips_hollow_out" />
+    <Stats Ergonomics="-8" ExperienceGainMultiplier="0.3" WeaponsSkillBonus="15" WeaponsSkillGainSpeed="1.0" />
+    <Visual texture="%ModDir%/weapon/sight/grip.png" order="70" scale="0.5">
+      <Source x="225" y="13" w="54" h="119" />
+      <AttachPoint x="27" y="6" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_cqr_grips" type="Lower_rail_mount" nameKey="deep.gunsmith.part.deep_cqr_grips" provides="small_grip">
+    <Item identifier="cqr_grips" />
+    <Stats Ergonomics="-12" MovementSpeed="0.1" RangedSpreadReduction="0.12" WeaponsSkillBonus="10" />
+    <Visual texture="%ModDir%/weapon/sight/grip.png" order="70" scale="0.5">
+      <Source x="37" y="176" w="200" h="122" />
+      <AttachPoint x="100" y="4" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_oblique_grips" type="Lower_rail_mount" nameKey="deep.gunsmith.part.deep_oblique_grips"
+        provides="small_grip">
+    <Item identifier="oblique_grips" />
+    <Stats Ergonomics="-8" MovementSpeed="-0.1" RangedSpreadReduction="0.2" />
+    <Visual texture="%ModDir%/weapon/sight/grip.png" order="70" scale="0.5">
+      <Source x="309" y="11" w="66" h="115" />
+      <AttachPoint x="33" y="4" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_corner_grip" type="Lower_rail_mount" nameKey="deep.gunsmith.part.deep_corner_grip" provides="small_grip">
+    <Item identifier="corner_grip" />
+    <Stats Ergonomics="-5" MovementSpeed="0.15" WeaponsSkillBonus="25" />
+    <Visual texture="%ModDir%/weapon/sight/grip.png" order="70" scale="0.5">
+      <Source x="260" y="180" w="234" h="89" />
+      <AttachPoint x="90" y="4" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_ar15_handle_rear_sight_grip" type="Lower_rail_mount" nameKey="deep.gunsmith.part.deep_ar15_handle_rear_sight_grip"
+        provides="small_grip">
+    <Item identifier="deep_ar15_handle_rear_sight_grip" />
+    <Stats Ergonomics="-5" MovementSpeed="0.05" WeaponsSkillBonus="10" />
+    <Visual texture="%ModDir%/weapon/sight/grip.png" order="70" scale="0.5">
+      <Source x="524" y="183" w="227" h="63" />
+      <AttachPoint x="90" y="7" />
+    </Visual>
+  </Part>
+</GunsmithConfig>

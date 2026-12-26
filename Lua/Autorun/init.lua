@@ -50,19 +50,6 @@ dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/AllSprite/AllSprite.lua"
 -- 物品栏贴图修改（有加载类性能问题，巡回加载时间逐渐增加：9s  19s  35s）
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadSniperRifle/MosinMagIcon.lua")
 
---枪械改装系统
-local gunsmithPackage = {
-    modDir = Deep_Lua.Path,
-    entry = "Lua/Scripts/Gunsmith/Config.lua"
-}
-GunsmithFramework = GunsmithFramework or {}
-if GunsmithFramework.RegisterPackage then
-    GunsmithFramework.RegisterPackage(gunsmithPackage)
-else
-    GunsmithFramework.PendingPackages = GunsmithFramework.PendingPackages or {}
-    table.insert(GunsmithFramework.PendingPackages, gunsmithPackage)
-end
-
 --GL特殊换弹
 --dofile(Deep_Lua.Path .. "/Lua/Scripts/BenzeneTechnology/ReloadGrenadeLauncher/M32.lua")--(已转为C#插件GrenadeReload,由物品XML的<DeepGrenadeReload>驱动)
 --霰弹枪特殊换弹（已全量转为C#插件ShotgunReload,由物品XML的<DeepShotgunReload>驱动）

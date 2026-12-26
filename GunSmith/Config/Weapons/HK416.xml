@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith"
+                weaponTags="deep_gunsmith,deep_gunsmith_weapon"
+                partTags="deep_accessory,deep_ar15_front_sight,deep_ar15_rear_sight,deep_ar_receiver_main,
+                          deep_ar_upper_receiver,deep_buffer_tube,deep_chip,deep_flashlight,deep_grip,deep_gunsmith_part,
+                          deep_hk416_handguard,deep_muzzle,deep_muzzle_long,deep_muzzle_mute,deep_muzzle_no_mute,
+                          deep_muzzle_short,deep_pistol_grip,deep_rifle_barrel,deep_rifle_gas_block,deep_rifle_stock,
+                          deep_sub_hanging,deep_sub_hanging_master_key,deep_thermalgoggles_sight,
+                          deep_upgrade_kit">
+  <Weapon id="deep_hk416" platform="AR">
+    <Root path="receiver" part="deep_hk416_receiver_main">
+      <Socket x="247" y="130" />
+    </Root>
+    <!-- 槽位 0 留给弹匣，1 至 5 沿用物品容器，枪托槽 6 由框架追加。 -->
+    <QuickSlotBinding key="lower_rail" slot="1" />
+    <QuickSlotBinding key="right_rail" slot="2" />
+    <QuickSlotBinding key="left_rail" slot="3" />
+    <QuickSlotBinding key="optic" slot="4" />
+    <QuickSlotBinding key="muzzle" slot="5" />
+    <QuickSlotBinding key="stock" slot="6" />
+    <Preview scale="1.0" padding="0">
+      <Offset x="0" y="0" />
+    </Preview>
+    <Inventory scale="0.35" rotation="45" padding="6" />
+    <World scale="1.0" rotation="0.0" padding="0">
+      <Offset x="50" y="-7" />
+    </World>
+  </Weapon>
+
+  <Part id="deep_hk416_receiver_main" type="receiver" nameKey="deep.gunsmith.part.deep_hk416_receiver_main"
+        provides="HK416_receiver">
+    <Item identifier="deep_hk416_receiver_main" />
+    <Stats Ergonomics="0" />
+    <Visual texture="%ModDir%/GunSmith/AR/Main/HK416.png" order="30" scale="1.0">
+      <Source x="63" y="28" w="129" h="72" />
+      <AttachPoint x="65" y="36" />
+    </Visual>
+    <Mount path="upper_receiver" accepts="AR_upper_receiver" defaultPart="deep_hk416a5_upper_receiver">
+      <Anchor x="13" y="-24" />
+    </Mount>
+    <Mount path="pistol_grip" accepts="AR_pistol_grip" defaultPart="deep_miad_pistol_grip">
+      <Anchor x="-26" y="12" />
+    </Mount>
+    <Mount path="stock_mount" accepts="AR_buffer_tube,AR_buffer_tube_stock" defaultPart="deep_hket_buffer_tube">
+      <Anchor x="-60" y="-20" />
+    </Mount>
+    <Mount path="upgrade_rifle" accepts="upgrade_rifle">
+      <Anchor x="0" y="0" />
+    </Mount>
+    <Mount path="weapon_upgrade_a" accepts="weapon_upgrade">
+      <Anchor x="0" y="0" />
+    </Mount>
+    <Mount path="weapon_upgrade_b" accepts="weapon_upgrade">
+      <Anchor x="0" y="0" />
+    </Mount>
+  </Part>
+</GunsmithConfig>

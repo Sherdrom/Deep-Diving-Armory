@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith"
+                weaponTags="deep_gunsmith,deep_gunsmith_weapon"
+                partTags="deep_accessory,deep_ar15_front_sight,deep_ar15_rear_sight,deep_ar_receiver_main,
+                          deep_ar_upper_receiver,deep_buffer_tube,deep_chip,deep_flashlight,deep_grip,deep_gunsmith_part,
+                          deep_hk416_handguard,deep_muzzle,deep_muzzle_long,deep_muzzle_mute,deep_muzzle_no_mute,
+                          deep_muzzle_short,deep_pistol_grip,deep_rifle_barrel,deep_rifle_gas_block,deep_rifle_stock,
+                          deep_sub_hanging,deep_sub_hanging_master_key,deep_thermalgoggles_sight,
+                          deep_upgrade_kit">
+  <!-- 未登记到 filelist.xml。原 AK74M 草稿。测试贴图和默认部件尚未接入。 -->
+  <Weapon id="deep_AK74M" platform="AK">
+    <Root path="receiver" part="AK74M_receiver">
+      <Socket x="226" y="116" />
+    </Root>
+    <Preview scale="1.0" padding="0">
+      <Offset x="0" y="0" />
+    </Preview>
+    <Inventory scale="0.35" rotation="45" padding="6" />
+    <World scale="1.0" rotation="0.0" padding="0">
+      <Offset x="65" y="-10" />
+    </World>
+  </Weapon>
+
+  <Part id="AK74M_receiver" type="receiver" nameKey="deep.gunsmith.part.AK74M_receiver" provides="AK74M_receiver">
+    <Item identifier="deep_gunsmith_AK74M_receiver" />
+    <Stats Ergonomics="0" />
+    <Visual texture="%ModDir%/weapon/gunsmith/gunsmith_test_rifle.png" order="10" scale="1">
+      <Source x="538" y="370" w="351" h="83" />
+      <AttachPoint x="60" y="45" />
+    </Visual>
+    <Mount path="dust_cover" accepts="AK_dust_cover" defaultPart="AK74M_dustcover">
+      <Anchor x="34" y="-22" />
+    </Mount>
+    <Mount path="handguard" accepts="AK_handguard" defaultPart="AK74M_handguard">
+      <Anchor x="109" y="-13" />
+    </Mount>
+    <Mount path="pistol_grip" accepts="AK_pistol_grip" defaultPart="AK74M_grip">
+      <Anchor x="-17" y="13" />
+    </Mount>
+    <Mount path="stock" accepts="AK_stock" defaultPart="AK74M_stock">
+      <Anchor x="-53" y="1" />
+    </Mount>
+  </Part>
+</GunsmithConfig>

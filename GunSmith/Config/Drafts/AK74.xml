@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith"
+                weaponTags="deep_gunsmith,deep_gunsmith_weapon"
+                partTags="deep_accessory,deep_ar15_front_sight,deep_ar15_rear_sight,deep_ar_receiver_main,
+                          deep_ar_upper_receiver,deep_buffer_tube,deep_chip,deep_flashlight,deep_grip,deep_gunsmith_part,
+                          deep_hk416_handguard,deep_muzzle,deep_muzzle_long,deep_muzzle_mute,deep_muzzle_no_mute,
+                          deep_muzzle_short,deep_pistol_grip,deep_rifle_barrel,deep_rifle_gas_block,deep_rifle_stock,
+                          deep_sub_hanging,deep_sub_hanging_master_key,deep_thermalgoggles_sight,
+                          deep_upgrade_kit">
+  <!-- 未登记到 filelist.xml。原 AK74 草稿。依赖 AKParts.xml，启用前核对武器物品和快拆槽。 -->
+  <Weapon id="deep_AK74" platform="AK">
+    <Root path="receiver" part="deep_ak_receiver_main">
+      <Socket x="342" y="124" />
+    </Root>
+    <QuickSlotBinding key="optic" slot="4" />
+    <QuickSlotBinding key="muzzle" slot="5" />
+    <Preview scale="1.0" padding="0">
+      <Offset x="0" y="0" />
+    </Preview>
+    <Inventory scale="0.35" rotation="45" padding="6" />
+    <World scale="1.0" rotation="0.0" padding="0">
+      <Offset x="40" y="-10" />
+    </World>
+  </Weapon>
+
+  <Part id="deep_ak_receiver_main" type="receiver" nameKey="deep.gunsmith.part.deep_ak_receiver_main" provides="deep_ak_receiver_main">
+    <Item identifier="deep_ak_receiver_main" />
+    <Stats Ergonomics="0" />
+    <Visual texture="%ModDir%/GunSmith/AK/Main/AK74.png" order="30" scale="1">
+      <Source x="92" y="93" w="344" h="70" />
+      <AttachPoint x="172" y="35" />
+    </Visual>
+    <Mount path="dust_cover" accepts="AK_dust_cover" defaultPart="deep_6p1_01_ak_dustcover">
+      <Anchor x="-42" y="-25" />
+    </Mount>
+    <Mount path="handguard" accepts="AK_handguard" defaultPart="deep_6p20_sb6_ak_handguard">
+      <Anchor x="-7" y="-22" />
+    </Mount>
+    <Mount path="pistol_grip" accepts="AK_pistol_grip" defaultPart="deep_6p4_sb9_ak_pistol_grip">
+      <Anchor x="-134" y="13" />
+    </Mount>
+    <Mount path="dovetail_groove" accepts="AK_dovetail_groove_rail">
+      <Anchor x="-108" y="3" />
+    </Mount>
+    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount"
+           accepts="muzzle_mount">
+      <Anchor x="165" y="-6" />
+      <Quick key="muzzle" />
+    </Mount>
+    <Mount path="stock_mount" accepts="AK_stock,AR_buffer_tube" defaultPart="deep_6p20_sb5_ak_stock">
+      <Anchor x="-169" y="2" />
+    </Mount>
+  </Part>
+</GunsmithConfig>

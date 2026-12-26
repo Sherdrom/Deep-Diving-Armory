@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
+  <Part id="deep_ctr_fde_stock" type="stock" nameKey="deep.gunsmith.part.deep_ctr_fde_stock" provides="AR_stock">
+    <Item identifier="deep_ctr_fde_stock" />
+    <Stats Ergonomics="25" RangedSpreadReduction="0.1" WeaponsSkillBonus="5" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="14" y="110" w="104" h="76" />
+      <AttachPoint x="103" y="11" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_m4ss_stock" type="stock" nameKey="deep.gunsmith.part.deep_m4ss_stock" provides="AR_stock">
+    <Item identifier="deep_m4ss_stock" />
+    <Stats Ergonomics="30" RangedSpreadReduction="0.15" WeaponsSkillBonus="10" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="16" y="12" w="112" h="84" />
+      <AttachPoint x="110" y="13" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_dde_black_stock" type="stock" nameKey="deep.gunsmith.part.deep_dde_black_stock" provides="AR_stock">
+    <Item identifier="deep_dde_black_stock" />
+    <Stats Ergonomics="40" RangedSpreadReduction="0.3" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="800" y="450" w="95" h="76" />
+      <AttachPoint x="95" y="10" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_lmt_sopmod_stock" type="stock" nameKey="deep.gunsmith.part.deep_lmt_sopmod_stock" provides="AR_stock">
+    <Item identifier="deep_lmt_sopmod_stock" />
+    <Stats Ergonomics="15" MovementSpeed="-0.1" RangedSpreadReduction="0.25" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="169" y="315" w="119" h="77" />
+      <AttachPoint x="117" y="12" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_hk_e1_stock" type="stock" nameKey="deep.gunsmith.part.deep_hk_e1_stock" provides="AR_stock">
+    <Item identifier="deep_hk_e1_stock" />
+    <Stats Ergonomics="10" MovementSpeed="-0.15" RangedSpreadReduction="0.4" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="319" y="355" w="114" h="74" />
+      <AttachPoint x="113" y="16" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_ak12_stock" type="stock" nameKey="deep.gunsmith.part.deep_ak12_stock" provides="AR_stock">
+    <Item identifier="deep_ak12_stock" />
+    <Stats Ergonomics="30" RangedSpreadReduction="0.2" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="675" y="279" w="103" h="74" />
+      <AttachPoint x="102" y="11" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_vltor_emod_stock" type="stock" nameKey="deep.gunsmith.part.deep_vltor_emod_stock" provides="AR_stock">
+    <Item identifier="deep_vltor_emod_stock" />
+    <Stats Ergonomics="5" MovementSpeed="-0.15" RangedSpreadReduction="0.4" WeaponsSkillBonus="-10" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="173" y="413" w="116" h="83" />
+      <AttachPoint x="112" y="16" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_ds150b_stock" type="stock" nameKey="deep.gunsmith.part.deep_ds150b_stock" provides="AR_stock">
+    <Item identifier="deep_ds150b_stock" />
+    <Stats Ergonomics="35" RangedSpreadReduction="0.2" WeaponsSkillBonus="10" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="677" y="195" w="101" h="72" />
+      <AttachPoint x="100" y="11" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_gl_core_stock" type="stock" nameKey="deep.gunsmith.part.deep_gl_core_stock" provides="AR_stock">
+    <Item identifier="deep_gl_core_stock" />
+    <Stats Ergonomics="65" MovementSpeed="0.2" RangedSpreadReduction="-0.1" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="328" y="444" w="106" h="75" />
+      <AttachPoint x="104" y="12" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_mft_bus_stock" type="stock" nameKey="deep.gunsmith.part.deep_mft_bus_stock" provides="AR_stock">
+    <Item identifier="deep_mft_bus_stock" />
+    <Stats Ergonomics="50" MovementSpeed="0.1" RangedSpreadReduction="0.1" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="487" y="203" w="109" h="70" />
+      <AttachPoint x="107" y="10" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_colt_n1_stock" type="stock" nameKey="deep.gunsmith.part.deep_colt_n1_stock" provides="AR_stock">
+    <Item identifier="deep_colt_n1_stock" />
+    <Stats Ergonomics="55" MovementSpeed="0.12" RangedSpreadReduction="-0.1" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="494" y="296" w="102" h="68" />
+      <AttachPoint x="100" y="16" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_b5_systems_stock" type="stock" nameKey="deep.gunsmith.part.deep_b5_systems_stock" provides="AR_stock">
+    <Item identifier="deep_b5_systems_stock" />
+    <Stats Ergonomics="25" MovementSpeed="-0.1" RangedSpreadReduction="0.35" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="0.9">
+      <Source x="489" y="375" w="138" h="71" />
+      <AttachPoint x="137" y="15" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_cmmg_rig_stock" type="stock" nameKey="deep.gunsmith.part.deep_cmmg_rig_stock" provides="AR_stock">
+    <Item identifier="deep_cmmg_rig_stock" />
+    <Stats Ergonomics="50" MovementSpeed="0.1" RangedSpreadReduction="-0.1" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="666" y="13" w="102" h="72" />
+      <AttachPoint x="101" y="10" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_tactical_sba3_stock" type="stock" nameKey="deep.gunsmith.part.deep_tactical_sba3_stock"
+        provides="AR_stock">
+    <Item identifier="deep_tactical_sba3_stock" />
+    <Stats Ergonomics="60" MovementSpeed="0.15" RangedSpreadReduction="-0.1" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="671" y="101" w="87" h="76" />
+      <AttachPoint x="84" y="12" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_prs_gen3_stock" type="stock" nameKey="deep.gunsmith.part.deep_prs_gen3_stock" provides="AR_stock">
+    <Item identifier="deep_prs_gen3_stock" />
+    <Stats Ergonomics="15" MovementSpeed="-0.2" RangedSpreadReduction="0.5" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="0.9">
+      <Source x="494" y="459" w="145" h="67" />
+      <AttachPoint x="143" y="11" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_acs_b_stock" type="stock" nameKey="deep.gunsmith.part.deep_acs_b_stock" provides="AR_stock">
+    <Item identifier="deep_acs_b_stock" />
+    <Stats MovementSpeed="-0.15" RangedSpreadReduction="0.3" WeaponsSkillBonus="-10" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="676" y="369" w="101" h="65" />
+      <AttachPoint x="100" y="10" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_gl_shock_stock" type="stock" nameKey="deep.gunsmith.part.deep_gl_shock_stock" provides="AR_stock">
+    <Item identifier="deep_gl_shock_stock" />
+    <Stats Ergonomics="20" MovementSpeed="-0.1" RangedSpreadReduction="0.3" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="786" y="12" w="104" h="73" />
+      <AttachPoint x="103" y="13" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_ds150_fde_stock" type="stock" nameKey="deep.gunsmith.part.deep_ds150_fde_stock" provides="AR_stock">
+    <Item identifier="deep_ds150_fde_stock" />
+    <Stats Ergonomics="35" RangedSpreadReduction="0.25" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="793" y="192" w="99" h="70" />
+      <AttachPoint x="98" y="11" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_ctr_b_stock" type="stock" nameKey="deep.gunsmith.part.deep_ctr_b_stock" provides="AR_stock">
+    <Item identifier="deep_ctr_b_stock" />
+    <Stats Ergonomics="25" RangedSpreadReduction="0.15" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="674" y="450" w="103" h="76" />
+      <AttachPoint x="102" y="10" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_moe_slk_stock" type="stock" nameKey="deep.gunsmith.part.deep_moe_slk_stock" provides="AR_stock">
+    <Item identifier="deep_moe_slk_stock" />
+    <Stats Ergonomics="45" MovementSpeed="0.08" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="787" y="100" w="106" h="67" />
+      <AttachPoint x="104" y="11" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_acs_fde_stock" type="stock" nameKey="deep.gunsmith.part.deep_acs_fde_stock" provides="AR_stock">
+    <Item identifier="deep_acs_fde_stock" />
+    <Stats Ergonomics="10" MovementSpeed="-0.1" RangedSpreadReduction="0.2" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="793" y="280" w="102" h="65" />
+      <AttachPoint x="100" y="10" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_viper_mod1_stock" type="stock" nameKey="deep.gunsmith.part.deep_viper_mod1_stock" provides="AR_stock">
+    <Item identifier="deep_viper_mod1_stock" />
+    <Stats Ergonomics="55" MovementSpeed="0.15" RangedSpreadReduction="0.15" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="791" y="368" w="104" h="61" />
+      <AttachPoint x="102" y="10" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_dde_fde_stock" type="stock" nameKey="deep.gunsmith.part.deep_dde_fde_stock" provides="AR_stock">
+    <Item identifier="deep_dde_fde_stock" />
+    <Stats Ergonomics="40" RangedSpreadReduction="0.25" WeaponsSkillBonus="10" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="915" y="12" w="92" h="77" />
+      <AttachPoint x="91" y="12" />
+    </Visual>
+  </Part>
+
+  <Part id="deep_hk_slim_line_stock" type="stock" nameKey="deep.gunsmith.part.deep_hk_slim_line_stock" provides="AR_stock">
+    <Item identifier="deep_hk_slim_line_stock" />
+    <Stats Ergonomics="40" MovementSpeed="0.05" />
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="30" scale="1.0">
+      <Source x="15" y="211" w="116" h="75" />
+      <AttachPoint x="114" y="10" />
+    </Visual>
+  </Part>
+</GunsmithConfig>

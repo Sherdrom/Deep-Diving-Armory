@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
+  <Part id="deep_sub_hanging_master_key" type="Lower_rail_mount" nameKey="deep.gunsmith.part.deep_sub_hanging_master_key"
+        provides="sub_hanging_shotgun">
+    <Item identifier="deep_sub_hanging_master_key" />
+    <Stats Ergonomics="-15" MovementSpeed="-0.2" WeaponsSkillBonus="-20" />
+    <Visual texture="%ModDir%/weapon/sight/sub_hanging.png" order="70" scale="0.5">
+      <Source x="4" y="10" w="337" h="174" />
+      <AttachPoint x="73" y="5" />
+    </Visual>
+    <QuickAttachmentTransform>
+      <MuzzleOutletOffset x="140" y="15" />
+    </QuickAttachmentTransform>
+  </Part>
+
+  <Part id="deep_sub_hanging_m203" type="Lower_rail_mount" nameKey="deep.gunsmith.part.deep_sub_hanging_m203"
+        provides="AR_sub_hanging_gl">
+    <Item identifier="deep_sub_hanging_m203" />
+    <Stats Ergonomics="-15" MovementSpeed="-0.2" WeaponsSkillBonus="-20" />
+    <Visual texture="%ModDir%/weapon/sight/sub_hanging.png" order="70" scale="0.5">
+      <Source x="3" y="356" w="399" h="98" />
+      <AttachPoint x="123" y="8" />
+    </Visual>
+    <QuickAttachmentTransform>
+      <MuzzleOutletOffset x="135" y="23" />
+    </QuickAttachmentTransform>
+  </Part>
+</GunsmithConfig>

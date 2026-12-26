@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
+  <!-- 未登记到 filelist.xml。原虚拟导轨示例和未启用的 8 倍镜、延长枪管。 -->
+  <Part id="AR_receiver_top_rail" type="receiver_top_rail" nameKey="deep.gunsmith.part.AR_receiver_top_rail"
+        provides="AR_top_rail">
+    <Item virtual="true" />
+    <Mount path="rear_optic_mount" partType="optic_mount" nameKey="deep.gunsmith.mount.AR_receiver_top_rail.rear_optic_mount"
+           accepts="small_optic,medium_optic">
+      <Anchor x="0" y="0" />
+    </Mount>
+    <Mount path="front_optic_mount" partType="optic_mount" nameKey="deep.gunsmith.mount.AR_receiver_top_rail.front_optic_mount"
+           accepts="small_optic,medium_optic">
+      <Anchor x="42" y="0" />
+    </Mount>
+  </Part>
+
+  <Part id="extended_barrel" type="muzzle_mount" nameKey="deep.gunsmith.part.extended_barrel" provides="muzzle_mount">
+    <Item identifier="extended_barrel" />
+    <Stats Ergonomics="-25" RangedAttackMultiplier="0.2" RangedAttackSpeed="-0.1" RangedSpreadReduction="0.3" WeaponsSkillBonus="-20" />
+    <Visual texture="%ModDir%/weapon/sight/accessory_new.png" order="35" scale="0.5">
+      <Source x="127" y="221" w="207" h="29" />
+      <AttachPoint x="0" y="14" />
+    </Visual>
+    <QuickAttachmentTransform>
+      <MuzzleOutletOffset x="90" y="0" />
+    </QuickAttachmentTransform>
+  </Part>
+
+  <Part id="deep_8x_sight" type="optic_mount" nameKey="deep.gunsmith.part.deep_8x_sight" provides="large_optic">
+    <Item identifier="8x_sight" />
+    <Stats Ergonomics="-25" MovementSpeed="-0.3" RangedAttackMultiplier="0.3" RangedSpreadReduction="0.9" WeaponsSkillBonus="30" />
+    <Visual texture="%ModDir%/weapon/sight/sight_2.png" order="70" scale="0.45">
+      <Source x="5" y="667" w="469" h="106" />
+      <AttachPoint x="234" y="98" />
+    </Visual>
+  </Part>
+</GunsmithConfig>
