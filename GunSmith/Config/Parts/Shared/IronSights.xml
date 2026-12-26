@@ -1,35 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
-  <Defaults type="rear_sight_mount" provides="AR_rear_sight">
+<GunsmithConfig>
+  <Defaults tags="AR_rear_sight" category="rear_sight_mount">
     <Visual texture="%ModDir%/GunSmith/SharedParts/RearSight/SharedRearSight.png" order="40" />
   </Defaults>
 
-  <Part id="deep_ar15_front_sight" type="front_sight_mount" provides="AR_front_sight">
+  <Part id="deep_ar15_front_sight" tags="AR_front_sight" category="front_sight_mount">
     <Visual texture="%ModDir%/GunSmith/SharedParts/FrontSight/SharedFrontSight.png" source="10,6,27,22" attachPoint="14,21" />
   </Part>
 
   <Part id="deep_ar15_rear_sight">
     <Visual source="5,4,31,23" attachPoint="15,22" />
-    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.upper_receiver.optic_mount" accepts="small_optic,medium_optic"
-           anchor="37,-2">
-      <Quick key="optic" />
-    </Mount>
+    <Mount id="optic_mount" nameKey="deep.gunsmith.mount.upper_receiver.optic_mount" accepts="small_optic,medium_optic"
+           anchor="37,-2" quick="optic" />
   </Part>
 
   <Part id="deep_ar15_handle_rear_sight">
     <Stats Ergonomics="-5" MovementSpeed="0.05" />
     <Visual source="5,42,114,30" attachPoint="24,28" />
-    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.ar15_handle_rear_sight.optic_mount" accepts="small_optic,medium_optic"
-           visualOrder="35" anchor="19,-22">
-      <Quick key="optic" />
-    </Mount>
+    <Mount id="optic_mount" nameKey="deep.gunsmith.mount.ar15_handle_rear_sight.optic_mount" accepts="small_optic,medium_optic"
+           order="35" anchor="19,-22" quick="optic" />
   </Part>
 
-  <Part id="deep_ar15_no_rear_sight" uiOrder="-100">
-    <Item virtual="true" />
-    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.upper_receiver.optic_mount" accepts="small_optic,medium_optic"
-           anchor="37,-2">
-      <Quick key="optic" />
-    </Mount>
+  <Part id="deep_ar15_no_rear_sight" uiOrder="-100" virtual="true">
+    <Mount id="optic_mount" nameKey="deep.gunsmith.mount.upper_receiver.optic_mount" accepts="small_optic,medium_optic"
+           anchor="37,-2" quick="optic" />
   </Part>
 </GunsmithConfig>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
-  <Defaults type="gas_block" provides="AR_gas_block">
+<GunsmithConfig>
+  <Defaults tags="AR_gas_block" category="gas_block">
     <Visual texture="%ModDir%/GunSmith/AR/GasBlock/GasBlock.png" order="35" />
   </Defaults>
 

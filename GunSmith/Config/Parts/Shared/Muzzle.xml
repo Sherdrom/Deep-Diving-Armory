@@ -1,30 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
-  <Defaults type="muzzle_mount" provides="muzzle_mount">
+<GunsmithConfig>
+  <Defaults tags="muzzle_mount">
     <Visual texture="%ModDir%/weapon/sight/accessory_new.png" order="35" scale="0.5" />
   </Defaults>
 
-  <Part id="deep_muzzle_brake">
+  <Part id="deep_muzzle_brake" muzzleOffset="30,0">
     <Stats Ergonomics="-10" RangedSpreadReduction="0.3" WeaponsSkillBonus="20" />
     <Visual source="22,214,78,43" attachPoint="3,22" />
-    <QuickAttachmentTransform muzzleOutletOffset="30,0" />
   </Part>
 
-  <Part id="deep_compensator">
+  <Part id="deep_compensator" muzzleOffset="30,0">
     <Stats Ergonomics="-10" RangedAttackMultiplier="0.1" RangedSpreadReduction="0.1" WeaponsSkillBonus="10" />
     <Visual source="25,263,89,37" attachPoint="3,19" />
-    <QuickAttachmentTransform muzzleOutletOffset="30,0" />
   </Part>
 
-  <Part id="deep_flash_hider">
+  <Part id="deep_flash_hider" muzzleOffset="30,0">
     <Stats Ergonomics="-10" RangedAttackMultiplier="0.2" RangedSpreadReduction="-0.15" />
     <Visual source="19,170,85,41" attachPoint="5,21" />
-    <QuickAttachmentTransform muzzleOutletOffset="30,0" />
   </Part>
 
-  <Part id="deep_muffler">
+  <Part id="deep_muffler" muzzleOffset="90,0">
     <Stats Ergonomics="-25" RangedSpreadReduction="0.2" SoundRangeMultiplier="-0.8" WeaponsSkillBonus="-20" />
     <Visual source="129,260,201,46" attachPoint="1,23" />
-    <QuickAttachmentTransform muzzleOutletOffset="90,0" />
   </Part>
 </GunsmithConfig>

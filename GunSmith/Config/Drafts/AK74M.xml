@@ -1,19 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" weaponTags="deep_gunsmith,deep_gunsmith_weapon">
+<GunsmithConfig>
   <!-- 未登记到 filelist.xml。原 AK74M 草稿。测试贴图和默认部件尚未接入。 -->
-  <Weapon id="deep_AK74M" platform="AK">
-    <Root path="receiver" part="AK74M_receiver" socket="226,116" />
+  <Weapon id="deep_AK74M" canvas="640,260" rootSocket="226,116">
     <Preview />
     <Inventory scale="0.35" rotation="45" padding="6" />
     <World offset="65,-10" />
-  </Weapon>
-
-  <Part id="AK74M_receiver" type="receiver" provides="AK74M_receiver">
-    <Item identifier="deep_gunsmith_AK74M_receiver" />
     <Visual texture="%ModDir%/weapon/gunsmith/gunsmith_test_rifle.png" order="10" source="538,370,351,83" attachPoint="60,45" />
-    <Mount path="dust_cover" accepts="AK_dust_cover" defaultPart="AK74M_dustcover" anchor="34,-22" />
-    <Mount path="handguard" accepts="AK_handguard" defaultPart="AK74M_handguard" anchor="109,-13" />
-    <Mount path="pistol_grip" accepts="AK_pistol_grip" defaultPart="AK74M_grip" anchor="-17,13" />
-    <Mount path="stock" accepts="AK_stock" defaultPart="AK74M_stock" anchor="-53,1" />
-  </Part>
+    <Mount id="dust_cover" accepts="AK_dust_cover" anchor="34,-22" /> <!-- 待定义 default="AK74M_dustcover" -->
+    <Mount id="handguard" accepts="AK_handguard" anchor="109,-13" /> <!-- 待定义 default="AK74M_handguard" -->
+    <Mount id="pistol_grip" accepts="AK_pistol_grip" anchor="-17,13" /> <!-- 待定义 default="AK74M_grip" -->
+    <Mount id="stock" accepts="AK_stock" anchor="-53,1" /> <!-- 待定义 default="AK74M_stock" -->
+  </Weapon>
 </GunsmithConfig>

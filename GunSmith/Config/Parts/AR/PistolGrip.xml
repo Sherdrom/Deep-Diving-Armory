@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
-  <Defaults type="pistol_grip" provides="AR_pistol_grip">
+<GunsmithConfig>
+  <Defaults tags="AR_pistol_grip" category="pistol_grip">
     <Visual texture="%ModDir%/GunSmith/SharedParts/PistolGrip/SharedGripAR.png" order="50" />
   </Defaults>
 

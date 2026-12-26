@@ -1,22 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
-  <Defaults type="stock_mount" provides="AR_buffer_tube">
+<GunsmithConfig>
+  <Defaults tags="AR_buffer_tube" category="stock_mount">
     <Visual texture="%ModDir%/GunSmith/SharedParts/BufferTube/SharedBufferTube.png" order="30" />
   </Defaults>
 
   <Part id="deep_hket_buffer_tube">
     <Stats Ergonomics="10" />
     <Visual source="12,5,102,22" attachPoint="100,11" />
-    <Mount path="stock" accepts="AR_stock" defaultPart="deep_ctr_fde_stock" anchor="-16,-1">
-      <Quick key="stock" />
-    </Mount>
+    <Mount id="stock" accepts="AR_stock" default="deep_ctr_fde_stock" anchor="-16,-1" quick="stock" />
   </Part>
 
   <Part id="deep_advanced_buffer_tube">
     <Stats Ergonomics="15" RangedSpreadReduction="0.05" />
     <Visual source="8,82,109,24" attachPoint="106,12" />
-    <Mount path="stock" accepts="AR_stock" defaultPart="deep_ctr_fde_stock" anchor="-16,-1">
-      <Quick key="stock" />
-    </Mount>
+    <Mount id="stock" accepts="AR_stock" default="deep_ctr_fde_stock" anchor="-16,-1" quick="stock" />
   </Part>
 </GunsmithConfig>

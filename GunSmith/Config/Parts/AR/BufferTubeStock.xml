@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
-  <Defaults type="stock_mount" provides="AR_buffer_tube_stock">
+<GunsmithConfig>
+  <Defaults tags="AR_buffer_tube_stock" category="stock_mount">
     <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAR.png" order="25" />
   </Defaults>
 

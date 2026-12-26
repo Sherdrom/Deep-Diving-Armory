@@ -1,25 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" weaponTags="deep_gunsmith,deep_gunsmith_weapon"
-                autoBindItems="true">
+<GunsmithConfig>
   <!-- 未登记到 filelist.xml。原 AK74 草稿。依赖 AKParts.xml，启用前核对武器物品和快拆槽。 -->
-  <Weapon id="deep_AK74" platform="AK">
-    <Root path="receiver" part="deep_ak_receiver_main" socket="342,124" />
-    <QuickSlotBinding key="optic" slot="4" />
-    <QuickSlotBinding key="muzzle" slot="5" />
+  <Weapon id="deep_AK74" canvas="640,260" rootSocket="342,124">
+    <QuickSlot key="optic" slot="4" />
+    <QuickSlot key="muzzle" slot="5" />
     <Preview />
     <Inventory scale="0.35" rotation="45" padding="6" />
     <World offset="40,-10" />
-  </Weapon>
-
-  <Part id="deep_ak_receiver_main" type="receiver" provides="deep_ak_receiver_main">
     <Visual texture="%ModDir%/GunSmith/AK/Main/AK74.png" order="30" source="92,93,344,70" attachPoint="172,35" />
-    <Mount path="dust_cover" accepts="AK_dust_cover" defaultPart="deep_6p1_01_ak_dustcover" anchor="-42,-25" />
-    <Mount path="handguard" accepts="AK_handguard" defaultPart="deep_6p20_sb6_ak_handguard" anchor="-7,-22" />
-    <Mount path="pistol_grip" accepts="AK_pistol_grip" defaultPart="deep_6p4_sb9_ak_pistol_grip" anchor="-134,13" />
-    <Mount path="dovetail_groove" accepts="AK_dovetail_groove_rail" anchor="-108,3" />
-    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount" accepts="muzzle_mount" anchor="165,-6">
-      <Quick key="muzzle" />
-    </Mount>
-    <Mount path="stock_mount" accepts="AK_stock,AR_buffer_tube" defaultPart="deep_6p20_sb5_ak_stock" anchor="-169,2" />
-  </Part>
+    <Mount id="dust_cover" accepts="AK_dust_cover" default="deep_6p1_01_ak_dustcover" anchor="-42,-25" />
+    <Mount id="handguard" accepts="AK_handguard" default="deep_6p20_sb6_ak_handguard" anchor="-7,-22" />
+    <Mount id="pistol_grip" accepts="AK_pistol_grip" default="deep_6p4_sb9_ak_pistol_grip" anchor="-134,13" />
+    <Mount id="dovetail_groove" accepts="AK_dovetail_groove_rail" anchor="-108,3" />
+    <Mount id="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount" accepts="muzzle_mount" anchor="165,-6" quick="muzzle" />
+    <Mount id="stock_mount" accepts="AK_stock,AR_buffer_tube" default="deep_6p20_sb5_ak_stock" anchor="-169,2" />
+  </Weapon>
 </GunsmithConfig>

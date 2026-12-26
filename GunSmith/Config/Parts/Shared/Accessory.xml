@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
-  <Defaults type="accessory_mount" provides="accessory">
+<GunsmithConfig>
+  <Defaults tags="accessory" category="accessory_mount">
     <Visual texture="%ModDir%/weapon/sight/accessory.png" order="70" scale="0.45" />
   </Defaults>
 

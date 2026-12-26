@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
+<GunsmithConfig>
   <!-- 未登记到 filelist.xml。HK416 士兵示例，使用四导轨护木、垂直握把和 2.5 倍瞄具。 -->
   <NpcPreset id="ghost_hk416_soldier" weapon="deep_hk416">
-    <Install path="receiver" part="deep_hk416_receiver_main" />
-    <Install path="receiver/upper_receiver/barrel" part="deep_556_45_370mm_barrel" />
-    <Install path="receiver/upper_receiver/handguard" part="deep_hk416_four_rail_handguard" />
-    <Install path="receiver/upper_receiver/handguard/Lower_rail_mount" part="deep_vertical_grip" />
-    <Install path="receiver/upper_receiver/rear_sight_mount/optic_mount" part="deep_2x5x_sight" />
+    <Install path="upper_receiver/barrel" part="deep_556_45_370mm_barrel" />
+    <Install path="upper_receiver/handguard" part="deep_hk416_four_rail_handguard" />
+    <Install path="upper_receiver/handguard/Lower_rail_mount" part="deep_vertical_grip" />
+    <Install path="upper_receiver/rear_sight_mount/optic_mount" part="deep_2x5x_sight" />
   </NpcPreset>
 </GunsmithConfig>

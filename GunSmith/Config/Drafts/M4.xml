@@ -1,20 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" weaponTags="deep_gunsmith,deep_gunsmith_weapon">
+<GunsmithConfig>
   <!-- 未登记到 filelist.xml。原 M4 草稿。测试贴图和默认部件尚未接入。 -->
-  <Weapon id="deep_m4" platform="AR">
-    <Root path="receiver" part="M4_receiver_std" socket="209,160" />
+  <Weapon id="deep_m4" canvas="700,260" rootSocket="209,160">
     <Preview />
     <Inventory scale="0.35" rotation="45" padding="6" />
-  </Weapon>
-
-  <Part id="M4_receiver_std" type="receiver" provides="M4_receiver">
-    <Item identifier="deep_gunsmith_M4_receiver_std" />
     <Visual texture="%ModDir%/weapon/gunsmith/gunsmith_test_rifle.png" order="30" source="254,370,135,96" attachPoint="71,47" />
-    <Mount path="barrel" accepts="AR_barrel" defaultPart="AR_barrel_145" anchor="62,-3" />
-    <Mount path="handguard" accepts="AR_handguard" defaultPart="AR_handguard_std" anchor="62,-3" />
-    <Mount path="pistol_grip" accepts="AR_pistol_grip" defaultPart="AR_grip_std" anchor="-26,27" />
-    <Mount path="stock" accepts="AR_stock" defaultPart="AR_stock_std" anchor="-68,0" />
-    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.M4_receiver_std.optic_mount" accepts="small_optic,medium_optic"
+    <Mount id="barrel" required="true" accepts="AR_barrel" anchor="62,-3" /> <!-- 待定义 default="AR_barrel_145" -->
+    <Mount id="handguard" accepts="AR_handguard" anchor="62,-3" /> <!-- 待定义 default="AR_handguard_std" -->
+    <Mount id="pistol_grip" accepts="AR_pistol_grip" anchor="-26,27" /> <!-- 待定义 default="AR_grip_std" -->
+    <Mount id="stock" accepts="AR_stock" anchor="-68,0" /> <!-- 待定义 default="AR_stock_std" -->
+    <Mount id="optic_mount" nameKey="deep.gunsmith.mount.M4_receiver_std.optic_mount" accepts="small_optic,medium_optic"
            anchor="8,-41" />
-  </Part>
+  </Weapon>
 </GunsmithConfig>

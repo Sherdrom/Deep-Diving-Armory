@@ -1,53 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
-  <Defaults type="optic_mount" provides="small_optic">
+<GunsmithConfig>
+  <Defaults tags="small_optic" category="optic_mount">
     <Visual texture="%ModDir%/weapon/sight/sight_2.png" order="70" scale="0.55" />
   </Defaults>
 
-  <Part id="deep_holo_sight">
-    <Item identifier="holographic_sight" />
+  <Part id="deep_holo_sight" item="holographic_sight">
     <Stats MovementSpeed="0.1" RangedAttackMultiplier="0.1" RangedSpreadReduction="0.4" WeaponsSkillBonus="15" />
     <Visual source="5,5,97,62" attachPoint="48,57" />
   </Part>
 
-  <Part id="deep_red_dot">
-    <Item identifier="red_sight" />
+  <Part id="deep_red_dot" item="red_sight">
     <Stats MovementSpeed="0.3" RangedAttackMultiplier="0.2" RangedSpreadReduction="0.1" WeaponsSkillBonus="5" />
     <Visual source="106,2,105,66" attachPoint="52,61" />
   </Part>
 
-  <Part id="deep_thermalgoggles_sight">
-    <Item identifier="thermalgoggles_sight" />
+  <Part id="deep_thermalgoggles_sight" item="thermalgoggles_sight">
     <Stats Ergonomics="-5" RangedSpreadReduction="0.3" WeaponsSkillBonus="-15" />
     <Visual source="219,3,90,69" attachPoint="45,63" />
   </Part>
 
-  <Part id="deep_2x_sight">
-    <Item identifier="2x_sight" />
+  <Part id="deep_2x_sight" item="2x_sight">
     <Stats Ergonomics="-5" MovementSpeed="0.1" RangedAttackMultiplier="0.1" RangedSpreadReduction="0.5" WeaponsSkillBonus="20" />
     <Visual source="5,71,129,81" attachPoint="64,74" />
   </Part>
 
-  <Part id="deep_2x5x_sight">
-    <Item identifier="2.5x_sight" />
+  <Part id="deep_2x5x_sight" item="2.5x_sight">
     <Stats Ergonomics="-5" MovementSpeed="0.05" RangedAttackMultiplier="0.05" RangedSpreadReduction="0.6" WeaponsSkillBonus="25" />
     <Visual source="6,154,219,82" attachPoint="109,74" />
   </Part>
 
-  <Part id="deep_1_3x_sight">
-    <Item identifier="1_3x_sight" />
+  <Part id="deep_1_3x_sight" item="1_3x_sight">
     <Stats Ergonomics="-10" RangedSpreadReduction="0.7" WeaponsSkillBonus="25" />
     <Visual source="5,236,199,80" attachPoint="99,75" />
   </Part>
 
-  <Part id="deep_1_6x_sight" provides="medium_optic">
-    <Item identifier="3x_sight" />
+  <Part id="deep_1_6x_sight" tags="medium_optic" item="3x_sight">
     <Stats Ergonomics="-15" MovementSpeed="-0.2" RangedSpreadReduction="0.8" WeaponsSkillBonus="30" />
     <Visual scale="0.45" source="5,537,381,103" attachPoint="190,97" />
   </Part>
 
-  <Part id="deep_thermalgoggles_sight_6x" provides="medium_optic">
-    <Item identifier="thermalgoggles_sight_6x" />
+  <Part id="deep_thermalgoggles_sight_6x" tags="medium_optic" item="thermalgoggles_sight_6x">
     <Stats Ergonomics="-20" MovementSpeed="-0.3" RangedSpreadReduction="0.8" WeaponsSkillBonus="20" />
     <Visual scale="0.45" source="401,535,393,103" attachPoint="196,97" />
   </Part>

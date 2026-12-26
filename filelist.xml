@@ -134,7 +134,6 @@
   <Item file="%ModDir%/weapon/sight/sight.xml" />
   <Item file="%ModDir%/weapon/explosive/explosive.xml" />
   <Item file="%ModDir%/weapon/part/part.xml" />
-  <GunsmithConfig file="%ModDir%/GunSmith/Config/Platforms.xml" />
   <GunsmithConfig file="%ModDir%/GunSmith/Config/Weapons/HK416.xml" />
   <GunsmithConfig file="%ModDir%/GunSmith/Config/Parts/AR/UpperReceiver.xml" />
   <GunsmithConfig file="%ModDir%/GunSmith/Config/Parts/AR/Barrel.xml" />
