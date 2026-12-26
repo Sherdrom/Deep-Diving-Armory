@@ -306,6 +306,7 @@ dda_quest_debug on
 | `dda_quest_debug trust <数值>` | 单人战役 | 将全部发布者信任度设为指定值（默认 30） |
 | `dda_quest_debug reset` | 单人战役 | 清空当前存档的全部任务进度与信任度并关闭调试模式 |
 | `dda_quest_debug off` | 单人战役 | 关闭调试模式，恢复正常当面交付与进度限制 |
+| `dda_quest_complete_all` | 单人战役 / 多人服务端与有权限客户端 | 立即完成所有已接取的任务并发放奖励（解锁后续任务与 NPC）；无可用存活玩家或结算失败时退化为拉满目标设为可提交 |
 
 ### 7.2 上架前自查清单
 1. **XML 合法性与跨文件引用**：确认没有拼错 `npc`、`RequireQuest`、`unlock` 或重复的 `Quest id`（否则启动时控制台会输出 `[DDA] Quest rules: ...`）。

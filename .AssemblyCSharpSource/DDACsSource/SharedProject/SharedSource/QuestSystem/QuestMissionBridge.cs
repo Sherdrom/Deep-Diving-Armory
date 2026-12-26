@@ -39,9 +39,12 @@ internal static class QuestMissionBridge
             foreach (var o in q.Objectives)
             {
                 if (o.Type != ObjectiveType.CompleteMission) { continue; }
-                if (!MissionPrefab.Prefabs.ContainsKey(o.Target.ToIdentifier()))
+                foreach (string targetId in QuestRules.SplitMissionTargets(o.Target))
                 {
-                    DebugConsole.AddWarning($"[DDA] Quest '{q.Id}' objective '{o.Id}' references unknown mission '{o.Target}'.");
+                    if (!MissionPrefab.Prefabs.ContainsKey(targetId.ToIdentifier()))
+                    {
+                        DebugConsole.AddWarning($"[DDA] Quest '{q.Id}' objective '{o.Id}' references unknown mission '{targetId}'.");
+                    }
                 }
             }
         }
@@ -85,6 +88,18 @@ internal static class QuestMissionBridge
         return HasLocationSupport(location, prefab) ? StateMissing : StateIncompatible;
     }
 
+    internal static int PickBestState(int current, int candidate)
+    {
+        static int Rank(int state) => state switch
+        {
+            StateSelectedOrActive => 3,
+            StateAvailable => 2,
+            StateMissing => 1,
+            _ => 0
+        };
+        return Rank(candidate) > Rank(current) ? candidate : current;
+    }
+
     internal static bool RefreshStates(CampaignMode campaign, QuestRules rules, QuestState state)
     {
         var next = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -94,9 +109,20 @@ internal static class QuestMissionBridge
             foreach (var o in q.Objectives)
             {
                 if (o.Type != ObjectiveType.CompleteMission) { continue; }
-                if (!next.ContainsKey(o.Target))
+                string[] targets = QuestRules.SplitMissionTargets(o.Target);
+                int best = StateIncompatible;
+                foreach (string targetId in targets)
                 {
-                    next[o.Target] = ComputeState(campaign, o.Target);
+                    if (!next.TryGetValue(targetId, out int single))
+                    {
+                        single = ComputeState(campaign, targetId);
+                        next[targetId] = single;
+                    }
+                    best = PickBestState(best, single);
+                }
+                if (targets.Length > 1)
+                {
+                    next[o.Target] = best;
                 }
             }
         }
@@ -157,7 +183,10 @@ internal static class QuestMissionBridge
             if (o.Type != ObjectiveType.CompleteMission || !o.Dispatch) { continue; }
             if (o.DispatchAfterObjectives && !state.ArePriorObjectivesMet(q)) { continue; }
             if (onlyUnfinished && state.Progress(q, o) >= o.Count) { continue; }
-            if (TryDispatchMission(campaign, o.Target)) { any = true; }
+            foreach (string targetId in QuestRules.SplitMissionTargets(o.Target))
+            {
+                if (TryDispatchMission(campaign, targetId)) { any = true; }
+            }
         }
         return any;
     }
@@ -180,7 +209,8 @@ internal static class QuestMissionBridge
         if (mission.Completed)
         {
             QuestRuntime.Advance(ObjectiveType.CompleteMission,
-                id => id.Equals(missionId, StringComparison.OrdinalIgnoreCase));
+                id => QuestRules.MatchesMissionTarget(id, missionId),
+                contractScore: ContractRuntime.CurrentLockedScore);
             return;
         }
         if (transitionType is CampaignMode.TransitionType.ProgressToNextLocation

@@ -7,7 +7,7 @@ internal enum ObjectiveType { DeliverItem, KillTag, ReachLocation, Custom, Compl
 internal enum QuestStatus { Locked, Available, Active, Ready, Completed }
 internal enum QuestAction : byte { Sync, Accept, Abandon, Submit, Deliver, Dispatch }
 internal sealed record Publisher(string Id, string Identifier, string[] Tags, string Texture, string SourceRect, string Color, string Faction, bool RemoteOnly = false, string UnlockQuest = "");
-internal sealed record Objective(string Id, ObjectiveType Type, string Target, int Count, bool Dispatch = true, bool DispatchAfterObjectives = false, bool FailQuestOnMissionFail = false, bool InCombatZone = false);
+internal sealed record Objective(string Id, ObjectiveType Type, string Target, int Count, bool Dispatch = true, bool DispatchAfterObjectives = false, bool FailQuestOnMissionFail = false, bool InCombatZone = false, int MinContractScore = 0);
 internal sealed record TrustRequirement(string Npc, int Count);
 internal sealed record ItemAmount(string Id, int Count, float Condition = 1f, bool ToShip = false, bool InCrate = false, bool PerPlayer = false);
 internal sealed record Rewards(int Marks, int Trust, IReadOnlyDictionary<string, int> Reputation, ItemAmount[] Items, string[] Unlock,
@@ -94,9 +94,10 @@ internal sealed class QuestRules
                 bool dispatchAfterObjectives = (bool?)o.Attribute("dispatchAfterObjectives") ?? false;
                 bool failQuestOnMissionFail = (bool?)o.Attribute("failQuestOnMissionFail") ?? false;
                 bool inCombatZone = (bool?)o.Attribute("inCombatZone") ?? false;
+                int minContractScore = Number(o, "minContractScore", 0, 0, 1000);
                 string target = type == ObjectiveType.DeliverMarks ? Attr(o, "target") is { Length: > 0 } t ? t : "marks" : Required(o, "target");
                 int maxCount = type == ObjectiveType.DeliverMarks ? int.MaxValue : 65535;
-                return new Objective(Required(o, "id"), type, target, Number(o, "count", 1, 1, maxCount), dispatch, dispatchAfterObjectives, failQuestOnMissionFail, inCombatZone);
+                return new Objective(Required(o, "id"), type, target, Number(o, "count", 1, 1, maxCount), dispatch, dispatchAfterObjectives, failQuestOnMissionFail, inCombatZone, minContractScore);
             }).ToArray() ?? [];
             if (!rules.Npcs.ContainsKey(npc) || category is not ("chain" or "side" or "main" or "repeat" or "bounty") ||
                 objectives.Select(o => o.Id).Distinct().Count() != objectives.Length)
@@ -209,6 +210,25 @@ internal sealed class QuestRules
         var opp = opposingTotals.Where(p => p.Value != 0).ToDictionary(p => p.Key.ToLowerInvariant(), p => (int)p.Value, StringComparer.OrdinalIgnoreCase);
         return (rep, opp.Count > 0 ? opp : null);
     }
+
+    internal static string[] SplitMissionTargets(string target)
+    {
+        if (string.IsNullOrWhiteSpace(target)) { return []; }
+        if (!target.Contains('|')) { return [target.Trim()]; }
+        return target.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    internal static bool MatchesMissionTarget(string objectiveTarget, string missionId)
+    {
+        if (string.IsNullOrEmpty(objectiveTarget) || string.IsNullOrEmpty(missionId)) { return false; }
+        foreach (string id in SplitMissionTargets(objectiveTarget))
+        {
+            if (id.Equals(missionId, StringComparison.OrdinalIgnoreCase)) { return true; }
+        }
+        return false;
+    }
 }
 
 internal sealed class QuestText(Func<string, string> lookup, Func<string, string> itemName, Func<string, string>? missionName = null)
@@ -226,7 +246,7 @@ internal sealed class QuestText(Func<string, string> lookup, Func<string, string
         string target = o.Type switch
         {
             ObjectiveType.DeliverItem => itemName(o.Target),
-            ObjectiveType.CompleteMission => missionName?.Invoke(o.Target) ?? o.Target,
+            ObjectiveType.CompleteMission => string.Join(" / ", QuestRules.SplitMissionTargets(o.Target).Select(id => missionName?.Invoke(id) ?? id)),
             _ => o.Target
         };
         return Ui("obj." + o.Type.ToString().ToLowerInvariant()).Replace("[target]", target);

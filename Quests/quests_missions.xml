@@ -172,4 +172,18 @@
       <Reputation faction="separatists" amount="-8" />
     </Rewards>
   </Quest>
+
+  <Quest id="op_battleground_coalition" npc="liaison" category="bounty" repeatable="true" allowRemoteTurnIn="true">
+    <Prerequisites>
+      <RequireZone min="2" />
+    </Prerequisites>
+    <Objectives>
+      <Objective id="mission" type="CompleteMission" target="deep_meet_on_the_battleground_coalition" count="1" />
+    </Objectives>
+    <Rewards marks="12000" trust="5">
+      <Reputation faction="coalition" amount="-8" />
+      <Reputation faction="separatists" amount="8" />
+    </Rewards>
+  </Quest>
+
 </Quests>

@@ -21,6 +21,7 @@ public static partial class QuestRuntime
     internal static string Round { get; private set; } = "";
     internal static int Revision { get; private set; }
     internal static bool DebugBypass { get; private set; }
+    private static IDebugConsole? sharedConsole;
     private static CampaignMode? campaign;
     private static bool readable;
     private static float stockTimer;
@@ -40,7 +41,33 @@ public static partial class QuestRuntime
         hooks.RegisterHook<PluginRoundStartedDelegate>(StartRound);
         hooks.RegisterHook<PluginCampaignOnEnterOutpostDelegate>(EnterOutpost);
         hooks.RegisterHook<PluginOnPostUpdateDelegate>(Update);
+        RegisterSharedCommands();
         RegisterSide(hooks);
+    }
+
+    private static void RegisterSharedCommands()
+    {
+        sharedConsole = PluginServiceProvider.GetService<IDebugConsole>();
+        if (sharedConsole == null) { return; }
+#if SERVER
+        sharedConsole.RegisterCommand(
+            "dda_quest_complete_all",
+            "dda_quest_complete_all: 立即完成所有已接取的委托任务并发放奖励（无可用存活角色或无法发奖时仅拉满目标进度）。",
+            CommandFlags.None,
+            _ => sharedConsole.NewMessage(CompleteAllActiveCommand()),
+            (client, _, _) =>
+            {
+                string result = CompleteAllActiveCommand(client?.Character);
+                GameServer.Log($"{result} (by {client?.Name ?? "server"})", ServerLog.MessageType.ServerMessage);
+                sharedConsole.NewMessage(result);
+            });
+#else
+        sharedConsole.RegisterCommand(
+            "dda_quest_complete_all",
+            "dda_quest_complete_all: 立即完成所有已接取的委托任务并发放奖励（无可用存活角色或无法发奖时仅拉满目标进度）。",
+            CommandFlags.None,
+            _ => sharedConsole.NewMessage(CompleteAllActiveCommand()));
+#endif
     }
 
     private static void StartRound(GameSession session)
@@ -169,10 +196,10 @@ public static partial class QuestRuntime
         return false;
     }
 
-    internal static void Advance(ObjectiveType type, Func<string, bool> matches, int amount = 1, bool inCombatZone = false)
+    internal static void Advance(ObjectiveType type, Func<string, bool> matches, int amount = 1, bool inCombatZone = false, int contractScore = 0)
     {
         if (Authority && GameMain.GameSession?.Campaign is { } mode && EnsureCampaign(mode) &&
-            State.Advance(Rules, type, matches, amount, inCombatZone)) { Changed(true); }
+            State.Advance(Rules, type, matches, amount, inCombatZone, contractScore)) { Changed(true); }
     }
 
     internal static void FailMissionQuests(string missionId)
@@ -185,7 +212,7 @@ public static partial class QuestRuntime
             bool shouldFail = q.Objectives.Any(o =>
                 o.Type == ObjectiveType.CompleteMission &&
                 o.FailQuestOnMissionFail &&
-                o.Target.Equals(missionId, StringComparison.OrdinalIgnoreCase) &&
+                QuestRules.MatchesMissionTarget(o.Target, missionId) &&
                 (!o.DispatchAfterObjectives || State.ArePriorObjectivesMet(q)) &&
                 State.Progress(q, o) < o.Count);
             if (shouldFail)
@@ -315,6 +342,8 @@ public static partial class QuestRuntime
 
     internal static void Dispose()
     {
+        sharedConsole?.DeregisterCommand("dda_quest_complete_all");
+        sharedConsole = null;
         DisposeSide();
         ContractRuntime.Dispose();
         QuestMissionBridge.ResetValidation();

@@ -50,6 +50,7 @@ internal static class RecyclerServer
         public List<StoredEntry> Source = null!;
     }
 
+    private static readonly object stateLock = new object();
     private static readonly List<StoredEntry> stored = new List<StoredEntry>();
     private static readonly Dictionary<string, List<StoredEntry>> playerStored = new Dictionary<string, List<StoredEntry>>(StringComparer.OrdinalIgnoreCase);
     // 已回收过装备的 Team1 角色，避免重复提取。按角色引用记录：
@@ -76,6 +77,7 @@ internal static class RecyclerServer
     private static bool settlePending;
     // 已进入新巡回且结算尚未完成（等待主潜艇生成后重试）。
     private static bool settleArmed;
+    private static bool settling;
     private static float autoCollectTimer;
     private static GameSession? lastSession;
     private static Action<RecyclerStateMessage>? localStateReceiver;
@@ -110,8 +112,10 @@ internal static class RecyclerServer
             Reset();
         }
 
-        // 上一巡回遗留库存的结算：等主潜艇与生成点就绪后逐帧重试。
-        if (settleArmed) { Settle(); }
+        // 上一巡回遗留库存的结算：等主潜艇与生成点就绪后在主线程逐帧重试。
+        bool shouldSettle;
+        lock (stateLock) { shouldSettle = settleArmed && !settling; }
+        if (shouldSettle) { Settle(); }
 
         if (!unlocked) { return; }
 
@@ -139,15 +143,27 @@ internal static class RecyclerServer
 
     internal static void Reset()
     {
-        settlePending = false;
-        settleArmed = false;
-        stored.Clear();
-        playerStored.Clear();
-        ResetRuntimeState();
+        lock (stateLock)
+        {
+            settlePending = false;
+            settleArmed = false;
+            settling = false;
+            stored.Clear();
+            playerStored.Clear();
+            ResetRuntimeState();
+        }
     }
 
     /// <summary>回合结束：解锁与收集状态复位，但保留虚拟库存，等下一巡回开始时结算。</summary>
     internal static void ClearRound()
+    {
+        lock (stateLock)
+        {
+            ClearRoundLocked();
+        }
+    }
+
+    private static void ClearRoundLocked()
     {
         settlePending = settlePending || stored.Count > 0 || playerStored.Count > 0;
         settleArmed = false;
@@ -168,15 +184,18 @@ internal static class RecyclerServer
     }
 
     /// <summary>
-    /// 新巡回开始后的结算：玩家误入下一巡回时，敌人装备按当前售价折算成马克（0 价物品直接丢弃），
-    /// 玩家装备沿用「送回至船」逻辑，整批打包进物资回收箱放回船上（装满自动续箱）。
-    /// <summary>新巡回开始：先强制复位解锁状态（兜底多人服务端可能漏掉回合结束钩子），再结算遗留库存。</summary>
+    /// 新巡回开始：先强制复位解锁状态（兜底多人服务端可能漏掉回合结束钩子），再交由主线程结算遗留库存。
+    /// </summary>
     internal static void OnRoundStarted()
     {
-        ClearRound();
-        if (!settlePending) { return; }
-        settleArmed = true;
-        Settle();
+        // 单人战役 GameSession.StartRound 运行在 Task.Run 后台线程（CampaignMode.cs:309）：
+        // 此处仅复位状态并置位 settleArmed，避免与主线程 Update() 并发枚举/清空 stored 与 playerStored，
+        // 也避免在后台线程中创建物品或触发 UI 回调。
+        lock (stateLock)
+        {
+            ClearRoundLocked();
+            if (settlePending) { settleArmed = true; }
+        }
     }
 
     /// <summary>
@@ -185,51 +204,76 @@ internal static class RecyclerServer
     /// </summary>
     private static void Settle()
     {
-        if (!settleArmed) { return; }
-        if (stored.Count == 0 && playerStored.Count == 0)
+        List<StoredEntry> enemySnapshot;
+        List<StoredEntry> playerSnapshot;
+        lock (stateLock)
         {
-            settleArmed = false;
-            settlePending = false;
-            return;
+            if (!settleArmed || settling) { return; }
+            if (stored.Count == 0 && playerStored.Count == 0)
+            {
+                settleArmed = false;
+                settlePending = false;
+                return;
+            }
+            settling = true;
+            enemySnapshot = stored.Count > 0 ? new List<StoredEntry>(stored) : new List<StoredEntry>();
+            playerSnapshot = new List<StoredEntry>();
+            if (playerStored.Count > 0)
+            {
+                foreach (List<StoredEntry> list in playerStored.Values)
+                {
+                    playerSnapshot.AddRange(list);
+                }
+            }
         }
 
         bool changed = false;
-        if (stored.Count > 0)
+        bool enemySettled = false;
+        bool playerSettled = false;
+        try
         {
-            int total = 0;
-            foreach (StoredEntry entry in stored)
+            if (enemySnapshot.Count > 0)
             {
-                if (!ItemPrefab.Prefabs.TryGet(entry.PrefabId.ToIdentifier(), out ItemPrefab prefab)) { continue; }
-                int price = GetSellPrice(prefab);
-                if (price > 0) { total += price; }
+                int total = 0;
+                foreach (StoredEntry entry in enemySnapshot)
+                {
+                    if (!ItemPrefab.Prefabs.TryGet(entry.PrefabId.ToIdentifier(), out ItemPrefab prefab)) { continue; }
+                    int price = GetSellPrice(prefab);
+                    if (price > 0) { total += price; }
+                }
+                if (total > 0) { CreditWallet(total); }
+                enemySettled = true;
+                changed = true;
             }
-            stored.Clear();
-            if (total > 0) { CreditWallet(total); }
-            changed = true;
-        }
 
-        if (playerStored.Count > 0)
-        {
-            List<(ItemPrefab Prefab, StoredEntry Entry)> playerItems = new List<(ItemPrefab, StoredEntry)>();
-            foreach (List<StoredEntry> list in playerStored.Values)
+            if (playerSnapshot.Count > 0)
             {
-                foreach (StoredEntry entry in list)
+                List<(ItemPrefab Prefab, StoredEntry Entry)> playerItems = new List<(ItemPrefab, StoredEntry)>(playerSnapshot.Count);
+                foreach (StoredEntry entry in playerSnapshot)
                 {
                     if (!ItemPrefab.Prefabs.TryGet(entry.PrefabId.ToIdentifier(), out ItemPrefab prefab)) { continue; }
                     playerItems.Add((prefab, entry));
                 }
-            }
-            if (playerItems.Count == 0 || SendSettledItemsToShip(playerItems))
-            {
-                playerStored.Clear();
-                changed = true;
+                if (playerItems.Count == 0 || SendSettledItemsToShip(playerItems))
+                {
+                    playerSettled = true;
+                    changed = true;
+                }
             }
         }
-
-        if (stored.Count == 0 && playerStored.Count == 0)
+        finally
         {
-            settleArmed = false;
-            settlePending = false;
+            lock (stateLock)
+            {
+                if (enemySettled) { stored.Clear(); }
+                if (playerSettled) { playerStored.Clear(); }
+                if (stored.Count == 0 && playerStored.Count == 0)
+                {
+                    settleArmed = false;
+                    settlePending = false;
+                }
+                settling = false;
+            }
         }
         if (changed) { BroadcastState(); }
     }

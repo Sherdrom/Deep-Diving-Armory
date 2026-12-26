@@ -5,10 +5,10 @@
     <Objectives>
       <Objective id="kills" type="KillTag" target="dda_pirate" count="8" inCombatZone="true"/>
     </Objectives>
-    <Rewards marks="3000" trust="3" unlock="dda_02_steel_trail">
+    <Rewards marks="3000" trust="5" unlock="dda_02_steel_trail">
       <Item id="deep_normal_supply_crate" count="1" toship="true" incrate="true" perplayer="true"/>
       <Item id="deep_ammobox_lead" count="1" toship="true" incrate="true"/>
-      <Item id="deep_ssd" count="1" toship="true" incrate="true"/>
+      <Item id="deep_ssd" count="1" toship="true" incrate="true" perplayer="true" />
     </Rewards>
   </Quest>
 
@@ -17,13 +17,10 @@
       <RequireQuest id="dda_01_old_compass"/>
     </Prerequisites>
     <Objectives>
-      <Objective id="mission" type="CompleteMission" target="deep_destory_pirate_base_normal" count="1"/>
-      <Objective id="kills" type="KillTag" target="dda_pirate" count="8"/>
+      <Objective id="mission" type="CompleteMission" target="deep_destory_pirate_base_normal|deep_destory_pirate_base_hard" count="1" dispatch="false"/>
     </Objectives>
-    <Rewards marks="2200" trust="4" unlock="dda_03_Confiscate_tools">
-      <Item id="titaniumaluminiumalloy_part" count="1" toship="true" incrate="true"/>
-      <Reputation faction="coalition" amount="10"/>
-      <Reputation faction="separatists" amount="10"/>
+    <Rewards trust="5" unlock="dda_03_Confiscate_tools">
+      <Item id="titaniumaluminiumalloy_part" count="1" toship="true" incrate="true" perplayer="true"/>
     </Rewards>
   </Quest>
 
@@ -32,11 +29,11 @@
       <RequireQuest id="dda_02_steel_trail"/>
     </Prerequisites>
     <Objectives>
-      <Objective id="mission" type="CompleteMission" target="deep_destory_pirate_base_hard" count="1" dispatch="false"/>
+      <Objective id="mission" type="CompleteMission" target="deep_destory_pirate_base_normal|deep_destory_pirate_base_hard" count="1" dispatch="false" minContractScore="10"/>
     </Objectives>
-    <Rewards marks="3200" trust="5" unlock="dda_04_Remove_door">
-      <Item id="deep_rare_supply_crate" count="1" toship="true" incrate="true"/>
-      <Item id="deep_plate_repair_tool_ceramic" count="1" toship="true"/>
+    <Rewards trust="5" unlock="dda_04_Remove_door">
+      <Item id="deep_exquisite_supply_crate" count="1" toship="true" incrate="true" perplayer="true"/>
+      <Item id="deep_plate_repair_tool_ceramic" count="1" toship="true" incrate="true"/>
     </Rewards>
   </Quest>
 
@@ -48,8 +45,8 @@
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_destory_coalition_base_hard" count="1" dispatch="false"/>
     </Objectives>
-    <Rewards marks="3500" trust="8" unlock="dda_05_beixun_convoy">
-      <Item id="deep_ssd" count="2" toship="true" incrate="true"/>
+    <Rewards trust="8" unlock="dda_05_beixun_convoy">
+      <Item id="deep_ssd" count="2" toship="true" incrate="true" perplayer="true"/>
     </Rewards>
   </Quest>
 
@@ -62,10 +59,9 @@
       <Objective id="mission" type="CompleteMission" target="deep_meet_on_the_battleground_coalition" count="1"/>
       <Objective id="ssd" type="DeliverItem" target="deep_ssd" count="1"/>
     </Objectives>
-    <Rewards marks="5000" trust="10" unlock="dda_06_ghost_tomsdale">
-      <Item id="deep_exotic_supply_crate" count="2" toship="true"/>
-      <Reputation faction="coalition" amount="-10" amountforopposingfaction="15"/>
-      <Item id="deep_ammobox_titanium" count="1" toship="true"/>
+    <Rewards trust="10" unlock="dda_06_ghost_tomsdale">
+      <Item id="deep_rare_supply_crate" count="2" toship="true" incrate="true" perplayer="true"/>
+      <Item id="deep_ammobox_titanium" count="1" toship="true" incrate="true"/>
     </Rewards>
   </Quest>
 
@@ -73,14 +69,13 @@
     <Prerequisites>
       <RequireQuest id="dda_05_beixun_convoy"/>
       <RequireZone min="3"/>
-      <RequireTrust npc="agrix" count="70"/>
+      <RequireTrust npc="agrix" count="40"/>
     </Prerequisites>
     <Objectives>
-      <Objective id="mission" type="CompleteMission" target="deep_destory_ghost_base_hard" count="1"/>
+      <Objective id="mission" type="CompleteMission" target="deep_destory_ghost_base_hard" count="1" dispatch="false"/>
     </Objectives>
-    <Rewards marks="6500" trust="20" unlock="dda_07_flood_preparedness">
-      <Item id="deep_exotic_supply_crate" count="1" toship="true" incrate="true"/>
-      <Reputation faction="coalition" amount="-20" amountforopposingfaction="25"/>
+    <Rewards trust="20" unlock="dda_07_flood_preparedness">
+      <Item id="deep_rare_supply_crate" count="1" toship="true" incrate="true" perplayer="true"/>
     </Rewards>
   </Quest>
 
@@ -88,20 +83,20 @@
     <Prerequisites>
       <RequireQuest id="dda_06_ghost_tomsdale"/>
       <RequireZone min="3"/>
-      <RequireTrust npc="agrix" count="80"/>
+      <RequireTrust npc="agrix" count="50"/>
     </Prerequisites>
     <Objectives>
-      <Objective id="mission" type="CompleteMission" target="deep_destory_ghost_base_hard" count="1" dispatch="false"/>
-      <Objective id="parts" type="DeliverItem" target="deep_ssd" count="2"/>
+      <Objective id="mission" type="CompleteMission" target="deep_destory_ghost_base_hard" count="1" dispatch="false" minContractScore="20"/>
+      <Objective id="parts" type="DeliverItem" target="deep_ghost_formula" count="1"/>
     </Objectives>
-    <Rewards marks="8500" trust="10">
-      <Item id="deep_legend_supply_crate" count="2" toship="true" incrate="true"/>
-      <Reputation faction="coalition" amount="-20" amountforopposingfaction="30"/>
-      <Item id="deep_plate_composite_9" count="2" toship="true" incrate="true"/>
-      <Item id="skillbooksubmarinewarfare" count="10" toship="true"/>
+    <Rewards trust="10">
+      <Item id="deep_exotic_supply_crate" count="1" toship="true" incrate="true" perplayer="true"/>
+      <Item id="deep_plate_composite_8" count="1" toship="true" incrate="true" perplayer="true"/>
+      <Item id="skillbooksubmarinewarfare" count="2" toship="true" incrate="true" perplayer="true"/>
     </Rewards>
   </Quest>
 
+  <!--
   <Quest id="dda_repeat_patrol" npc="agrix" category="repeat" repeatable="true" allowRemoteTurnIn="true">
     <Objectives>
       <Objective id="mission" type="CompleteMission" target="deep_beacon_fight_pirate_normal" count="1"/>
@@ -112,6 +107,7 @@
       <Reputation faction="separatists" amount="10"/>
     </Rewards>
   </Quest>
+  -->
   <Quest id="dda_agrix_range_maintenance" npc="agrix" category="chain" repeatable="false" allowRemoteTurnIn="true">
     <Prerequisites>
       <RequireQuest id="dda_01_old_compass"/>
@@ -120,7 +116,7 @@
       <Objective id="goal_1" type="DeliverItem" target="engineeringplastic" count="2"/>
       <Objective id="goal_2" type="DeliverItem" target="steel" count="10"/>
     </Objectives>
-    <Rewards marks="1000" trust="15"/>
+    <Rewards marks="1000" trust="10"/>
   </Quest>
 
   <Quest id="dda_agrix_hard_currency" npc="agrix" category="chain" repeatable="true" allowRemoteTurnIn="true">
@@ -131,7 +127,7 @@
       <Objective id="goal_1" type="DeliverItem" target="deep_high_hardness_ceramics" count="4"/>
       <Objective id="goal_2" type="DeliverItem" target="engineeringplastic" count="2"/>
     </Objectives>
-    <Rewards marks="3000" trust="3">
+    <Rewards marks="3000" trust="8">
       <Item id="deep_ssd" count="1" toship="true"/>
     </Rewards>
   </Quest>
@@ -143,7 +139,7 @@
     <Objectives>
       <Objective id="goal_1" type="DeliverItem" target="deep_ssd" count="5"/>
     </Objectives>
-    <Rewards marks="5000" trust="5">
+    <Rewards marks="5000" trust="10">
       <Item id="deep_dudog_supply_crate" count="2"/>
     </Rewards>
   </Quest>
@@ -156,7 +152,7 @@
     <Objectives>
       <Objective id="goal_1" type="DeliverItem" target="deep_tungsten" count="10"/>
     </Objectives>
-    <Rewards marks="8000">
+    <Rewards marks="8000" trust="10">
       <Item id="deep_ssd" count="3" toship="true"/>
       <Item id="engineeringplastic" count="3" toship="true"/>
     </Rewards>

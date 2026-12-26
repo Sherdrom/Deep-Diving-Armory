@@ -22,6 +22,7 @@
   <dda.quest.ui.reward_toship_note>Includes cargo delivery</dda.quest.ui.reward_toship_note>
   <dda.quest.ui.reward_toship_delivered>Some mission rewards have been delivered directly to the main submarine's cargo hold.</dda.quest.ui.reward_toship_delivered>
   <dda.quest.ui.reward_perplayer>In multiplayer, grants one per active player</dda.quest.ui.reward_perplayer>
+  <dda.quest.ui.mission.contract_score>Requires locked contract score ≥ [min] this round (current: [cur])</dda.quest.ui.mission.contract_score>
   <dda.quest.ui.onaccept_tag>Task item</dda.quest.ui.onaccept_tag>
   <dda.quest.ui.onaccept_tag_claimed>Claimed</dda.quest.ui.onaccept_tag_claimed>
   <dda.quest.ui.onaccept_item_once>Granted on accept (once only)</dda.quest.ui.onaccept_item_once>
@@ -522,6 +523,11 @@
   <dda.quest.op_battleground_separatists.quote>"Gear up properly—the hostiles inside are no pushover pirates; they're a trained regular army."</dda.quest.op_battleground_separatists.quote>
   <dda.quest.op_battleground_separatists.obj.mission>Complete voyage mission: Armed Conflict (Separatists - Hard)</dda.quest.op_battleground_separatists.obj.mission>
 
+  <dda.quest.op_battleground_coalition.title>Armed Conflict (Coalition — Hard)</dda.quest.op_battleground_coalition.title>
+  <dda.quest.op_battleground_coalition.desc>A senior Separatist officer is being held by Coalition forces at Kaitenburg Military Outpost, and the Separatists are paying just as handsomely! Assault the outpost, break the garrison, and bring back the officer's dog tag to claim the reward.</dda.quest.op_battleground_coalition.desc>
+  <dda.quest.op_battleground_coalition.quote>"Remember, well-equipped Coalition regulars hold that station—pack plenty of ammo and medical supplies before heading in."</dda.quest.op_battleground_coalition.quote>
+  <dda.quest.op_battleground_coalition.obj.mission>Complete voyage mission: Armed Conflict (Coalition - Hard)</dda.quest.op_battleground_coalition.obj.mission>
+
   <!-- ==================== Deep Diving Contract System ==================== -->
   <dda.contract.ui.tab>Deep Diving Contracts</dda.contract.ui.tab>
   <dda.contract.ui.quests_tab>NPC Contracts</dda.contract.ui.quests_tab>
@@ -743,20 +749,19 @@ Abandoning extra enemies immediately clears all active contract effects (your lo
   <dda.quest.dda_01_old_compass.quote>"Hope it is just some unlucky raiders who salvaged an old radio... I truly hope so."</dda.quest.dda_01_old_compass.quote>
   <dda.quest.dda_01_old_compass.obj.kills>Eliminate pirate enemies in any combat zone</dda.quest.dda_01_old_compass.obj.kills>
   <dda.quest.dda_02_steel_trail.title>Stamp of Shipyard 103</dda.quest.dda_02_steel_trail.title>
-  <dda.quest.dda_02_steel_trail.desc>Back already? Catch your breath first. Just finished checking the intel you brought back—the pirates are not using old fleet gear, though their weapons look familiar, seemingly from the same batch as Shipyard 103, the one listed as "sunk and scrapped" six years ago. Heard Benzene is looking into the missing No. 3 lathe too. Clear an armed stronghold in the combat zone and help trace where those machines ended up.</dda.quest.dda_02_steel_trail.desc>
+  <dda.quest.dda_02_steel_trail.desc>Back already? Catch your breath first. Just finished checking the intel you brought back—the pirates are not using old fleet gear, though their weapons look familiar, seemingly from the same batch as Shipyard 103, the one listed as "sunk and scrapped" six years ago. Heard an old gunsmith is looking into the missing No. 3 lathe too. Clear an armed stronghold in the combat zone and help trace where those machines ended up.</dda.quest.dda_02_steel_trail.desc>
   <dda.quest.dda_02_steel_trail.quote>"Shoigu! Gerasimov! Where is my lathe!"</dda.quest.dda_02_steel_trail.quote>
-  <dda.quest.dda_02_steel_trail.obj.mission>Complete combat zone mission: clear stronghold</dda.quest.dda_02_steel_trail.obj.mission>
-  <dda.quest.dda_02_steel_trail.obj.kills>Defeat armed hostiles in combat zone</dda.quest.dda_02_steel_trail.obj.kills>
+  <dda.quest.dda_02_steel_trail.obj.mission>Complete Destroy Pirate Base (Moderate) (N4) or Destroy Pirate Fortress (Hard) (N5)</dda.quest.dda_02_steel_trail.obj.mission>
   <dda.quest.dda_03_Confiscate_tools.title>Confiscate the Tools</dda.quest.dda_03_Confiscate_tools.title>
   <dda.quest.dda_03_Confiscate_tools.desc>Nice work, brother—you made short work of that last job. Still, the higher-ups looked at your combat logs and figured that pirate junk barely warmed you up, so they want me to dial up the intensity. Before heading in this time, stop by the contract terminal and pick a few contracts. Don't ask why—just treat it as a challenge to yourself.</dda.quest.dda_03_Confiscate_tools.desc>
   <dda.quest.dda_03_Confiscate_tools.quote>"Do not say I did not warn you—check your ammo and bandages before dialing up the intensity. Pick a few contracts to test yourself; if you pull through, it will be worth it."</dda.quest.dda_03_Confiscate_tools.quote>
-  <dda.quest.dda_03_Confiscate_tools.obj.mission>Complete pirate fortress combat zone mission (Hard)</dda.quest.dda_03_Confiscate_tools.obj.mission>
+  <dda.quest.dda_03_Confiscate_tools.obj.mission>Complete Destroy Pirate Base (Moderate) (N4) or Destroy Pirate Fortress (Hard) (N5) with locked contract score ≥ 10</dda.quest.dda_03_Confiscate_tools.obj.mission>
   <dda.quest.dda_04_Remove_door.title>Pay the Tax or Break the Door</dda.quest.dda_04_Remove_door.title>
   <dda.quest.dda_04_Remove_door.desc>Had enough of soft targets like pirates? Today I have a more sensitive job. The Coalition has been cracking down lately, and a batch of blue-uniformed regulars somehow decided to seize one of our hidden outposts. Clear out the Coalition garrison and bring back their deployment data—I guarantee this will never show up on your Coalition record.</dda.quest.dda_04_Remove_door.desc>
   <dda.quest.dda_04_Remove_door.quote>"Relax. If Colonel Sterling asks, just say the channel signal was bad and you accidentally hit the fire button. I used that excuse last month—works like a charm."</dda.quest.dda_04_Remove_door.quote>
   <dda.quest.dda_04_Remove_door.obj.mission>Complete Coalition combat zone mission</dda.quest.dda_04_Remove_door.obj.mission>
   <dda.quest.dda_05_beixun_convoy.title>Broken Blue Tide</dda.quest.dda_05_beixun_convoy.title>
-  <dda.quest.dda_05_beixun_convoy.desc>Time to make the Coalition bleed. The Europa Coalition locked a batch of top-secret dispatch intel inside a military outpost, and the Separatists are offering the same steep price as last time! Whoever clears out the Coalition garrison and brings back that intel gets buried in marks and supplies. Remember, no Russian!</dda.quest.dda_05_beixun_convoy.desc>
+  <dda.quest.dda_05_beixun_convoy.desc>Time to make the Coalition bleed. The Europa Coalition locked a batch of top-secret dispatch intel inside a military outpost. Whoever clears out the Coalition garrison and brings back that intel gets stocked to the brim with rare supplies and specialty ammo! Remember, no Russian!</dda.quest.dda_05_beixun_convoy.desc>
   <dda.quest.dda_05_beixun_convoy.quote>"Let's show them what we can do!"</dda.quest.dda_05_beixun_convoy.quote>
   <dda.quest.dda_05_beixun_convoy.obj.mission>Complete campaign mission: Armed Conflict (Coalition - Hard)</dda.quest.dda_05_beixun_convoy.obj.mission>
   <dda.quest.dda_05_beixun_convoy.obj.ssd>Deliver Coalition dispatch log drive (SSD)</dda.quest.dda_05_beixun_convoy.obj.ssd>
@@ -765,17 +770,17 @@ Abandoning extra enemies immediately clears all active contract effects (your lo
   <dda.quest.dda_06_ghost_tomsdale.quote>"Past experience tells me that if you want to save lives, you should be out in the field, not sitting in an office. And sometimes, the only way to save a life is to take another."</dda.quest.dda_06_ghost_tomsdale.quote>
   <dda.quest.dda_06_ghost_tomsdale.obj.mission>Complete "Operation Ghost", eliminate all GHOST squad members</dda.quest.dda_06_ghost_tomsdale.obj.mission>
   <dda.quest.dda_07_flood_preparedness.title>What Sword Are They Hiding?</dda.quest.dda_07_flood_preparedness.title>
-  <dda.quest.dda_07_flood_preparedness.desc>Thanks for coming this far with me, brother. Time is tight, so I'll skip the small talk. According to reliable intel, backups of submarine technical documents from before the great Europa blackout are stored inside the blockade station at the deepest edge of the Hydrothermal Wastes. Ever since the blackout, it's been garrisoned by the Coalition's GHOST Team 2—they call the place Hidden Sword Valley. Both Separatist and Coalition fleets are moving toward it, though neither dares make the first move. You don't need to win this war for anyone; just pull the backed-up data out of the blockade station before all-out fighting breaks out. After this job, you'll be a true veteran of Deep-Diving Armory.</dda.quest.dda_07_flood_preparedness.desc>
-  <dda.quest.dda_07_flood_preparedness.quote>"What sword are they hiding six kilometers underwater? It's just a codename—you'll understand once you dive down there yourself. ...Remember to write a report, any length is fine, but make sure you come back safe. I'll buy you a round of Peachhat's moonshine!"</dda.quest.dda_07_flood_preparedness.quote>
-  <dda.quest.dda_07_flood_preparedness.obj.mission>Eliminate GHOST Team 2</dda.quest.dda_07_flood_preparedness.obj.mission>
-  <dda.quest.dda_07_flood_preparedness.obj.parts>Deliver data backup</dda.quest.dda_07_flood_preparedness.obj.parts>
+  <dda.quest.dda_07_flood_preparedness.desc>Thanks for coming this far with me, brother. Time is tight, so I'll skip the small talk. According to reliable intel, a GHOST squad is garrisoned inside the blockade station at the deepest edge of the Hydrothermal Wastes—the place the Coalition calls Hidden Sword Valley—and they're holding a heavily encrypted Ghost Equipment Blueprint. Both Separatist and Coalition fleets are moving toward it, though neither dares make the first move. Dial up the intensity at the contract terminal first (locked score at least 20), then push through "Operation Ghost" before all-out fighting breaks out and bring that blueprint back. After this job, you'll be a true veteran of Deep-Diving Armory.</dda.quest.dda_07_flood_preparedness.desc>
+  <dda.quest.dda_07_flood_preparedness.quote>"What sword are they hiding six kilometers underwater? It's just a codename—you'll understand once you dive down there yourself. ...Remember to write a report, any length is fine, but make sure you come back safe. I'll buy you a round of moonshine!"</dda.quest.dda_07_flood_preparedness.quote>
+  <dda.quest.dda_07_flood_preparedness.obj.mission>Complete "Operation Ghost" (Extremely Hard) (N8) with locked contract score ≥ 20</dda.quest.dda_07_flood_preparedness.obj.mission>
+  <dda.quest.dda_07_flood_preparedness.obj.parts>Deliver Ghost Equipment Blueprint</dda.quest.dda_07_flood_preparedness.obj.parts>
   <dda.quest.dda_repeat_patrol.title>Channel Watchpost</dda.quest.dda_repeat_patrol.title>
   <dda.quest.dda_repeat_patrol.desc>Traffic outside the blockade keeps getting thicker, and every faction is squeezing into the combat zone. When you have time, help me clear out the watchposts blocking the lane. Marks paid on the spot, as always—open indefinitely.</dda.quest.dda_repeat_patrol.desc>
   <dda.quest.dda_repeat_patrol.quote>"As the saying goes, a cunning rabbit has three burrows. Every extra channel we map is one more way out when the tide turns."</dda.quest.dda_repeat_patrol.quote>
   <dda.quest.dda_repeat_patrol.obj.mission>Complete Close Encounter (Moderate)</dda.quest.dda_repeat_patrol.obj.mission>
   <dda.quest.dda_agrix_range_maintenance.title>Firing Range Repairs</dda.quest.dda_agrix_range_maintenance.title>
   <dda.quest.dda_agrix_range_maintenance.desc>Brother, keep an eye out for some steel and plastic when you get the chance. The rookies riddled the cover plates behind the firing range testing their guns. No need to make a special trip—just bring a few extra pieces back next time you're out.</dda.quest.dda_agrix_range_maintenance.desc>
-  <dda.quest.dda_agrix_range_maintenance.quote>"My hands are a bit rusty, sure, but welding a steel plate won't stump me yet. The repair money we save will be just enough for a decent meal—hey, hey, don't tell Peachhat!"</dda.quest.dda_agrix_range_maintenance.quote>
+  <dda.quest.dda_agrix_range_maintenance.quote>"My hands are a bit rusty, sure, but welding a steel plate won't stump me yet. The repair money we save will be just enough for a decent meal—hey, hey, don't tell the boss!"</dda.quest.dda_agrix_range_maintenance.quote>
   <dda.quest.dda_agrix_range_maintenance.obj.goal_1>Deliver plastic</dda.quest.dda_agrix_range_maintenance.obj.goal_1>
   <dda.quest.dda_agrix_range_maintenance.obj.goal_2>Deliver steel bars</dda.quest.dda_agrix_range_maintenance.obj.goal_2>
   <dda.quest.dda_agrix_hard_currency.title>Hard Currency</dda.quest.dda_agrix_hard_currency.title>

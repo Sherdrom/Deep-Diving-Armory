@@ -111,7 +111,7 @@
       </Button>
     </CustomInterface>
   </Item>
-  <Item name="" identifier="deep_reinforce_transmitter" subcategory="deep_tac" category="Equipment" maxstacksize="1" Tags="smallitem,deep_importantitem_del" scale="0.2" impactsoundtag="impact_metal_light" isshootable="true" InvulnerabletoDamage="true">
+  <!--<Item name="" identifier="deep_reinforce_transmitter" subcategory="deep_tac" category="Equipment" maxstacksize="1" Tags="smallitem,deep_importantitem_del" scale="0.2" impactsoundtag="impact_metal_light" isshootable="true" InvulnerabletoDamage="true">
     <InventoryIcon texture="%ModDir%/misc/SpecialItem.png" sourcerect="10,747,168,166" origin="0.5,0.5" />
     <Sprite texture="%ModDir%/misc/SpecialItem.png" depth="0.65" sourcerect="583,211,37,147" origin="0.5,0.5" />
     <Body width="110" height="160" density="20" />
@@ -123,7 +123,7 @@
         <remove />
       </StatusEffect>
     </Holdable>
-  </Item>
+  </Item>-->
   <Item name="" identifier="deep_separatists_dog_tag" subcategory="deep_tac" category="Equipment" maxstacksize="1" Tags="smallitem" scale="0.2" impactsoundtag="impact_metal_light">
     <Deconstruct time="5">
       <Item identifier="iron" amount="1" />

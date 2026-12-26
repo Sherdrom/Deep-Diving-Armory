@@ -3368,10 +3368,6 @@ BR6防护等级深受分离主义重装们的喜爱，即便现在分离主义�
 <eventtext.deep_meet_on_the_battleground_separatists>"本次行动目标：分离主义机密文件"
 "分离主义有意在这片区域执行频繁的军事行动，我们需要截获他们的军事情报，攻入敌方前哨站，搜寻机密情报！"</eventtext.deep_meet_on_the_battleground_separatists>
 
-<missionname.deep_meet_on_the_battleground_coalition>兵戎相见（联盟军—困难）</missionname.deep_meet_on_the_battleground_coalition>
-<missiondescription.deep_meet_on_the_battleground_coalition>"凯腾堡哨站是联盟军的标准军事哨站，该哨站负责囤积弹药，医疗物资，枪械等物资
-同时我们也终于追踪到分离主义高级军官的下落，他被关押在这所哨站的监狱中，我们需要你消灭联盟军并营救他，注意千万别用爆破物营救，这位军官对我们的军事行动至关重要"
-‖color:gui.red‖（监狱钥匙卡在敌方首领身上）‖end‖</missiondescription.deep_meet_on_the_battleground_coalition>
 <entityname.deep_separatists_dog_tag>分离军官的狗牌</entityname.deep_separatists_dog_tag>
 <entitydescription.deep_separatists_dog_tag>里面隐藏有数据芯片，将其带往下一个目的地以交付</entitydescription.deep_separatists_dog_tag>
 

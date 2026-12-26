@@ -640,16 +640,20 @@ internal sealed partial class QuestPanel : GUIFrame
         MissionPrefab? cardMission = null;
         foreach (var mo in q.Objectives)
         {
-            if (mo.Type == ObjectiveType.CompleteMission &&
-                MissionPrefab.Prefabs.TryGet(mo.Target.ToIdentifier(), out var mp) && mp?.Icon != null)
+            if (mo.Type != ObjectiveType.CompleteMission) { continue; }
+            foreach (string targetId in QuestRules.SplitMissionTargets(mo.Target))
             {
-                mp.Icon.EnsureLazyLoaded();
-                if (mp.Icon.Texture is { IsDisposed: false })
+                if (MissionPrefab.Prefabs.TryGet(targetId.ToIdentifier(), out var mp) && mp?.Icon != null)
                 {
-                    cardMission = mp;
-                    break;
+                    mp.Icon.EnsureLazyLoaded();
+                    if (mp.Icon.Texture is { IsDisposed: false })
+                    {
+                        cardMission = mp;
+                        break;
+                    }
                 }
             }
+            if (cardMission != null) { break; }
         }
         var iconRect = new Box(stripe + p, (h - side) / 2, side, side);
         if (cardMission != null)

@@ -262,10 +262,20 @@ internal sealed partial class QuestPanel
             int height = topH;
             if (missionObj)
             {
-                MissionPrefab.Prefabs.TryGet(o.Target.ToIdentifier(), out var mPrefab);
-                string mName = mPrefab?.Name.Value ?? o.Target;
-                string mDesc = mPrefab?.Description.Value ?? "";
-                int mState = QuestRuntime.State.Missions.GetValueOrDefault(o.Target, QuestMissionBridge.StateMissing);
+                string[] targets = QuestRules.SplitMissionTargets(o.Target);
+                var prefabs = targets
+                    .Select(id => (Id: id, Prefab: MissionPrefab.Prefabs.TryGet(id.ToIdentifier(), out var mp) ? mp : null))
+                    .ToArray();
+                var mPrefab = prefabs.FirstOrDefault(p => p.Prefab != null).Prefab;
+                string mName = string.Join(" / ", prefabs.Select(p => p.Prefab?.Name.Value ?? p.Id));
+                string mDesc = targets.Length == 1
+                    ? (mPrefab?.Description.Value ?? "")
+                    : string.Join("\n\n", prefabs.Where(p => p.Prefab != null && p.Prefab.Description.Value.Length > 0)
+                        .Select(p => $"{p.Prefab!.Name.Value}\n{p.Prefab.Description.Value}"));
+                int mState = QuestRuntime.State.Missions.TryGetValue(o.Target, out int directState)
+                    ? directState
+                    : targets.Aggregate(QuestMissionBridge.StateIncompatible, (acc, id) =>
+                        QuestMissionBridge.PickBestState(acc, QuestRuntime.State.Missions.GetValueOrDefault(id, QuestMissionBridge.StateMissing)));
                 bool waitingPrior = isActive && !complete && o.Dispatch && o.DispatchAfterObjectives &&
                     !QuestRuntime.State.ArePriorObjectivesMet(q);
                 bool showRedispatch = isActive && !complete && o.Dispatch && !waitingPrior && mState == QuestMissionBridge.StateMissing;
@@ -304,7 +314,20 @@ internal sealed partial class QuestPanel
                     descText.CalculateHeightFromText();
                     descH = descText.Rect.Height;
                 }
-                int itemH = Math.Max(slot, descY + descH + p);
+                int extraY = descY + descH;
+                if (o.MinContractScore > 0)
+                {
+                    int curScore = ContractRuntime.CurrentLockedScore;
+                    bool scoreMet = complete || curScore >= o.MinContractScore;
+                    string scoreText = Text.Ui("mission.contract_score")
+                        .Replace("[min]", o.MinContractScore.ToString())
+                        .Replace("[cur]", curScore.ToString());
+                    int chipH = Math.Max(12, layout.Row * 3 / 4);
+                    int chipW = Math.Min(Math.Max(1, infoW - 2 * p), Measure(scoreText) + 3 * p);
+                    Chip(info, new(p, extraY + Math.Max(2, p / 2), chipW, chipH), scoreText, scoreMet ? Green : Amber);
+                    extraY += Math.Max(2, p / 2) + chipH;
+                }
+                int itemH = Math.Max(slot, extraY + p);
                 Finish(info, itemH);
                 descText?.RectTransform.Resize(new Point(Math.Max(1, infoW - 2 * p), Math.Max(1, descH)));
                 var iconSlot = Surface(row, new(p, itemY + (itemH - slot) / 2, slot, slot), Deep, Color.Lerp(Edge, statusTone, .55f));
@@ -450,8 +473,9 @@ internal sealed partial class QuestPanel
         if (q.Repeatable) { tags.Add(("✓ " + Text.Ui("canrepeat"), Cyan)); }
         foreach (var mo in q.Objectives.Where(o => o.Type == ObjectiveType.CompleteMission && o.Dispatch))
         {
-            if (MissionPrefab.Prefabs.TryGet(mo.Target.ToIdentifier(), out var mp) && mp != null &&
-                AvoidMissionConflicts.AvoidMissionConflictsRules.TryGetGroups(mp.UintIdentifier, out var groups) && groups.Length > 0)
+            if (QuestRules.SplitMissionTargets(mo.Target).Any(id =>
+                MissionPrefab.Prefabs.TryGet(id.ToIdentifier(), out var mp) && mp != null &&
+                AvoidMissionConflicts.AvoidMissionConflictsRules.TryGetGroups(mp.UintIdentifier, out var groups) && groups.Length > 0))
             {
                 tags.Add(("! " + Text.Ui("mission.conflict"), Amber));
                 break;
@@ -528,10 +552,24 @@ internal sealed partial class QuestPanel
         }
         foreach (var mo in q.Objectives.Where(o => o.Type == ObjectiveType.CompleteMission))
         {
-            if (MissionPrefab.Prefabs.TryGet(mo.Target.ToIdentifier(), out var mp) && mp != null && mp.Reward > 0)
+            var matchedPrefabs = QuestRules.SplitMissionTargets(mo.Target)
+                .Select(id => MissionPrefab.Prefabs.TryGet(id.ToIdentifier(), out var mp) ? mp : null)
+                .Where(mp => mp != null && mp.Reward > 0)
+                .ToArray();
+            if (matchedPrefabs.Length == 1)
             {
+                var mp = matchedPrefabs[0]!;
                 string title = Text.Ui("mission.base_reward"), sub = Text.Ui("mission.base_reward_desc");
                 cards.Add(new("rewardstat", title, "+" + mp.Reward, sub, "MK", Sub, Tile, null, mp.Name.Value + "\n" + title + " +" + mp.Reward + "\n" + sub));
+            }
+            else if (matchedPrefabs.Length > 1)
+            {
+                int minReward = matchedPrefabs.Min(mp => mp!.Reward);
+                int maxReward = matchedPrefabs.Max(mp => mp!.Reward);
+                string value = minReward == maxReward ? "+" + minReward : $"+{minReward}~{maxReward}";
+                string title = Text.Ui("mission.base_reward"), sub = Text.Ui("mission.base_reward_desc");
+                string names = string.Join("\n", matchedPrefabs.Select(mp => $"{mp!.Name.Value}: +{mp.Reward}"));
+                cards.Add(new("rewardstat", title, value, sub, "MK", Sub, Tile, null, names + "\n" + sub));
             }
         }
         int previewPlayers = GameMain.IsMultiplayer && GameMain.Client != null

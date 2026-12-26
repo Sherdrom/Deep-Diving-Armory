@@ -67,6 +67,7 @@ public static partial class ContractRuntime
     private static bool blitzkriegOvertimeAnnounced;
     private static bool blitzkriegRestartRequested;
     private static float extraPollTimer;
+    private static int lastRoundLockedScore;
 #if SERVER
     private static readonly MethodInfo? LoadInitialLevelMethod =
         AccessTools.DeclaredMethod(typeof(MultiPlayerCampaign), "LoadInitialLevel");
@@ -97,6 +98,9 @@ public static partial class ContractRuntime
 
     internal static bool IsContractActive(string contractId) =>
         inRound && State.Locked && !State.EffectsCleared && State.Confirmed.Contains(contractId);
+
+    internal static int CurrentLockedScore =>
+        inRound && State.Locked ? Rules.TotalScore(State.Confirmed) : lastRoundLockedScore;
 
     internal static string GetExtraReinforceEventId() =>
         inRound ? State.ExtraEventId : "";
@@ -165,6 +169,7 @@ public static partial class ContractRuntime
     internal static void StartRound(GameSession session)
     {
         inRound = true;
+        lastRoundLockedScore = 0;
         if (Authority)
         {
             Round = Guid.NewGuid().ToString("N");
@@ -339,6 +344,8 @@ public static partial class ContractRuntime
 
     internal static void ClearRound()
     {
+        // EndRound 会在 Mission.End 之前触发 ClearRound（GameSession.cs:1449 vs 1460），这里先快照本回合已锁定总分。
+        lastRoundLockedScore = inRound && State.Locked ? Rules.TotalScore(State.Confirmed) : 0;
         inRound = false;
         cleanedLegacyCards = false;
         blitzkriegOvertimeAnnounced = false;
@@ -357,6 +364,7 @@ public static partial class ContractRuntime
 
     internal static void Dispose()
     {
+        lastRoundLockedScore = 0;
         DisposeSide();
         ClearAuthorityState();
         Rules = new();

@@ -73,10 +73,13 @@ internal static class QuestRewardCalc
     {
         foreach (var o in q.Objectives)
         {
-            if (o.Type == ObjectiveType.CompleteMission &&
-                MissionPrefab.Prefabs.TryGet(o.Target.ToIdentifier(), out var prefab) && prefab != null)
+            if (o.Type != ObjectiveType.CompleteMission) { continue; }
+            foreach (string targetId in QuestRules.SplitMissionTargets(o.Target))
             {
-                return prefab.Type;
+                if (MissionPrefab.Prefabs.TryGet(targetId.ToIdentifier(), out var prefab) && prefab != null)
+                {
+                    return prefab.Type;
+                }
             }
         }
         return Identifier.Empty;

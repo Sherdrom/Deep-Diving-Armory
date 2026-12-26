@@ -111,14 +111,14 @@ internal sealed class QuestState
         return true;
     }
 
-    internal bool Advance(QuestRules rules, ObjectiveType type, Func<string, bool> matches, int amount = 1, bool inCombatZone = false)
+    internal bool Advance(QuestRules rules, ObjectiveType type, Func<string, bool> matches, int amount = 1, bool inCombatZone = false, int contractScore = 0)
     {
         if (type is ObjectiveType.DeliverItem or ObjectiveType.DeliverMarks || amount <= 0) { return false; }
         bool changed = false;
         foreach (var (id, counts) in Active)
         {
             if (!rules.Quests.TryGetValue(id, out var q)) { continue; }
-            foreach (var o in q.Objectives.Where(o => o.Type == type && (!o.InCombatZone || inCombatZone) && matches(o.Target)))
+            foreach (var o in q.Objectives.Where(o => o.Type == type && (!o.InCombatZone || inCombatZone) && o.MinContractScore <= contractScore && matches(o.Target)))
             {
                 int previous = counts.GetValueOrDefault(o.Id);
                 if (previous >= o.Count) { continue; }

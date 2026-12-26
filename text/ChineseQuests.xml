@@ -22,6 +22,7 @@
   <dda.quest.ui.reward_toship_note>含送至货舱奖励</dda.quest.ui.reward_toship_note>
   <dda.quest.ui.reward_toship_delivered>部分任务奖励已直接送至主潜艇货舱。</dda.quest.ui.reward_toship_delivered>
   <dda.quest.ui.reward_perplayer>多人模式下按当前玩家数量发放</dda.quest.ui.reward_perplayer>
+  <dda.quest.ui.mission.contract_score>需当回合锁定合约总分 ≥ [min]（当前 [cur]）</dda.quest.ui.mission.contract_score>
   <dda.quest.ui.onaccept_tag>任务道具</dda.quest.ui.onaccept_tag>
   <dda.quest.ui.onaccept_tag_claimed>已领取</dda.quest.ui.onaccept_tag_claimed>
   <dda.quest.ui.onaccept_item_once>接取时发放（仅限一次，不可重复刷取）</dda.quest.ui.onaccept_item_once>
@@ -522,6 +523,11 @@
   <dda.quest.op_battleground_separatists.quote>“压力马斯内！武装好自己，这里面的人绝非海盗那些软柿子，他们可是受过训练的正经军队”</dda.quest.op_battleground_separatists.quote>
   <dda.quest.op_battleground_separatists.obj.mission>完成航道任务：兵戎相见（分离派 - 困难）</dda.quest.op_battleground_separatists.obj.mission>
 
+  <dda.quest.op_battleground_coalition.title>兵戎相见（联盟军——困难）</dda.quest.op_battleground_coalition.title>
+  <dda.quest.op_battleground_coalition.desc>一名分离主义高级军官被联盟军关押在凯腾堡军事哨站，分离主义开出了同样丰厚的价码！进攻哨站、击溃驻军，把军官的狗牌带回来即可领赏。</dda.quest.op_battleground_coalition.desc>
+  <dda.quest.op_battleground_coalition.quote>“记住，里面驻守的是装备精良的联盟正规军，带上足够的弹药和急救物资再上。”</dda.quest.op_battleground_coalition.quote>
+  <dda.quest.op_battleground_coalition.obj.mission>完成航道任务：兵戎相见（联盟军—困难）</dda.quest.op_battleground_coalition.obj.mission>
+
   <!-- ==================== 深潜合约系统 ==================== -->
   <dda.contract.ui.tab>深潜合约</dda.contract.ui.tab>
   <dda.contract.ui.quests_tab>NPC 委托</dda.contract.ui.quests_tab>
@@ -743,20 +749,19 @@
   <dda.quest.dda_01_old_compass.quote>“希望只是群捡了旧电台的倒霉匪徒……但愿如此。”</dda.quest.dda_01_old_compass.quote>
   <dda.quest.dda_01_old_compass.obj.kills>击杀任意交战区中的海盗敌人</dda.quest.dda_01_old_compass.obj.kills>
   <dda.quest.dda_02_steel_trail.title>103 船厂的钢印</dda.quest.dda_02_steel_trail.title>
-  <dda.quest.dda_02_steel_trail.desc>回来啦？先喘口气。刚核对完你带回来的情报，海盗手里确实不是老舰队的制式货，不过他们的武器我眼熟，貌似和六年前“沉海报废”的 103 号重工船厂一个批次。听说氧化苯最近也在查三号精密车床的下落。你帮我进交战区推平一处武装据点，看看那批失踪的机床到底流向了谁手里。</dda.quest.dda_02_steel_trail.desc>
+  <dda.quest.dda_02_steel_trail.desc>回来啦？先喘口气。刚核对完你带回来的情报，海盗手里确实不是老舰队的制式货，不过他们的武器我眼熟，貌似和六年前“沉海报废”的 103 号重工船厂一个批次。听说一名老枪匠最近也在查三号精密车床的下落。你帮我进交战区推平一处武装据点，看看那批失踪的机床到底流向了谁手里。</dda.quest.dda_02_steel_trail.desc>
   <dda.quest.dda_02_steel_trail.quote>“绍伊古！格拉西莫夫！我的机床在哪里！”</dda.quest.dda_02_steel_trail.quote>
-  <dda.quest.dda_02_steel_trail.obj.mission>完成交战区任务：清剿武装据点</dda.quest.dda_02_steel_trail.obj.mission>
-  <dda.quest.dda_02_steel_trail.obj.kills>击败交战区武装人员</dda.quest.dda_02_steel_trail.obj.kills>
+  <dda.quest.dda_02_steel_trail.obj.mission>完成摧毁海盗据点（适中）（N4）或摧毁海盗要塞（困难）（N5）</dda.quest.dda_02_steel_trail.obj.mission>
   <dda.quest.dda_03_Confiscate_tools.title>没收作案工具</dda.quest.dda_03_Confiscate_tools.title>
   <dda.quest.dda_03_Confiscate_tools.desc>干得不错嘛兄弟，上回的任务还挺利索。不过上头看了你的战斗记录，觉得海盗那点破烂还没让你热开身，非要我给你上点强度。这回进门前记得去合约终端顺手选几条合约。别问为什么，就当挑战一下你自己。</dda.quest.dda_03_Confiscate_tools.desc>
   <dda.quest.dda_03_Confiscate_tools.quote>“别说我没提醒你，上强度之前先检查好弹药和绷带。挑几条合约练练手，真扛下来这趟肯定值。”</dda.quest.dda_03_Confiscate_tools.quote>
-  <dda.quest.dda_03_Confiscate_tools.obj.mission>完成海盗要塞交战区任务（困难）</dda.quest.dda_03_Confiscate_tools.obj.mission>
+  <dda.quest.dda_03_Confiscate_tools.obj.mission>完成摧毁海盗据点（适中）（N4）或摧毁海盗要塞（困难）（N5），且当回合锁定合约总分 ≥ 10</dda.quest.dda_03_Confiscate_tools.obj.mission>
   <dda.quest.dda_04_Remove_door.title>交税还是拆门</dda.quest.dda_04_Remove_door.title>
   <dda.quest.dda_04_Remove_door.desc>海盗这种软柿子捏够了吧？今天给你派点敏感的活。最近联盟那边查得紧，一批穿蓝制服的联盟正规军不知哪根筋搭错了，占领了我们的一处隐秘据点。去把哨站里的联盟驻军清理干净，顺便把他们的布防数据带回来，我向你保证绝对不会记在你的联盟档案上。</dda.quest.dda_04_Remove_door.desc>
   <dda.quest.dda_04_Remove_door.quote>“放心，斯特林上校真问起来，你就说是航道信号不好，按错了开火键。这招我上个月刚用过，好使得很。”</dda.quest.dda_04_Remove_door.quote>
   <dda.quest.dda_04_Remove_door.obj.mission>完成联盟军交战区任务</dda.quest.dda_04_Remove_door.obj.mission>
   <dda.quest.dda_05_beixun_convoy.title>折戟蓝潮</dda.quest.dda_05_beixun_convoy.title>
-  <dda.quest.dda_05_beixun_convoy.desc>是时候让联盟大出血了。木卫二联盟在军事哨站里锁了一批绝密调度情报，分离主义开出了跟上次一样硬的价码！谁能把哨站里的联盟驻军清理干净、把情报带出来，马克和补给照样往死里给。记住，不准说俄语！</dda.quest.dda_05_beixun_convoy.desc>
+  <dda.quest.dda_05_beixun_convoy.desc>是时候让联盟大出血了。木卫二联盟在军事哨站里锁了一批绝密调度情报，谁能把哨站里的联盟驻军清理干净、把情报带出来，稀有补给和特种弹药我管够！记住，不准说俄语！</dda.quest.dda_05_beixun_convoy.desc>
   <dda.quest.dda_05_beixun_convoy.quote>“Let's show them what we can do！”</dda.quest.dda_05_beixun_convoy.quote>
   <dda.quest.dda_05_beixun_convoy.obj.mission>完成航道任务：兵戎相见（联盟军—困难）</dda.quest.dda_05_beixun_convoy.obj.mission>
   <dda.quest.dda_05_beixun_convoy.obj.ssd>交付联盟调度记录硬盘（SSD）</dda.quest.dda_05_beixun_convoy.obj.ssd>
@@ -765,17 +770,17 @@
   <dda.quest.dda_06_ghost_tomsdale.quote>“过去的经验告诉我，想要救死扶伤就该亲临现场，而不是坐在办公室里。而有时候，拯救生命的唯一手段，是夺走另外一个生命。”</dda.quest.dda_06_ghost_tomsdale.quote>
   <dda.quest.dda_06_ghost_tomsdale.obj.mission>完成 "幽灵行动"，消灭所有幽灵小队成员</dda.quest.dda_06_ghost_tomsdale.obj.mission>
   <dda.quest.dda_07_flood_preparedness.title>藏哪门子的剑</dda.quest.dda_07_flood_preparedness.title>
-  <dda.quest.dda_07_flood_preparedness.desc>一路走到这儿真得谢谢你，兄弟。时间紧急，我就不多说客套话了。据可靠情报，木卫二大断连前的部分潜艇技术文件备份就在热液废土最深处那座封锁站里，自断联后就被联盟的幽灵2队驻守，联盟那边管它叫藏剑谷。分离和联盟的舰队都在向那边调动，谁都不敢先动手。你不需要替任何人打赢这场仗，只需要在全面开打之前，把封锁站里面备份的数据带出来。干完这票，你就是深潜武装真正的老人了。</dda.quest.dda_07_flood_preparedness.desc>
-  <dda.quest.dda_07_flood_preparedness.quote>“水底六千米藏哪门子的剑？那只是个代号，等你自己潜到那底下就明白了。……记得写报告，字数不限，但一定要安全回来，到时候我请你喝桃帽的私酿！”</dda.quest.dda_07_flood_preparedness.quote>
-  <dda.quest.dda_07_flood_preparedness.obj.mission>消灭幽灵2队</dda.quest.dda_07_flood_preparedness.obj.mission>
-  <dda.quest.dda_07_flood_preparedness.obj.parts>交付数据备份</dda.quest.dda_07_flood_preparedness.obj.parts>
+  <dda.quest.dda_07_flood_preparedness.desc>一路走到这儿真得谢谢你，兄弟。时间紧急，我就不多说客套话了。据可靠情报，热液废土最深处那座被联盟称为“藏剑谷”的封锁站里，驻守着一支幽灵小队，他们手里握着高度加密的 GHost 装备蓝图。分离和联盟的舰队都在向那边调动，谁都不敢先动手。你得先去合约终端把强度拉满（总分至少 20 分），再趁全面开打之前打穿那场“幽灵行动”，把他们的装备蓝图带回来。干完这票，你就是深潜武装真正的老人了。</dda.quest.dda_07_flood_preparedness.desc>
+  <dda.quest.dda_07_flood_preparedness.quote>“水底六千米藏哪门子的剑？那只是个代号，等你自己潜到那底下就明白了。……记得写报告，字数不限，但一定要安全回来，到时候我请你喝月光私酿！”</dda.quest.dda_07_flood_preparedness.quote>
+  <dda.quest.dda_07_flood_preparedness.obj.mission>完成 "幽灵行动"（极度困难）（N8），且当回合锁定合约总分 ≥ 20</dda.quest.dda_07_flood_preparedness.obj.mission>
+  <dda.quest.dda_07_flood_preparedness.obj.parts>交付GHost装备蓝图</dda.quest.dda_07_flood_preparedness.obj.parts>
   <dda.quest.dda_repeat_patrol.title>航道暗哨</dda.quest.dda_repeat_patrol.title>
   <dda.quest.dda_repeat_patrol.desc>最近封锁线外的动静越来越密了，各派系的人都在往交战区里钻。有空的话帮我去顺手清掉拦路的哨点，马克按规矩现结，长期有效。</dda.quest.dda_repeat_patrol.desc>
   <dda.quest.dda_repeat_patrol.quote>“俗话说狡兔三窟，多摸清一条航道，真到变天那天，咱们就多一条退路。”</dda.quest.dda_repeat_patrol.quote>
   <dda.quest.dda_repeat_patrol.obj.mission>完成短兵相接（适中）</dda.quest.dda_repeat_patrol.obj.mission>
   <dda.quest.dda_agrix_range_maintenance.title>靶场维修</dda.quest.dda_agrix_range_maintenance.title>
   <dda.quest.dda_agrix_range_maintenance.desc>兄弟，有空帮我留意点钢材和工程塑料。靶场后面那几面掩体板被新来的试枪打成筛子了。也不用急着专程跑一趟，下回出海顺路多带几块回来就行。</dda.quest.dda_agrix_range_maintenance.desc>
-  <dda.quest.dda_agrix_range_maintenance.quote>“手艺是老了点，但焊一块钢板还难不倒我。省下来的维修费刚好够我们凑一顿———欸欸欸别和桃帽说啊！”</dda.quest.dda_agrix_range_maintenance.quote>
+  <dda.quest.dda_agrix_range_maintenance.quote>“手艺是老了点，但焊一块钢板还难不倒我。省下来的维修费刚好够我们凑一顿———欸欸欸别和老板说啊！”</dda.quest.dda_agrix_range_maintenance.quote>
   <dda.quest.dda_agrix_range_maintenance.obj.goal_1>交付工程塑料</dda.quest.dda_agrix_range_maintenance.obj.goal_1>
   <dda.quest.dda_agrix_range_maintenance.obj.goal_2>交付钢条</dda.quest.dda_agrix_range_maintenance.obj.goal_2>
   <dda.quest.dda_agrix_hard_currency.title>硬通货</dda.quest.dda_agrix_hard_currency.title>

@@ -417,4 +417,82 @@ public static partial class QuestRuntime
         if (changed || stockChanged || missionChanged) { Changed(changed); }
         return changed;
     }
+
+    private static Character? FindRewardActor(Character? preferred)
+    {
+        if (preferred is { IsDead: false, Removed: false, IsOnPlayerTeam: true, Inventory: not null })
+        {
+            return preferred;
+        }
+#if CLIENT
+        if (Character.Controlled is { IsDead: false, Removed: false, IsOnPlayerTeam: true, Inventory: not null } controlled)
+        {
+            return controlled;
+        }
+#endif
+        return GameSession.GetSessionCrewCharacters(CharacterType.Player)
+            .FirstOrDefault(c => c is { IsDead: false, Removed: false, IsOnPlayerTeam: true, Inventory: not null });
+    }
+
+    internal static string CompleteAllActiveCommand(Character? preferredActor = null)
+    {
+#if CLIENT
+        if (!Authority) { return "[DDA] 仅权威端可执行 dda_quest_complete_all。"; }
+#endif
+        if (GameMain.GameSession is not { IsRunning: true, Campaign: { } mode } || !EnsureCampaign(mode))
+        {
+            return "[DDA] 请先进入战役存档后再执行 dda_quest_complete_all。";
+        }
+        var activeIds = State.Active.Keys.ToList();
+        if (activeIds.Count == 0)
+        {
+            return "[DDA] 当前没有已接取的任务。";
+        }
+        Character? actor = FindRewardActor(preferredActor);
+        int completedCount = 0;
+        int readyOnlyCount = 0;
+        int skippedCount = 0;
+        foreach (string questId in activeIds)
+        {
+            if (!Rules.Quests.TryGetValue(questId, out var q) || !State.Active.TryGetValue(questId, out var counts))
+            {
+                skippedCount++;
+                continue;
+            }
+            foreach (var o in q.Objectives)
+            {
+                counts[o.Id] = o.Count;
+            }
+            if (actor != null)
+            {
+                bool wasCompleted = State.Completed.Contains(q.Id);
+                if (State.Apply(Rules, q, QuestAction.Submit, atPublisher: true, quest => Settle(quest, actor)))
+                {
+                    completedCount++;
+                    if (!wasCompleted)
+                    {
+                        foreach (var unlockedNpc in Rules.NpcsUnlockedBy(q.Id))
+                        {
+                            NotifyUi(unlockedNpc.RemoteOnly ? "unlocknpc_notice_remote" : "unlocknpc_notice",
+                                QuestNoticeTone.Cyan, target: null, arg: unlockedNpc.Id);
+#if SERVER
+                            GameServer.Log($"[DDA] Completing quest '{q.Id}' unlocked NPC '{unlockedNpc.Id}'.", ServerLog.MessageType.ServerMessage);
+#endif
+                        }
+                    }
+                    continue;
+                }
+            }
+            readyOnlyCount++;
+        }
+        if (completedCount > 0)
+        {
+            PlayQuestSound("deep_mission_completed", target: null);
+        }
+        bool changed = completedCount > 0 || readyOnlyCount > 0;
+        RefreshStock();
+        QuestMissionBridge.RefreshStates(mode, Rules, State);
+        if (changed) { Changed(true); }
+        return $"[DDA] 已处理 {activeIds.Count} 个已接取任务：立即完成并发奖 {completedCount} 个，仅拉满目标设为可提交 {readyOnlyCount} 个，跳过 {skippedCount} 个。";
+    }
 }
