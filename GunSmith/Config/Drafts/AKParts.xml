@@ -1,73 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
   <!-- 未登记到 filelist.xml。原 AK 系列结构件，随 AK74 草稿保留。 -->
-  <Part id="deep_b13v_dovetail_groove_rail" type="dovetail_groove" nameKey="deep.gunsmith.part.deep_b13v_dovetail_groove_rail"
-        provides="AK_dovetail_groove_rail">
-    <Item identifier="deep_b13v_dovetail_groove_rail" />
+  <Part id="deep_b13v_dovetail_groove_rail" type="dovetail_groove" provides="AK_dovetail_groove_rail">
     <Stats Ergonomics="2" />
-    <Visual texture="%ModDir%/GunSmith/AK/DovetailGrooveRail/SharedDovetailGrooveRailAK.png" order="25" scale="1">
-      <Source x="9" y="11" w="87" h="44" />
-      <AttachPoint x="43" y="38" />
-    </Visual>
-    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.deep_dovetail_groove_rail.optic_mount"
-           accepts="small_optic,medium_optic">
-      <Anchor x="-7" y="-38" />
+    <Visual texture="%ModDir%/GunSmith/AK/DovetailGrooveRail/SharedDovetailGrooveRailAK.png" order="25" source="9,11,87,44"
+            attachPoint="43,38" />
+    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.deep_dovetail_groove_rail.optic_mount" accepts="small_optic,medium_optic"
+           anchor="-7,-38">
       <Quick key="optic" />
     </Mount>
   </Part>
 
-  <Part id="deep_6p1_01_ak_dustcover" type="dust_cover" nameKey="deep.gunsmith.part.deep_6p1_01_ak_dustcover"
-        provides="AK_dust_cover">
-    <Item identifier="deep_6p1_01_ak_dustcover" />
+  <Part id="deep_6p1_01_ak_dustcover" type="dust_cover" provides="AK_dust_cover">
     <Stats Ergonomics="2" />
-    <Visual texture="%ModDir%/GunSmith/AK/DustCover/SharedDustCoverAK.png" order="30" scale="1">
-      <Source x="17" y="3" w="129" h="19" />
-      <AttachPoint x="128" y="3" />
-    </Visual>
+    <Visual texture="%ModDir%/GunSmith/AK/DustCover/SharedDustCoverAK.png" order="30" source="17,3,129,19" attachPoint="128,3" />
   </Part>
 
-  <Part id="deep_pdc_ak_dustcover" type="dust_cover" nameKey="deep.gunsmith.part.deep_pdc_ak_dustcover"
-        provides="AK_dust_cover">
-    <Item identifier="deep_pdc_ak_dustcover" />
+  <Part id="deep_pdc_ak_dustcover" type="dust_cover" provides="AK_dust_cover">
     <Stats Ergonomics="2" />
-    <Visual texture="%ModDir%/GunSmith/AK/DustCover/SharedDustCoverAK.png" order="30" scale="1">
-      <Source x="14" y="31" w="132" h="23" />
-      <AttachPoint x="132" y="6" />
-    </Visual>
-    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.deep_pdc_ak_dustcover.optic_mount"
-           accepts="small_optic,medium_optic">
-      <Anchor x="-25" y="-10" />
+    <Visual texture="%ModDir%/GunSmith/AK/DustCover/SharedDustCoverAK.png" order="30" source="14,31,132,23" attachPoint="132,6" />
+    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.deep_pdc_ak_dustcover.optic_mount" accepts="small_optic,medium_optic"
+           anchor="-25,-10">
       <Quick key="optic" />
     </Mount>
   </Part>
 
-  <Part id="deep_6p20_sb6_ak_handguard" type="handguard" nameKey="deep.gunsmith.part.deep_6p20_sb6_ak_handguard"
-        provides="AK_handguard">
-    <Item identifier="deep_6p20_sb6_ak_handguard" />
+  <Part id="deep_6p20_sb6_ak_handguard" type="handguard" provides="AK_handguard">
     <Stats Ergonomics="4" />
-    <Visual texture="%ModDir%/GunSmith/AK/HandGuard/SharedHandGuardAK.png" order="30" scale="1">
-      <Source x="4" y="5" w="90" h="42" />
-      <AttachPoint x="27" y="8" />
-    </Visual>
+    <Visual texture="%ModDir%/GunSmith/AK/HandGuard/SharedHandGuardAK.png" order="30" source="4,5,90,42" attachPoint="27,8" />
   </Part>
 
-  <Part id="deep_6p4_sb9_ak_pistol_grip" type="pistol_grip" nameKey="deep.gunsmith.part.deep_6p4_sb9_ak_pistol_grip"
-        provides="AK_pistol_grip">
-    <Item identifier="deep_6p4_sb9_ak_pistol_grip" />
+  <Part id="deep_6p4_sb9_ak_pistol_grip" type="pistol_grip" provides="AK_pistol_grip">
     <Stats Ergonomics="3" />
-    <Visual texture="%ModDir%/GunSmith/SharedParts/PistolGrip/SharedGripAK.png" order="50" scale="1">
-      <Source x="3" y="4" w="42" h="58" />
-      <AttachPoint x="41" y="1" />
-    </Visual>
+    <Visual texture="%ModDir%/GunSmith/SharedParts/PistolGrip/SharedGripAK.png" order="50" source="3,4,42,58" attachPoint="41,1" />
   </Part>
 
-  <Part id="deep_6p20_sb5_ak_stock" type="stock_mount" nameKey="deep.gunsmith.part.deep_6p20_sb5_ak_stock"
-        provides="AK_stock">
-    <Item identifier="deep_6p20_sb5_ak_stock" />
+  <Part id="deep_6p20_sb5_ak_stock" type="stock_mount" provides="AK_stock">
     <Stats Ergonomics="2" />
-    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAK.png" order="35" scale="1">
-      <Source x="7" y="6" w="141" h="60" />
-      <AttachPoint x="140" y="13" />
-    </Visual>
+    <Visual texture="%ModDir%/GunSmith/SharedParts/Stock/SharedStockAK.png" order="35" source="7,6,141,60" attachPoint="140,13" />
   </Part>
 </GunsmithConfig>

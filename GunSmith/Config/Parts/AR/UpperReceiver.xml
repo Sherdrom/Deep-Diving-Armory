@@ -1,21 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
-  <Part id="deep_hk416a5_upper_receiver" type="upper_receiver" nameKey="deep.gunsmith.part.deep_hk416a5_upper_receiver"
-        provides="AR_upper_receiver">
-    <Item identifier="deep_hk416a5_upper_receiver" />
-    <Stats Ergonomics="0" />
-    <Visual texture="%ModDir%/GunSmith/AR/UpperReceiver/HK416.png" order="35" scale="1.0">
-      <Source x="8" y="5" w="161" h="43" />
-      <AttachPoint x="80" y="22" />
-    </Visual>
-    <Mount path="barrel" accepts="AR_barrel" defaultPart="deep_556_45_370mm_barrel">
-      <Anchor x="47" y="1" />
-    </Mount>
-    <Mount path="handguard" accepts="AR_handguard" defaultPart="deep_hk416_four_rail_handguard">
-      <Anchor x="47" y="1" />
-    </Mount>
-    <Mount path="rear_sight_mount" accepts="AR_rear_sight" defaultPart="deep_ar15_rear_sight" emptyPart="deep_ar15_no_rear_sight">
-      <Anchor x="-36" y="-18" />
-    </Mount>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
+  <Part id="deep_hk416a5_upper_receiver" type="upper_receiver" provides="AR_upper_receiver">
+    <Visual texture="%ModDir%/GunSmith/AR/UpperReceiver/HK416.png" order="35" source="8,5,161,43" attachPoint="80,22" />
+    <Mount path="barrel" accepts="AR_barrel" defaultPart="deep_556_45_370mm_barrel" anchor="47,1" />
+    <Mount path="handguard" accepts="AR_handguard" defaultPart="deep_hk416_four_rail_handguard" anchor="47,1" />
+    <Mount path="rear_sight_mount" accepts="AR_rear_sight" defaultPart="deep_ar15_rear_sight" emptyPart="deep_ar15_no_rear_sight"
+           anchor="-36,-18" />
   </Part>
 </GunsmithConfig>

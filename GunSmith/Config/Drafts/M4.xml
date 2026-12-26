@@ -1,48 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith"
-                weaponTags="deep_gunsmith,deep_gunsmith_weapon"
-                partTags="deep_accessory,deep_ar15_front_sight,deep_ar15_rear_sight,deep_ar_receiver_main,
-                          deep_ar_upper_receiver,deep_buffer_tube,deep_chip,deep_flashlight,deep_grip,deep_gunsmith_part,
-                          deep_hk416_handguard,deep_muzzle,deep_muzzle_long,deep_muzzle_mute,deep_muzzle_no_mute,
-                          deep_muzzle_short,deep_pistol_grip,deep_rifle_barrel,deep_rifle_gas_block,deep_rifle_stock,
-                          deep_sub_hanging,deep_sub_hanging_master_key,deep_thermalgoggles_sight,
-                          deep_upgrade_kit">
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" weaponTags="deep_gunsmith,deep_gunsmith_weapon">
   <!-- 未登记到 filelist.xml。原 M4 草稿。测试贴图和默认部件尚未接入。 -->
   <Weapon id="deep_m4" platform="AR">
-    <Root path="receiver" part="M4_receiver_std">
-      <Socket x="209" y="160" />
-    </Root>
-    <Preview scale="1.0" padding="0">
-      <Offset x="0" y="0" />
-    </Preview>
+    <Root path="receiver" part="M4_receiver_std" socket="209,160" />
+    <Preview />
     <Inventory scale="0.35" rotation="45" padding="6" />
-    <World scale="1.0" rotation="0.0" padding="0">
-      <Offset x="0" y="0" />
-    </World>
   </Weapon>
 
-  <Part id="M4_receiver_std" type="receiver" nameKey="deep.gunsmith.part.M4_receiver_std" provides="M4_receiver">
+  <Part id="M4_receiver_std" type="receiver" provides="M4_receiver">
     <Item identifier="deep_gunsmith_M4_receiver_std" />
-    <Stats Ergonomics="0" />
-    <Visual texture="%ModDir%/weapon/gunsmith/gunsmith_test_rifle.png" order="30" scale="1.0">
-      <Source x="254" y="370" w="135" h="96" />
-      <AttachPoint x="71" y="47" />
-    </Visual>
-    <Mount path="barrel" accepts="AR_barrel" defaultPart="AR_barrel_145">
-      <Anchor x="62" y="-3" />
-    </Mount>
-    <Mount path="handguard" accepts="AR_handguard" defaultPart="AR_handguard_std">
-      <Anchor x="62" y="-3" />
-    </Mount>
-    <Mount path="pistol_grip" accepts="AR_pistol_grip" defaultPart="AR_grip_std">
-      <Anchor x="-26" y="27" />
-    </Mount>
-    <Mount path="stock" accepts="AR_stock" defaultPart="AR_stock_std">
-      <Anchor x="-68" y="0" />
-    </Mount>
-    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.M4_receiver_std.optic_mount"
-           accepts="small_optic,medium_optic">
-      <Anchor x="8" y="-41" />
-    </Mount>
+    <Visual texture="%ModDir%/weapon/gunsmith/gunsmith_test_rifle.png" order="30" source="254,370,135,96" attachPoint="71,47" />
+    <Mount path="barrel" accepts="AR_barrel" defaultPart="AR_barrel_145" anchor="62,-3" />
+    <Mount path="handguard" accepts="AR_handguard" defaultPart="AR_handguard_std" anchor="62,-3" />
+    <Mount path="pistol_grip" accepts="AR_pistol_grip" defaultPart="AR_grip_std" anchor="-26,27" />
+    <Mount path="stock" accepts="AR_stock" defaultPart="AR_stock_std" anchor="-68,0" />
+    <Mount path="optic_mount" nameKey="deep.gunsmith.mount.M4_receiver_std.optic_mount" accepts="small_optic,medium_optic"
+           anchor="8,-41" />
   </Part>
 </GunsmithConfig>

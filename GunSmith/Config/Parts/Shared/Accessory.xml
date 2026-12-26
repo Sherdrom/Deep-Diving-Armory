@@ -1,29 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
-  <Part id="focusingflashlight" type="accessory_mount" nameKey="deep.gunsmith.part.focusingflashlight" provides="accessory">
-    <Item identifier="focusingflashlight" />
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
+  <Defaults type="accessory_mount" provides="accessory">
+    <Visual texture="%ModDir%/weapon/sight/accessory.png" order="70" scale="0.45" />
+  </Defaults>
+
+  <Part id="focusingflashlight">
     <Stats Ergonomics="-8" />
-    <Visual texture="%ModDir%/weapon/sight/accessory.png" order="70" scale="0.5">
-      <Source x="451" y="340" w="188" h="51" />
-      <AttachPoint x="94" y="25" />
-    </Visual>
+    <Visual scale="0.5" source="451,340,188,51" attachPoint="94,25" />
   </Part>
 
-  <Part id="spreadflashlight" type="accessory_mount" nameKey="deep.gunsmith.part.spreadflashlight" provides="accessory">
-    <Item identifier="spreadflashlight" />
+  <Part id="spreadflashlight">
     <Stats Ergonomics="-8" />
-    <Visual texture="%ModDir%/weapon/sight/accessory.png" order="70" scale="0.45">
-      <Source x="451" y="422" w="162" h="81" />
-      <AttachPoint x="80" y="42" />
-    </Visual>
+    <Visual source="451,422,162,81" attachPoint="80,42" />
   </Part>
 
-  <Part id="deep_laser" type="accessory_mount" nameKey="deep.gunsmith.part.deep_laser" provides="accessory">
-    <Item identifier="deep_laser" />
+  <Part id="deep_laser">
     <Stats Ergonomics="-8" TeamAttackMultiplier="-0.5" />
-    <Visual texture="%ModDir%/weapon/sight/accessory_new.png" order="70" scale="0.45">
-      <Source x="21" y="9" w="134" h="93" />
-      <AttachPoint x="68" y="47" />
-    </Visual>
+    <Visual texture="%ModDir%/weapon/sight/accessory_new.png" source="21,9,134,93" attachPoint="68,47" />
   </Part>
 </GunsmithConfig>

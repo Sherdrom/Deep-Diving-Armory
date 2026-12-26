@@ -1,96 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
-  <Part id="deep_556_45_260mm_barrel" type="barrel" nameKey="deep.gunsmith.part.deep_556_45_260mm_barrel"
-        provides="AR_barrel"
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
+  <Defaults type="barrel" provides="AR_barrel">
+    <Visual texture="%ModDir%/GunSmith/AR/Barrel/Barrel.png" order="30" />
+  </Defaults>
+
+  <Part id="deep_556_45_260mm_barrel"
         excludes="deep_nl545_10_5mlok_fde_handguard,deep_hk416_13mlok_handguard,deep_hk416_14mrs_handguard,deep_hk416_15mlok_handguard">
-    <Item identifier="deep_556_45_260mm_barrel" />
     <Stats Ergonomics="70" RangedSpreadReduction="-0.25" />
-    <Visual texture="%ModDir%/GunSmith/AR/Barrel/Barrel.png" order="30" scale="1.0">
-      <Source x="6" y="4" w="160" h="24" />
-      <AttachPoint x="0" y="15" />
-    </Visual>
-    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount"
-           accepts="muzzle_mount">
-      <Anchor x="149" y="-1" />
+    <Visual source="6,4,160,24" attachPoint="0,15" />
+    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount" accepts="muzzle_mount" anchor="149,-1">
       <Quick key="muzzle" />
     </Mount>
-    <Mount path="gas_block" accepts="AR_gas_block">
-      <Anchor x="120" y="-4" />
-    </Mount>
+    <Mount path="gas_block" accepts="AR_gas_block" anchor="120,-4" />
   </Part>
 
-  <Part id="deep_556_45_348mm_barrel" type="barrel" nameKey="deep.gunsmith.part.deep_556_45_348mm_barrel"
-        provides="AR_barrel"
-        excludes="deep_hk416_13mlok_handguard,deep_hk416_14mrs_handguard,deep_hk416_15mlok_handguard">
-    <Item identifier="deep_556_45_348mm_barrel" />
+  <Part id="deep_556_45_348mm_barrel" excludes="deep_hk416_13mlok_handguard,deep_hk416_14mrs_handguard,deep_hk416_15mlok_handguard">
     <Stats Ergonomics="50" RangedSpreadReduction="-0.12" />
-    <Visual texture="%ModDir%/GunSmith/AR/Barrel/Barrel.png" order="30" scale="1.0">
-      <Source x="6" y="40" w="194" h="22" />
-      <AttachPoint x="2" y="13" />
-    </Visual>
-    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount"
-           accepts="muzzle_mount">
-      <Anchor x="181" y="-1" />
+    <Visual source="6,40,194,22" attachPoint="2,13" />
+    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount" accepts="muzzle_mount" anchor="181,-1">
       <Quick key="muzzle" />
     </Mount>
-    <Mount path="gas_block" accepts="AR_gas_block">
-      <Anchor x="111" y="-3" />
-    </Mount>
+    <Mount path="gas_block" accepts="AR_gas_block" anchor="111,-3" />
   </Part>
 
-  <Part id="deep_556_45_370mm_barrel" type="barrel" nameKey="deep.gunsmith.part.deep_556_45_370mm_barrel"
-        provides="AR_barrel"
-        excludes="deep_hk416_14mrs_handguard,deep_hk416_15mlok_handguard">
-    <Item identifier="deep_556_45_370mm_barrel" />
+  <Part id="deep_556_45_370mm_barrel" excludes="deep_hk416_14mrs_handguard,deep_hk416_15mlok_handguard">
     <Stats Ergonomics="30" />
-    <Visual texture="%ModDir%/GunSmith/AR/Barrel/Barrel.png" order="30" scale="1.0">
-      <Source x="5" y="76" w="222" h="23" />
-      <AttachPoint x="1" y="14" />
-    </Visual>
-    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount"
-           accepts="muzzle_mount">
-      <Anchor x="210" y="0" />
+    <Visual source="5,76,222,23" attachPoint="1,14" />
+    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount" accepts="muzzle_mount" anchor="210,0">
       <Quick key="muzzle" />
     </Mount>
-    <Mount path="gas_block" accepts="AR_gas_block" defaultPart="deep_mk12_gas_block">
-      <Anchor x="120" y="-2" />
-    </Mount>
+    <Mount path="gas_block" accepts="AR_gas_block" defaultPart="deep_mk12_gas_block" anchor="120,-2" />
   </Part>
 
-  <Part id="deep_556_45_457mm_barrel" type="barrel" nameKey="deep.gunsmith.part.deep_556_45_457mm_barrel"
-        provides="AR_barrel"
-        excludes="deep_hk416_15mlok_handguard">
-    <Item identifier="deep_556_45_457mm_barrel" />
+  <Part id="deep_556_45_457mm_barrel" excludes="deep_hk416_15mlok_handguard">
     <Stats Ergonomics="10" RangedSpreadReduction="0.15" />
-    <Visual texture="%ModDir%/GunSmith/AR/Barrel/Barrel.png" order="30" scale="1.0">
-      <Source x="7" y="120" w="247" h="19" />
-      <AttachPoint x="1" y="13" />
-    </Visual>
-    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount"
-           accepts="muzzle_mount">
-      <Anchor x="237" y="-1" />
+    <Visual source="7,120,247,19" attachPoint="1,13" />
+    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount" accepts="muzzle_mount" anchor="237,-1">
       <Quick key="muzzle" />
     </Mount>
-    <Mount path="gas_block" accepts="AR_gas_block">
-      <Anchor x="161" y="-2" />
-    </Mount>
+    <Mount path="gas_block" accepts="AR_gas_block" anchor="161,-2" />
   </Part>
 
-  <Part id="deep_556_45_508mm_barrel" type="barrel" nameKey="deep.gunsmith.part.deep_556_45_508mm_barrel"
-        provides="AR_barrel">
-    <Item identifier="deep_556_45_508mm_barrel" />
-    <Stats Ergonomics="0" RangedSpreadReduction="0.3" />
-    <Visual texture="%ModDir%/GunSmith/AR/Barrel/Barrel.png" order="30" scale="1.0">
-      <Source x="6" y="156" w="275" h="19" />
-      <AttachPoint x="1" y="11" />
-    </Visual>
-    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount"
-           accepts="muzzle_mount">
-      <Anchor x="263" y="0" />
+  <Part id="deep_556_45_508mm_barrel">
+    <Stats RangedSpreadReduction="0.3" />
+    <Visual source="6,156,275,19" attachPoint="1,11" />
+    <Mount path="muzzle_mount" nameKey="deep.gunsmith.mount.barrel.muzzle_mount" accepts="muzzle_mount" anchor="263,0">
       <Quick key="muzzle" />
     </Mount>
-    <Mount path="gas_block" accepts="AR_gas_block">
-      <Anchor x="178" y="-1" />
-    </Mount>
+    <Mount path="gas_block" accepts="AR_gas_block" anchor="178,-1" />
   </Part>
 </GunsmithConfig>

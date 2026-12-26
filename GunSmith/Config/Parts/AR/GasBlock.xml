@@ -1,59 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith">
-  <Part id="deep_lo_pro_gas_block" type="gas_block" nameKey="deep.gunsmith.part.deep_lo_pro_gas_block" provides="AR_gas_block">
-    <Item identifier="deep_lo_pro_gas_block" />
-    <Stats Ergonomics="0" RangedAttackSpeed="-0.08" RangedSpreadReduction="0.2" />
-    <Visual texture="%ModDir%/GunSmith/AR/GasBlock/GasBlock.png" order="35" scale="1.0">
-      <Source x="3" y="3" w="16" h="18" />
-      <AttachPoint x="8" y="9" />
-    </Visual>
+<GunsmithConfig id="deep_diving_armory" localizationPrefix="deep.gunsmith" autoBindItems="true">
+  <Defaults type="gas_block" provides="AR_gas_block">
+    <Visual texture="%ModDir%/GunSmith/AR/GasBlock/GasBlock.png" order="35" />
+  </Defaults>
+
+  <Part id="deep_lo_pro_gas_block">
+    <Stats RangedAttackSpeed="-0.08" RangedSpreadReduction="0.2" />
+    <Visual source="3,3,16,18" attachPoint="8,9" />
   </Part>
 
-  <Part id="deep_mk12_gas_block" type="gas_block" nameKey="deep.gunsmith.part.deep_mk12_gas_block" provides="AR_gas_block">
-    <Item identifier="deep_mk12_gas_block" />
-    <Stats Ergonomics="0" />
-    <Visual texture="%ModDir%/GunSmith/AR/GasBlock/GasBlock.png" order="35" scale="1.0">
-      <Source x="3" y="25" w="23" h="17" />
-      <AttachPoint x="9" y="9" />
-    </Visual>
+  <Part id="deep_mk12_gas_block">
+    <Visual source="3,25,23,17" attachPoint="9,9" />
   </Part>
 
-  <Part id="deep_weaponry_gas_block" type="gas_block" nameKey="deep.gunsmith.part.deep_weaponry_gas_block"
-        provides="AR_gas_block">
-    <Item identifier="deep_weaponry_gas_block" />
-    <Stats Ergonomics="0" RangedSpreadReduction="0.1" WeaponsSkillBonus="20" />
-    <Visual texture="%ModDir%/GunSmith/AR/GasBlock/GasBlock.png" order="35" scale="1.0">
-      <Source x="4" y="46" w="23" h="28" />
-      <AttachPoint x="17" y="20" />
-    </Visual>
+  <Part id="deep_weaponry_gas_block">
+    <Stats RangedSpreadReduction="0.1" WeaponsSkillBonus="20" />
+    <Visual source="4,46,23,28" attachPoint="17,20" />
   </Part>
 
-  <Part id="deep_sentry7_gas_block" type="gas_block" nameKey="deep.gunsmith.part.deep_sentry7_gas_block"
-        provides="AR_gas_block">
-    <Item identifier="deep_sentry7_gas_block" />
-    <Stats Ergonomics="0" RangedAttackSpeed="0.12" RangedSpreadReduction="-0.2" />
-    <Visual texture="%ModDir%/GunSmith/AR/GasBlock/GasBlock.png" order="35" scale="1.0">
-      <Source x="11" y="78" w="14" h="16" />
-      <AttachPoint x="5" y="9" />
-    </Visual>
+  <Part id="deep_sentry7_gas_block">
+    <Stats RangedAttackSpeed="0.12" RangedSpreadReduction="-0.2" />
+    <Visual source="11,78,14,16" attachPoint="5,9" />
   </Part>
 
-  <Part id="deep_jp_5b_gas_block" type="gas_block" nameKey="deep.gunsmith.part.deep_jp_5b_gas_block" provides="AR_gas_block">
-    <Item identifier="deep_jp_5b_gas_block" />
-    <Stats Ergonomics="0" RangedAttackMultiplier="-0.12" RangedAttackSpeed="0.2" />
-    <Visual texture="%ModDir%/GunSmith/AR/GasBlock/GasBlock.png" order="35" scale="1.0">
-      <Source x="10" y="100" w="15" h="15" />
-      <AttachPoint x="9" y="9" />
-    </Visual>
+  <Part id="deep_jp_5b_gas_block">
+    <Stats RangedAttackMultiplier="-0.12" RangedAttackSpeed="0.2" />
+    <Visual source="10,100,15,15" attachPoint="9,9" />
   </Part>
 
-  <Part id="deep_hk416a5_gas_block" type="gas_block" nameKey="deep.gunsmith.part.deep_hk416a5_gas_block"
-        provides="AR_gas_block">
-    <Item identifier="deep_hk416a5_gas_block" />
-    <Stats Ergonomics="0" SightRangeMultiplier="-0.2" SoundRangeMultiplier="-0.2" />
-    <Visual texture="%ModDir%/GunSmith/AR/GasBlock/GasBlock.png" order="35" scale="1.0">
-      <Source x="30" y="3" w="32" h="23" />
-      <AttachPoint x="25" y="10" />
-    </Visual>
+  <Part id="deep_hk416a5_gas_block">
+    <Stats SightRangeMultiplier="-0.2" SoundRangeMultiplier="-0.2" />
+    <Visual source="30,3,32,23" attachPoint="25,10" />
   </Part>
 </GunsmithConfig>
