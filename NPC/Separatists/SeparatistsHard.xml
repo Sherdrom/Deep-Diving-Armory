@@ -178,13 +178,13 @@
 				</Item>
 				<Item identifier="deep_bb102" equip="true" />
 				<Item identifier="deep_AK12">
-					<Item identifier="deep_556x45_virtual_30_stanag" amount="1" deep_loadoutammo="556x45round_phy" />
+					<Item identifier="deep_545x39_virtual_30_6l23" deep_loadoutammo="545x39round_phy" />
 					<Item identifier="2x_sight" />
 				</Item>
 				<Item identifier="deep_M1911">
 					<Item identifier="deep_45acp_virtual_7_m1911" deep_loadoutammo="45acpround_tit" />
 				</Item>
-				<Item identifier="deep_556x45_virtual_30_stanag" amount="6" deep_loadoutammo="556x45round_phy" />
+				<Item identifier="deep_545x39_virtual_30_6l23" amount="4" deep_loadoutammo="545x39round_phy" />
 				<Item identifier="deep_medical_kit_small" />
 				<Item identifier="deep_45acp_virtual_7_m1911" amount="4" deep_loadoutammo="45acpround_tit" />
 				<Item identifier="deep_knife" equip="false" />

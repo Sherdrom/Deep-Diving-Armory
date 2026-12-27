@@ -657,7 +657,7 @@ G3是一种使用滚柱闭锁原理的自动步枪，发射7.62x51全威力弹�
 （换弹2s,射速650发/分钟）
 </entitydescription.deep_AK74M>
 <entityname.deep_AK12>AK-12突击步枪（刚素步枪）</entityname.deep_AK12>
-<entitydescription.deep_AK12>AK12突击步枪可选用7.62x39,5.45x39,5.56x45子弹，同时具备高射速，此外，AK-12的人机工程性能也要更为出色，枪托、把手和保险装置的设计都会让使用者感到更加舒适
+<entitydescription.deep_AK12>AK-12突击步枪选用5.45x39子弹，同时具备高射速，此外，AK-12的人机工程性能也要更为出色，枪托、把手和保险装置的设计都会让使用者感到更加舒适
 ‖color:gui.green‖（可在LuaCs设置里修改，默认按B切换射击模式，按F切换下挂武器：全自动，半自动）‖end‖
 ‖color:gui.green‖（半自动模式下：+30%伤害，-70%散布）‖end‖
 （换弹2s,射速700发/分钟）

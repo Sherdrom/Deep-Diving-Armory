@@ -140,6 +140,60 @@ public static partial class QuestRuntime
 #endif
     }
 
+    /// <summary>
+    /// 按原版 Mission.cs 公式为船员发放与基础马克奖励对应的经验值：
+    /// baseMarks * ExperienceRewardMultiplier * Biome.ExperienceFromMissionRewards * (1 + sum(MissionExperienceGainMultiplier))。
+    /// 个人 ExperienceGainMultiplier 与联机同步由 CharacterInfo.GiveExperience 内部自动处理。
+    /// </summary>
+    private static void GiveMarksExperience(CampaignMode campaign, int baseMarks)
+    {
+        if (baseMarks <= 0) { return; }
+        Biome? biome = Level.Loaded?.LevelData?.Biome ?? campaign.Map?.CurrentLocation?.LevelData?.Biome;
+        // 原版 Biome.cs 缺省基础系数为 0.09f，避免无关卡上下文时退化为 1.0f 发出 11 倍经验。
+        float biomeMult = biome?.ExperienceFromMissionRewards ?? 0.09f;
+        float settingsMult = campaign.Settings?.ExperienceRewardMultiplier ?? 1f;
+
+        var crewCharacters = GameSession.GetSessionCrewCharacters(CharacterType.Both);
+        float crewXpMult = 1f;
+        foreach (Character c in crewCharacters)
+        {
+            crewXpMult += c.GetStatValue(StatTypes.MissionExperienceGainMultiplier);
+        }
+
+        int experienceGain = (int)(baseMarks * settingsMult * biomeMult * crewXpMult);
+        if (experienceGain <= 0) { return; }
+
+        var awarded = new HashSet<CharacterInfo>();
+#if SERVER
+        if (GameMain.Server != null)
+        {
+            foreach (Client c in GameMain.Server.ConnectedClients)
+            {
+                CharacterInfo? info = c.Character?.Info ?? c.CharacterInfo;
+                if (info != null && awarded.Add(info))
+                {
+                    info.GiveExperience(experienceGain);
+                }
+            }
+        }
+        foreach (Character bot in GameSession.GetSessionCrewCharacters(CharacterType.Bot))
+        {
+            if (bot.Info != null && awarded.Add(bot.Info))
+            {
+                bot.Info.GiveExperience(experienceGain);
+            }
+        }
+#else
+        foreach (Character member in crewCharacters)
+        {
+            if (member.Info != null && awarded.Add(member.Info))
+            {
+                member.Info.GiveExperience(experienceGain);
+            }
+        }
+#endif
+    }
+
     private static bool Settle(Quest q, Character actor)
     {
         var spawner = Entity.Spawner;
@@ -186,6 +240,10 @@ public static partial class QuestRuntime
         }
 
         int finalMarks = QuestRewardCalc.CalculateMarks(campaign, q, triggerTalents: true);
+        if (q.Rewards.Marks > 0)
+        {
+            GiveMarksExperience(campaign, q.Rewards.Marks);
+        }
         if (finalMarks > 0)
         {
 #if SERVER
