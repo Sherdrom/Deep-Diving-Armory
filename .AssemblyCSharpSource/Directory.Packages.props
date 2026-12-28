@@ -3,9 +3,9 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Barotrauma.ReferenceAssemblies.Vanilla.Publicized" Version="1.15.40.2" />
+    <PackageVersion Include="Barotrauma.ReferenceAssemblies.Vanilla.Publicized" Version="1.15.41" />
     <PackageVersion Include="Barotrauma.ReferenceAssemblies.Vanilla" Version="1.15.40.2" />
-    <PackageVersion Include="Barotrauma.ReferenceAssemblies.Libraries" Version="1.15.40.2" />
+    <PackageVersion Include="Barotrauma.ReferenceAssemblies.Libraries" Version="1.15.41" />
     <!-- The game supplies both assemblies at runtime. Check its versions before merging updates. -->
     <PackageVersion Include="HarmonyX" Version="2.16.0" />
     <PackageVersion Include="System.Collections.Immutable" Version="9.0.0" />
