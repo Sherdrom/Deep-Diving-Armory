@@ -19,14 +19,19 @@ using AmmoStock = DDA.AmmoLoading.AmmoStock;
 
 // Run from the mod root after building the client DLL; no game window is created.
 string root = Directory.GetCurrentDirectory();
-string gameDir = Path.GetFullPath(Path.Combine(root, "../.."));
-// A staged client directory lets the regression run while the game holds the deployed DLL.
 string platform = OperatingSystem.IsMacOS() ? "Mac" : OperatingSystem.IsWindows() ? "Windows" : "Linux";
-string clientDir = args.Length == 0 ? Path.Combine(root, "bin", platform, "Client") : Path.GetFullPath(args[0]);
+string gameDir = Path.GetFullPath(Environment.GetEnvironmentVariable("BAROTRAUMA_DIR") is { Length: > 0 } envGame
+    ? envGame : Path.Combine(root, "../.."));
+string vceDir = Path.GetFullPath(Environment.GetEnvironmentVariable("VceDir") is { Length: > 0 } envVce
+    ? envVce : Path.Combine(root, "../Vanilla-Components-Expanded"));
+string ddaBin = Path.GetFullPath(Environment.GetEnvironmentVariable("DdaBin") is { Length: > 0 } envBin
+    ? envBin : Path.Combine(root, "bin"));
+// A staged client directory lets the regression run while the game holds the deployed DLL.
+string clientDir = args.Length == 0 ? Path.Combine(ddaBin, platform, "Client") : Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (_, name) =>
 {
     string path = Path.Combine(name.Name == "Deep-Diving-ArmoryClient" ? clientDir :
-        name.Name == "VanillaComponentsExpandedClient" ? Path.Combine(root, "../Vanilla-Components-Expanded/bin", platform, "Client") :
+        name.Name == "VanillaComponentsExpandedClient" ? Path.Combine(vceDir, "bin", platform, "Client") :
         gameDir, name.Name + ".dll");
     return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;
 };

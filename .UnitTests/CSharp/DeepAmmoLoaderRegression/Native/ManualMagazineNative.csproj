@@ -3,10 +3,6 @@
     <OutputType>Exe</OutputType><UseAppHost>false</UseAppHost>
     <TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
     <BuildTarget>Client</BuildTarget>
-    <UsePublicizedAssemblies>true</UsePublicizedAssemblies>
-    <PlatformName Condition="$([MSBuild]::IsOSPlatform('OSX'))">Mac</PlatformName>
-    <PlatformName Condition="$([MSBuild]::IsOSPlatform('Linux'))">Linux</PlatformName>
-    <PlatformName Condition="'$(PlatformName)' == ''">Windows</PlatformName>
   </PropertyGroup>
   <Import Project="../../../../.AssemblyCSharpSource/DDACsSource/References.props" />
   <ItemGroup>

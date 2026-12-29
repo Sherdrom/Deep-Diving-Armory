@@ -47,13 +47,18 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('.AssemblyCSharpSource/Directory.Packages.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Run Lua tests
         shell: bash
         run: |
           set -euo pipefail
           for test in .UnitTests/Lua/*.test.lua; do
-            # These scripts require a running single-player game session.
-            [[ "$test" == .UnitTests/Lua/VirtualMagazineRuntime*.test.lua ]] && continue
             lua5.4 "$test"
           done
 
@@ -101,8 +106,8 @@ jobs:
         shell: pwsh
         run: |
           $packages = ([xml](Get-Content .AssemblyCSharpSource/Directory.Packages.props -Raw)).Project.ItemGroup.PackageVersion
-          $refs = $packages | Where-Object Include -Like 'Barotrauma.ReferenceAssemblies.*'
-          if (@($refs.Version | Sort-Object -Unique).Count -ne 1) {
+          $refs = @($packages | Where-Object Include -Like 'Barotrauma.ReferenceAssemblies.*')
+          if ($refs.Count -eq 0 -or @($refs.Version | Sort-Object -Unique).Count -ne 1) {
             throw "Barotrauma reference packages must be updated together: $($refs.Version -join ', ')"
           }
           foreach ($entry in ([xml](Get-Content PluginInfo.xml -Raw)).PluginInfos.MainAssemblyInfo) {
@@ -134,6 +139,7 @@ jobs:
           done
           dotnet test .UnitTests/CSharp/EntitySpawnerBudget -c Release --no-build
           dotnet run --project .UnitTests/CSharp/DeepAmmoLoaderRegression -c Release --no-build
+          dotnet run --project .UnitTests/CSharp/QuestSystemUI -c Release --no-build
 
       - name: Verify C# deployment
         shell: bash

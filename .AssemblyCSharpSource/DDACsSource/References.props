@@ -7,11 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla.Publicized"
-                      Condition="'$(UsePublicizedAssemblies)' == 'true'"
-                      GeneratePathProperty="true"
-                      PrivateAssets="all" />
-    <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla"
-                      Condition="'$(UsePublicizedAssemblies)' != 'true'"
                       GeneratePathProperty="true"
                       PrivateAssets="all" />
     <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries"
@@ -27,8 +22,7 @@
                Private="false" />
   </ItemGroup>
   <PropertyGroup>
-    <GameReference Condition="'$(UsePublicizedAssemblies)' == 'true'">$(PkgBarotrauma_ReferenceAssemblies_Vanilla_Publicized)/assemblies/$(PlatformName)/$(GameAssembly).dll</GameReference>
-    <GameReference Condition="'$(UsePublicizedAssemblies)' != 'true'">$(PkgBarotrauma_ReferenceAssemblies_Vanilla)/assemblies/$(PlatformName)/$(GameAssembly).dll</GameReference>
+    <GameReference>$(PkgBarotrauma_ReferenceAssemblies_Vanilla_Publicized)/assemblies/$(PlatformName)/$(GameAssembly).dll</GameReference>
   </PropertyGroup>
   <Target Name="VerifyVceReference" BeforeTargets="BeforeResolveReferences">
     <Error Condition="!Exists('$(VceAssembly)')"

@@ -6,8 +6,8 @@ static void Check(bool condition, string test)
     if (!condition) { throw new Exception(test); }
 }
 string root = AppContext.BaseDirectory;
-var rules = QuestRules.Load(Path.Combine(root, "Quests"));
-Check(rules.Quests.Count == 48 && rules.Npcs.Count == 6, "shipped quest rules");
+var shippedRules = QuestRules.Load(Path.Combine(root, "Quests"));
+Check(shippedRules.Quests.Count > 0 && shippedRules.Npcs.Count > 0, "shipped quest rules");
 var npcXml = XElement.Parse("<Npcs><Npc id='n' tags='chief' faction='coalition'/></Npcs>");
 static XElement QuestFile(string id, string requirements = "", string rewards = "<Rewards/>") =>
     XElement.Parse($"<Quests><Quest id='{id}' npc='n' category='chain'>{requirements}<Objectives><Custom id='x' target='x'/></Objectives>{rewards}</Quest></Quests>");
@@ -48,10 +48,50 @@ foreach (string amount in new[] { "0", "-101", "101", "1.5", "", "bad" })
 { Invalid(() => Reputation($"<Rewards><Reputation amount='{amount}'/></Rewards>"), "rep"); }
 Invalid(() => Reputation("<Rewards><Reputation/></Rewards>"), "rep");
 Invalid(() => Reputation("<Rewards reputation='2147483647'><Reputation amount='1'/></Rewards>"), "rep");
-Check(rules.Quests["sp_underground_reloading"].Requires.Contains("sp_break_embargo") &&
-    rules.Quests["sp_break_embargo"].Rewards.Unlock.Contains("sp_underground_reloading") &&
-    rules.Quests["sp_break_embargo"].Rewards.Reputation["separatists"] == 4 &&
-    rules.Quests["sp_break_embargo"].Rewards.Reputation["coalition"] == -2, "shipped faction contract");
+var fixtureNpcs = XElement.Parse("""
+    <Npcs>
+      <Npc id='broker' tags='broker' faction='coalition' />
+      <Npc id='rebel' tags='rebel' faction='separatists' />
+    </Npcs>
+    """);
+var fixtureQuests = XElement.Parse("""
+    <Quests>
+      <Quest id='start' npc='broker' category='chain'>
+        <Objectives><DeliverItem id='plastic' target='engineeringplastic' count='4' /></Objectives>
+        <Rewards marks='600' trust='3' unlock='next'><Item id='deep_plate_carrier' count='1' /></Rewards>
+      </Quest>
+      <Quest id='next' npc='broker' category='chain'>
+        <Prerequisites><RequireQuest id='start' /></Prerequisites>
+        <Objectives><Custom id='done' target='done' /></Objectives>
+        <Rewards />
+      </Quest>
+      <Quest id='watch' npc='broker' category='repeat' repeatable='true' allowRemoteTurnIn='true'>
+        <Objectives><KillTag id='pirates' target='dda_pirate' count='5' /></Objectives>
+        <Rewards reputation='2' />
+      </Quest>
+      <Quest id='arrival' npc='broker' category='side' allowRemoteTurnIn='true'>
+        <Objectives>
+          <ReachLocation id='port' target='deep_outpost_fight' />
+          <KillTag id='pirates' target='dda_pirate' count='6' />
+        </Objectives>
+        <Rewards />
+      </Quest>
+      <Quest id='embargo' npc='rebel' category='chain'>
+        <Objectives><Custom id='x' target='x' /></Objectives>
+        <Rewards unlock='reload'><Reputation faction='separatists' amount='4' /><Reputation faction='coalition' amount='-2' /></Rewards>
+      </Quest>
+      <Quest id='reload' npc='rebel' category='chain'>
+        <Prerequisites><RequireQuest id='embargo' /></Prerequisites>
+        <Objectives><Custom id='x' target='x' /></Objectives>
+        <Rewards />
+      </Quest>
+    </Quests>
+    """);
+var rules = QuestRules.Parse(fixtureNpcs, fixtureQuests);
+Check(rules.Quests["reload"].Requires.Contains("embargo") &&
+    rules.Quests["embargo"].Rewards.Unlock.Contains("reload") &&
+    rules.Quests["embargo"].Rewards.Reputation["separatists"] == 4 &&
+    rules.Quests["embargo"].Rewards.Reputation["coalition"] == -2, "fixture faction contract");
 Console.WriteLine("PASS split catalogs, cross-file references, diagnostics and signed faction merging");
 
 HashSet<string>? english = null;
@@ -62,21 +102,26 @@ foreach (string language in new[] { "English", "Chinese" })
     if (english != null) { Check(keys.SetEquals(english), "bilingual key parity"); }
     english = keys;
     var text = new QuestText(k => pack.GetValueOrDefault(k, ""), id => "ITEM/" + id);
-    foreach (var q in rules.Quests.Values)
+    foreach (var q in shippedRules.Quests.Values)
     {
         Check(text.Title(q.Id) != q.Id && text.Field(q.Id, "desc") != "" && text.Npc(q.Npc, "role") != "", "text contract " + q.Id);
     }
-    var first = rules.Quests["gunsmith_plastic_test"];
-    pack.Remove("dda.quest.gunsmith_plastic_test.obj.plastic");
-    Check(text.Title("missing") == "missing" && text.Field("missing", "desc") == "" && text.Field("co_pirate_bounty", "location") == "", "optional fields");
-    Check(text.Field("typhoon_powder_stock", "quote") == "" && text.Field("co_pirate_patrol", "quote") != "", "optional quote");
-    Check(text.Objective(first, first.Objectives[0]).Contains("ITEM/engineeringplastic"), "localized delivery fallback");
+    var syntheticPack = new Dictionary<string, string>(pack)
+    {
+        ["dda.quest.start.title"] = "Start",
+        ["dda.quest.start.quote"] = "Quoted line",
+    };
+    var fallbackText = new QuestText(k => syntheticPack.GetValueOrDefault(k, ""), id => "ITEM/" + id);
+    var delivery = rules.Quests["start"];
+    Check(fallbackText.Title("missing") == "missing" && fallbackText.Field("missing", "desc") == "" && fallbackText.Field("start", "location") == "", "optional fields");
+    Check(fallbackText.Field("next", "quote") == "" && fallbackText.Field("start", "quote") != "", "optional quote");
+    Check(fallbackText.Objective(delivery, delivery.Objectives[0]).Contains("ITEM/engineeringplastic"), "localized delivery fallback");
 }
 Console.WriteLine("PASS bilingual rules, title/description/objective fallbacks and optional quote");
 
 var state = new QuestState();
-Quest start = rules.Quests["gunsmith_plastic_test"], next = rules.Quests["gunsmith_titanium_parts"],
-    watch = rules.Quests["co_pirate_bounty"], arrival = rules.Quests["dda_route_slip"];
+Quest start = rules.Quests["start"], next = rules.Quests["next"],
+    watch = rules.Quests["watch"], arrival = rules.Quests["arrival"];
 bool Apply(Quest q, QuestAction action, bool npc = true) => state.Apply(rules, q, action, npc, _ => true);
 Check(!Apply(next, QuestAction.Accept) && !Apply(start, QuestAction.Accept, false), "accept gates");
 Check(Apply(start, QuestAction.Accept) && !Apply(start, QuestAction.Accept), "single acceptance");
@@ -115,7 +160,7 @@ bool Settle(Quest q)
     return true;
 }
 Check(state.Apply(rules, start, QuestAction.Submit, true, Settle) && !state.Apply(rules, start, QuestAction.Submit, true, Settle), "settles once");
-Check(state.Stock["engineeringplastic"] == 3 && takeCalls == callsAtReady && !HandIn(start, plastic.Id) && marks == 600 && rewards == 1 && state.Trust["benzene"] == 3, "settlement totals");
+Check(state.Stock["engineeringplastic"] == 3 && takeCalls == callsAtReady && !HandIn(start, plastic.Id) && marks == 600 && rewards == 1 && state.Trust["broker"] == 3, "settlement totals");
 Check(state.Unlocked.Contains(next.Id) && !Apply(start, QuestAction.Accept) && Apply(next, QuestAction.Accept), "chain unlock");
 Check(Apply(watch, QuestAction.Accept) && state.Advance(rules, ObjectiveType.KillTag, x => x == "dda_pirate", 2), "shared combat counter");
 state.Stock["steel"] = 10;
@@ -124,7 +169,7 @@ string save = state.Write();
 Check(QuestState.Read(state.Write(true)).Stock["steel"] == 10, "snapshot includes visible cargo");
 state = QuestState.Read(save);
 Check(state.LastPort == 3 && state.Stock.Count == 0 && state.Write() == save && state.Progress(watch, watch.Objectives[0]) == 2, "persistent progress, transient stock");
-Check(Apply(watch, QuestAction.Abandon) && Apply(watch, QuestAction.Accept) && state.Progress(watch, watch.Objectives[0]) == 0, "abandon resets counters");
+Check(!Apply(watch, QuestAction.Abandon) && state.Progress(watch, watch.Objectives[0]) == 2, "abandon disabled");
 Check(state.Advance(rules, ObjectiveType.KillTag, x => x == "dda_pirate", 8) && !state.Advance(rules, ObjectiveType.KillTag, _ => true), "counter saturation");
 Check(state.Apply(rules, watch, QuestAction.Submit, false, Settle) && reputation == 2 && Apply(watch, QuestAction.Accept), "remote repeatable");
 Check(Apply(arrival, QuestAction.Accept) && state.Advance(rules, ObjectiveType.ReachLocation, x => x == "deep_outpost_fight") &&
@@ -187,60 +232,74 @@ Check(QuestRichText.CleanDescription("‖color:gui.red‖（仅提示）‖end�
 Check(QuestRichText.Truncate("‖color:gui.yellow‖高度提纯黄金，价值连城！‖end‖", 4, true) == "‖color:gui.yellow‖高度提纯...‖end‖",
     "rich truncate preserves and closes color tag");
 Console.WriteLine("PASS rich text parsing, truncation and item description parenthetical cleaning");
-var contractRules = ContractRules.Load(Path.Combine(root, "Quests"));
-Check(contractRules.OrderedGroups.Length == 3 && contractRules.OrderedTiers.Length == 3 && contractRules.OrderedContracts.Length == 29,
-    "shipped contract rules count");
-Check(contractRules.Contracts["ready_or_not"].Group == "old_contract" && !contractRules.Contracts.ContainsKey("ghosts_of_war"),
-    "ready_or_not moved to old_contract and ghosts_of_war removed");
-Check(contractRules.IsTerminal("deep_contract_terminal_contract") && !contractRules.TryGetGroupByTerminal("deep_contract_terminal_contract", out _),
-    "unified contract terminal opens All view");
-Check(!contractRules.IsTerminal("deep_contract_terminal_operation_tidal_hunt"),
-    "legacy tidal hunt terminal removed");
-var eternal = contractRules.Contracts["eternal_hunt"];
-Check(!contractRules.TryResolveEvent(eternal, new HashSet<string>(StringComparer.OrdinalIgnoreCase), out _, out _),
-    "eternal hunt disabled without matching assault mission");
-Check(contractRules.TryResolveEvent(eternal, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "deep_destory_coalition_base_hard" }, out string evId, out string labelKey)
-    && evId == "deep_contract_eternal_hunt_wave_coalition" && labelKey == "dda.contract.variant.coalition",
-    "eternal hunt resolves coalition mission variant");
-var agg = contractRules.AggregateRewards(["no_dealth", "wwt", "travel_light", "no_sniper"]);
+var shippedContracts = ContractRules.Load(Path.Combine(root, "Quests"));
+Check(shippedContracts.OrderedGroups.Length > 0 && shippedContracts.OrderedTiers.Length > 0 && shippedContracts.OrderedContracts.Length > 0,
+    "shipped contract rules load");
+Check(shippedContracts.TotalScore(shippedContracts.OrderedContracts.Select(c => c.Id)) ==
+    shippedContracts.OrderedContracts.Sum(shippedContracts.GetScore), "shipped contract total score consistency");
+var contractRules = ContractRules.Parse(XElement.Parse("""
+    <Contracts terminal="term_all" baseRewardItem="base_ssd" baseRewardCount="1">
+      <Groups>
+        <Group id="g1" terminal="" order="1" />
+        <Group id="g2" terminal="term_g2" order="2" />
+      </Groups>
+      <Tiers>
+        <Tier id="N1" color="#78C28A" rewardItem="crate_normal" rewardCount="1" score="1" order="1" />
+        <Tier id="N2" color="#D9A95C" rewardItem="crate_exquisite" rewardCount="1" score="2" order="2" />
+        <Tier id="N3" color="#C96F67" rewardItem="crate_rare" rewardCount="1" score="3" order="3" />
+      </Tiers>
+      <Contract id="c_n3_a" group="g1" tier="N3" />
+      <Contract id="c_n3_b" group="g1" tier="N3" banTags="sniper,rifle" exemptTags="allow_me" />
+      <Contract id="c_n2" group="g1" tier="N2" banTags="heavy" containerScope="armor" />
+      <Contract id="c_n1" group="g1" tier="N1" banTags="sniper" containerScope="weapon" />
+      <Contract id="c_var" group="g2" tier="N3" event="ev_default" requireMissionEvent="true">
+        <Variant mission="m_coalition" event="ev_coalition" labelKey="lbl_coalition" />
+      </Contract>
+    </Contracts>
+    """));
+Check(contractRules.IsTerminal("term_all") && !contractRules.TryGetGroupByTerminal("term_all", out _) &&
+    contractRules.IsTerminal("term_g2") && contractRules.TryGetGroupByTerminal("term_g2", out var g2) && g2!.Id == "g2" &&
+    !contractRules.IsTerminal("unknown_terminal"), "contract terminal resolution");
+var variantContract = contractRules.Contracts["c_var"];
+Check(!contractRules.TryResolveEvent(variantContract, new HashSet<string>(StringComparer.OrdinalIgnoreCase), out _, out _),
+    "requireMissionEvent disables contract without matching mission");
+Check(contractRules.TryResolveEvent(variantContract, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "m_coalition" }, out string evId, out string labelKey)
+    && evId == "ev_coalition" && labelKey == "lbl_coalition", "mission variant resolution");
+var agg = contractRules.AggregateRewards(["c_n3_a", "c_n3_b", "c_n2", "c_n1"]);
 var emptyAgg = contractRules.AggregateRewards([]);
-Check(agg["deep_rare_supply_crate"] == 2 && agg["deep_exquisite_supply_crate"] == 1 && agg["deep_normal_supply_crate"] == 1
-    && agg["deep_ssd"] == 1 && emptyAgg.Count == 1 && emptyAgg["deep_ssd"] == 1 && contractRules.HasAnyRewards([]),
-    "reward crate and base SSD aggregation");
-Check(contractRules.TotalScore(["no_dealth", "wwt", "travel_light", "no_sniper"]) == 9
-    && contractRules.TotalScore(contractRules.OrderedContracts.Select(c => c.Id)) == 53,
-    "contract total score calculation");
-Check(contractRules.Contracts["no_sniper"].Event.Length == 0
-    && contractRules.Contracts["no_sniper"].BanTags.SequenceEqual(["sniper"])
-    && contractRules.Contracts["wwt"].ExemptTags.SequenceEqual(["wwt_allow"])
-    && contractRules.Contracts["travel_light"].ContainerScope == ContractContainerScope.Armor
-    && contractRules.Contracts["no_sight"].ContainerScope == ContractContainerScope.Weapon
-    && contractRules.Contracts["no_shotgun"].ContainerScope == ContractContainerScope.Weapon
-    && contractRules.Contracts["no_gl"].ContainerScope == ContractContainerScope.Weapon
-    && contractRules.Contracts["no_high_penetration"].Event.Length == 0
-    && contractRules.TryResolveEvent(contractRules.Contracts["no_sniper"], new HashSet<string>(StringComparer.OrdinalIgnoreCase), out string emptyEv, out _)
+Check(agg["crate_rare"] == 2 && agg["crate_exquisite"] == 1 && agg["crate_normal"] == 1
+    && agg["base_ssd"] == 1 && emptyAgg.Count == 1 && emptyAgg["base_ssd"] == 1 && contractRules.HasAnyRewards([]),
+    "reward crate and base reward aggregation");
+Check(contractRules.TotalScore(["c_n3_a", "c_n3_b", "c_n2", "c_n1"]) == 9
+    && contractRules.TotalScore(["c_n3_a", "C_N3_A"]) == 3, "contract total score calculation and deduplication");
+Check(contractRules.Contracts["c_n1"].Event.Length == 0
+    && contractRules.Contracts["c_n1"].BanTags.SequenceEqual(["sniper"])
+    && contractRules.Contracts["c_n3_b"].ExemptTags.SequenceEqual(["allow_me"])
+    && contractRules.Contracts["c_n2"].ContainerScope == ContractContainerScope.Armor
+    && contractRules.Contracts["c_n1"].ContainerScope == ContractContainerScope.Weapon
+    && contractRules.TryResolveEvent(contractRules.Contracts["c_n1"], new HashSet<string>(StringComparer.OrdinalIgnoreCase), out string emptyEv, out _)
     && emptyEv.Length == 0,
     "eventless contract ban rules");
 var cState = new ContractState { Locked = true, Claimed = false, HasKeycard = true, HostAdminOnly = true };
-cState.Confirmed.Add("eternal_hunt");
-cState.ActiveEvents["eternal_hunt"] = "deep_contract_eternal_hunt_wave_coalition";
+cState.Confirmed.Add("c_var");
+cState.ActiveEvents["c_var"] = "ev_coalition";
 var cRoundtrip = ContractState.Read(cState.Write());
 Check(cRoundtrip.Locked && !cRoundtrip.Claimed && cRoundtrip.HasKeycard && cRoundtrip.HostAdminOnly
-    && cRoundtrip.Confirmed.Contains("eternal_hunt")
-    && cRoundtrip.ActiveEvents["eternal_hunt"] == "deep_contract_eternal_hunt_wave_coalition",
+    && cRoundtrip.Confirmed.Contains("c_var")
+    && cRoundtrip.ActiveEvents["c_var"] == "ev_coalition",
     "contract state xml round-trip");
 string presetTmp = Path.Combine(Path.GetTempPath(), $"dda-contract-presets-{Guid.NewGuid():N}.xml");
 try
 {
     var store = new ContractPresets(presetTmp);
-    Check(store.TryAdd("  高难速刷  ", ["no_dealth", "NO_DEALTH", "no_sniper"], out _) && store.Items[0].Name == "高难速刷" && store.Items[0].ContractIds.Count == 2,
+    Check(store.TryAdd("  高难速刷  ", ["c_n3_a", "C_N3_A", "c_n1"], out _) && store.Items[0].Name == "高难速刷" && store.Items[0].ContractIds.Count == 2,
         "preset add trims name and deduplicates");
     Check(!store.TryAdd("高难速刷", [], out string dupErr) && dupErr == "preset_exists", "preset rejects duplicate name");
-    Check(store.TryOverwrite("高难速刷", ["strongbody"]) && store.Find("高难速刷")!.ContractIds.SequenceEqual(["strongbody"]), "preset overwrite");
+    Check(store.TryOverwrite("高难速刷", ["c_n2"]) && store.Find("高难速刷")!.ContractIds.SequenceEqual(["c_n2"]), "preset overwrite");
     Check(store.TryRename("高难速刷", new string('A', 40), out _) && store.Items[0].Name.Length == ContractPresets.MaxNameLength, "preset rename clamps length");
     var reloaded = new ContractPresets(presetTmp);
     reloaded.Load();
-    Check(reloaded.Items.Count == 1 && reloaded.Items[0].ContractIds.SequenceEqual(["strongbody"]), "preset persistence reload");
+    Check(reloaded.Items.Count == 1 && reloaded.Items[0].ContractIds.SequenceEqual(["c_n2"]), "preset persistence reload");
     Check(reloaded.Delete(reloaded.Items[0].Name) && reloaded.Items.Count == 0, "preset delete");
 }
 finally

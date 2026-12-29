@@ -12,13 +12,16 @@ using VCE_VirtualizedMagazine;
 
 // Run from the mod root with a .NET runtime matching the game binary architecture.
 string platform = OperatingSystem.IsMacOS() ? "Mac" : OperatingSystem.IsWindows() ? "Windows" : "Linux";
+string gameDir = Path.GetFullPath(Environment.GetEnvironmentVariable("BAROTRAUMA_DIR") is { Length: > 0 } envGame ? envGame : "../..");
+string vceDir = Path.GetFullPath(Environment.GetEnvironmentVariable("VceDir") is { Length: > 0 } envVce ? envVce : "../Vanilla-Components-Expanded");
+string ddaBin = Path.GetFullPath(Environment.GetEnvironmentVariable("DdaBin") is { Length: > 0 } envBin ? envBin : "bin");
 AssemblyLoadContext.Default.Resolving += (_, name) =>
 {
     string folder = name.Name switch
     {
-        "Deep-Diving-ArmoryClient" => Path.Combine("bin", platform, "Client"),
-        "VanillaComponentsExpandedClient" => Path.Combine("../Vanilla-Components-Expanded/bin", platform, "Client"),
-        _ => "../.."
+        "Deep-Diving-ArmoryClient" => Path.Combine(ddaBin, platform, "Client"),
+        "VanillaComponentsExpandedClient" => Path.Combine(vceDir, "bin", platform, "Client"),
+        _ => gameDir
     };
     string path = Path.GetFullPath(Path.Combine(folder, name.Name + ".dll"));
     return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;

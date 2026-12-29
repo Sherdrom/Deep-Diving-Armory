@@ -18,16 +18,19 @@ internal static class NativeChecks
         if (args.Length != 3 || args[0] != "--native") { throw new ArgumentException("--native <game directory> <mod directory>"); }
         string game = Path.GetFullPath(args[1]), mod = Path.GetFullPath(args[2]);
         string platform = OperatingSystem.IsMacOS() ? "Mac" : OperatingSystem.IsWindows() ? "Windows" : "Linux";
+        string vceDir = Path.GetFullPath(Environment.GetEnvironmentVariable("VceDir") is { Length: > 0 } envVce
+            ? envVce : Path.Combine(mod, "../Vanilla-Components-Expanded"));
+        string ddaBin = Path.GetFullPath(Environment.GetEnvironmentVariable("DdaBin") is { Length: > 0 } envBin
+            ? envBin : Path.Combine(mod, "bin"));
         AssemblyLoadContext.Default.Resolving += (ctx, name) =>
         {
-            string path = Path.Combine(game, name.Name + ".dll");
-            if (!File.Exists(path)) { path = Path.Combine(mod, ".Tools/Refs", name.Name + ".dll"); }
-            if (name.Name == "VanillaComponentsExpandedClient")
-            { path = Path.Combine(mod, "../Vanilla-Components-Expanded/bin", platform, "Client", name.Name + ".dll"); }
+            string path = name.Name == "VanillaComponentsExpandedClient"
+                ? Path.Combine(vceDir, "bin", platform, "Client", name.Name + ".dll")
+                : Path.Combine(game, name.Name + ".dll");
             return File.Exists(path) ? ctx.LoadFromAssemblyPath(Path.GetFullPath(path)) : null;
         };
-        Verify(Assembly.LoadFrom(Path.Combine(mod, "bin", platform, "Client", "Deep-Diving-ArmoryClient.dll")),
-            Assembly.LoadFrom(Path.Combine(mod, "bin", platform, "Server", "Deep-Diving-ArmoryServer.dll")), mod);
+        Verify(Assembly.LoadFrom(Path.Combine(ddaBin, platform, "Client", "Deep-Diving-ArmoryClient.dll")),
+            Assembly.LoadFrom(Path.Combine(ddaBin, platform, "Server", "Deep-Diving-ArmoryServer.dll")), mod);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

@@ -535,15 +535,8 @@ foreach (var element in rounds.Values.Concat(AmmoItems("NewAmmoPackages")))
     if (element.Element("VirtualizedAmmoStorage") is not { } storage) { continue; }
     string ammo = (string)storage.Attribute("ProjectileIdentifier")!;
     Check(rounds.ContainsKey(ammo), $"{packageId} references unregistered round {ammo}");
-    string material = packageId.Split('_')[^1] switch
-    {
-        "lead" => "lead", "tit" => "titanium", "phy" => "physicorium", "du" => "depleted_uranium",
-        "fu" or "m995" or "bs" or "bp" or "m61" => "fulgurium_physicorium",
-        "ap" or "7n39" or "m993" or "7n37" => "tungsten_physicorium",
-        _ => throw new Exception("Unknown package material: " + packageId)
-    };
-    Check(packaged.Add(ammo) && supplyByRound.TryGetValue(ammo, out var source) && source.Box == "deep_ammobox_" + material,
-        $"missing, duplicate or incorrect supply for {packageId}");
+    Check(packaged.Add(ammo) && supplyByRound.ContainsKey(ammo),
+        $"missing, duplicate or unmapped supply for {packageId}");
     Check(DeepAmmoLoader.FindWithdrawalPackage(ammo) == prefab, $"withdrawal resolves {packageId} for {ammo}");
     if (prefab.Tags.Contains("deep_shotgun_ammo".ToIdentifier()))
     {

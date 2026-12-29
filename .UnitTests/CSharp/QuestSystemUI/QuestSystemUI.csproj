@@ -6,11 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Source>../../../.AssemblyCSharpSource/DDACsSource</Source>
-    <PlatformName Condition="$([MSBuild]::IsOSPlatform('OSX'))">Mac</PlatformName>
-    <PlatformName Condition="$([MSBuild]::IsOSPlatform('Linux'))">Linux</PlatformName>
-    <PlatformName Condition="'$(PlatformName)' == ''">Windows</PlatformName>
     <BuildTarget>Client</BuildTarget>
-    <UsePublicizedAssemblies>true</UsePublicizedAssemblies>
   </PropertyGroup>
   <Import Project="../../../.AssemblyCSharpSource/DDACsSource/References.props" />
   <ItemGroup>

@@ -2,5 +2,8 @@
   <PropertyGroup>
     <DirectoryPackagesPropsPath>$(MSBuildThisFileDirectory)../../.AssemblyCSharpSource/Directory.Packages.props</DirectoryPackagesPropsPath>
     <DdaBin Condition="'$(DdaBin)' == ''">$(MSBuildThisFileDirectory)../../bin</DdaBin>
+    <PlatformName Condition="'$(PlatformName)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">Mac</PlatformName>
+    <PlatformName Condition="'$(PlatformName)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">Linux</PlatformName>
+    <PlatformName Condition="'$(PlatformName)' == ''">Windows</PlatformName>
   </PropertyGroup>
 </Project>
