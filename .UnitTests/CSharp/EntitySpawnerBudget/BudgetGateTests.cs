@@ -21,23 +21,59 @@ public sealed class BudgetGateTests
         => Assert.True(BudgetGate.ShouldContinue(1, throttled: false, hasProcessed: true, 999, 2));
 
     [Fact]
-    public void OnlyNetworkedMainTickUpdatesAreThrottled()
+    public void ZeroOrNegativeBudgetDisablesDeferral()
     {
-        Assert.False(BudgetGate.IsThrottled(createNetworkEvents: true));
-        Assert.False(BudgetGate.IsThrottled(createNetworkEvents: false));
+        Assert.Equal(0.0, BudgetGate.ParseBudgetMilliseconds("0"));
+        Assert.Equal(0.0, BudgetGate.ParseBudgetMilliseconds("-1"));
+        Assert.True(BudgetGate.ShouldContinue(10, throttled: true, hasProcessed: true, 999, 0.0));
+    }
 
-        var mainTick = BudgetGate.BeginMainTick();
+    [Theory]
+    [InlineData(null, 0.25)]
+    [InlineData("", 0.25)]
+    [InlineData("invalid", 0.25)]
+    [InlineData("0.1", 0.25)]
+    [InlineData("1.5", 1.5)]
+    [InlineData("99", 10.0)]
+    public void ParseBudgetMillisecondsClampsPositiveValues(string? raw, double expected)
+        => Assert.Equal(expected, BudgetGate.ParseBudgetMilliseconds(raw));
+
+    [Fact]
+    public void OnlyUnnetworkedProcessAllSuppressesNetworkEvents()
+    {
+        Assert.False(BudgetGate.SuppressNetworkEvents);
+
+        var networked = BudgetGate.BeginProcess(createNetworkEvents: true);
         try
         {
-            Assert.True(BudgetGate.IsThrottled(createNetworkEvents: true));
-            Assert.False(BudgetGate.IsThrottled(createNetworkEvents: false));
+            Assert.False(BudgetGate.SuppressNetworkEvents);
+            var unnetworked = BudgetGate.BeginProcess(createNetworkEvents: false);
+            try
+            {
+                Assert.True(BudgetGate.SuppressNetworkEvents);
+                var nested = BudgetGate.BeginProcess(createNetworkEvents: false);
+                try
+                {
+                    Assert.True(BudgetGate.SuppressNetworkEvents);
+                }
+                finally
+                {
+                    BudgetGate.EndProcess(nested);
+                }
+                Assert.True(BudgetGate.SuppressNetworkEvents);
+            }
+            finally
+            {
+                BudgetGate.EndProcess(unnetworked);
+            }
+            Assert.False(BudgetGate.SuppressNetworkEvents);
         }
         finally
         {
-            BudgetGate.EndMainTick(mainTick);
+            BudgetGate.EndProcess(networked);
         }
 
-        Assert.False(BudgetGate.IsThrottled(createNetworkEvents: true));
+        Assert.False(BudgetGate.SuppressNetworkEvents);
     }
 
     [Theory]

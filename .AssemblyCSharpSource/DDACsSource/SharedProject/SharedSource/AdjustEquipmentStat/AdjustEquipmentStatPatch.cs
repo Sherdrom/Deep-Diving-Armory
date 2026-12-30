@@ -65,6 +65,11 @@ internal static class AdjustEquipmentStatPatch
         [new Identifier("weapons")] = StatTypes.WeaponsSkillBonus,
     };
 
+    private static readonly Identifier DeepHelmetTag = new("deep_helmet");
+    private static readonly Identifier DeepHeadChipTag = new("deep_head_chip");
+    private static readonly Identifier DeepChipHeadsetTag = new("deep_chip_headset");
+    private static readonly Identifier DeepChipArmorTag = new("deep_chip_armor");
+
     private static readonly ConditionalWeakTable<Character, CharacterState> States = new();
 
     // Reused main-thread scratch buffers, always cleared in finally blocks so no Item or Identifier
@@ -1288,6 +1293,25 @@ internal static class AdjustEquipmentStatPatch
 
     private static void AddContainedSource(Item item, Item host, EffectSource context)
     {
+        // 辅助升级（deep_chip_headset）与神经调整（deep_head_chip）严格限制仅在穿戴的深潜头盔（deep_helmet）内生效，
+        // 避免放入胸挂、面罩、护目镜等其他非背包穿戴容器时误激活。
+        if (context == EffectSource.Wearable)
+        {
+            if ((item.HasTag(DeepHeadChipTag) || item.HasTag(DeepChipHeadsetTag)) &&
+                !host.HasTag(DeepHelmetTag))
+            {
+                return;
+            }
+            // 护甲升级（deep_chip_armor）严格限制仅在带 <DeepArmor isplatecarrier="true"> 的防弹衣/插板胸挂内生效，
+            // 普通胸挂、头盔、面罩、护目镜等非插板穿戴容器内不生效。
+            if (item.HasTag(DeepChipArmorTag) &&
+                !(DeepArmor.DeepArmorRules.TryGet(host.Prefab.UintIdentifier, out DeepArmor.DeepArmorRule hostArmor) &&
+                  hostArmor.IsPlateCarrier))
+            {
+                return;
+            }
+        }
+
         EffectRule[]? rules = AdjustEquipmentStatRules.Get(item.Prefab.UintIdentifier);
         if (rules is null) { return; }
         for (int i = 0; i < rules.Length; i++)
